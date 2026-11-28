@@ -48,6 +48,16 @@ def test_restores_canonical_identifiers_in_model_decision() -> None:
     assert restored_value == json.loads((FIXTURES / "repair-decision-join.json").read_bytes())
 
 
+def test_movie_keywords_reach_model_evidence() -> None:
+    value = json.loads((FIXTURES / "repair-case-joinable.json").read_bytes())
+    keywords = ["hotel", "no music", "silent film"]
+    value["radarr"]["movie"]["keywords"] = keywords
+
+    projection = project_case(decode_case(json.dumps(value).encode()))
+
+    assert json.loads(projection.case_content)["radarr"]["movie"]["keywords"] == keywords
+
+
 def test_projects_authored_dvd_playback_links() -> None:
     value = json.loads((FIXTURES / "repair-case-joinable.json").read_bytes())
     file_id = value["files"][0]["file_id"]

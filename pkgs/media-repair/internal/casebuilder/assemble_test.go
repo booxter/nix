@@ -190,6 +190,35 @@ func TestAssembleCaseIdentityIgnoresObservationTime(t *testing.T) {
 	}
 }
 
+func TestMovieKeywordsReachPlannerAndInvalidateSavedDecisions(t *testing.T) {
+	t.Parallel()
+
+	observation := testObservation()
+	before, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	observation.Movie.Keywords = []string{"hotel", "no music", "silent film"}
+	after, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := contracts.EncodeCase(after.Request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := contracts.DecodeCase(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(request.Radarr.Movie.Keywords, observation.Movie.Keywords) {
+		t.Fatalf("planner keywords = %v, want %v", request.Radarr.Movie.Keywords, observation.Movie.Keywords)
+	}
+	if after.Request.CaseID == before.Request.CaseID {
+		t.Fatal("new movie keywords did not change the planning inputs")
+	}
+}
+
 func TestAssembleCaseIdentityIgnoresFilesystemDevice(t *testing.T) {
 	t.Parallel()
 

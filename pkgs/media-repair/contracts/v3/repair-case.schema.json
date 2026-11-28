@@ -863,6 +863,13 @@
             "null"
           ]
         },
+        "keywords": {
+          "items": {
+            "$ref": "#/$defs/nonEmptyText"
+          },
+          "maxItems": 1024,
+          "type": "array"
+        },
         "original_title": {
           "oneOf": [
             {

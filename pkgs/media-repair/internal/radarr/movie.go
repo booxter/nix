@@ -7,12 +7,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
+	"golift.io/starr"
 	starrRadarr "golift.io/starr/radarr"
 )
 
 const (
 	maximumMovieTextLength = 512
 	maximumAlternateTitles = 1024
+	maximumMovieKeywords   = 1024
 	maximumMovieRuntime    = 10_080
 	maximumIMDbIDLength    = 32
 	minimumMovieYear       = 1870
@@ -20,6 +22,12 @@ const (
 )
 
 var _ controller.RadarrMovieReader = (*Client)(nil)
+
+// Starr's movie model omits the metadata keywords supplied by Radarr.
+type movieResource struct {
+	starrRadarr.Movie
+	Keywords []string `json:"keywords"`
+}
 
 type QueueMovieReader interface {
 	RecoverMovieID(context.Context, string) (int64, bool, error)
@@ -48,14 +56,15 @@ func (client *Client) ReadMovie(ctx context.Context, movieID int64) (controller.
 		return controller.RadarrMovie{}, fmt.Errorf("Radarr movie ID must be positive")
 	}
 
-	movie, err := client.api.GetMovieByIDContext(ctx, movieID)
-	if err != nil {
+	var movie *movieResource
+	request := starr.Request{URI: fmt.Sprintf("%s/movie/%d", starrRadarr.APIver, movieID)}
+	if err := client.api.GetInto(ctx, request, &movie); err != nil {
 		return controller.RadarrMovie{}, normalizeRequestError("read Radarr movie", err)
 	}
 	return mapMovie(movie, movieID)
 }
 
-func mapMovie(movie *starrRadarr.Movie, requestedID int64) (controller.RadarrMovie, error) {
+func mapMovie(movie *movieResource, requestedID int64) (controller.RadarrMovie, error) {
 	if movie == nil {
 		return controller.RadarrMovie{}, fmt.Errorf("Radarr movie is null")
 	}
@@ -109,12 +118,22 @@ func mapMovie(movie *starrRadarr.Movie, requestedID int64) (controller.RadarrMov
 		alternateTitles[index] = alternateTitle.Title
 	}
 
+	if len(movie.Keywords) > maximumMovieKeywords {
+		return controller.RadarrMovie{}, fmt.Errorf("Radarr movie has more than %d keywords", maximumMovieKeywords)
+	}
+	for index, keyword := range movie.Keywords {
+		if err := validateMovieText("keyword", keyword); err != nil {
+			return controller.RadarrMovie{}, fmt.Errorf("Radarr keyword %d: %w", index, err)
+		}
+	}
+
 	result := controller.RadarrMovie{
 		ID:              movie.ID,
 		TMDBID:          movie.TmdbID,
 		HasFile:         movie.HasFile,
 		Title:           movie.Title,
 		AlternateTitles: alternateTitles,
+		Keywords:        append([]string{}, movie.Keywords...),
 		Year:            movie.Year,
 	}
 	if movie.ImdbID != "" {

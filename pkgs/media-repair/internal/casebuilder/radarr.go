@@ -87,6 +87,7 @@ func mapMovie(movie *controller.RadarrMovie) *contracts.MovieClass {
 		Title:           movie.Title,
 		OriginalTitle:   movie.OriginalTitle,
 		AlternateTitles: clone(movie.AlternateTitles),
+		Keywords:        clone(movie.Keywords),
 		Year:            int64(movie.Year),
 		RuntimeMinutes:  intToInt64(movie.RuntimeMinutes),
 	}

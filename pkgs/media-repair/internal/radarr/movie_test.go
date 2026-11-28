@@ -48,6 +48,10 @@ func TestReadMovie(t *testing.T) {
 	if !reflect.DeepEqual(movie.AlternateTitles, wantTitles) {
 		t.Fatalf("alternate titles = %v, want %v", movie.AlternateTitles, wantTitles)
 	}
+	wantKeywords := []string{"hotel", "no music", "silent film"}
+	if !reflect.DeepEqual(movie.Keywords, wantKeywords) {
+		t.Fatalf("keywords = %v, want %v", movie.Keywords, wantKeywords)
+	}
 }
 
 func TestReadMovieNormalizesMissingOptionalFields(t *testing.T) {
@@ -70,6 +74,9 @@ func TestReadMovieNormalizesMissingOptionalFields(t *testing.T) {
 	}
 	if movie.AlternateTitles == nil || len(movie.AlternateTitles) != 0 {
 		t.Fatalf("alternate titles = %#v", movie.AlternateTitles)
+	}
+	if movie.Keywords == nil || len(movie.Keywords) != 0 {
+		t.Fatalf("keywords = %#v", movie.Keywords)
 	}
 }
 
@@ -199,6 +206,20 @@ func TestReadMovieRejectsInvalidResponse(t *testing.T) {
 			want: "more than 1024 alternate titles",
 		},
 		{
+			name: "too many keywords",
+			mutate: func(movie *testMovieResponse) {
+				movie.Keywords = make([]string, maximumMovieKeywords+1)
+			},
+			want: "more than 1024 keywords",
+		},
+		{
+			name: "blank keyword",
+			mutate: func(movie *testMovieResponse) {
+				movie.Keywords = []string{" "}
+			},
+			want: "keyword must not be blank",
+		},
+		{
 			name: "duplicate alternate title",
 			mutate: func(movie *testMovieResponse) {
 				movie.AlternateTitles = []*testAlternativeTitle{{Title: "Same"}, {Title: "Same"}}
@@ -276,6 +297,7 @@ type testMovieResponse struct {
 	Title           string                  `json:"title"`
 	OriginalTitle   string                  `json:"originalTitle"`
 	AlternateTitles []*testAlternativeTitle `json:"alternateTitles"`
+	Keywords        []string                `json:"keywords"`
 	Year            int                     `json:"year"`
 	Runtime         int                     `json:"runtime"`
 }
