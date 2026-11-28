@@ -6,7 +6,7 @@
   host.storage.btrfs.snapshots."/volume2".retention = {
     daily = 4;
     weekly = 3;
-    monthly = 4;
+    monthly = 2;
     yearly = 0;
   };
 
