@@ -23,6 +23,9 @@ in
 
     environment.systemPackages = [ pkgs.mdadm ];
 
+    # mdadm loads md_mod by running modprobe when udev assembles an array.
+    services.udev.path = [ pkgs.kmod ];
+
     # Udev's mdadm --incremental cannot activate some unfinished reshapes after
     # reboot; they need operator-led --assemble recovery. Hold automatic reboots
     # until the reshape finishes.
