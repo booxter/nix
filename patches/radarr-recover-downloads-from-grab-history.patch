@@ -1,0 +1,30 @@
+diff --git a/src/NzbDrone.Core/Download/TrackedDownloads/TrackedDownloadService.cs b/src/NzbDrone.Core/Download/TrackedDownloads/TrackedDownloadService.cs
+--- a/src/NzbDrone.Core/Download/TrackedDownloads/TrackedDownloadService.cs
++++ b/src/NzbDrone.Core/Download/TrackedDownloads/TrackedDownloadService.cs
+@@ -131,8 +131,10 @@ namespace NzbDrone.Core.Download.TrackedDownloads
+ 
+                 if (historyItems.Any())
+                 {
+-                    var firstHistoryItem = historyItems.First();
+                     var grabbedEvent = historyItems.FirstOrDefault(v => v.EventType == MovieHistoryEventType.Grabbed);
++
++                    // An imported filename may be opaque even when the grabbed release was parseable.
++                    var historyItem = grabbedEvent ?? historyItems.First();
+ 
+                     trackedDownload.Indexer = grabbedEvent?.Data?.GetValueOrDefault("indexer");
+                     trackedDownload.Added = grabbedEvent?.Date;
+@@ -140,12 +142,12 @@ namespace NzbDrone.Core.Download.TrackedDownloads
+                     if (parsedMovieInfo == null ||
+                         trackedDownload.RemoteMovie?.Movie == null)
+                     {
+-                        parsedMovieInfo = Parser.Parser.ParseMovieTitle(firstHistoryItem.SourceTitle);
++                        parsedMovieInfo = Parser.Parser.ParseMovieTitle(historyItem.SourceTitle);
+ 
+                         if (parsedMovieInfo != null)
+                         {
+                             trackedDownload.RemoteMovie = _parsingService.Map(parsedMovieInfo,
+-                                firstHistoryItem.MovieId);
++                                historyItem.MovieId);
+                         }
+                     }
+ 
