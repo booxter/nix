@@ -64,8 +64,8 @@ let
     config.host.network.certificateDnsNames
     ++ [
       config.networking.hostName
-      config.services.avahi.hostName
-      "${config.services.avahi.hostName}.local"
+      config.services.avahi.settings.server.host-name
+      "${config.services.avahi.settings.server.host-name}.local"
     ]
   );
   bootstrapConfig = (pkgs.formats.json { }).generate "step-ca-bootstrap.json" {

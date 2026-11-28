@@ -137,7 +137,7 @@ let
       exporter = "127.0.0.1:${toString config.services.prometheus.exporters.blackbox.port}";
       scheme = "http";
       path = "/probe";
-      source = config.services.avahi.hostName;
+      source = config.services.avahi.settings.server.host-name;
       networkScope = "lan";
       dnsResolver = null;
       httpOnly = false;

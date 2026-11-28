@@ -36,13 +36,15 @@ in
     # NixOS uses separate knobs for v4/v6 NSS.
     nssmdns4 = true;
     nssmdns6 = true;
-    # Ensure this host publishes its name/address over mDNS.
-    publish = {
-      enable = true;
-      userServices = true;
-      addresses = true;
+    settings = {
+      server.host-name = config.networking.hostName;
+      # Ensure this host publishes its name/address over mDNS.
+      publish = {
+        disable-publishing = false;
+        disable-user-service-publishing = false;
+        publish-addresses = true;
+      };
     };
-    hostName = config.networking.hostName;
   };
 
   systemd.services = builtins.listToAttrs (map aliasService aliases);
