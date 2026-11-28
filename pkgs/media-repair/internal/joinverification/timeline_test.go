@@ -78,3 +78,22 @@ func TestTimelineAcceptsVariableFrameRateAndPresentationReordering(t *testing.T)
 		t.Fatal(err)
 	}
 }
+
+func TestTimelineAcceptsSubtitleTrackWithNoPacketsInOnePart(t *testing.T) {
+	first := ffprobe.Timeline{
+		0: {{PTS: 0, DTS: 0, Duration: .04}},
+		1: {{PTS: 0, DTS: 0, Duration: .04}},
+	}
+	second := ffprobe.Timeline{0: {{PTS: 0, DTS: 0, Duration: .04}}}
+	output := ffprobe.Timeline{
+		0: {first[0][0], {PTS: .04, DTS: .04, Duration: .04}},
+		1: {first[1][0]},
+	}
+	if err := ValidateTimeline([]ffprobe.Timeline{first, second}, output); err != nil {
+		t.Fatalf("sparse subtitle track rejected: %v", err)
+	}
+	output[1] = append(output[1], ffprobe.Packet{PTS: .04, DTS: .04, Duration: .04})
+	if err := ValidateTimeline([]ffprobe.Timeline{first, second}, output); err == nil {
+		t.Fatal("accepted subtitle packets absent from every source")
+	}
+}

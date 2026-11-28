@@ -20,10 +20,12 @@ func ValidateTimeline(parts []ffprobe.Timeline, output ffprobe.Timeline) error {
 	positions := make(map[int]int)
 	previousEnd := math.NaN()
 	for partIndex, part := range parts {
-		if len(part) != len(output) {
-			return fmt.Errorf("part %d: stream count changed", partIndex+1)
+		if len(part) == 0 {
+			return fmt.Errorf("part %d: packet timing evidence is empty", partIndex+1)
 		}
 
+		// A subtitle track can have no packets in one part. Check every source
+		// packet below and reject unmatched output packets after all parts.
 		streams := make([]int, 0, len(part))
 		for stream := range part {
 			streams = append(streams, stream)
