@@ -78,6 +78,7 @@ url = "gh:nix-community/NUR"
 # Keep Proxmox's nixpkgs-stable and patched nixpkgs-libvncserver pins.
 [inputs.proxmox-nixos]
 url = "gh:SaumonNet/proxmox-nixos/main"
+patches = ["https://github.com/SaumonNet/proxmox-nixos/pull/284"]
 
 [inputs.disko]
 url = "gh:nix-community/disko/latest"
