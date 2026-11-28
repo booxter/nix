@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{bail, Result};
@@ -14,7 +14,6 @@ use super::*;
 #[derive(Default)]
 struct FakeBackend {
     activations: Vec<(String, ActivationRequest, bool)>,
-    builds: Vec<String>,
     diskos: Vec<DiskoRequest>,
     ensure_calls: usize,
     state_directory: Option<Arc<tempfile::TempDir>>,
@@ -44,7 +43,7 @@ impl Backend for FakeBackend {
 
     fn activate_local(
         &mut self,
-        _helper: &Path,
+        _target: &DeploymentTarget,
         _source: &Path,
         request: &ActivationRequest,
     ) -> Result<()> {
@@ -68,12 +67,6 @@ impl Backend for FakeBackend {
             bail!("injected activation failure");
         }
         Ok(())
-    }
-
-    fn build_helper(&mut self, _source: &Path, target: &DeploymentTarget) -> Result<PathBuf> {
-        let platform = &target.host.platform;
-        self.builds.push(platform.to_owned());
-        Ok(PathBuf::from(format!("/nix/store/helper-{platform}")))
     }
 
     fn disko(&mut self, request: &DiskoRequest) -> Result<()> {
@@ -360,7 +353,6 @@ fn deployments_build_only_the_local_helper_on_the_controller() {
             url: REPO_URL.to_owned(),
         }]
     );
-    assert_eq!(backend.builds, ["x86_64-linux"]);
     assert_eq!(backend.activations.len(), 4);
     assert!(backend.activations[0].2);
     assert!(backend.activations[1..].iter().all(|(_, _, local)| !local));
@@ -391,7 +383,6 @@ fn remote_deployments_pass_each_nixos_action_to_the_target() {
         )
         .unwrap());
 
-        assert!(backend.builds.is_empty());
         assert_eq!(backend.activations.len(), 1);
         assert_eq!(backend.activations[0].1.action, action);
         assert!(!backend.activations[0].2);
