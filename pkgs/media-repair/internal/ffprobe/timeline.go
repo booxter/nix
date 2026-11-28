@@ -8,7 +8,9 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/commanddiagnostics"
 )
@@ -16,12 +18,18 @@ import (
 // Packet times are seconds, independent of the container's timestamp units.
 // Missing timestamps remain NaN; they must not silently become zero.
 type Packet struct {
-	PTS      float64
-	DTS      float64
-	Duration float64
+	PTS         float64
+	DTS         float64
+	Duration    float64
+	InferredDTS bool
 }
 
 type Timeline map[int][]Packet
+
+type timelineStream struct {
+	Index    int    `json:"index"`
+	CodecTag string `json:"codec_tag"`
+}
 
 func (runner *Runner) Timeline(ctx context.Context, media *os.File) (Timeline, error) {
 	if _, err := media.Seek(0, io.SeekStart); err != nil {
@@ -32,7 +40,7 @@ func (runner *Runner) Timeline(ctx context.Context, media *os.File) (Timeline, e
 
 	command := exec.CommandContext(ctx, runner.executable,
 		"-v", "error", "-show_packets",
-		"-show_entries", "packet=stream_index,pts_time,dts_time,duration_time",
+		"-show_entries", "format=format_name:stream=index,codec_tag:packet=stream_index,pts_time,dts_time,duration_time",
 		"-of", "json", "-protocol_whitelist", "fd", "-fd", "3", "-i", "fd:",
 	)
 	command.ExtraFiles = []*os.File{media}
@@ -71,10 +79,26 @@ func readTimeline(input io.Reader) (Timeline, error) {
 		return nil, fmt.Errorf("invalid packet document: %v", err)
 	}
 	result := make(Timeline)
+	var format struct {
+		Name string `json:"format_name"`
+	}
+	var streams []timelineStream
 	for decoder.More() {
 		key, err := decoder.Token()
 		if err != nil {
 			return nil, err
+		}
+		if key == "format" {
+			if err := decoder.Decode(&format); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if key == "streams" {
+			if err := decoder.Decode(&streams); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		if key != "packets" {
 			var ignored json.RawMessage
@@ -108,7 +132,28 @@ func readTimeline(input io.Reader) (Timeline, error) {
 	if _, err := decoder.Token(); err != nil {
 		return nil, err
 	}
+	markInferredDTS(result, format.Name, streams)
 	return result, nil
+}
+
+func markInferredDTS(timeline Timeline, format string, streams []timelineStream) {
+	names := strings.Split(format, ",")
+	if !slices.Contains(names, "matroska") && !slices.Contains(names, "webm") {
+		return
+	}
+	// Native Matroska tracks store PTS; FFprobe reconstructs their DTS from
+	// preceding packets. VFW compatibility tracks have a codec tag and can
+	// store DTS instead, so retain their decode-time checks.
+	for _, stream := range streams {
+		tag, err := strconv.ParseUint(strings.TrimPrefix(stream.CodecTag, "0x"), 16, 32)
+		if err != nil || tag != 0 {
+			continue
+		}
+		packets := timeline[stream.Index]
+		for index := range packets {
+			packets[index].InferredDTS = true
+		}
+	}
 }
 
 func packetTime(value string) float64 {

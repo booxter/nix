@@ -79,6 +79,35 @@ func TestTimelineAcceptsVariableFrameRateAndPresentationReordering(t *testing.T)
 	}
 }
 
+func TestTimelineUsesRecordedTimesAcrossMatroskaPartBoundaries(t *testing.T) {
+	part := ffprobe.Timeline{0: {
+		{PTS: 0, DTS: -.04, Duration: .04, InferredDTS: true},
+		{PTS: .04, DTS: 0, Duration: .04, InferredDTS: true},
+	}}
+	output := ffprobe.Timeline{0: {
+		part[0][0], part[0][1],
+		{PTS: .091, DTS: .04, Duration: .04, InferredDTS: true},
+		{PTS: .131, DTS: .091, Duration: .04, InferredDTS: true},
+	}}
+	if err := ValidateTimeline([]ffprobe.Timeline{part, part}, output); err != nil {
+		t.Fatalf("recorded presentation timing was rejected: %v", err)
+	}
+	output[0][3].PTS += .01
+	if err := ValidateTimeline([]ffprobe.Timeline{part, part}, output); err == nil {
+		t.Fatal("accepted changed presentation timing")
+	}
+	output[0][3].PTS -= .01
+	for index := range part[0] {
+		part[0][index].InferredDTS = false
+	}
+	for index := range output[0] {
+		output[0][index].InferredDTS = false
+	}
+	if err := ValidateTimeline([]ffprobe.Timeline{part, part}, output); err == nil {
+		t.Fatal("accepted changed recorded decode timing")
+	}
+}
+
 func TestTimelineAcceptsSubtitleTrackWithNoPacketsInOnePart(t *testing.T) {
 	first := ffprobe.Timeline{
 		0: {{PTS: 0, DTS: 0, Duration: .04}},

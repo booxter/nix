@@ -90,8 +90,14 @@ func validateStreamTiming(source, joined []ffprobe.Packet, partOffset float64) (
 	first, last := math.Inf(1), math.Inf(-1)
 	for index, packet := range source {
 		actual := joined[index]
+		// Matroska DTS is inferred and can change at part boundaries. Prefer
+		// recorded PTS there, retaining DTS checks when it is the only shared
+		// clock (for example, AVI frames with no presentation timestamp).
+		sharedPTS := !math.IsNaN(packet.PTS) && !math.IsNaN(actual.PTS)
+		checkDTS := !sharedPTS || !packet.InferredDTS && !actual.InferredDTS
 		if math.IsNaN(packetOffset(packet, actual)) ||
-			!sameTime(packet.PTS+offset, actual.PTS) || !sameTime(packet.DTS+offset, actual.DTS) {
+			!sameTime(packet.PTS+offset, actual.PTS) ||
+			checkDTS && !sameTime(packet.DTS+offset, actual.DTS) {
 			return 0, 0, fmt.Errorf("packet %d: timestamp changed (source %.6f, output %.6f, offset %.6f)",
 				index, packet.PTS, actual.PTS, offset)
 		}
