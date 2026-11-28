@@ -15,7 +15,9 @@ const MaxProbeResponseBytes = 4 << 20
 const MaxBlurayIdentifyRequestBytes = MaxProbeRequestBytes
 const MaxBlurayIdentifyResponseBytes = 256 << 10
 const MaxDVDIdentifyRequestBytes = MaxProbeRequestBytes
-const MaxDVDIdentifyResponseBytes = 256 << 10
+
+// DVD menu OCR adds bounded labels to the title and cell evidence.
+const MaxDVDIdentifyResponseBytes = 2 << 20
 
 const (
 	wireTypesSchemaFile                  = "v1/wire-types.schema.json"

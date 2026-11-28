@@ -113,7 +113,10 @@ func (config configuration) execute(
 			workercontracts.DecodeBlurayIdentifyRequest, executor.Execute, workercontracts.EncodeBlurayIdentifyResponse)
 
 	case "/v1/dvd/identify":
-		executor, err := dvdidentify.NewExecutor(files, dvdvideo.Runner{Executable: config.lsdvd})
+		executor, err := dvdidentify.NewExecutor(files, dvdvideo.Runner{
+			Executable: config.lsdvd,
+			Menus:      dvdvideo.MenuOCR{FFmpeg: config.ffmpeg, Tesseract: config.tesseract},
+		})
 		if err != nil {
 			return err
 		}

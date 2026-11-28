@@ -27,7 +27,8 @@ func TestClientPreservesDVDOverlapEvidence(t *testing.T) {
 		}
 		first := workercontracts.DVDTitleV1{
 			Number: 1, DurationMS: 83_880, ChapterCount: 3, AngleCount: 1, TitleSet: 1, TitleInSet: 1,
-			Tracks: []workercontracts.DVDTrackV1{{Kind: "video", Codec: "mpeg2video"}},
+			Tracks:      []workercontracts.DVDTrackV1{{Kind: "video", Codec: "mpeg2video"}},
+			MenuButtons: []workercontracts.MenuButtonElement{{MenuTitleSet: 1, MenuPgc: 1, ButtonNumber: 2, Label: "Part 1"}},
 			Overlaps: []workercontracts.DVDOverlapV1{{Title: 2, SharedDurationMS: 66_720,
 				Ranges: []workercontracts.DVDOverlapRangeV1{
 					{StartMS: 0, OtherStartMS: 0, DurationMS: 6_720},
@@ -64,5 +65,9 @@ func TestClientPreservesDVDOverlapEvidence(t *testing.T) {
 	}}}
 	if err != nil || len(titles) != 2 || !reflect.DeepEqual(titles[0].Overlaps, want) {
 		t.Fatalf("DVD overlap evidence: %+v, %v", titles, err)
+	}
+	wantButtons := []dvdvideo.MenuButton{{TitleSet: 1, PGC: 1, Number: 2, Label: "Part 1"}}
+	if !reflect.DeepEqual(titles[0].MenuButtons, wantButtons) {
+		t.Fatalf("DVD menu evidence: %+v", titles[0].MenuButtons)
 	}
 }

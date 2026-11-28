@@ -8,6 +8,7 @@
   lsdvd,
   makeWrapper,
   mkvtoolnixCli,
+  tesseract,
   unar,
   wavpack,
 }:
@@ -85,6 +86,7 @@ in
           --add-flags ${lib.escapeShellArg "--ffprobe ${lib.getExe' ffmpeg-full "ffprobe"}"} \
           --add-flags ${lib.escapeShellArg "--ffmpeg ${lib.getExe' ffmpeg-full "ffmpeg"}"} \
           --add-flags ${lib.escapeShellArg "--lsdvd ${lib.getExe' lsdvd "lsdvd"}"} \
+          --add-flags ${lib.escapeShellArg "--tesseract ${lib.getExe tesseract}"} \
           --add-flags ${lib.escapeShellArg "--mkvmerge ${lib.getExe' mkvtoolnixCli "mkvmerge"}"} \
           --add-flags ${lib.escapeShellArg "--lsar ${lib.getExe' unar "lsar"}"} \
           --add-flags ${lib.escapeShellArg "--unar ${lib.getExe unar}"} \

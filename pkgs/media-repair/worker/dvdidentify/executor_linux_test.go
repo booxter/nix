@@ -45,7 +45,8 @@ func TestIdentifyDVDReturnsBoundedTitleEvidence(t *testing.T) {
 	identifier := &testIdentifier{titles: []dvdvideo.Title{{
 		Number: 1, DurationMS: 9_779_000, Chapters: 12, Angles: 1,
 		TitleSet: 1, TitleInSet: 1,
-		Tracks: []dvdvideo.Track{{Kind: "video", Codec: "mpeg2video"}, {Kind: "audio", Codec: "ac3"}},
+		MenuButtons: []dvdvideo.MenuButton{{TitleSet: 1, PGC: 1, Number: 2, Label: "Part 1"}},
+		Tracks:      []dvdvideo.Track{{Kind: "video", Codec: "mpeg2video"}, {Kind: "audio", Codec: "ac3"}},
 		Overlaps: []dvdvideo.Overlap{{Title: 2, SharedDurationMS: 9_000_000,
 			Ranges: []dvdvideo.OverlapRange{{StartMS: 1_000, OtherStartMS: 0, DurationMS: 9_000_000}},
 		}},
@@ -79,6 +80,10 @@ func TestIdentifyDVDReturnsBoundedTitleEvidence(t *testing.T) {
 	decoded, err := workercontracts.DecodeDVDIdentifyResponse(data)
 	if err != nil || decoded.Success == nil || len(decoded.Success.Titles[0].Overlaps) != 1 {
 		t.Fatalf("DVD overlap lost in wire response: %+v, %v", decoded, err)
+	}
+	buttons := decoded.Success.Titles[0].MenuButtons
+	if len(buttons) != 1 || buttons[0].Label != "Part 1" || buttons[0].ButtonNumber != 2 {
+		t.Fatalf("DVD menu label lost in wire response: %+v", buttons)
 	}
 	overlap := decoded.Success.Titles[0].Overlaps[0]
 	if overlap.Title != 2 || overlap.SharedDurationMS != 9_000_000 || len(overlap.Ranges) != 1 ||

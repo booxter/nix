@@ -1,0 +1,164 @@
+diff --git a/lsdvd.h b/lsdvd.h
+--- a/lsdvd.h
++++ b/lsdvd.h
+@@ -52,5 +52,8 @@ struct dvd_info {
+ 	int title_count;
+ 	const pgci_ut_t *manager_menus;
++	dvd_reader_t *reader;
++	ifo_handle_t **menu_sets;
++	int menu_set_count;
+ 	struct {
+ 		int enabled;
+ 		const pgc_t *playback;
+diff --git a/lsdvd.c b/lsdvd.c
+--- a/lsdvd.c
++++ b/lsdvd.c
+@@ -519,5 +519,9 @@ int main(int argc, char *argv[])
+ 	dvd_info.title_count = titles;
+ 	dvd_info.manager_menus = ifo_zero->pgci_ut;
++	dvd_info.reader = dvd;
++	ifo[0] = ifo_zero;
++	dvd_info.menu_sets = ifo;
++	dvd_info.menu_set_count = ifo_zero->vts_atrt->nr_of_vtss;
+ 	dvd_info.titles = calloc(titles, sizeof(*dvd_info.titles));
+ 
+ 	// Format the 128 bit result from DVDDiscID() the same way
+diff --git a/oxml.c b/oxml.c
+--- a/oxml.c
++++ b/oxml.c
+@@ -127,6 +127,8 @@ static void XMLSTOP(void) {
+ 	xmlFreeDoc(doc);
+ }
+ 
++#include "menus.h"
++
+ /* DVD commands are eight bytes. Keep their encoding here, separate from
+    following the playback path below. Anything we cannot prove is rejected. */
+ enum {
+@@ -386,6 +388,8 @@ void oxml_print(struct dvd_info *dvd_info) {
+ 	}
+ 	}
+ 	}
++	if (opt_x)
++		print_menu_buttons(dvd_info);
+ 	XMLDEF("dvddiscid", "%s", dvd_info->dvddiscid);
+ 
+ 	if (! opt_t) {
+diff --git a/menus.h b/menus.h
+new file mode 100644
+--- /dev/null
++++ b/menus.h
+@@ -0,0 +1,113 @@
++#include <dvdread/nav_read.h>
++
++#define MENU_SCAN_SECTORS 8192
++#define MAX_MENU_PAGES 32
++
++/* Expose only unconditional title starts. Chapter selectors and scripted
++   routing are different evidence and must not masquerade as full titles. */
++static int menu_button_title(const struct dvd_info *dvd, int set, const btni_t *button)
++{
++	const uint8_t *cmd = button->cmd.bytes;
++	if (cmd[0] != 0x30 || cmd[2] || cmd[4] || cmd[6] || cmd[7])
++		return 0;
++	if (cmd[1] == 2 && !cmd[3])
++		return cmd[5] > 0 && cmd[5] <= dvd->title_count ? cmd[5] : 0;
++	if (!set || (cmd[1] != 3 && cmd[1] != 5) ||
++	    (cmd[1] == 3 && cmd[3]) || (cmd[1] == 5 && cmd[3] != 1))
++		return 0;
++
++	int title = cmd[5] & 0x7f;
++	for (int i = 0; i < dvd->title_count; i++) {
++		if (dvd->titles[i].parameter.vts == set &&
++		    dvd->titles[i].parameter.ttn == title)
++			return i + 1;
++	}
++	return 0;
++}
++
++/* Menu highlights live in NAV packets, not the IFO command tables. Sample
++   the first active highlight in the first cell, keeping its sector so OCR
++   sees the same menu page as the button coordinates. */
++static int menu_highlight(dvd_file_t *file, const pgc_t *pgc, pci_t *pci, uint32_t *sector)
++{
++	if (!pgc || !pgc->nr_of_cells || !pgc->cell_playback)
++		return 0;
++	const cell_playback_t *cell = &pgc->cell_playback[0];
++	if (cell->first_sector > cell->last_sector)
++		return 0;
++
++	uint8_t block[DVD_VIDEO_LB_LEN];
++	for (uint32_t i = 0; i < MENU_SCAN_SECTORS &&
++	     i <= cell->last_sector - cell->first_sector; i++) {
++		*sector = cell->first_sector + i;
++		if (DVDReadBlocks(file, *sector, 1, block) != 1)
++			return 0;
++		for (size_t offset = 0; offset + 986 <= sizeof(block); offset++) {
++			if (memcmp(block + offset, "\0\0\1\xbf\3\xd4\0", 7))
++				continue;
++			navRead_PCI(pci, block + offset + 7);
++			if ((pci->hli.hl_gi.hli_ss & 3) && pci->hli.hl_gi.btn_ns &&
++			    pci->hli.hl_gi.btn_ns <= 36)
++				return 1;
++		}
++	}
++	return 0;
++}
++
++static void print_menu_buttons(struct dvd_info *dvd)
++{
++	int printed = 0;
++	for (int set = 0; set <= dvd->menu_set_count && printed < MAX_MENU_PAGES; set++) {
++		const ifo_handle_t *ifo = dvd->menu_sets[set];
++		const pgci_ut_t *menus = ifo ? ifo->pgci_ut : NULL;
++		if (!menus || menus->nr_of_lus != 1 || !menus->lu ||
++		    !menus->lu[0].pgcit)
++			continue;
++
++		const pgcit_t *chains = menus->lu[0].pgcit;
++		dvd_file_t *file = DVDOpenFile(dvd->reader, set, DVD_READ_MENU_VOBS);
++		if (!file)
++			continue;
++		for (int chain = 0; chain < chains->nr_of_pgci_srp &&
++		     printed < MAX_MENU_PAGES; chain++) {
++			pci_t pci;
++			uint32_t sector;
++			if (!menu_highlight(file, chains->pgci_srp[chain].pgc, &pci, &sector))
++				continue;
++
++			int targets[36], count = 0;
++			for (int i = 0; i < pci.hli.hl_gi.btn_ns; i++) {
++				targets[i] = menu_button_title(dvd, set, &pci.hli.btnit[i]);
++				count += targets[i] != 0;
++			}
++			if (!count)
++				continue;
++
++			XMLBOX("menu");
++			XMLDEF("vts", "%d", set);
++			XMLDEF("pgc", "%d", chain + 1);
++			XMLDEF("sector", "%u", sector);
++			unsigned int code = menus->lu[0].lang_code;
++			if ((code >> 8) >= 'a' && (code >> 8) <= 'z' &&
++			    (code & 255) >= 'a' && (code & 255) <= 'z')
++				XMLDEF("langcode", "%c%c", code >> 8, code & 255);
++			for (int i = 0; i < pci.hli.hl_gi.btn_ns; i++) {
++				const btni_t *button = &pci.hli.btnit[i];
++				if (!targets[i] || button->x_start >= button->x_end ||
++				    button->y_start >= button->y_end)
++					continue;
++				XMLBOX("button");
++				XMLDEF("ix", "%d", i + 1);
++				XMLDEF("title", "%d", targets[i]);
++				XMLDEF("x_start", "%u", button->x_start);
++				XMLDEF("x_end", "%u", button->x_end);
++				XMLDEF("y_start", "%u", button->y_start);
++				XMLDEF("y_end", "%u", button->y_end);
++				XMLRETURN();
++			}
++			XMLRETURN();
++			printed++;
++		}
++		DVDCloseFile(file);
++	}
++}
