@@ -398,16 +398,15 @@ func TestAssembleRejectsInconsistentObservations(t *testing.T) {
 	}
 }
 
-func TestAssemblePreservesMediaWithUnnamedDataStreams(t *testing.T) {
+func TestAssemblePreservesMediaWithUnnamedAuxiliaryStreams(t *testing.T) {
 	t.Parallel()
 
 	observation := testObservation()
 	evidence := observation.Probes[0].Outcome.Evidence
-	kind := controller.ProbeStreamData
 	tag := "rtp "
-	for index := int64(1); index <= 2; index++ {
+	for index, kind := range []controller.ProbeStreamKind{controller.ProbeStreamData, controller.ProbeStreamAttachment} {
 		evidence.Streams = append(evidence.Streams, controller.ProbeStream{
-			Index: index, Kind: &kind, CodecTag: &tag,
+			Index: int64(index + 1), Kind: &kind, CodecTag: &tag,
 			TimeBase:    &controller.Rational{Numerator: 1, Denominator: 90000},
 			Disposition: evidence.Streams[0].Disposition,
 		})
@@ -433,7 +432,7 @@ func TestAssemblePreservesMediaWithUnnamedDataStreams(t *testing.T) {
 	}
 	for _, stream := range probe.Streams[1:] {
 		if stream.CodecName != nil || stream.CodecTag == nil || *stream.CodecTag != tag {
-			t.Fatalf("unnamed data stream was not preserved: %#v", stream)
+			t.Fatalf("unnamed auxiliary stream was not preserved: %#v", stream)
 		}
 	}
 }
