@@ -173,8 +173,11 @@ func (reader MenuOCR) readButton(ctx context.Context, menu image.Image, bounds i
 	if err := png.Encode(&input, buttonImage(menu, bounds)); err != nil {
 		return "", err
 	}
+	// Sparse text detection and Sauvola thresholding preserve narrow part
+	// numbers on the uneven backgrounds used by authored DVD menus.
 	text, err := menuCommand(ctx, reader.Tesseract, input.Bytes(), 4096,
-		"stdin", "stdout", "-l", ocrLanguage, "--psm", "7",
+		"stdin", "stdout", "-l", ocrLanguage, "--psm", "12",
+		"-c", "thresholding_method=2",
 	)
 	if err != nil {
 		return "", err

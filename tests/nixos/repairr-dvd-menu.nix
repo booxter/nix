@@ -19,7 +19,9 @@ let
         ];
       }
       ''
-        python3 ${./repairr-dvd-menu/author.py} "$out" ${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf
+        python3 ${./repairr-dvd-menu/author.py} "$out" \
+          ${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf \
+          ${./repairr-dvd-menu/part-1.png} ${./repairr-dvd-menu/part-2.png}
       '';
   roots."root:downloads" = "/srv/downloads";
   helper = import ../../nixos/_mixins/media-repair/helper.nix { inherit lib pkgs roots; };

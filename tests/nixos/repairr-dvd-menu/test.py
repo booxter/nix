@@ -1,6 +1,7 @@
 # ruff: noqa: F821
 # The NixOS test driver supplies machine and subtest.
 import json
+import re
 import shlex
 from datetime import timedelta
 
@@ -27,10 +28,15 @@ try:
             for item in case["capabilities"]
             if item["action"] == "remux_dvd_v2"
         }
-        assert "part 2" in titles[1]["menu_buttons"][0]["label"].casefold(), titles
-        assert "part 1" in titles[3]["menu_buttons"][0]["label"].casefold(), titles
-        assert titles[1]["menu_buttons"][0]["button_number"] == 1, titles
-        assert titles[3]["menu_buttons"][0]["button_number"] == 2, titles
+        buttons = {
+            number: {button["button_number"]: button["label"] for button in title["menu_buttons"]}
+            for number, title in titles.items()
+            if title.get("menu_buttons")
+        }
+        assert re.search(r"\b2\.\s*d[ií]l\b", buttons.get(1, {}).get(3, ""), re.IGNORECASE), buttons
+        assert re.search(r"\b1\.\s*d[ií]l\b", buttons.get(3, {}).get(4, ""), re.IGNORECASE), buttons
+        assert "part 2" in buttons.get(1, {}).get(1, "").casefold(), buttons
+        assert "part 1" in buttons.get(3, {}).get(2, "").casefold(), buttons
         assert all("continues_to" not in item for item in titles.values()), titles
         machine.wait_until_succeeds(
             "curl -fsS http://127.0.0.1:8790/api/jobs | jq -e 'any(.[]; .state == \"ready\")'"

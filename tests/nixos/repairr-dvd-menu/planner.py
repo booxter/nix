@@ -19,7 +19,7 @@ class MenuModel:
         parts = {}
         for capability in case["capabilities"]:
             for button in capability.get("menu_buttons", []):
-                match = re.search(r"\bPart\s+([12])\b", button["label"], re.IGNORECASE)
+                match = re.search(r"\b([12])\.\s*d[ií]l\b", button["label"], re.IGNORECASE)
                 if match:
                     parts[int(match[1])] = capability["capability_id"]
         decision = {
@@ -31,7 +31,7 @@ class MenuModel:
             decision.update(
                 action="remux_dvd_v2",
                 ordered_title_ids=[parts[1], parts[2]],
-                explanation="The DVD menu labels establish Part 1 followed by Part 2.",
+                explanation="The Czech DVD menu labels establish part 1 followed by part 2.",
             )
         else:
             decision.update(

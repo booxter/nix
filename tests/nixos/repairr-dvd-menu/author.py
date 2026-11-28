@@ -5,9 +5,17 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+
+
+@dataclass(frozen=True)
+class Button:
+    name: str
+    bounds: tuple[int, int, int, int]
+    title: int
 
 
 def run(*arguments: str) -> None:
@@ -35,21 +43,31 @@ def video(path: str, source: list[str], duration: str) -> None:
     )
 
 
-def author(destination: str, font_path: str) -> None:
+def author(destination: str, font_path: str, part_one: str, part_two: str) -> None:
     menu = Image.new("RGB", (720, 576), "black")
     draw = ImageDraw.Draw(menu)
     font = ImageFont.truetype(font_path, 40)
-    buttons = [("second", "Part 2", 160), ("first", "Part 1", 300)]
-    for name, label, top in buttons:
+    for name, label, top in [("second", "Part 2", 160), ("first", "Part 1", 300)]:
         if name == "first":
-            draw.rectangle((104, top - 16, 308, top + 58), fill="white")
+            draw.rectangle((94, top - 30, 318, top + 70), fill="white")
         color = "black" if name == "first" else "white"
         draw.text((120, top), label, font=font, fill=color, anchor="lt")
+
+    # These small crops preserve the failing menu's narrow Czech lettering
+    # and uneven background. The original click regions exclude an 8px margin.
+    menu.paste(Image.open(part_two), (392, 150))
+    menu.paste(Image.open(part_one), (392, 290))
+    buttons = [
+        Button("second", (110, 150, 300, 210), 1),
+        Button("first", (110, 290, 300, 350), 3),
+        Button("second-czech", (400, 158, 462, 202), 1),
+        Button("first-czech", (400, 298, 458, 339), 3),
+    ]
     menu.save("menu.png")
     highlight = Image.new("RGBA", menu.size)
     draw = ImageDraw.Draw(highlight)
-    for _, _, top in buttons:
-        draw.rectangle((110, top - 10, 300, top + 50), outline="yellow", width=2)
+    for button in buttons:
+        draw.rectangle(button.bounds, outline="yellow", width=2)
     highlight.save("highlight.png")
 
     video("background.mpg", ["-loop", "1", "-i", "menu.png"], "3")
@@ -65,9 +83,16 @@ def author(destination: str, font_path: str) -> None:
     spu = ET.SubElement(
         stream, "spu", start="00:00:00.00", highlight="highlight.png", select="highlight.png"
     )
-    for name, _, top in buttons:
+    for button in buttons:
+        left, top, right, bottom = button.bounds
         ET.SubElement(
-            spu, "button", name=name, x0="110", x1="300", y0=str(top - 10), y1=str(top + 50)
+            spu,
+            "button",
+            name=button.name,
+            x0=str(left),
+            x1=str(right),
+            y0=str(top),
+            y1=str(bottom),
         )
     ET.ElementTree(subtitles).write("buttons.xml")
     with Path("background.mpg").open("rb") as source, Path("menu.mpg").open("wb") as output:
@@ -80,12 +105,12 @@ def author(destination: str, font_path: str) -> None:
         ET.SubElement(manager, "pgc", entry="title"), "pre"
     ).text = "jump titleset 1 menu;"
     titleset = ET.SubElement(dvd, "titleset")
-    menus = ET.SubElement(titleset, "menus")
+    menus = ET.SubElement(titleset, "menus", lang="cs")
     ET.SubElement(menus, "video", format="pal", aspect="4:3")
     pgc = ET.SubElement(menus, "pgc", entry="root")
     ET.SubElement(pgc, "vob", file="menu.mpg", pause="inf")
-    ET.SubElement(pgc, "button", name="second").text = "jump title 1;"
-    ET.SubElement(pgc, "button", name="first").text = "jump title 3;"
+    for button in buttons:
+        ET.SubElement(pgc, "button", name=button.name).text = f"jump title {button.title};"
     titles = ET.SubElement(titleset, "titles")
     ET.SubElement(titles, "video", format="pal", aspect="4:3")
     for name in ["second", "dummy", "first"]:
@@ -96,7 +121,7 @@ def author(destination: str, font_path: str) -> None:
     run("dvdauthor", "-x", "dvd.xml")
 
 
-destination, font_path = sys.argv[1:]
+destination, font_path, part_one, part_two = sys.argv[1:]
 with tempfile.TemporaryDirectory() as work:
     os.chdir(work)
-    author(destination, font_path)
+    author(destination, font_path, part_one, part_two)
