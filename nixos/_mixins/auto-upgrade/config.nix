@@ -96,6 +96,10 @@ in
     (lib.mkIf (schedule.reboot.mode == "scheduled") {
       systemd.services.nixos-reboot-if-needed = {
         description = "Reboot on schedule if the current NixOS profile needs it";
+        # A timer-started job may still be waiting for playback during deployment.
+        # Leave that invocation alone; the next timer run uses the new definition.
+        restartIfChanged = false;
+        stopIfChanged = false;
         serviceConfig = {
           Type = "oneshot";
           ExecCondition = rebootConditions;
