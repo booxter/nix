@@ -13,7 +13,25 @@ let
 in
 nodePkgs.testers.runNixOSTest {
   name = "proxmox-conntrack";
-  inherit (cluster) nodes;
+  nodes = cluster.nodes // {
+    pve1 = {
+      imports = [ cluster.nodes.pve1 ];
+      # Accept agent requests and hold the connection open without answering.
+      systemd.sockets.stalled-agent = {
+        wantedBy = [ "sockets.target" ];
+        socketConfig = {
+          ListenStream = "/run/stalled-agent.sock";
+          Accept = true;
+        };
+      };
+      systemd.services."stalled-agent@" = {
+        serviceConfig = {
+          StandardInput = "socket";
+          ExecStart = "${nodePkgs.coreutils}/bin/sleep infinity";
+        };
+      };
+    };
+  };
   extraBaseModules.imports = [ proxmox.nixosModules.proxmox-ve ];
   testScript = ''
     ${cluster.clusterSetupScript}
@@ -22,8 +40,14 @@ nodePkgs.testers.runNixOSTest {
 
     migrate = "qm migrate ${toString cluster.vmid}"
     options = "--online --with-local-disks --targetstorage local"
-    with subtest("live migration copies marked state by default"):
-        pve1.succeed(f"{migrate} pve2 {options}")
+    agent = "env SSH_AUTH_SOCK=/run/stalled-agent.sock"
+    with subtest("the inherited agent accepts connections but never replies"):
+        status, _ = pve1.execute(f"timeout 3 {agent} ssh-add -l")
+        assert status == 124, status
+
+    with subtest("local disk migration finishes with an unresponsive operator agent"):
+        pve1.succeed(f"timeout --foreground 180 {agent} {migrate} pve2 {options} >&2")
+        assert "lock:" not in pve2.succeed("qm config ${toString cluster.vmid}")
 
     ${cluster.clusterValidationScript}
     ${cluster.conntrackValidationScript}

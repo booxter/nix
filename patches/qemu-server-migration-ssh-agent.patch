@@ -1,0 +1,13 @@
+diff --git a/PVE/API2/Qemu.pm b/PVE/API2/Qemu.pm
+--- a/PVE/API2/Qemu.pm
++++ b/PVE/API2/Qemu.pm
+@@ -5649,6 +5649,9 @@ __PACKAGE__->register_method({
+         } else {
+ 
+             my $realcmd = sub {
++                # Node-to-node SSH uses the cluster key. Helpers such as pvesh
++                # open their own SSH connections during migration cleanup.
++                local $ENV{SSH_AUTH_SOCK};
+                 PVE::QemuMigrate->migrate($target, $targetip, $vmid, $param);
+             };
+ 
