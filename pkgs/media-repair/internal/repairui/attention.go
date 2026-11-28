@@ -31,11 +31,15 @@ func reviewFor(job jobs.Job) review {
 
 func attentionFor(job jobs.Job, plan decision, outcome jobs.Outcome) *planning.Question {
 	if !job.InQueue || job.PendingAction != "" || job.CollectionError != "" || len(job.Findings) > 0 ||
-		(job.State != jobs.Blocked && job.State != jobs.Failed) || outcome == jobs.OutcomeEvidenceChanged {
+		(job.State != jobs.Blocked && job.State != jobs.Failed) {
 		return nil
 	}
 	if job.AttemptQuestion != nil {
 		return job.AttemptQuestion
+	}
+	if outcome == jobs.OutcomeEvidenceChanged ||
+		outcome == jobs.OutcomeAlreadyReviewed && job.PlanResult != nil && job.PlanResult.Outcome == planning.Repair {
+		return planning.RetryPlanning()
 	}
 	if job.PlanResult != nil && outcome != jobs.OutcomeInterrupted && outcome != jobs.OutcomeRuntimeMismatch {
 		return job.PlanResult.Question

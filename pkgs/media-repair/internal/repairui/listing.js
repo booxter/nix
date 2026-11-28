@@ -13,6 +13,11 @@ function inboxItem(job) {
     element("h3", {}, jobLink(job, job.subject)),
     element("p", { class: "case-explanation" }, job.explanation));
   if (job.actions.answer && job.question) article.append(answerForm(job));
+  if (job.nextStep) article.append(element("p", {}, job.nextStep));
+  if (job.inspectionError) {
+    article.append(element("details", {}, element("summary", {}, "Inspection problem"),
+      element("p", {}, job.inspectionError)));
+  }
 
   const links = element("div", { class: "item-links" }, jobLink(job, "Details"));
   if (job.actions.remove) {
@@ -52,8 +57,8 @@ async function loadListing(list) {
     if (query) status.append(" matching “" + query + "”");
     if (jobs.length === 0) {
       if (inbox && !query) {
-        inbox.append(element("div", { class: "empty" }, element("h2", {}, "Nothing needs your input right now."),
-          element("p", {}, "Other downloads may still be waiting, processing or blocked by technical problems. ",
+        inbox.append(element("div", { class: "empty" }, element("h2", {}, "Nothing needs your attention right now."),
+          element("p", {}, "Other downloads may still be waiting or processing. ",
             element("a", { href: "/activity" }, "See queue activity (" + response.headers.get("X-Activity-Count") + ")"))));
       } else {
         list.append(element("p", { class: "empty" }, "No entries match this view."));

@@ -56,7 +56,7 @@ func (app *Handler) filteredJobs(ctx context.Context, filter listFilter) (jobLis
 		for _, job := range records {
 			entry := present(job)
 			history := !job.InQueue || job.State == jobs.Removed || job.State == jobs.Imported
-			inbox := !history && (entry.Attention != nil || job.PendingAction == jobs.ConfirmRemoval)
+			inbox := !history && needsReview(entry)
 			if !history {
 				list.ActivityCount++
 			}
@@ -69,6 +69,22 @@ func (app *Handler) filteredJobs(ctx context.Context, filter listFilter) (jobLis
 		}
 	}
 	return list, nil
+}
+
+func needsReview(entry item) bool {
+	job := entry.Job
+	if job.PendingAction == jobs.ConfirmRemoval {
+		return true
+	}
+	if job.PendingAction != "" || entry.Outcome == jobs.OutcomeIncompleteDownload {
+		return false
+	}
+	if entry.Outcome == jobs.OutcomeQueueNotReady && len(job.Findings) == 1 && job.Findings[0] == "unsupported_queue_state" {
+		return false
+	}
+	// A technical stop still needs a decision even when the collector or
+	// planner cannot offer a question. Keep it visible alongside retries.
+	return entry.Attention != nil || job.State == jobs.Blocked || job.State == jobs.Failed || job.CollectionError != "" || len(job.Findings) > 0
 }
 
 func (filter listFilter) matches(entry item, history, inbox bool) bool {

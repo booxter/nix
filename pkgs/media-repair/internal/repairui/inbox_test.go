@@ -50,7 +50,7 @@ func addInboxJob(t *testing.T, fixture *fixture, id int64, title string, state j
 	return job
 }
 
-func TestInboxOnlyContainsCurrentUserActions(t *testing.T) {
+func TestInboxIncludesTechnicalStopsAndDeclinedRepairs(t *testing.T) {
 	fixture := newFixture(t)
 	addInboxJob(t, fixture, 100, "Choose my release", jobs.Blocked, "ambiguous_release", "")
 	addInboxJob(t, fixture, 101, "Incomplete download", jobs.Blocked, "ambiguous_release", "incomplete_download")
@@ -62,7 +62,8 @@ func TestInboxOnlyContainsCurrentUserActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	inbox := fixture.listJobs(t, "view=inbox")
-	if len(inbox) != 1 || inbox[0].Title != "Choose my release" {
+	if len(inbox) != 3 || inbox[0].Title != "Choose my release" ||
+		inbox[1].Title != "Technical problem" || inbox[2].Title != "Missing audio" {
 		t.Fatalf("unexpected inbox: %+v", inbox)
 	}
 	titles := map[string]bool{}
@@ -73,6 +74,34 @@ func TestInboxOnlyContainsCurrentUserActions(t *testing.T) {
 		if !titles[title] {
 			t.Errorf("activity lost %q", title)
 		}
+	}
+}
+
+func TestInboxIncludesMissingDownloadsButWaitsForQueueProgress(t *testing.T) {
+	for _, scenario := range []struct {
+		findings []string
+		outcome  jobs.Outcome
+		count    int
+	}{
+		{[]string{"incomplete_download", "unsupported_queue_state"}, jobs.OutcomeIncompleteDownload, 0},
+		{[]string{"unsupported_queue_state"}, jobs.OutcomeQueueNotReady, 0},
+		{[]string{"download_not_found"}, jobs.OutcomeQueueNotReady, 1},
+		{[]string{"unsupported_download_source"}, jobs.OutcomeQueueNotReady, 1},
+	} {
+		t.Run(scenario.findings[0], func(t *testing.T) {
+			fixture := newFixture(t)
+			_, err := fixture.store.Observe(context.Background(), jobs.Job{
+				Service: jobs.Radarr, QueueID: 100, Title: "Movie",
+				Findings: scenario.findings, CollectionOutcome: scenario.outcome,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			inbox := fixture.listJobs(t, "view=inbox&service=radarr")
+			if len(inbox) != scenario.count {
+				t.Fatalf("inbox = %+v, want %d items", inbox, scenario.count)
+			}
+		})
 	}
 }
 
@@ -124,6 +153,40 @@ func TestAnswerQueuesOneReviewAndLeavesInbox(t *testing.T) {
 	fixture.handler.ServeHTTP(response, duplicate)
 	if response.Code != http.StatusConflict || len(fixture.wakes) != 1 {
 		t.Fatalf("duplicate answer queued another review: %d", response.Code)
+	}
+}
+
+func TestStoppedRepairsCanReturnToScheduledWork(t *testing.T) {
+	for _, outcome := range []jobs.Outcome{jobs.OutcomeEvidenceChanged, jobs.OutcomeAlreadyReviewed} {
+		t.Run(string(outcome), func(t *testing.T) {
+			fixture := newFixture(t)
+			job := addInboxJob(t, fixture, 100, "Stopped repair", jobs.Blocked, "", "")
+			job.Outcome = outcome
+			job.Plan = json.RawMessage(`{"action":"import_missing_tracks_v1"}`)
+			job.PlanResult = &planning.Result{Outcome: planning.Repair}
+			if err := fixture.store.FinishPlanning(context.Background(), job); err != nil {
+				t.Fatal(err)
+			}
+			inbox := fixture.listJobs(t, "view=inbox")
+			if len(inbox) != 1 || inbox[0].ID != job.ID {
+				t.Fatalf("stopped repair is missing from the inbox: %+v", inbox)
+			}
+			response := httptest.NewRecorder()
+			fixture.handler.ServeHTTP(response, fixture.actionRequest(t, job.ID, "answer", actionRequest{}))
+			if response.Code != http.StatusNoContent {
+				t.Fatalf("request another review: %d %s", response.Code, response.Body)
+			}
+			due, err := fixture.store.DueRepairs(context.Background(), jobs.Lidarr, time.Now().Add(time.Minute))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, current := range due {
+				if current.ID == job.ID && current.State == jobs.Observed && current.PendingAction == jobs.Reconsider {
+					return
+				}
+			}
+			t.Fatal("the requested review never became scheduled work")
+		})
 	}
 }
 
