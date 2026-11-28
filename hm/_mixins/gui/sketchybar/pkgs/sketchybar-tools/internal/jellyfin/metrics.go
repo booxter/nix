@@ -83,6 +83,18 @@ func ParseMetrics(reader io.Reader) ([]Session, error) {
 	) != 1 {
 		return nil, fmt.Errorf("Jellyfin users collector failed")
 	}
+	if prometheusmetrics.FamilyValue(
+		families["jellyfin_scrape_collector_success"],
+		map[string]string{"collector": "system"},
+	) != 1 {
+		return nil, fmt.Errorf("Jellyfin system collector failed")
+	}
+
+	threshold := prometheusmetrics.FamilyValue(families["jellyfin_system_inactive_session_threshold_seconds"], nil)
+	if math.IsNaN(threshold) || math.IsInf(threshold, 0) || threshold < 0 {
+		return nil, fmt.Errorf("Jellyfin inactive session threshold is missing or invalid")
+	}
+	expired := expiredPausedSessions(families["jellyfin_now_playing_paused_seconds"], threshold)
 
 	users := make(map[userKey]userDetails)
 	for _, metric := range prometheusmetrics.Metrics(families["jellyfin_user_active"]) {
@@ -100,13 +112,17 @@ func ParseMetrics(reader io.Reader) ([]Session, error) {
 			continue
 		}
 		key := sessionKeyFromLabels(labels)
+		playing := prometheusmetrics.Value(metric) > 0.5
+		if !playing && expired[key] {
+			continue
+		}
 		user := users[userKeyFromLabels(labels)]
 		scope := user.Scope
 		if scope == "" {
 			scope = "unknown"
 		}
 		sessions[key] = Session{
-			Playing:       prometheusmetrics.Value(metric) > 0.5,
+			Playing:       playing,
 			Scope:         scope,
 			Username:      key.Username,
 			Device:        key.Device,
@@ -150,6 +166,21 @@ func ParseMetrics(reader io.Reader) ([]Session, error) {
 		return leftKey < rightKey
 	})
 	return result, nil
+}
+
+func expiredPausedSessions(family *dto.MetricFamily, threshold float64) map[sessionKey]bool {
+	expired := make(map[sessionKey]bool)
+	if threshold == 0 {
+		return expired
+	}
+
+	// Use the server's pause age, not client activity or time since our first poll.
+	for _, metric := range prometheusmetrics.Metrics(family) {
+		if prometheusmetrics.Value(metric) >= threshold {
+			expired[sessionKeyFromLabels(prometheusmetrics.Labels(metric))] = true
+		}
+	}
+	return expired
 }
 
 func sessionKeyFromLabels(labels map[string]string) sessionKey {
