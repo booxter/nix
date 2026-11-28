@@ -213,6 +213,19 @@ func TestAssembleCaseIdentityIgnoresFilesystemDevice(t *testing.T) {
 	if firstFingerprint.StrictFingerprint() == secondFingerprint.StrictFingerprint() {
 		t.Fatal("local snapshots did not retain the changed filesystem device")
 	}
+	current, matches := second.ForSavedPlan(first)
+	if !matches {
+		t.Fatal("a filesystem device change invalidated the saved plan")
+	}
+	if current.LocalSnapshot.Observation.Inventory.Files[0].Fingerprint != secondFingerprint {
+		t.Fatal("execution lost the current file identity")
+	}
+	for capabilityID, binding := range first.LocalSnapshot.ManualImportBindings {
+		freshBinding := current.LocalSnapshot.ManualImportBindings[capabilityID]
+		if freshBinding.ExpectedFingerprint.Device != binding.ExpectedFingerprint.Device+1 {
+			t.Fatal("execution retained a binding to the previous mount")
+		}
+	}
 }
 
 func TestAssembleOffersManualImportForOneFile(t *testing.T) {

@@ -103,7 +103,7 @@ func selectedFileChanged(planned, fresh casebuilder.LocalSnapshot, decision cont
 	}
 	for _, file := range fresh.Observation.Inventory.Files {
 		if file.ID == binding.FileID {
-			return file.Fingerprint != binding.ExpectedFingerprint
+			return file.Fingerprint.StableFingerprint() != binding.ExpectedFingerprint.StableFingerprint()
 		}
 	}
 	return true
