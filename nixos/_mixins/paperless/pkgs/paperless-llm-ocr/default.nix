@@ -4,6 +4,7 @@
   fetchFromGitHub,
   hatchling,
   httpx,
+  nix-update-script,
   pillow,
   pypdfium2,
   pytestCheckHook,
@@ -34,6 +35,13 @@ buildPythonPackage {
   pythonRelaxDeps = [ "reportlab" ];
   nativeCheckInputs = [ pytestCheckHook ];
   pythonImportsCheck = [ "paperless_llm_ocr" ];
+
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--flake"
+      "--version=branch=main"
+    ];
+  };
 
   meta = {
     description = "OpenAI-compatible vision OCR parser for Paperless-ngx";
