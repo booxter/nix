@@ -58,6 +58,17 @@ def test_renders_unchanged_pins():
     assert "| Input |" not in body
 
 
+def test_declared_url_changes_are_not_input_updates():
+    pin = github_lock("a" * 40)
+    old_lock = lock({"$declared": {"input": "github:example/project/main"}, "input": pin})
+    new_lock = lock({"$declared": {"input": "github:example/project/stable"}, "input": pin})
+
+    body = app.render_body(old_lock, new_lock, "schedule")
+
+    assert "No flake input revisions changed." in body
+    assert "$declared" not in body
+
+
 def test_marks_cross_repository_updates_without_compare_link():
     old_lock = lock({"input": github_lock("a" * 40, repo="old")})
     new_lock = lock({"input": github_lock("b" * 40, repo="new")})
@@ -150,10 +161,11 @@ def test_revision_uses_available_lock_identity(value, expected):
     assert app.revision(locked(value)) == expected
 
 
-def test_load_lock_rejects_invalid_pin(tmp_path):
+@pytest.mark.parametrize("metadata", [{}, {"$declared": {"nixpkgs": "github:NixOS/nixpkgs"}}])
+def test_load_lock_rejects_invalid_pin(tmp_path, metadata):
     lock_path = tmp_path / "pins.lock.json"
     lock_path.write_text(
-        json.dumps({"nixpkgs": {"rev": "a" * 40}}),
+        json.dumps({**metadata, "nixpkgs": {"rev": "a" * 40}}),
         encoding="utf-8",
     )
 
@@ -161,16 +173,22 @@ def test_load_lock_rejects_invalid_pin(tmp_path):
         app.load_lock(lock_path)
 
 
-def test_main_writes_summary(tmp_path):
+@pytest.mark.parametrize("metadata", [{}, {"$declared": {"nixpkgs": "github:NixOS/nixpkgs"}}])
+def test_main_writes_summary(tmp_path, metadata):
     old_lock = tmp_path / "old.lock"
     new_lock = tmp_path / "new.lock"
     output = tmp_path / "summary.md"
     old_lock.write_text(
-        json.dumps({"nixpkgs": github_lock("a" * 40)}),
+        json.dumps({**metadata, "nixpkgs": github_lock("a" * 40, "NixOS", "nixpkgs")}),
         encoding="utf-8",
     )
     new_lock.write_text(
-        json.dumps({"nixpkgs": github_lock("b" * 40)}),
+        json.dumps(
+            {
+                "$declared": {"nixpkgs": "github:NixOS/nixpkgs"},
+                "nixpkgs": github_lock("b" * 40, "NixOS", "nixpkgs"),
+            }
+        ),
         encoding="utf-8",
     )
 
@@ -186,7 +204,10 @@ def test_main_writes_summary(tmp_path):
     )
 
     assert result == 0
-    assert "`aaaaaaa` → `bbbbbbb`" in output.read_text(encoding="utf-8")
+    body = output.read_text(encoding="utf-8")
+    assert "`aaaaaaa` → `bbbbbbb`" in body
+    assert "https://github.com/NixOS/nixpkgs/compare/" in body
+    assert "$declared" not in body
 
 
 def test_main_reports_unreadable_lock(tmp_path, capsys):
