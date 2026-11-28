@@ -41,11 +41,15 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("nginx.service")
     machine.wait_for_open_port(7878)
 
-    with subtest("recover identity after an import with an opaque filename"):
-        try:
-            print(machine.succeed("python3 /etc/radarr-identity-probe.py", timeout=180))
-        except Exception:
-            print(machine.succeed("journalctl -u radarr -n 150 --no-pager"))
-            raise
+    for case, description in [
+        ("history", "recover identity after an import with an opaque filename"),
+        ("parser", "parse a movie title and year enclosed together in square brackets"),
+    ]:
+        with subtest(description):
+            try:
+                print(machine.succeed(f"python3 /etc/radarr-identity-probe.py {case}", timeout=180))
+            except Exception:
+                print(machine.succeed("journalctl -u radarr -n 150 --no-pager"))
+                raise
   '';
 }

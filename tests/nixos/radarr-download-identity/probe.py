@@ -1,5 +1,6 @@
-"""Keep a download associated with its movie after an unparseable manual import."""
+"""Exercise Radarr's movie identity recovery and bracketed filename parsing."""
 
+import argparse
 import json
 import socket
 import subprocess
@@ -8,6 +9,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 DOWNLOAD_ID = "0123456789ABCDEF0123456789ABCDEF01234567"
@@ -173,7 +175,7 @@ def check_history(client):
     grab_movie(api)
     print("Recorded the grab through Radarr's release API", flush=True)
     api.command("RefreshMonitoredDownloads")
-    initial = queue(api)
+    initial = wait_for(lambda: queue(api), "the grabbed download to appear in the queue")
     assert len(initial) == 1 and initial[0].get("movieId") == movie_id, initial
 
     # Import without a download ID, as with Wanted -> Manual Import. Radarr
@@ -202,7 +204,7 @@ def check_history(client):
     subprocess.run(["systemctl", "restart", "radarr"], check=True)
     wait_for(port_open, "Radarr to restart")
     api.command("RefreshMonitoredDownloads")
-    recovered = queue(api)
+    recovered = wait_for(lambda: queue(api), "the restarted download client to populate the queue")
     assert len(recovered) == 1 and recovered[0].get("movieId") == movie_id, (
         "Lost movie identity after the unparseable import replaced the grab as latest history",
         recovered,
@@ -226,7 +228,69 @@ def port_open():
         return False
 
 
+def parse_movie(api, title):
+    result = api.request("parse?" + urlencode({"title": title}))
+    parsed = result.get("parsedMovieInfo")
+    assert parsed is not None, f"Radarr could not parse {title!r}: {result}"
+    return parsed
+
+
+def check_parser():
+    api = Api()
+    for title in [
+        "Taxi.1998.BDRemux.mkv",
+        "Taxi 1998.mkv",
+        "Taxi (1998).mkv",
+        "Taxi [1998].mkv",
+    ]:
+        parsed = parse_movie(api, title)
+        assert parsed["movieTitles"] == ["Taxi"] and parsed["year"] == 1998, parsed
+
+    anime = parse_movie(api, "[Group] Taxi (1998) [1080p] [12345678].mkv")
+    assert anime["movieTitles"] == ["Taxi"] and anime["releaseGroup"] == "Group", anime
+
+    unknown = "[Group 1998] Movie Without A Year.mkv"
+    result = api.request("parse?" + urlencode({"title": unknown}))
+    assert result.get("parsedMovieInfo") is None, result
+
+    for title, plain_title, movie_title, year in [
+        (
+            "[Taxi 1998] [BDRemux Rutracker.org].mkv",
+            "Taxi 1998 [BDRemux Rutracker.org].mkv",
+            "Taxi",
+            1998,
+        ),
+        ("[Taxi 1998] [BDRemux Rutracker.org]", "Taxi 1998 [BDRemux Rutracker.org]", "Taxi", 1998),
+        ("[Taxi 1998].mkv", "Taxi 1998.mkv", "Taxi", 1998),
+        ("[Taxi.1998].mkv", "Taxi.1998.mkv", "Taxi", 1998),
+        (
+            "[2001 A Space Odyssey 1968].mkv",
+            "2001 A Space Odyssey 1968.mkv",
+            "2001 A Space Odyssey",
+            1968,
+        ),
+    ]:
+        plain = parse_movie(api, plain_title)
+        parsed = parse_movie(api, title)
+        assert parsed["movieTitles"] == [movie_title] and parsed["year"] == year, parsed
+        for field in ["quality", "languages", "releaseGroup", "edition"]:
+            assert parsed.get(field) == plain.get(field), (title, field, parsed, plain)
+        assert parsed["originalTitle"] == title, parsed
+        assert parsed["releaseTitle"] == title.removesuffix(".mkv"), parsed
+
+    print(
+        "Parsed bracketed titles while preserving quality, release identity, and subgroup parsing"
+    )
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("case", choices=["history", "parser"])
+    args = parser.parse_args()
+    if args.case == "parser":
+        check_parser()
+        return
+
     subprocess.run(
         [
             "ffmpeg",

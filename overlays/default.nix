@@ -190,6 +190,7 @@
           ../patches/radarr-serialize-movie-refreshes.patch
           ../patches/radarr-use-grab-history-for-ambiguous-title.patch
           ../patches/radarr-recover-downloads-from-grab-history.patch
+          ../patches/radarr-parse-bracketed-movie-titles.patch
         ];
       });
 
