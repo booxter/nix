@@ -269,6 +269,13 @@
           "type": "array",
           "uniqueItems": true
         },
+        "menu_buttons": {
+          "items": {
+            "$ref": "#/$defs/dvdMenuButton"
+          },
+          "maxItems": 128,
+          "type": "array"
+        },
         "navigation_file_id": {
           "$ref": "#/$defs/opaqueId"
         },
@@ -326,6 +333,39 @@
         "duration_ms",
         "chapter_count",
         "tracks"
+      ],
+      "type": "object"
+    },
+    "dvdMenuButton": {
+      "additionalProperties": false,
+      "description": "OCR label of a DVD menu button that launches this title; not an automatic continuation.",
+      "properties": {
+        "button_number": {
+          "maximum": 36,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "label": {
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        },
+        "menu_pgc": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "menu_title_set": {
+          "maximum": 99,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "menu_title_set",
+        "menu_pgc",
+        "button_number",
+        "label"
       ],
       "type": "object"
     },

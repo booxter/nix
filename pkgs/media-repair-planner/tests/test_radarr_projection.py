@@ -78,6 +78,9 @@ def test_projects_authored_dvd_playback_links() -> None:
             "title_number": 1,
             "title_in_set": 1,
             "continues_to": "capability:second",
+            "menu_buttons": [
+                {"menu_title_set": 1, "menu_pgc": 1, "button_number": 2, "label": "Part 1"}
+            ],
             "overlaps": [
                 {
                     "capability_id": "capability:second",
@@ -99,6 +102,7 @@ def test_projects_authored_dvd_playback_links() -> None:
     first, second = json.loads(projection.case_content)["capabilities"]
 
     assert first["continues_to"] == second["capability_id"] == "capability:2"
+    assert first["menu_buttons"] == value["capabilities"][0]["menu_buttons"]
     assert second["equivalent_title_numbers"] == [3]
     assert first["overlaps"] == [
         {
