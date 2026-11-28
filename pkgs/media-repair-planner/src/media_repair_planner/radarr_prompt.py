@@ -48,6 +48,9 @@ is no more than the greater of five minutes or 10 percent of the movie runtime.
 Do not choose no_repair solely because of a duration difference within this
 tolerance. If the operator supplies a runtime tolerance, apply that override.
 A playlist or title outside the applicable tolerance cannot be selected.
+When runtime tolerance is the only obstacle to an otherwise supported repair,
+return no_repair with reason runtime_mismatch so the operator can set a tolerance.
+Do not classify a runtime-only stop as unsupported_repair.
 
 Choose remux_bluray_v1 only when an offered Blu-ray playlist identifies the
 complete intended movie. Compare playlist duration, referenced clips, chapters,
