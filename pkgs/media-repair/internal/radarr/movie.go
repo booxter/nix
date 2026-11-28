@@ -21,6 +21,28 @@ const (
 
 var _ controller.RadarrMovieReader = (*Client)(nil)
 
+type QueueMovieReader interface {
+	RecoverMovieID(context.Context, string) (int64, bool, error)
+}
+
+// A failed filename parse can leave the queue unidentified even when Radarr's
+// grab history names the movie. Inspection and cleanup must use the same identity.
+func ResolveQueueMovie(
+	ctx context.Context, reader QueueMovieReader, record controller.RadarrQueueRecord,
+) (controller.RadarrQueueRecord, error) {
+	if record.MovieID != nil || !record.HasDownloadID() {
+		return record, nil
+	}
+	movieID, found, err := reader.RecoverMovieID(ctx, record.DownloadID)
+	if err != nil {
+		return controller.RadarrQueueRecord{}, fmt.Errorf("recover Radarr movie identity: %w", err)
+	}
+	if found {
+		record.MovieID = &movieID
+	}
+	return record, nil
+}
+
 func (client *Client) ReadMovie(ctx context.Context, movieID int64) (controller.RadarrMovie, error) {
 	if movieID <= 0 {
 		return controller.RadarrMovie{}, fmt.Errorf("Radarr movie ID must be positive")

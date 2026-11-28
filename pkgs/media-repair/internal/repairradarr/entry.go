@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
+	"github.com/booxter/nix-config/media-repair/internal/radarr"
 )
 
 // resolvedEntry pairs a Radarr queue entry with what we found in the download client.
@@ -31,15 +32,10 @@ func (inspector *Inspector) resolve(ctx context.Context, record controller.Radar
 	ctx, cancel := context.WithTimeout(ctx, inspector.dependencies.CollectionTimeout)
 	defer cancel()
 
-	if entry.record.MovieID == nil {
-		// Radarr's history can name the movie even when the queue entry does not.
-		movieID, found, err := inspector.dependencies.Radarr.RecoverMovieID(ctx, entry.record.DownloadID)
-		if err != nil {
-			return resolvedEntry{}, fmt.Errorf("recover Radarr movie identity: %w", err)
-		}
-		if found {
-			entry.record.MovieID = &movieID
-		}
+	var err error
+	entry.record, err = radarr.ResolveQueueMovie(ctx, inspector.dependencies.Radarr, entry.record)
+	if err != nil {
+		return resolvedEntry{}, err
 	}
 
 	download, found, err := inspector.dependencies.Downloads.Resolve(ctx, entry.record)
