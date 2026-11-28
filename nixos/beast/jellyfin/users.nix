@@ -2,9 +2,22 @@
 let
   model = import ./model.nix { inherit config lib; };
   passwordSecret = name: "jellyfin/users/${lib.toLower name}/password";
+  familyLibraryPriority = [
+    "Movies"
+    "Family"
+    "Attic"
+    "Docu"
+    "Anime"
+  ];
+  familyLibraryOrder =
+    familyLibraryPriority
+    ++ lib.sort builtins.lessThan (
+      lib.subtractLists familyLibraryPriority (map (library: library.name) model.libraries)
+    );
   definitions = [
     {
       name = "Ihar";
+      orderedLibraries = familyLibraryOrder;
       audioLanguagePreference = "eng";
       subtitleMode = "Always";
       isAdmin = true;
@@ -13,18 +26,21 @@ let
     }
     {
       name = "jellyfin";
+      orderedLibraries = familyLibraryOrder;
       subtitleMode = "Always";
       isAdmin = false;
       isAdult = false;
     }
     {
       name = "Kasia";
+      orderedLibraries = familyLibraryOrder;
       subtitleMode = "Always";
       isAdult = true;
       allowWrite = true;
     }
     {
       name = "Vatslau";
+      orderedLibraries = familyLibraryOrder;
       subtitleMode = "Always";
       isKid = true;
     }
@@ -108,11 +124,32 @@ let
     }:
     let
       libraryName = name: if localized then model.localizedNames.${name} or name else name;
+      # Libraries without a localized mirror, such as Music, stay shared.
+      enabledLibraries = map libraryName (
+        lib.subtractLists excludedLibraries (
+          [ "Family" ]
+          ++ lib.optionals (!isKid) [
+            "Movies"
+            "Shows"
+            "Anime"
+            "Docu"
+            "Stand-up"
+            "Music"
+          ]
+          ++ lib.optionals isAdult [
+            "Attic"
+            "Fruit"
+            "Fruitsies"
+          ]
+          ++ extraLibraries
+        )
+      );
     in
     {
       inherit name subtitleLanguagePreference;
       passwordSecret = passwordSecret name;
       policy = {
+        inherit enabledLibraries;
         isAdministrator = isAdmin;
         enableAllFolders = false;
         enableCollectionManagement = allowWrite || isAdmin;
@@ -127,35 +164,11 @@ let
       }
       // lib.optionalAttrs isGuest {
         maxActiveSessions = 4;
-      }
-      // {
-        # Libraries without a localized mirror, such as Music, stay shared.
-        enabledLibraries = map libraryName (
-          lib.subtractLists excludedLibraries (
-            [
-              "Family"
-            ]
-            ++ lib.optionals (!isKid) [
-              "Movies"
-              "Shows"
-              "Anime"
-              "Docu"
-              "Stand-up"
-              "Music"
-            ]
-            ++ lib.optionals isAdult [
-              "Attic"
-              "Fruit"
-              "Fruitsies"
-            ]
-            ++ extraLibraries
-          )
-        );
       };
       displayMissingEpisodes = true;
     }
     // lib.optionalAttrs (orderedLibraries != null) {
-      orderedLibraries = map libraryName orderedLibraries;
+      orderedLibraries = lib.intersectLists enabledLibraries (map libraryName orderedLibraries);
     }
     // lib.optionalAttrs (subtitleMode != null) {
       inherit subtitleMode;
