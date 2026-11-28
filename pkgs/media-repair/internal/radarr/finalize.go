@@ -9,7 +9,6 @@ import (
 )
 
 type FinalizationReader interface {
-	QueueMovieReader
 	ReadMovie(context.Context, int64) (controller.RadarrMovie, error)
 }
 
@@ -25,13 +24,6 @@ func FinalizationCandidates(
 	checked := make(map[int64]bool)
 	result := make([]queuefinalize.Entry, 0)
 	for _, record := range records {
-		if record.Status == "completed" && record.TrackedDownloadStatus == "warning" {
-			var err error
-			record, err = ResolveQueueMovie(ctx, reader, record)
-			if err != nil {
-				return nil, err
-			}
-		}
 		entry := FinalizationEntry(record)
 		if !entry.Eligible() || record.MovieID == nil {
 			continue

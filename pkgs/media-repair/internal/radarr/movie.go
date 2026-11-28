@@ -26,7 +26,7 @@ type QueueMovieReader interface {
 }
 
 // A failed filename parse can leave the queue unidentified even when Radarr's
-// grab history names the movie. Inspection and cleanup must use the same identity.
+// grab history names the movie. Inspection and removal must use the same identity.
 func ResolveQueueMovie(
 	ctx context.Context, reader QueueMovieReader, record controller.RadarrQueueRecord,
 ) (controller.RadarrQueueRecord, error) {
