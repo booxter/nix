@@ -10,18 +10,51 @@ import (
 	"testing"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
+	"github.com/booxter/nix-config/media-repair/internal/dvdvideo"
 )
 
-func TestSourceSelectionPrefersMediaFilesToArchives(t *testing.T) {
-	fixture := inspectionFixture()
-	fixture.files.inventory = sourceInventory("movie.mkv", "cover.rar")
-	fixture.archives = &fakeArchiveMaterializer{err: errors.New("cover archive contains no video")}
-	inspector := newTestInspector(t, fixture.dependencies())
-	source, err := inspector.prepareSource(context.Background(), controller.DownloadCorrelation{
-		Radarr: fixture.record, DownloadRoot: fixture.record.OutputPath,
-	})
-	if err != nil || source.Root != fixture.record.OutputPath || !reflect.DeepEqual(source.Inventory, fixture.files.inventory) {
-		t.Fatalf("original media lost to its companion archive: %+v, %v", source, err)
+func TestSourceSelectionPrefersDiscAndMediaFilesToArchives(t *testing.T) {
+	for _, scenario := range []struct {
+		name  string
+		paths []string
+	}{
+		{"DVD", []string{"VIDEO_TS/VIDEO_TS.IFO", "VIDEO_TS/VTS_01_0.IFO", "VIDEO_TS/VTS_01_1.VOB", "cover.rar"}},
+		{"incomplete DVD", []string{"VIDEO_TS.IFO", "VTS_01_2.VOB", "cover.rar"}},
+		{"DVD with sample", []string{"VIDEO_TS.IFO", "VTS_01_0.IFO", "VTS_01_1.VOB", "sample.mkv", "cover.rar"}},
+		{"Blu-ray", []string{"BDMV/PLAYLIST/00001.mpls", "BDMV/STREAM/00001.m2ts", "cover.rar"}},
+		{"media file", []string{"movie.mkv", "cover.rar"}},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			fixture := inspectionFixture()
+			fixture.files.inventory = sourceInventory(scenario.paths...)
+			fixture.archives = &fakeArchiveMaterializer{err: errors.New("cover archive contains no video")}
+			inspector := newTestInspector(t, fixture.dependencies())
+			source, err := inspector.prepareSource(context.Background(), controller.DownloadCorrelation{
+				Radarr: fixture.record, DownloadRoot: fixture.record.OutputPath,
+			})
+			if err != nil || source.Root != fixture.record.OutputPath || !reflect.DeepEqual(source.Inventory, fixture.files.inventory) {
+				t.Fatalf("original media lost to its companion archive: %+v, %v", source, err)
+			}
+		})
+	}
+}
+
+func TestSourceSelectionContinuesPastUnrecognizedDiscInputs(t *testing.T) {
+	for _, paths := range [][]string{
+		{"movie.rar"},
+		{"VIDEO_TS.IFO", "movie.rar"},
+		{"Disc1/VIDEO_TS.IFO", "Disc2/VTS_01_1.VOB", "movie.rar"},
+	} {
+		t.Run(strings.Join(paths, ","), func(t *testing.T) {
+			fixture := inspectionFixture()
+			fixture.files.inventory = sourceInventory(paths...)
+			fixture.archives = &fakeArchiveMaterializer{found: true, source: controller.VideoSource{Root: "/extracted"}}
+			inspector := newTestInspector(t, fixture.dependencies())
+			source, err := inspector.prepareSource(context.Background(), controller.DownloadCorrelation{Radarr: fixture.record})
+			if err != nil || source.Root != "/extracted" {
+				t.Fatalf("archive was not selected after disc handlers declined: %+v, %v", source, err)
+			}
+		})
 	}
 }
 
@@ -42,6 +75,27 @@ func TestSourceSelectionRetainsUnknownInputAndArchiveErrors(t *testing.T) {
 	if _, err := inspector.prepareSource(context.Background(), correlation); !errors.Is(err, archiveError) {
 		t.Fatalf("archive failure was hidden by fallback: %v", err)
 	}
+}
+
+func TestDiscInspectionFailureDoesNotFallBackToArchive(t *testing.T) {
+	fixture := inspectionFixture()
+	fixture.files.inventory = sourceInventory("VIDEO_TS.IFO", "VTS_01_0.IFO", "VTS_01_1.VOB", "cover.rar")
+	fixture.radarr.imports = nil
+	fixture.archives = &fakeArchiveMaterializer{found: true, source: controller.VideoSource{Root: "/extracted"}}
+	discError := errors.New("DVD navigation is damaged")
+	dependencies := fixture.dependencies()
+	dependencies.DVDs = failingDVDIdentifier{err: discError}
+	inspector := newTestInspector(t, dependencies)
+	result := inspector.Inspect(context.Background(), fixture.record)
+	if !errors.Is(result.Err, discError) || result.Case != nil {
+		t.Fatalf("DVD failure was hidden by another handler: %+v", result)
+	}
+}
+
+type failingDVDIdentifier struct{ err error }
+
+func (identifier failingDVDIdentifier) IdentifyDVD(context.Context, dvdvideo.Target) ([]dvdvideo.Title, error) {
+	return nil, identifier.err
 }
 
 func sourceInventory(paths ...string) controller.FileInventory {

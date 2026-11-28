@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -19,6 +20,37 @@ type Candidate struct {
 	NavigationFileID controller.FileID
 	SourceFileIDs    []controller.FileID
 	Details          Title
+}
+
+// HasStructure recognizes navigation beside title media without parsing it.
+// A damaged or incomplete disc still belongs to DVD inspection.
+func HasStructure(inventory controller.FileInventory) bool {
+	for _, navigation := range navigationFiles(inventory.Files) {
+		parts := navigation.PathComponents
+		for _, file := range inventory.Files {
+			path := file.PathComponents
+			if len(path) != len(parts) || !slices.Equal(path[:len(path)-1], parts[:len(parts)-1]) {
+				continue
+			}
+			name := path[len(path)-1]
+			if ValidFileName(name) && strings.HasPrefix(name, "VTS_") &&
+				strings.HasSuffix(name, ".VOB") && !strings.HasSuffix(name, "_0.VOB") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func navigationFiles(files []controller.InventoryFile) []controller.InventoryFile {
+	var navigation []controller.InventoryFile
+	for _, file := range files {
+		parts := file.PathComponents
+		if len(parts) >= 1 && parts[len(parts)-1] == "VIDEO_TS.IFO" {
+			navigation = append(navigation, file)
+		}
+	}
+	return navigation
 }
 
 // ListRemuxableTitles requires complete, selected DVD files. Unrelated companion
@@ -41,13 +73,7 @@ func ListRemuxableTitles(
 	if len(paths) != len(inventory.Files) {
 		return nil, fmt.Errorf("DVD inventory paths and files differ")
 	}
-	var navigation []controller.InventoryFile
-	for _, file := range inventory.Files {
-		parts := file.PathComponents
-		if len(parts) >= 1 && parts[len(parts)-1] == "VIDEO_TS.IFO" {
-			navigation = append(navigation, file)
-		}
-	}
+	navigation := navigationFiles(inventory.Files)
 	if len(navigation) > maximumDiscs {
 		return nil, fmt.Errorf("download contains too many DVD structures")
 	}

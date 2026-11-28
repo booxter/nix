@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
+	"github.com/booxter/nix-config/media-repair/internal/dvdvideo"
+	"github.com/booxter/nix-config/media-repair/internal/mkvmerge"
 )
 
 type sourceInput struct {
@@ -30,7 +32,7 @@ func (inspector *Inspector) prepareSource(
 		queueID: correlation.Radarr.ID,
 		source:  controller.VideoSource{Root: correlation.DownloadRoot, Inventory: inventory},
 	}
-	for _, handle := range []sourceHandler{mediaSource, inspector.archiveSource} {
+	for _, handle := range []sourceHandler{dvdSource, bluRaySource, mediaSource, inspector.archiveSource} {
 		source, err := handle(ctx, input)
 		if err != nil {
 			return controller.VideoSource{}, err
@@ -41,6 +43,20 @@ func (inspector *Inspector) prepareSource(
 	}
 	// Keep unknown inputs as evidence so the planner can explain the stop.
 	return input.source, nil
+}
+
+func dvdSource(_ context.Context, input sourceInput) (*controller.VideoSource, error) {
+	if dvdvideo.HasStructure(input.source.Inventory) {
+		return &input.source, nil
+	}
+	return nil, nil
+}
+
+func bluRaySource(_ context.Context, input sourceInput) (*controller.VideoSource, error) {
+	if mkvmerge.HasBluRayStructure(input.source.Inventory) {
+		return &input.source, nil
+	}
+	return nil, nil
 }
 
 func mediaSource(_ context.Context, input sourceInput) (*controller.VideoSource, error) {
