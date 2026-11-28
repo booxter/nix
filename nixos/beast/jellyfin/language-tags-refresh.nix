@@ -37,7 +37,7 @@ let
   ];
 in
 {
-  host.maintenance.guards.${name} = "${waitForRefresh}";
+  host.maintenance.guards.${name} = [ "${waitForRefresh}" ];
 
   systemd.services.${name} = {
     description = "Force a full refresh of Jellyfin language tags";

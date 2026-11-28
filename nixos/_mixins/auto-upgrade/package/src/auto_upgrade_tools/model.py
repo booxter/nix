@@ -1,9 +1,10 @@
-"""Validated auto-upgrade hold configuration."""
+"""Validated unattended maintenance configuration."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, time
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -36,3 +37,23 @@ class UpgradeConfig(BaseModel):
 
     def active_hold(self, day: date) -> UpgradeHold | None:
         return next((hold for hold in self.holds if hold.contains(day)), None)
+
+
+class RebootConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start: time
+    end: time
+    guards: tuple[Annotated[tuple[str, ...], Field(min_length=1)], ...] = ()
+
+    @model_validator(mode="after")
+    def validate_window(self) -> RebootConfig:
+        if self.start.tzinfo is not None or self.end.tzinfo is not None:
+            raise ValueError("reboot window must use local clock times")
+        if self.start >= self.end:
+            raise ValueError("reboot window must start and end on the same day, in order")
+        return self
+
+    @classmethod
+    def load(cls, path: Path) -> RebootConfig:
+        return cls.model_validate_json(path.read_text(encoding="utf-8"))

@@ -28,14 +28,16 @@ pkgs.testers.runNixOSTest {
       };
       host.maintenance = {
         vacations = lib.mkForce [ ];
-        guards.playback = "${pkgs.python3}/bin/python ${./auto-upgrade/guard.py}";
+        guards.playback = [
+          "${pkgs.python3}/bin/python"
+          "${./auto-upgrade/guard.py}"
+        ];
       };
       services.timesyncd.enable = false;
       nix.package = pkgs.nixVersions.stable;
 
       systemd.services.nixos-reboot-if-needed = {
         environment.GUARD_VERSION = "initial";
-        serviceConfig.ExecStart = lib.mkForce "${pkgs.coreutils}/bin/touch /run/reboot-ran";
       };
       systemd.timers.nixos-upgrade.wantedBy = lib.mkForce [ ];
       systemd.timers.nixos-reboot-if-needed.wantedBy = lib.mkForce [ ];

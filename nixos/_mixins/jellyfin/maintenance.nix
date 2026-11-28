@@ -2,13 +2,12 @@
   config,
   lib,
   pkgs,
-  utils,
   ...
 }:
 let
   cfg = config.host.jellyfin;
   tools = pkgs.callPackage ./packages/tools { };
-  waitForIdle = utils.escapeSystemdExecArgs [
+  waitForIdle = [
     (lib.getExe' tools "wait-for-jellyfin-idle")
     "--url"
     "http://127.0.0.1:8096"
