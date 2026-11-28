@@ -219,6 +219,35 @@ func TestMovieKeywordsReachPlannerAndInvalidateSavedDecisions(t *testing.T) {
 	}
 }
 
+func TestSavedPlanRetainsMovieKeywordsAcrossPersistence(t *testing.T) {
+	t.Parallel()
+
+	for _, keywords := range [][]string{nil, {}, {"silent film"}} {
+		t.Run(fmt.Sprintf("%#v", keywords), func(t *testing.T) {
+			observation := testObservation()
+			observation.ObservedAt = observation.ObservedAt.UTC()
+			observation.Correlation.Download.CompletedAt = utcTime(observation.Correlation.Download.CompletedAt)
+			observation.History[0].OccurredAt = observation.History[0].OccurredAt.UTC()
+			observation.Movie.Keywords = keywords
+			fresh, err := Assemble(observation)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := json.Marshal(fresh)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved Assembly
+			if err := json.Unmarshal(data, &saved); err != nil {
+				t.Fatal(err)
+			}
+			if _, matches := fresh.ForSavedPlan(saved); !matches {
+				t.Fatal("unchanged movie metadata invalidated the saved plan after persistence")
+			}
+		})
+	}
+}
+
 func TestAssembleCaseIdentityIgnoresFilesystemDevice(t *testing.T) {
 	t.Parallel()
 

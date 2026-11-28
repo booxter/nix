@@ -80,6 +80,9 @@ func mapMovie(movie *controller.RadarrMovie) *contracts.MovieClass {
 	if movie == nil {
 		return nil
 	}
+	// Empty optional keywords are omitted when plans are persisted. Keep the
+	// in-memory value consistent with the nil list read back from JSON.
+	keywords := append([]string(nil), movie.Keywords...)
 	return &contracts.MovieClass{
 		RadarrID:        movie.ID,
 		TmdbID:          movie.TMDBID,
@@ -87,7 +90,7 @@ func mapMovie(movie *controller.RadarrMovie) *contracts.MovieClass {
 		Title:           movie.Title,
 		OriginalTitle:   movie.OriginalTitle,
 		AlternateTitles: clone(movie.AlternateTitles),
-		Keywords:        clone(movie.Keywords),
+		Keywords:        keywords,
 		Year:            int64(movie.Year),
 		RuntimeMinutes:  intToInt64(movie.RuntimeMinutes),
 	}
