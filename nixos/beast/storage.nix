@@ -3,6 +3,13 @@
   # Torrent writes can occupy several NFS workers waiting on the same inode.
   services.nfs.server.nproc = 16;
 
+  host.storage.btrfs.snapshots."/volume2".retention = {
+    daily = 4;
+    weekly = 3;
+    monthly = 4;
+    yearly = 0;
+  };
+
   host.storage.volumes.bulk = {
     # Keep /volume2 as the durable path published to existing NFS clients.
     mountPoint = "/volume2";
