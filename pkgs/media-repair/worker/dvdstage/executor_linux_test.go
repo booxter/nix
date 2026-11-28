@@ -26,7 +26,7 @@ func (identifier testIdentifier) IdentifyDVD(
 type testRemuxer struct{ calls int }
 
 func (remuxer *testRemuxer) RemuxDVD(
-	_ context.Context, _ string, _ int, output *os.File,
+	_ context.Context, _ string, _, _ int, output *os.File,
 ) (int64, error) {
 	remuxer.calls++
 	size, err := output.Write([]byte("staged-matroska"))

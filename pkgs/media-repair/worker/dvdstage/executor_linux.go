@@ -132,7 +132,7 @@ func (executor *Executor) stage(
 	}
 	staged, err := mediafile.StageRemux(ctx, executor.artifacts, spec.RootID, artifactID, sourceBytes,
 		func(output *os.File) (int64, error) {
-			return executor.remuxer.RemuxDVD(ctx, directory, spec.TitleNumber, output)
+			return executor.remuxer.RemuxDVD(ctx, directory, spec.TitleNumber, spec.ExpectedChapterCount, output)
 		},
 		func() error { return executor.verifyInputs(spec, inputs) }, executor.prober.ProbeFile,
 		func(evidence controller.ProbeEvidence) error {
