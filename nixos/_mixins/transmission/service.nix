@@ -35,7 +35,7 @@ in
         port-forwarding-enabled = false;
         rpc-authentication-required = false;
         rpc-bind-address = model.vpnNamespace.namespaceAddress;
-        rpc-host-whitelist = "${config.networking.hostName},${config.services.avahi.hostName}.local";
+        rpc-host-whitelist = "${config.networking.hostName},${config.services.avahi.settings.server.host-name}.local";
         rpc-whitelist = "127.0.0.1,192.168.*,10.*";
         sort-mode = "progress";
         torrent_complete_verify_enabled = true;

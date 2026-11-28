@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError, model_validator
 
 
 class Error(RuntimeError):
@@ -26,7 +26,13 @@ class LockedInput(BaseModel):
 
 
 class PinsLock(RootModel[dict[str, LockedInput]]):
-    pass
+    @model_validator(mode="before")
+    @classmethod
+    def exclude_declared_urls(cls, value: object) -> object:
+        # Tack 2 records declared URLs alongside the locked inputs.
+        if isinstance(value, dict):
+            return {name: entry for name, entry in value.items() if name != "$declared"}
+        return value
 
 
 @dataclass(frozen=True)

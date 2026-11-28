@@ -33,6 +33,9 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
 
+      - name: Materialize patched inputs
+        run: nix-build .tack -A _patched -o .tack/patched
+
       - name: Format
         run: nix fmt .
 
@@ -89,6 +92,9 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
 
+      - name: Materialize patched inputs
+        run: nix-build .tack -A _patched -o .tack/patched
+
       - name: Run batched checks
         run: ${{ matrix.cmd }}
 
@@ -107,6 +113,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+
+      - name: Materialize patched inputs
+        run: nix-build .tack -A _patched -o .tack/patched
 
       - name: Run NixOS test
         run: ${{ matrix.cmd }}
@@ -149,6 +158,9 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
           fetch-depth: 0
+
+      - name: Materialize patched inputs
+        run: nix-build .tack -A _patched -o .tack/patched
 
       - name: Build ${{ matrix.name }}
         run: ${{ matrix.cmd }}

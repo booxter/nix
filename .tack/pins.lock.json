@@ -139,16 +139,23 @@
     "lastModified": 1795773696,
     "narHash": "sha256-Dtt3XQHGuvWURwjpyd9dxT9xQrgp6usW/W9cCg5JihE=",
     "owner": "NixOS",
+    "patched": {
+      "diff": "dda8d54b354775541357a9e9f708f0eb53936bc5e381432c2b351f8b3e06a063",
+      "lastModified": 1795773696,
+      "narHash": "sha256-jwVJaZFtH+rmVjY29Sy8NdMHZv1MOjN/gjnq0SPJBF0=",
+      "patches": [
+        {
+          "file": "patches/nixpkgs/pr-594613.patch",
+          "head": "1912be7fecf1e95b57697fbb2d2acc83b5db241d",
+          "sha256": "868db304c53b12ed6706113ae013b9447728855defe4343a3330558fda9e6549",
+          "source": "https://github.com/NixOS/nixpkgs/pull/594613",
+          "url": "https://github.com/NixOS/nixpkgs/pull/594613"
+        }
+      ],
+      "path": "/nix/store/hcsj3563ikjhs3id9c2kpdnfy4lzg8cr-source"
+    },
     "repo": "nixpkgs",
     "rev": "e05d2f9739fa56f59bca102badebcaabf5730983",
-    "type": "github"
-  },
-  "nixpkgs-master": {
-    "lastModified": 1795832003,
-    "narHash": "sha256-V7GFe4P2pYKjntrSu5N1dXlfnHHKdkPMboCgS5TKCUw=",
-    "owner": "NixOS",
-    "repo": "nixpkgs",
-    "rev": "186ec7d2201e0d91e1a853feeaf1608888921ba6",
     "type": "github"
   },
   "nixpkgs-unstable": {
@@ -178,6 +185,21 @@
     "lastModified": 1795735118,
     "narHash": "sha256-1A/NflE4M2lKL3JSGjOL0dZzNGzyf0hgYjB2WHPAuBk=",
     "owner": "SaumonNet",
+    "patched": {
+      "diff": "8b4a1c2fa50b7bf2b17b9b2e35070f468b17a612c7f3fa2fe4ebc33a2befad55",
+      "lastModified": 1795735118,
+      "narHash": "sha256-hWDkJlMxLPXIwKudvWtGF7bNee+0wti2dOzs+s0TcDA=",
+      "patches": [
+        {
+          "file": "patches/proxmox-nixos/pr-284.patch",
+          "head": "14c59d47422b818d1e35851a63fcfa2fa38f8813",
+          "sha256": "2ca7cc602a192d8936fa69d200ef9f900b87965f562f3d85233c5bf824e7c22f",
+          "source": "https://github.com/SaumonNet/proxmox-nixos/pull/284",
+          "url": "https://github.com/SaumonNet/proxmox-nixos/pull/284"
+        }
+      ],
+      "path": "/nix/store/in45pm17jj1q1cmq17ryfhsfj38d0k3h-source"
+    },
     "repo": "proxmox-nixos",
     "rev": "1eb2b3032bdb249a950c034e3d2bcc26fcfd1151",
     "type": "github"

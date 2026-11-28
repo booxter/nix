@@ -127,6 +127,11 @@ jobs:
           args=(--summary-file "${summary_file}")
           args+=(--target "${TARGET}")
 
+          # .NET needs a private runtime directory for NuGet's named mutexes.
+          XDG_RUNTIME_DIR=$(mktemp -d "${RUNNER_TEMP}/xdg-runtime.XXXXXX")
+          export XDG_RUNTIME_DIR
+          trap 'rm -rf -- "$XDG_RUNTIME_DIR"' EXIT
+
           nix run .#update-packages -- "${args[@]}"
 
           {

@@ -7,8 +7,6 @@
     let
       inherit (prev) lib;
       system = prev.stdenv.hostPlatform.system;
-      # Use the same Nix toolchain on hosts with a separate Proxmox base.
-      releasePkgs = inputs.nixpkgs.legacyPackages.${system};
       pkgsNixpkgsUnstable = import inputs.nixpkgs-unstable {
         inherit system;
         config.allowUnfree = true;
@@ -37,7 +35,7 @@
         zoom-us
         ;
 
-      tack = inputs.nixpkgs-master.legacyPackages.${system}.tack.overrideAttrs {
+      tack = inputs.nixpkgs.legacyPackages.${system}.tack.overrideAttrs {
         # The HTTP credential test binds a loopback server.
         __darwinAllowLocalNetworking = true;
       };
@@ -45,12 +43,7 @@
       attic-client = prev.attic-client.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
           # Drop when the packaged client honors NIX_SSL_CERT_FILE.
-          (
-            if lib.versionAtLeast old.version "0-unstable-2026-07-06" then
-              ../patches/attic-client-honor-nix-ssl-cert-file-reqwest-0.13.patch
-            else
-              ../patches/attic-client-honor-nix-ssl-cert-file.patch
-          )
+          ../patches/attic-client-honor-nix-ssl-cert-file-reqwest-0.13.patch
         ];
       });
 
@@ -129,7 +122,7 @@
         patches = (old.patches or [ ]) ++ [ ../patches/gpclient-3-browser-listen.patch ];
       });
 
-      nix = releasePkgs.nixVersions.latest.appendPatches [
+      nix = prev.nixVersions.latest.appendPatches [
         # Avoid inheriting a locked signal callback registry in daemon workers.
         ../patches/nix-reset-signal-callbacks-after-fork.patch
         # Don't block the worker in goal cleanup on a substitution thread that
@@ -137,8 +130,6 @@
         # worker drains.
         ../patches/nix-do-not-join-substitution-thread.patch
       ];
-
-      inherit (releasePkgs) nix-output-monitor;
 
       jiratui = prev.jiratui.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [

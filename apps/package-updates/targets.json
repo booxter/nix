@@ -92,9 +92,7 @@
     },
     {
       "attr": "paperless-llm-ocr",
-      "nixUpdateArgs": [
-        "--version=branch=main"
-      ],
+      "nixUpdateArgs": [],
       "system": "x86_64-linux"
     },
     {

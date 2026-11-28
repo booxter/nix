@@ -57,4 +57,5 @@ jobs:
           branch: ci/flake-update
           delete-branch: true
           add-paths: |
+            .tack/default.nix
             .tack/pins.lock.json

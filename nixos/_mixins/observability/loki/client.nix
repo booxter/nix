@@ -9,7 +9,7 @@ let
   lokiPkiClient = config.host.pki.clients.loki;
   lokiClientCertCredentialPath = "/run/credentials/alloy.service/loki-client.crt";
   lokiClientKeyCredentialPath = "/run/credentials/alloy.service/loki-client.key";
-  hostLabel = config.services.avahi.hostName;
+  hostLabel = config.services.avahi.settings.server.host-name;
 in
 {
   config = lib.mkIf (cfg.enable && lokiClient != null) {

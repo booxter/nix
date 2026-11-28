@@ -10,7 +10,8 @@ let
   enabled = node != null && config.host.realm == "home";
   serverName = node.apiServerName;
   serverAliases = lib.unique (
-    [ "${config.services.avahi.hostName}.local" ] ++ config.host.network.certificateDnsNames
+    [ "${config.services.avahi.settings.server.host-name}.local" ]
+    ++ config.host.network.certificateDnsNames
   );
   port = 8006;
   secretPrefix = "proxmox/api";
