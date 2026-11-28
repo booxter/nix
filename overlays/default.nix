@@ -35,7 +35,7 @@
         zoom-us
         ;
 
-      tack = inputs.nixpkgs-master.legacyPackages.${system}.tack.overrideAttrs {
+      tack = inputs.nixpkgs.legacyPackages.${system}.tack.overrideAttrs {
         # The HTTP credential test binds a loopback server.
         __darwinAllowLocalNetworking = true;
       };
