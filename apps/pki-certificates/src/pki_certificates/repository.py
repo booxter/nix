@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Protocol
 
 from pydantic import ValidationError
@@ -59,18 +60,32 @@ class NixInventorySource:
         root = repo_root.resolve()
         if root in self._cache:
             return self._cache[root]
-        output = self.runner.run(
-            [
-                "nix-instantiate",
-                "--eval",
-                "--strict",
-                "--json",
-                str(self.query),
-                "--argstr",
-                "repo",
-                str(root),
-            ]
-        )
+
+        # Keep patched inputs rooted until the inventory is fully evaluated.
+        with TemporaryDirectory(prefix="pki-inventory-") as temporary:
+            self.runner.run_streaming(
+                [
+                    "nix-build",
+                    str(root / ".tack"),
+                    "-A",
+                    "_patched",
+                    "--out-link",
+                    str(Path(temporary) / "patched"),
+                ]
+            )
+            output = self.runner.run(
+                [
+                    "nix-instantiate",
+                    "--eval",
+                    "--strict",
+                    "--json",
+                    str(self.query),
+                    "--argstr",
+                    "repo",
+                    str(root),
+                ]
+            )
+
         try:
             inventory = PkiInventory.model_validate_json(output)
         except ValidationError as error:

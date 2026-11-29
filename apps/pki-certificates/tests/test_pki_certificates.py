@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from pki_certificates.secrets import SopsCertificateStore
 from pki_certificates.services import ManagedCertificateService
 from pki_certificates.unifi import UnifiCertificateService, validate_basename
 from sops_tools.errors import ToolError
+from sops_tools.process import SubprocessRunner
 from sops_tools.repository import RuntimeEnvironment
 from sops_tools.secrets import UpdateResult
 
@@ -43,19 +45,6 @@ class StepRunner(RecordingRunner):
         Path(argv[4]).write_text(" certificate \n")
         Path(argv[5]).write_text(" private-key \n")
         return ""
-
-
-@dataclass
-class AttributeRunner:
-    value: object
-    calls: list[list[str]] = field(default_factory=list)
-
-    def run(self, argv, *, input_text=None, capture_output=True):
-        self.calls.append(list(argv))
-        return json.dumps(self.value)
-
-    def run_streaming(self, argv):
-        raise AssertionError(f"unexpected streaming command: {argv}")
 
 
 def fleet_hosts() -> FleetHosts:
@@ -291,7 +280,7 @@ def test_managed_service_issues_each_certificate_kind():
     assert len(issuer.calls) == 4
 
 
-def test_nix_inventory_source_evaluates_once_and_provides_certificates():
+def test_nix_inventory_source_evaluates_once_and_provides_certificates(tmp_path: Path):
     value = {
         "authority": realm_authority().model_dump(by_alias=True),
         "hosts": fleet_hosts().model_dump(by_alias=True),
@@ -375,9 +364,32 @@ def test_nix_inventory_source_evaluates_once_and_provides_certificates():
             },
         ],
     }
-    runner = AttributeRunner(value)
-    inventories = NixInventorySource(runner, Path("/query.nix"))
-    inventory = inventories.inventory(Path("/repo"))
+    fixture = Path(__file__).parent / "inventory-fixture"
+    repo = tmp_path / "repo"
+    shutil.copytree(fixture, repo)
+    (repo / "inventory.json").write_text(json.dumps(value))
+    nix_directory = tmp_path / "nix"
+    runner = SubprocessRunner(
+        environment={
+            "NIX_REMOTE": "local",
+            "NIX_STORE_DIR": str(nix_directory / "store"),
+            "NIX_STATE_DIR": str(nix_directory / "state"),
+            "NIX_LOG_DIR": str(nix_directory / "log"),
+            "NIX_CONF_DIR": str(nix_directory / "conf"),
+            "XDG_CACHE_HOME": str(nix_directory / "cache"),
+            # The outer derivation already sandboxes this test; macOS cannot nest sandboxes.
+            "_NIX_TEST_NO_SANDBOX": "1",
+            "NIX_CONFIG": (
+                "experimental-features = nix-command flakes\n"
+                "build-users-group =\n"
+                "sandbox = false\n"
+                "substituters =\n"
+                "builders =\n"
+            ),
+        }
+    )
+    inventories = NixInventorySource(runner, repo / "query.nix")
+    inventory = inventories.inventory(repo)
     source = InventoryConfigSource(inventory)
 
     assert source.certificate_names("host", "internal_https_server") == [
@@ -395,18 +407,8 @@ def test_nix_inventory_source_evaluates_once_and_provides_certificates():
         "node_exporter",
     ]
     assert source.certificate_names("host", "observability_client") == ["scraper"]
-    assert inventories.inventory(Path("/repo")) is inventory
-    assert len(runner.calls) == 1
-    assert runner.calls[0] == [
-        "nix-instantiate",
-        "--eval",
-        "--strict",
-        "--json",
-        "/query.nix",
-        "--argstr",
-        "repo",
-        "/repo",
-    ]
+    (repo / ".tack/default.nix").unlink()
+    assert inventories.inventory(repo) is inventory
 
 
 @dataclass

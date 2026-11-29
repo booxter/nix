@@ -42,6 +42,7 @@ pythonPackages.buildPythonApplication {
 
   nativeBuildInputs = [ makeWrapper ];
   nativeCheckInputs = [
+    nix
     pythonPackages.mypy
     pythonPackages.pytestCheckHook
     pythonPackages.pytest-cov
