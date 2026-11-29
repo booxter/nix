@@ -31,9 +31,10 @@ type Adapter struct {
 }
 
 func (adapter *Adapter) ImportSteps() repair.ImportFlow {
-	return repair.ImportSteps[lidarrrepair.AuthorizedImport]{
+	return repair.ImportSteps[lidarrrepair.AuthorizedImport, lidarr.ManualImportCommand]{
 		Authorize:     adapter.authorize,
 		PrepareImport: adapter.prepareImport,
+		ReadHistory:   adapter.readImportHistory,
 	}
 }
 
@@ -85,18 +86,14 @@ func (adapter *Adapter) prepareImport(
 	ctx context.Context,
 	_ jobs.Attempt,
 	authorized lidarrrepair.AuthorizedImport,
-) (repair.PreparedImport, error) {
-	history, err := adapter.Client.ReadImportedTracks(ctx, authorized.AlbumID, "")
-	if err != nil {
-		return repair.PreparedImport{}, err
-	}
+) (repair.ImportRequest[lidarr.ManualImportCommand], error) {
+	return repair.ImportRequest[lidarr.ManualImportCommand]{
+		OutputPath: authorized.WorkspaceRoot, Command: importCommand(authorized),
+	}, nil
+}
 
-	request, err := json.Marshal(importCommand(authorized))
-	return repair.PreparedImport{
-		OutputPath:      authorized.WorkspaceRoot,
-		Request:         request,
-		HistoryIDBefore: servarr.HighestHistoryID(history),
-	}, err
+func (adapter *Adapter) readImportHistory(ctx context.Context, command lidarr.ManualImportCommand) ([]servarr.ImportedFile, error) {
+	return adapter.Client.ReadImportedTracks(ctx, command.Files[0].AlbumID, "")
 }
 
 func (adapter *Adapter) findQueue(ctx context.Context, key jobs.QueueKey) (lidarr.QueueRecord, error) {

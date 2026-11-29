@@ -39,9 +39,8 @@ func (grace ImportGracePeriod) CheckImportState(state string, stableSince time.T
 	return nil
 }
 
-// RetryableRead marks temporary failures from reads that can safely be repeated
-// during preparation. Callers must opt in before committing any side effects.
-func RetryableRead(err error) error {
+// The shared preparation pipeline applies this only to repeatable read steps.
+func retryableRead(err error) error {
 	var network net.Error
 	if (errors.As(err, &network) && network.Timeout()) ||
 		errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ECONNRESET) {
