@@ -59,6 +59,9 @@ in
       wants = job.destination.dependencyUnits;
       after = job.destination.dependencyUnits ++ preparationUnits;
       requires = preparationUnits;
+      unitConfig.RequiresMountsFor =
+        config.services.restic.backups.${job.name}.paths
+        ++ lib.optional (job.destination.transport == "local") job.destination.repositoryPath;
     };
   };
 }
