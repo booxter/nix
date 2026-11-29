@@ -79,6 +79,9 @@ func needsReview(entry item) bool {
 	if job.PendingAction != "" || entry.Outcome == jobs.OutcomeIncompleteDownload {
 		return false
 	}
+	if entry.Outcome == "no_repair_needed" {
+		return false
+	}
 	if entry.Outcome == jobs.OutcomeQueueNotReady && len(job.Findings) == 1 && job.Findings[0] == "unsupported_queue_state" {
 		return false
 	}

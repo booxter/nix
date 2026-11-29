@@ -61,6 +61,7 @@ func TestInboxIncludesTechnicalStopsAndDeclinedRepairs(t *testing.T) {
 	if err := fixture.store.RequestReconsideration(context.Background(), pending, planning.Answer{Guidance: "use CD"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	addInboxJob(t, fixture, 106, "Already complete", jobs.Blocked, "no_repair_needed", "")
 	inbox := fixture.listJobs(t, "view=inbox")
 	if len(inbox) != 3 || inbox[0].Title != "Choose my release" ||
 		inbox[1].Title != "Technical problem" || inbox[2].Title != "Missing audio" {
@@ -70,7 +71,7 @@ func TestInboxIncludesTechnicalStopsAndDeclinedRepairs(t *testing.T) {
 	for _, job := range fixture.listJobs(t, "view=activity") {
 		titles[job.Title] = true
 	}
-	for _, title := range []string{"Incomplete download", "Technical problem", "Missing audio", "Already processing", "Already answered"} {
+	for _, title := range []string{"Incomplete download", "Technical problem", "Missing audio", "Already processing", "Already answered", "Already complete"} {
 		if !titles[title] {
 			t.Errorf("activity lost %q", title)
 		}
