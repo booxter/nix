@@ -13,7 +13,7 @@
 
 buildPythonPackage {
   pname = "paperless-llm-ocr";
-  version = "0.1.0-unstable-2026-10-27";
+  version = "0-unstable-2026-10-27";
   pyproject = true;
 
   # No releases have been tagged yet. Track main until one is published.
