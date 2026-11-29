@@ -1,0 +1,45 @@
+diff --git a/PVE/CLI/qm.pm b/PVE/CLI/qm.pm
+--- a/PVE/CLI/qm.pm
++++ b/PVE/CLI/qm.pm
+@@ -1333,6 +1333,32 @@ sub param_mapping {
+     return $mapping->{$name};
+ }
+ 
++# Default to conntrack transfer for online qm migrations. Keep the API default.
++my $migrate = PVE::API2::Qemu->map_method_by_name('migrate_vm');
++my $properties = $migrate->{parameters}->{properties};
++__PACKAGE__->register_method({
++    name => 'migrate_vm',
++    path => 'migrate_vm',
++    method => 'POST',
++    description => $migrate->{description},
++    parameters => {
++        $migrate->{parameters}->%*,
++        properties => {
++            $properties->%*,
++            'with-conntrack-state' => {
++                $properties->{'with-conntrack-state'}->%*,
++                default => 1,
++            },
++        },
++    },
++    returns => $migrate->{returns},
++    code => sub {
++        my ($param) = @_;
++        $param->{'with-conntrack-state'} //= 1 if $param->{online};
++        return PVE::API2::Qemu->migrate_vm($param);
++    },
++});
++
+ our $cmddef = {
+     list => [
+         "PVE::API2::Qemu",
+@@ -1359,7 +1385,7 @@ our $cmddef = {
+     destroy => ["PVE::API2::Qemu", 'destroy_vm', ['vmid'], {%node}, $upid_exit],
+     clone => ["PVE::API2::Qemu", 'clone_vm', ['vmid', 'newid'], {%node}, $upid_exit],
+ 
+-    migrate => ["PVE::API2::Qemu", 'migrate_vm', ['vmid', 'target'], {%node}, $upid_exit],
++    migrate => [__PACKAGE__, 'migrate_vm', ['vmid', 'target'], {%node}, $upid_exit],
+     'remote-migrate' => [
+         __PACKAGE__,
+         'remote_migrate_vm',

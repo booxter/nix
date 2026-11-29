@@ -1,0 +1,46 @@
+diff --git a/src/NzbDrone.Core/Parser/Parser.cs b/src/NzbDrone.Core/Parser/Parser.cs
+--- a/src/NzbDrone.Core/Parser/Parser.cs
++++ b/src/NzbDrone.Core/Parser/Parser.cs
+@@ -128,6 +128,11 @@ namespace NzbDrone.Core.Parser
+         private static readonly Regex CleanQualityBracketsRegex = new Regex(@"\[[a-z0-9 ._-]+\]$",
+                                                                    RegexOptions.IgnoreCase | RegexOptions.Compiled);
+ 
++        private static readonly Regex BracketedMovieTitleRegex = new Regex(
++            @"^\[(?<title>[^\[\]]+?[-_. ](?:1[89]|20)\d{2})\]" +
++            @"(?<suffix>(?:[ ._-]*\[[^\[\]]*\])*(?:\.[a-z0-9]+)?)$",
++            RegexOptions.IgnoreCase | RegexOptions.Compiled);
++
+         private static readonly Regex YearInTitleRegex = new Regex(@"^(?<title>.+?)(?:\W|_.)?[\(\[]?(?<year>\d{4})[\]\)]?",
+                                                                 RegexOptions.IgnoreCase | RegexOptions.Compiled);
+ 
+@@ -312,6 +317,21 @@ namespace NzbDrone.Core.Parser
+                         }
+                     }
+                 }
++
++                // Existing subgroup formats take precedence over bracketed movie titles.
++                var bracketedTitle = BracketedMovieTitleRegex.Match(title);
++                if (bracketedTitle.Success)
++                {
++                    var result = ParseMovieTitle(
++                        bracketedTitle.Groups["title"].Value + bracketedTitle.Groups["suffix"].Value, isDir);
++
++                    if (result != null)
++                    {
++                        result.OriginalTitle = originalTitle;
++                        result.ReleaseTitle = releaseTitle;
++                        return result;
++                    }
++                }
+             }
+             catch (Exception e)
+             {
+@@ -509,7 +529,7 @@ namespace NzbDrone.Core.Parser
+ 
+         private static ParsedMovieInfo ParseMovieMatchCollection(MatchCollection matchCollection)
+         {
+-            if (!matchCollection[0].Groups["title"].Success || matchCollection[0].Groups["title"].Value == "(")
++            if (!matchCollection[0].Groups["title"].Success || matchCollection[0].Groups["title"].Value is "(" or "[")
+             {
+                 return null;
+             }

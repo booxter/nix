@@ -11,7 +11,7 @@ import pytest
 from auto_upgrade_tools.cli import guard, run
 from auto_upgrade_tools.metrics import write_hold_metrics, write_reboot_metric, write_success_metric
 from auto_upgrade_tools.model import UpgradeConfig
-from auto_upgrade_tools.reboot import REBOOT_MESSAGE, reboot_required, schedule_reboot_if_needed
+from auto_upgrade_tools.reboot import reboot_required
 from prometheus_client.parser import text_string_to_metric_families
 from pydantic import ValidationError
 
@@ -206,31 +206,3 @@ def test_cli_guard_and_metric_workflow(tmp_path: Path) -> None:
     assert "within hold" in stderr.getvalue()
     assert metric_values(output)["node_nixos_upgrade_hold_active"] == 1
     assert metric_values(success)["node_nixos_upgrade_last_success_time_seconds"] > 0
-
-
-class RecordingScheduler:
-    def __init__(self) -> None:
-        self.messages: list[str] = []
-
-    def schedule(self, message: str) -> None:
-        self.messages.append(message)
-
-
-def test_changed_profile_schedules_one_reboot(tmp_path: Path) -> None:
-    booted = tmp_path / "booted"
-    current = tmp_path / "current"
-    booted.mkdir()
-    current.mkdir()
-    for name in ("initrd", "kernel", "kernel-modules"):
-        (booted / name).symlink_to(f"/nix/store/{name}-one")
-        (current / name).symlink_to(f"/nix/store/{name}-one")
-    (current / "kernel").unlink()
-    (current / "kernel").symlink_to("/nix/store/kernel-two")
-    scheduler = RecordingScheduler()
-
-    assert schedule_reboot_if_needed(
-        scheduler,
-        booted_system=booted,
-        current_system=current,
-    )
-    assert scheduler.messages == [REBOOT_MESSAGE]

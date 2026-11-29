@@ -1,7 +1,9 @@
 package casebuilder
 
 import (
+	"maps"
 	"reflect"
+	"slices"
 
 	"github.com/booxter/nix-config/media-repair/contracts"
 	"github.com/booxter/nix-config/media-repair/internal/controller"
@@ -43,16 +45,28 @@ func sameCaseState(left, right Assembly) bool {
 	leftSnapshot := left.LocalSnapshot
 	rightSnapshot := right.LocalSnapshot
 	leftSnapshot.Observation.ObservedAt = rightSnapshot.Observation.ObservedAt
-	leftSnapshot = withoutManualImportRejectionCodes(leftSnapshot)
-	rightSnapshot = withoutManualImportRejectionCodes(rightSnapshot)
+	leftSnapshot = snapshotForComparison(leftSnapshot)
+	rightSnapshot = snapshotForComparison(rightSnapshot)
 
 	return reflect.DeepEqual(leftRequest, rightRequest) &&
 		reflect.DeepEqual(leftSnapshot, rightSnapshot)
 }
 
-// Reason codes drive policy from the fresh Radarr response. The accompanying
-// messages remain part of case identity and preserve older stored observations.
-func withoutManualImportRejectionCodes(snapshot LocalSnapshot) LocalSnapshot {
+// Persisted plans use stable file identities across remounts. Execution keeps
+// the fresh snapshot's device numbers and reason codes for live safety checks.
+// Rejection messages remain part of case identity.
+func snapshotForComparison(snapshot LocalSnapshot) LocalSnapshot {
+	files := slices.Clone(snapshot.Observation.Inventory.Files)
+	for index := range files {
+		files[index].Fingerprint.Device = 0
+	}
+	snapshot.Observation.Inventory.Files = files
+	snapshot.ManualImportBindings = maps.Clone(snapshot.ManualImportBindings)
+	for id, binding := range snapshot.ManualImportBindings {
+		binding.ExpectedFingerprint.Device = 0
+		snapshot.ManualImportBindings[id] = binding
+	}
+
 	imports := make([]controller.RadarrManualImport, len(snapshot.Observation.ManualImports))
 	copy(imports, snapshot.Observation.ManualImports)
 	for importIndex := range imports {

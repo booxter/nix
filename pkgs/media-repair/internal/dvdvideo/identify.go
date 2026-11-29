@@ -31,9 +31,10 @@ type Title struct {
 	TitleSet     int
 	TitleInSet   int
 	Tracks       []Track
-	NextTitle    int       `json:",omitempty"`
-	EquivalentTo int       `json:",omitempty"`
-	Overlaps     []Overlap `json:",omitempty"`
+	NextTitle    int          `json:",omitempty"`
+	EquivalentTo int          `json:",omitempty"`
+	Overlaps     []Overlap    `json:",omitempty"`
+	MenuButtons  []MenuButton `json:",omitempty"`
 }
 
 type Identifier interface {
@@ -45,7 +46,10 @@ type Target struct {
 	ExpectedFingerprint string
 }
 
-type Runner struct{ Executable string }
+type Runner struct {
+	Executable string
+	Menus      MenuReader
+}
 
 func (runner Runner) IdentifyDVD(ctx context.Context, target Target) ([]Title, error) {
 	directory := filepath.Dir(target.NavigationPath)
@@ -66,6 +70,11 @@ func (runner Runner) IdentifyDVD(ctx context.Context, target Target) ([]Title, e
 	titles, err := decodeTitles(output.Bytes())
 	if err != nil {
 		return nil, commanddiagnostics.Attach(err, diagnosticOutput.Diagnostics())
+	}
+	if runner.Menus != nil {
+		if err := readMenuLabels(ctx, runner.Menus, directory, output.Bytes(), titles); err != nil {
+			return nil, fmt.Errorf("read DVD menu labels: %w", err)
+		}
 	}
 	return titles, nil
 }

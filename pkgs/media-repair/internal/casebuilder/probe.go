@@ -199,9 +199,10 @@ func mapStream(stream controller.ProbeStream) (contracts.StreamElement, error) {
 	if stream.Kind == nil {
 		return contracts.StreamElement{}, fmt.Errorf("%w: kind is missing", errIncompleteProbeMetadata)
 	}
-	// RTP hint tracks can have no codec name while the audio/video metadata
-	// remains usable for import. Retain the unknown codec without inventing one.
-	if stream.CodecName == nil && *stream.Kind != controller.ProbeStreamData {
+	// RTP hint tracks and font attachments can have no codec name while the
+	// movie metadata remains usable. Preserve the unknown codec as evidence.
+	if stream.CodecName == nil && *stream.Kind != controller.ProbeStreamData &&
+		*stream.Kind != controller.ProbeStreamAttachment {
 		return contracts.StreamElement{}, fmt.Errorf(
 			"%w: codec name is missing",
 			errIncompleteProbeMetadata,

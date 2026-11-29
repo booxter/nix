@@ -33,7 +33,7 @@ func (failure *Failure) Error() string { return "DVD remux " + string(failure.Ki
 func (failure *Failure) Unwrap() error { return failure.cause }
 
 type Remuxer interface {
-	RemuxDVD(context.Context, string, int, *os.File) (int64, error)
+	RemuxDVD(context.Context, string, int, int, *os.File) (int64, error)
 }
 
 type Runner struct {
@@ -54,7 +54,7 @@ func NewRunner(executable string, timeout time.Duration) (*Runner, error) {
 
 // RemuxDVD confines FFmpeg output to the caller-owned staged file descriptor.
 func (runner *Runner) RemuxDVD(
-	ctx context.Context, directory string, title int, output *os.File,
+	ctx context.Context, directory string, title, chapters int, output *os.File,
 ) (int64, error) {
 	if runner == nil || runner.executable == "" || runner.timeout <= 0 {
 		return 0, fmt.Errorf("DVD remux runner is not configured")
@@ -63,8 +63,8 @@ func (runner *Runner) RemuxDVD(
 		return 0, err
 	}
 	if !filepath.IsAbs(directory) || filepath.Clean(directory) != directory ||
-		title < 1 || title > 128 || output == nil {
-		return 0, fmt.Errorf("DVD remux requires an absolute directory, title, and output")
+		title < 1 || title > 128 || chapters < 1 || chapters > 4096 || output == nil {
+		return 0, fmt.Errorf("DVD remux requires an absolute directory, title, chapter count, and output")
 	}
 	info, err := output.Stat()
 	if err != nil || !info.Mode().IsRegular() || info.Size() != 0 {
@@ -74,7 +74,9 @@ func (runner *Runner) RemuxDVD(
 	defer cancel()
 	command := exec.CommandContext(remuxContext, runner.executable,
 		"-hide_banner", "-nostdin", "-loglevel", "error", "-y",
-		"-f", "dvdvideo", "-title", strconv.Itoa(title), "-i", directory,
+		// A DVD's navigation commands can continue beyond the selected title.
+		// Bound playback to the chapters authorized by the inspector.
+		"-f", "dvdvideo", "-title", strconv.Itoa(title), "-chapter_end", strconv.Itoa(chapters), "-i", directory,
 		"-map", "0:v", "-map", "0:a", "-map", "0:s?",
 		"-c", "copy", "-f", "matroska", "/proc/self/fd/3")
 	command.WaitDelay = 5 * time.Second

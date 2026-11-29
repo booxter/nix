@@ -35,7 +35,7 @@ func ValidateDVDOutput(
 	// chapter count, and tracks are checked independently.
 	want := make(map[string]int)
 	for _, track := range expectedTracks {
-		want[track.Kind+":"+track.Codec]++
+		want[dvdTrackKey(track.Kind, track.Codec)]++
 	}
 	got := make(map[string]int)
 	for _, stream := range evidence.Streams {
@@ -46,7 +46,7 @@ func ValidateDVDOutput(
 		if kind == "subtitle" {
 			kind = "subtitles"
 		}
-		got[kind+":"+*stream.CodecName]++
+		got[dvdTrackKey(kind, *stream.CodecName)]++
 	}
 	if len(got) != len(want) {
 		return fmt.Errorf("DVD remux output tracks differ from title")
@@ -60,4 +60,13 @@ func ValidateDVDOutput(
 		return fmt.Errorf("DVD remux output has no matching movie video")
 	}
 	return nil
+}
+
+func dvdTrackKey(kind, codec string) string {
+	// DVD navigation identifies MPEG audio without its layer. lsdvd maps
+	// that declaration to mp2, while the actual stream can be Layer I.
+	if kind == "audio" && codec == "mp1" {
+		codec = "mp2"
+	}
+	return kind + ":" + codec
 }

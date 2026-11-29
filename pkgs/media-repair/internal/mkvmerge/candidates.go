@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -19,6 +20,25 @@ type Candidate struct {
 	PlaylistFileID controller.FileID
 	ClipFileIDs    []controller.FileID
 	Details        Playlist
+}
+
+// HasBluRayStructure recognizes playlists beside clip media. The collector
+// parses the selected source and reports any invalid playlist references.
+func HasBluRayStructure(inventory controller.FileInventory) bool {
+	for _, playlist := range inventory.Files {
+		parts := playlist.PathComponents
+		if !isPlaylist(parts) {
+			continue
+		}
+		for _, file := range inventory.Files {
+			path := file.PathComponents
+			if len(path) == len(parts) && slices.Equal(path[:len(path)-2], parts[:len(parts)-2]) &&
+				path[len(path)-2] == "STREAM" && NumberedClip(path[len(path)-1]) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ListFeaturePlaylists keeps only playlists whose referenced clips belong to
@@ -102,11 +122,7 @@ func playlistFiles(files map[string]controller.InventoryFile) []controller.Inven
 	playlists := make([]controller.InventoryFile, 0)
 	for _, file := range files {
 		parts := file.PathComponents
-		if len(parts) < 3 {
-			continue
-		}
-		if parts[len(parts)-3] != "BDMV" || parts[len(parts)-2] != "PLAYLIST" ||
-			!NumberedPlaylist(parts[len(parts)-1]) {
+		if !isPlaylist(parts) {
 			continue
 		}
 		playlists = append(playlists, file)
@@ -116,6 +132,11 @@ func playlistFiles(files map[string]controller.InventoryFile) []controller.Inven
 			strings.Join(playlists[j].PathComponents, "/")
 	})
 	return playlists
+}
+
+func isPlaylist(parts []string) bool {
+	return len(parts) >= 3 && parts[len(parts)-3] == "BDMV" && parts[len(parts)-2] == "PLAYLIST" &&
+		NumberedPlaylist(parts[len(parts)-1])
 }
 
 func NumberedPlaylist(name string) bool {

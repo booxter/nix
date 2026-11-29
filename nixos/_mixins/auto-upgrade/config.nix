@@ -32,8 +32,15 @@ let
   textfileDir = "/var/lib/prometheus-node-exporter-textfile/auto-upgrade";
   toolCommand =
     arguments: utils.escapeSystemdExecArgs ([ (lib.getExe autoUpgradeTools) ] ++ arguments);
+  rebootConfig = (pkgs.formats.json { }).generate "reboot-window.json" {
+    start = rebootWindow.lower;
+    end = rebootWindow.upper;
+    guards = maintenanceGuards;
+  };
   rebootIfNeeded = toolCommand [
     "reboot-if-needed"
+    "--config"
+    rebootConfig
     "--shutdown-executable"
     "${config.systemd.package}/bin/shutdown"
   ];
@@ -90,17 +97,22 @@ in
     }
 
     (lib.mkIf (maintenanceGuards != [ ]) {
-      systemd.services.nixos-upgrade.serviceConfig.ExecStartPre = maintenanceGuards;
+      systemd.services.nixos-upgrade.serviceConfig.ExecStartPre =
+        map utils.escapeSystemdExecArgs maintenanceGuards;
     })
 
     (lib.mkIf (schedule.reboot.mode == "scheduled") {
       systemd.services.nixos-reboot-if-needed = {
         description = "Reboot on schedule if the current NixOS profile needs it";
+        # A timer-started job may still be waiting for playback during deployment.
+        # Leave that invocation alone; the next timer run uses the new definition.
+        restartIfChanged = false;
+        stopIfChanged = false;
         serviceConfig = {
           Type = "oneshot";
           ExecCondition = rebootConditions;
           ExecStart = rebootIfNeeded;
-          ExecStartPre = maintenanceGuards;
+          # The helper bounds each guard to this invocation's maintenance window.
           TimeoutStartSec = lib.mkIf (maintenanceGuards != [ ]) "infinity";
         };
       };

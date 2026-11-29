@@ -32,7 +32,7 @@ in
   };
 
   options.host.maintenance.guards = lib.mkOption {
-    type = with lib.types; attrsOf nonEmptyStr;
+    type = with lib.types; attrsOf (listOf nonEmptyStr);
     default = { };
     internal = true;
     description = "Conditions that must be satisfied before disruptive maintenance.";
@@ -40,7 +40,7 @@ in
 
   config.system.preSwitchChecks = lib.mapAttrs (_name: command: ''
     if [ "''${2-}" = switch ]; then
-      ${command}
+      ${lib.escapeShellArgs command}
     fi
   '') guards;
 }

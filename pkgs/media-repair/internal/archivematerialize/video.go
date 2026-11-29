@@ -53,11 +53,6 @@ func (instance *Materializer) MaterializeVideo(
 	if queueID <= 0 {
 		return controller.VideoSource{}, false, fmt.Errorf("queue ID must be positive")
 	}
-	for _, assessment := range controller.ClassifyMediaFiles(inventory) {
-		if assessment.ProbeCandidate() {
-			return controller.VideoSource{}, false, nil
-		}
-	}
 	paths := make(map[controller.FileID]string, len(inventory.Paths))
 	for _, mapping := range inventory.Paths {
 		if _, duplicate := paths[mapping.FileID]; duplicate {

@@ -505,7 +505,8 @@ with subtest("a completed library album is declined without an operator question
     assert_planner_stop(declined, "no_repair_needed", "There are no missing tracks to import.")
     assert "findings" not in declined and "inspectionError" not in declined, declined
     assert not declined["actions"]["answer"] and "question" not in declined, declined
-    assert read_job(unfinishedAlbum, f"{REPAIRR}/api/jobs?service=lidarr&view=inbox") == []
+    inbox = read_job(unfinishedAlbum, f"{REPAIRR}/api/jobs?service=lidarr&view=inbox")
+    assert inbox == [], inbox
     assert submitted_imports(unfinishedAlbum) == []
 
 with subtest("Lidarr rechecks the download even when the prepared tracks have identical bytes"):

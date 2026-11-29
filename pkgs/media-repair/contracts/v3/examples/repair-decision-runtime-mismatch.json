@@ -1,0 +1,11 @@
+{
+  "action": "no_repair",
+  "case_id": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "evidence_refs": [
+    "file_01"
+  ],
+  "explanation": "The identified DVD feature exceeds the allowed runtime difference.",
+  "missing_evidence": [],
+  "reason": "runtime_mismatch",
+  "schema_version": "radarr-repair/v3"
+}

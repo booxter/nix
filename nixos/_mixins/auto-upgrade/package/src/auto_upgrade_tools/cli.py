@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 import time
 from datetime import UTC, date, datetime
@@ -8,8 +9,8 @@ from pathlib import Path
 from typing import TextIO
 
 from .metrics import hold_description, write_hold_metrics, write_reboot_metric, write_success_metric
-from .model import UpgradeConfig
-from .reboot import ShutdownCommand, schedule_reboot_if_needed
+from .model import RebootConfig, UpgradeConfig
+from .reboot import CommandGuardRunner, ShutdownCommand, schedule_reboot_if_needed
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,6 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     reboot = commands.add_parser("reboot-if-needed", help="schedule a reboot for a changed system")
+    reboot.add_argument("--config", required=True, type=Path)
     reboot.add_argument("--shutdown-executable", required=True, type=Path)
     return parser
 
@@ -64,17 +66,12 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
         )
         return 0
     if args.command == "reboot-if-needed":
-        changed = schedule_reboot_if_needed(ShutdownCommand(args.shutdown_executable))
-        if changed:
-            print(
-                "Booted kernel, initrd, or modules differ from the current system profile; "
-                "scheduling reboot."
-            )
-        else:
-            print(
-                "Booted kernel, initrd, and modules match the current system profile; "
-                "no reboot needed."
-            )
+        result = schedule_reboot_if_needed(
+            ShutdownCommand(args.shutdown_executable),
+            RebootConfig.load(args.config),
+            CommandGuardRunner(),
+        )
+        print(result)
         return 0
     raise AssertionError(f"unhandled command {args.command}")
 
@@ -82,7 +79,7 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
 def main() -> None:
     try:
         status = run(sys.argv[1:])
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"auto-upgrade-tools: {error}", file=sys.stderr)
         status = 1
     raise SystemExit(status)

@@ -116,6 +116,7 @@ func TestInspectUsesMaterializedArchiveVideo(t *testing.T) {
 
 	fixture := inspectionFixture()
 	fixture.radarr.imports = nil
+	fixture.files.inventory = sourceInventory("movie.rar")
 	materializedFile := controller.InventoryFile{
 		ID: "artifact:movie", PathComponents: []string{"Movie", "movie.mkv"},
 		Fingerprint: controller.FileFingerprint{Device: 2, Inode: 3, SizeBytes: 100, MTimeNS: 4},

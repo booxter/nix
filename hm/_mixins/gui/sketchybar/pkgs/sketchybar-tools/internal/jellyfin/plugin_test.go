@@ -101,6 +101,19 @@ func TestRunMarksIncompleteBandwidth(t *testing.T) {
 	}
 }
 
+func TestRunHidesExpiredPausedSession(t *testing.T) {
+	const metrics = healthyMetrics + `jellyfin_now_playing_state{device="Chrome",title="A Song",type="Audio",user_id="one",username="One"} 0
+jellyfin_now_playing_paused_seconds{device="Chrome",title="A Song",type="Audio",user_id="one",username="One"} 50000
+`
+	bar := &recordingBar{}
+	if err := Run(context.Background(), testConfig(), fakeFetcher{metrics: metrics}, bar); err != nil {
+		t.Fatalf("Run returned an error: %v", err)
+	}
+	if calls := joinedCalls(bar); !strings.Contains(calls, "--set jellyfin drawing=off popup.drawing=off") {
+		t.Fatalf("expired session kept the applet visible:\n%s", calls)
+	}
+}
+
 func TestRunShowsErrorStateForFetcherAndMetricFailures(t *testing.T) {
 	cases := map[string]fakeFetcher{
 		"fetch": {err: errors.New("unavailable")},
@@ -122,7 +135,10 @@ func TestRunShowsErrorStateForFetcherAndMetricFailures(t *testing.T) {
 			`collector="users"} 0`,
 			1,
 		)},
-		"invalid sample": {metrics: healthyMetrics + `jellyfin_now_playing_state{device="TV",title="Broken",type="Movie",user_id="one",username="One"} invalid` + "\n"},
+		"system collector": {metrics: strings.Replace(healthyMetrics, `collector="system"} 1`, `collector="system"} 0`, 1)},
+		"missing timeout":  {metrics: strings.Replace(healthyMetrics, "jellyfin_system_inactive_session_threshold_seconds 3600\n", "", 1)},
+		"invalid timeout":  {metrics: strings.Replace(healthyMetrics, "threshold_seconds 3600", "threshold_seconds -1", 1)},
+		"invalid sample":   {metrics: healthyMetrics + `jellyfin_now_playing_state{device="TV",title="Broken",type="Movie",user_id="one",username="One"} invalid` + "\n"},
 	}
 	for name, fetcher := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -150,6 +166,8 @@ func TestRunPropagatesSketchybarFailure(t *testing.T) {
 
 const healthyMetrics = `jellyfin_scrape_collector_success{collector="playing"} 1
 jellyfin_scrape_collector_success{collector="users"} 1
+jellyfin_scrape_collector_success{collector="system"} 1
+jellyfin_system_inactive_session_threshold_seconds 3600
 jellyfin_up 1
 `
 

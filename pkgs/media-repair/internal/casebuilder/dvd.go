@@ -78,6 +78,13 @@ func bindDVDCapabilities(
 			DurationMS: ptr(details.DurationMS), ChapterCount: ptr(int64(details.Chapters)),
 			Tracks: tracks,
 		})
+		for _, button := range details.MenuButtons {
+			last := &capabilities[len(capabilities)-1]
+			last.MenuButtons = append(last.MenuButtons, contracts.MenuButtonElement{
+				MenuTitleSet: int64(button.TitleSet), MenuPgc: int64(button.PGC),
+				ButtonNumber: int64(button.Number), Label: button.Label,
+			})
+		}
 	}
 	return withDVDPlayback(titles, capabilities), nil
 }
@@ -96,6 +103,7 @@ func withDVDPlayback(titles []dvdvideo.Candidate, capabilities []contracts.Capab
 		canonical, found := indices[dvdTitleKey{title.NavigationFileID, title.Details.EquivalentTo}]
 		if found && canonical < index && representatives[canonical] == canonical {
 			representatives[index] = canonical
+			capabilities[canonical].MenuButtons = append(capabilities[canonical].MenuButtons, capabilities[index].MenuButtons...)
 			capabilities[canonical].EquivalentTitleNumbers = append(
 				capabilities[canonical].EquivalentTitleNumbers, int64(title.Details.Number),
 			)

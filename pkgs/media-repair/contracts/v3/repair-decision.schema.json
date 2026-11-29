@@ -132,6 +132,7 @@
             "content_not_single_movie",
             "raw_disc_unsupported",
             "missing_import_metadata",
+            "runtime_mismatch",
             "insufficient_evidence",
             "unsupported_repair",
             "unsafe_to_repair",

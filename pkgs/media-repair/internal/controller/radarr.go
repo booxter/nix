@@ -74,6 +74,7 @@ type RadarrMovie struct {
 	Title           string
 	OriginalTitle   *string
 	AlternateTitles []string
+	Keywords        []string
 	Year            int
 	RuntimeMinutes  *int
 }

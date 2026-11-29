@@ -163,6 +163,7 @@
           ../patches/lsdvd-expose-title-continuations.patch
           ../patches/lsdvd-expose-equivalent-titles.patch
           ../patches/lsdvd-expose-playback-cells.patch
+          ../patches/lsdvd-expose-menu-buttons.patch
         ];
       });
 
@@ -189,6 +190,8 @@
           # Refresh rewrites related rows through non-atomic read/diff/write steps.
           ../patches/radarr-serialize-movie-refreshes.patch
           ../patches/radarr-use-grab-history-for-ambiguous-title.patch
+          ../patches/radarr-recover-downloads-from-grab-history.patch
+          ../patches/radarr-parse-bracketed-movie-titles.patch
         ];
       });
 

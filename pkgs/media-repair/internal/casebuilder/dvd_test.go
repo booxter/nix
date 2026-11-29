@@ -71,6 +71,7 @@ func TestDVDPlaybackLinksUseTheOfferedEquivalentTitle(t *testing.T) {
 	}
 	titles[0].Details.NextTitle = 3
 	titles[2].Details.EquivalentTo = 2
+	titles[2].Details.MenuButtons = []dvdvideo.MenuButton{{TitleSet: 1, PGC: 1, Number: 2, Label: "Part 2"}}
 	overlap := dvdvideo.Overlap{Title: 3, SharedDurationMS: 1_100_000,
 		Ranges: []dvdvideo.OverlapRange{{StartMS: 17_200, OtherStartMS: 0, DurationMS: 1_100_000}},
 	}
@@ -93,6 +94,10 @@ func TestDVDPlaybackLinksUseTheOfferedEquivalentTitle(t *testing.T) {
 	}
 	if len(capabilities[0].Overlaps) != 1 || len(capabilities[1].Overlaps) != 0 {
 		t.Fatalf("overlaps include duplicate, missing, or equivalent titles: %+v", capabilities)
+	}
+	buttons := capabilities[1].MenuButtons
+	if len(buttons) != 1 || buttons[0].Label != "Part 2" || buttons[0].ButtonNumber != 2 {
+		t.Fatalf("equivalent title lost its menu label: %+v", buttons)
 	}
 	relation := capabilities[0].Overlaps[0]
 	if relation.CapabilityID != capabilities[1].CapabilityID || relation.SharedDurationMS != 1_100_000 ||

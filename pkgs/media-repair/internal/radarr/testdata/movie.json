@@ -29,6 +29,11 @@
   "hasFile": true,
   "id": 42,
   "imdbId": "tt1234567",
+  "keywords": [
+    "hotel",
+    "no music",
+    "silent film"
+  ],
   "originalTitle": "Le film original",
   "overview": "Not retained by the repair controller",
   "path": "/movies/Example Movie (2026)",

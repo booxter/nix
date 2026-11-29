@@ -89,22 +89,3 @@ func TestMaterializeVideoArchive(t *testing.T) {
 		t.Fatalf("expected a probe for the extracted movie, got %#v", source)
 	}
 }
-
-func TestMaterializeVideoKeepsDirectMedia(t *testing.T) {
-	t.Parallel()
-	worker := &fakeWorker{}
-	instance, err := New(worker)
-	if err != nil {
-		t.Fatal(err)
-	}
-	inventory := controller.FileInventory{Files: []controller.InventoryFile{{
-		ID: "movie", PathComponents: []string{"movie.mkv"},
-		Fingerprint: fileidentity.Snapshot{SizeBytes: 100},
-		DownloadFile: &controller.DownloadFileReference{
-			LengthBytes: 100, BytesCompleted: 100, Selected: true,
-		},
-	}}}
-	if _, found, err := instance.MaterializeVideo(context.Background(), 71, inventory); err != nil || found {
-		t.Fatalf("found = %v, error = %v", found, err)
-	}
-}

@@ -4,6 +4,7 @@
 
   imports = [
     ./jellyfin
+    ./ssh.nix
     ./storage.nix
   ];
 

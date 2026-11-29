@@ -190,6 +190,64 @@ func TestAssembleCaseIdentityIgnoresObservationTime(t *testing.T) {
 	}
 }
 
+func TestMovieKeywordsReachPlannerAndInvalidateSavedDecisions(t *testing.T) {
+	t.Parallel()
+
+	observation := testObservation()
+	before, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	observation.Movie.Keywords = []string{"hotel", "no music", "silent film"}
+	after, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := contracts.EncodeCase(after.Request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := contracts.DecodeCase(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(request.Radarr.Movie.Keywords, observation.Movie.Keywords) {
+		t.Fatalf("planner keywords = %v, want %v", request.Radarr.Movie.Keywords, observation.Movie.Keywords)
+	}
+	if after.Request.CaseID == before.Request.CaseID {
+		t.Fatal("new movie keywords did not change the planning inputs")
+	}
+}
+
+func TestSavedPlanRetainsMovieKeywordsAcrossPersistence(t *testing.T) {
+	t.Parallel()
+
+	for _, keywords := range [][]string{nil, {}, {"silent film"}} {
+		t.Run(fmt.Sprintf("%#v", keywords), func(t *testing.T) {
+			observation := testObservation()
+			observation.ObservedAt = observation.ObservedAt.UTC()
+			observation.Correlation.Download.CompletedAt = utcTime(observation.Correlation.Download.CompletedAt)
+			observation.History[0].OccurredAt = observation.History[0].OccurredAt.UTC()
+			observation.Movie.Keywords = keywords
+			fresh, err := Assemble(observation)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := json.Marshal(fresh)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved Assembly
+			if err := json.Unmarshal(data, &saved); err != nil {
+				t.Fatal(err)
+			}
+			if _, matches := fresh.ForSavedPlan(saved); !matches {
+				t.Fatal("unchanged movie metadata invalidated the saved plan after persistence")
+			}
+		})
+	}
+}
+
 func TestAssembleCaseIdentityIgnoresFilesystemDevice(t *testing.T) {
 	t.Parallel()
 
@@ -212,6 +270,19 @@ func TestAssembleCaseIdentityIgnoresFilesystemDevice(t *testing.T) {
 	secondFingerprint := second.LocalSnapshot.Observation.Inventory.Files[0].Fingerprint
 	if firstFingerprint.StrictFingerprint() == secondFingerprint.StrictFingerprint() {
 		t.Fatal("local snapshots did not retain the changed filesystem device")
+	}
+	current, matches := second.ForSavedPlan(first)
+	if !matches {
+		t.Fatal("a filesystem device change invalidated the saved plan")
+	}
+	if current.LocalSnapshot.Observation.Inventory.Files[0].Fingerprint != secondFingerprint {
+		t.Fatal("execution lost the current file identity")
+	}
+	for capabilityID, binding := range first.LocalSnapshot.ManualImportBindings {
+		freshBinding := current.LocalSnapshot.ManualImportBindings[capabilityID]
+		if freshBinding.ExpectedFingerprint.Device != binding.ExpectedFingerprint.Device+1 {
+			t.Fatal("execution retained a binding to the previous mount")
+		}
 	}
 }
 
@@ -398,16 +469,15 @@ func TestAssembleRejectsInconsistentObservations(t *testing.T) {
 	}
 }
 
-func TestAssemblePreservesMediaWithUnnamedDataStreams(t *testing.T) {
+func TestAssemblePreservesMediaWithUnnamedAuxiliaryStreams(t *testing.T) {
 	t.Parallel()
 
 	observation := testObservation()
 	evidence := observation.Probes[0].Outcome.Evidence
-	kind := controller.ProbeStreamData
 	tag := "rtp "
-	for index := int64(1); index <= 2; index++ {
+	for index, kind := range []controller.ProbeStreamKind{controller.ProbeStreamData, controller.ProbeStreamAttachment} {
 		evidence.Streams = append(evidence.Streams, controller.ProbeStream{
-			Index: index, Kind: &kind, CodecTag: &tag,
+			Index: int64(index + 1), Kind: &kind, CodecTag: &tag,
 			TimeBase:    &controller.Rational{Numerator: 1, Denominator: 90000},
 			Disposition: evidence.Streams[0].Disposition,
 		})
@@ -433,7 +503,7 @@ func TestAssemblePreservesMediaWithUnnamedDataStreams(t *testing.T) {
 	}
 	for _, stream := range probe.Streams[1:] {
 		if stream.CodecName != nil || stream.CodecTag == nil || *stream.CodecTag != tag {
-			t.Fatalf("unnamed data stream was not preserved: %#v", stream)
+			t.Fatalf("unnamed auxiliary stream was not preserved: %#v", stream)
 		}
 	}
 }

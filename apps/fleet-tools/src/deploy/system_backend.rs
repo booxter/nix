@@ -20,10 +20,16 @@ use super::{
 const DIG: &str = env!("DEPLOY_DIG");
 const FZF: &str = env!("DEPLOY_FZF");
 const NIX: &str = env!("DEPLOY_NIX");
+const NIX_BUILD: &str = env!("DEPLOY_NIX_BUILD");
 const NIX_STORE: &str = env!("DEPLOY_NIX_STORE");
 const NIX_COLLECT_GARBAGE: &str = env!("DEPLOY_NIX_COLLECT_GARBAGE");
 const SSH: &str = env!("DEPLOY_SSH");
 const GIB: u64 = 1024 * 1024 * 1024;
+
+// The selected revision can predate Tack or its patched-input support.
+const PATCHED_INPUTS: &str = r#"{ source }:
+    let tack = source + "/.tack/default.nix";
+    in if builtins.pathExists tack then (import tack)._patched or {} else {}"#;
 
 #[cfg(target_os = "macos")]
 const SUDO: &str = "/usr/bin/sudo";
@@ -173,10 +179,26 @@ impl Backend for SystemBackend {
 
     fn activate_local(
         &mut self,
-        helper: &Path,
+        target: &DeploymentTarget,
         source: &Path,
         request: &ActivationRequest,
     ) -> Result<()> {
+        let roots = tempfile::tempdir().context("creating GC roots for patched inputs")?;
+        self.checked_status(
+            Command::new(NIX_BUILD)
+                .args(["--expr", PATCHED_INPUTS, "--argstr", "source"])
+                .arg(source)
+                .arg("--out-link")
+                .arg(roots.path().join("patched")),
+            "preparing patched deployment inputs",
+        )?;
+        let platform = &target.host.platform;
+        let attribute = format!("{}#packages.{platform}.fleet-tools", source.display());
+        let helper = super::roots::build(
+            Command::new(&self.nix).args(["build", &attribute]),
+            &self.deployment_root(&target.config_name, &format!("helper-{platform}"))?,
+            &format!("fleet deploy helper build for {platform}"),
+        )?;
         let executable = helper.join("bin/fleet-deploy-remote");
         self.checked_status(
             Command::new(&executable).args(activation_arguments(source, request)),
@@ -223,19 +245,6 @@ impl Backend for SystemBackend {
         self.checked_status(
             &mut ssh,
             &format!("remote activation for {}", target.host.display_name),
-        )
-    }
-
-    fn build_helper(&mut self, source: &Path, target: &DeploymentTarget) -> Result<PathBuf> {
-        let platform = &target.host.platform;
-        let attribute = format!(
-            "{}#packages.{platform}.fleet-tools",
-            source.to_string_lossy()
-        );
-        super::roots::build(
-            Command::new(&self.nix).args(["build", &attribute]),
-            &self.deployment_root(&target.config_name, &format!("helper-{platform}"))?,
-            &format!("fleet deploy helper build for {platform}"),
         )
     }
 
@@ -414,8 +423,14 @@ fn activation_arguments(source: &Path, request: &ActivationRequest) -> Vec<Strin
     arguments
 }
 
-pub(super) fn remote_helper_arguments(source: &Path) -> Vec<String> {
+fn remote_helper_arguments(source: &Path) -> Vec<String> {
     vec![
+        "sh".to_owned(),
+        "-c".to_owned(),
+        include_str!("prepare-remote.sh").to_owned(),
+        "fleet-deploy".to_owned(),
+        source.display().to_string(),
+        PATCHED_INPUTS.to_owned(),
         "nix".to_owned(),
         "shell".to_owned(),
         "-L".to_owned(),

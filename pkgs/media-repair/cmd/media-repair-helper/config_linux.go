@@ -16,6 +16,7 @@ type configuration struct {
 	ffmpeg         string
 	mkvmerge       string
 	lsdvd          string
+	tesseract      string
 	lsar           string
 	unar           string
 	cueconvert     string
@@ -37,6 +38,7 @@ func parseConfig(args []string, stderr io.Writer) (configuration, error) {
 	flags.StringVar(&config.ffmpeg, "ffmpeg", "", "ffmpeg executable")
 	flags.StringVar(&config.mkvmerge, "mkvmerge", "", "mkvmerge executable")
 	flags.StringVar(&config.lsdvd, "lsdvd", "", "lsdvd executable")
+	flags.StringVar(&config.tesseract, "tesseract", "", "tesseract executable")
 	flags.StringVar(&config.lsar, "lsar", "", "lsar executable")
 	flags.StringVar(&config.unar, "unar", "", "unar executable")
 	flags.StringVar(&config.cueconvert, "cueconvert", "", "cueconvert executable")

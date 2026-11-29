@@ -66,6 +66,12 @@ func (client *Client) IdentifyDVD(
 		if wire.NextTitle != nil {
 			title.NextTitle = int(*wire.NextTitle)
 		}
+		for _, button := range wire.MenuButtons {
+			title.MenuButtons = append(title.MenuButtons, dvdvideo.MenuButton{
+				TitleSet: int(button.MenuTitleSet), PGC: int(button.MenuPgc),
+				Number: int(button.ButtonNumber), Label: button.Label,
+			})
+		}
 		if wire.EquivalentTo != nil {
 			title.EquivalentTo = int(*wire.EquivalentTo)
 		}

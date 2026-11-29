@@ -5,7 +5,17 @@ import (
 	"fmt"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
+	"github.com/booxter/nix-config/media-repair/internal/dvdvideo"
+	"github.com/booxter/nix-config/media-repair/internal/mkvmerge"
 )
+
+type sourceInput struct {
+	queueID int64
+	source  controller.VideoSource
+}
+
+// A nil source means the handler does not recognize this input.
+type sourceHandler func(context.Context, sourceInput) (*controller.VideoSource, error)
 
 // prepareSource chooses the files once so the probe results and Radarr's
 // import options describe the same download or extracted archive.
@@ -18,14 +28,56 @@ func (inspector *Inspector) prepareSource(
 		return controller.VideoSource{}, fmt.Errorf("inventory download files: %w", err)
 	}
 
-	if inspector.dependencies.Archives != nil {
-		extracted, found, err := inspector.dependencies.Archives.MaterializeVideo(ctx, correlation.Radarr.ID, inventory)
+	input := sourceInput{
+		queueID: correlation.Radarr.ID,
+		source:  controller.VideoSource{Root: correlation.DownloadRoot, Inventory: inventory},
+	}
+	for _, handle := range []sourceHandler{dvdSource, bluRaySource, mediaSource, inspector.archiveSource} {
+		source, err := handle(ctx, input)
 		if err != nil {
-			return controller.VideoSource{}, fmt.Errorf("materialize archive video: %w", err)
+			return controller.VideoSource{}, err
 		}
-		if found {
-			return extracted, nil
+		if source != nil {
+			return *source, nil
 		}
 	}
-	return controller.VideoSource{Root: correlation.DownloadRoot, Inventory: inventory}, nil
+	// Keep unknown inputs as evidence so the planner can explain the stop.
+	return input.source, nil
+}
+
+func dvdSource(_ context.Context, input sourceInput) (*controller.VideoSource, error) {
+	if dvdvideo.HasStructure(input.source.Inventory) {
+		return &input.source, nil
+	}
+	return nil, nil
+}
+
+func bluRaySource(_ context.Context, input sourceInput) (*controller.VideoSource, error) {
+	if mkvmerge.HasBluRayStructure(input.source.Inventory) {
+		return &input.source, nil
+	}
+	return nil, nil
+}
+
+func mediaSource(_ context.Context, input sourceInput) (*controller.VideoSource, error) {
+	for _, assessment := range controller.ClassifyMediaFiles(input.source.Inventory) {
+		if assessment.ProbeCandidate() {
+			return &input.source, nil
+		}
+	}
+	return nil, nil
+}
+
+func (inspector *Inspector) archiveSource(ctx context.Context, input sourceInput) (*controller.VideoSource, error) {
+	if inspector.dependencies.Archives == nil {
+		return nil, nil
+	}
+	source, found, err := inspector.dependencies.Archives.MaterializeVideo(ctx, input.queueID, input.source.Inventory)
+	if err != nil {
+		return nil, fmt.Errorf("materialize archive video: %w", err)
+	}
+	if !found {
+		return nil, nil
+	}
+	return &source, nil
 }

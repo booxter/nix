@@ -88,6 +88,12 @@ func (executor *Executor) Execute(
 			number := int64(title.NextTitle)
 			wire.NextTitle = &number
 		}
+		for _, button := range title.MenuButtons {
+			wire.MenuButtons = append(wire.MenuButtons, workercontracts.MenuButtonElement{
+				MenuTitleSet: int64(button.TitleSet), MenuPgc: int64(button.PGC),
+				ButtonNumber: int64(button.Number), Label: button.Label,
+			})
+		}
 		if title.EquivalentTo != 0 {
 			number := int64(title.EquivalentTo)
 			wire.EquivalentTo = &number

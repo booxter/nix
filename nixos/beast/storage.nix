@@ -3,6 +3,13 @@
   # Torrent writes can occupy several NFS workers waiting on the same inode.
   services.nfs.server.nproc = 16;
 
+  host.storage.btrfs.snapshots."/volume2".retention = {
+    daily = 4;
+    weekly = 3;
+    monthly = 2;
+    yearly = 0;
+  };
+
   host.storage.volumes.bulk = {
     # Keep /volume2 as the durable path published to existing NFS clients.
     mountPoint = "/volume2";
@@ -27,11 +34,7 @@
     # NFS also needs this server-side mount boundary to select the child fsid.
     # An export alone leaves colliding subvolume inode numbers under one client
     # device number, making different files appear identical to copy utilities.
-    mountOptions = [
-      "subvol=base/Media/torrents"
-      "compress=zstd"
-      "noatime"
-    ];
+    mountOptions = config.host.storage.volumes.bulk.mountOptions ++ [ "subvol=base/Media/torrents" ];
     slowActivation = true;
   };
 

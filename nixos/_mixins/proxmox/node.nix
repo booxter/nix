@@ -45,22 +45,7 @@ in
 
     nixpkgs.overlays = [
       inputs.proxmox-nixos.overlays.${system}
-      (
-        _final: prev:
-        let
-          patchedPveManager = prev.pve-manager.overrideAttrs (old: {
-            patches = (old.patches or [ ]) ++ [
-              ../../../patches/pve-manager-disable-subscription-popup.patch
-            ];
-          });
-        in
-        {
-          pve-manager = patchedPveManager;
-          proxmox-ve = prev.proxmox-ve.override {
-            pve-manager = patchedPveManager;
-          };
-        }
-      )
+      (import ./packages.nix)
     ];
 
     services.proxmox-ve = {

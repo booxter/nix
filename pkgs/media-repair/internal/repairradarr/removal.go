@@ -33,14 +33,9 @@ func (adapter *Adapter) RemovalQueue(ctx context.Context) ([]queuefinalize.Entry
 
 	entries := make([]queuefinalize.Entry, 0, len(queue))
 	for _, record := range queue {
-		if record.MovieID == nil {
-			movieID, found, err := adapter.Client.RecoverMovieID(ctx, record.DownloadID)
-			if err != nil {
-				return nil, err
-			}
-			if found {
-				record.MovieID = &movieID
-			}
+		record, err := radarr.ResolveQueueMovie(ctx, adapter.Client, record)
+		if err != nil {
+			return nil, err
 		}
 
 		entries = append(entries, radarr.FinalizationEntry(record))

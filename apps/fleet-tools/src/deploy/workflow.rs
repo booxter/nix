@@ -97,10 +97,7 @@ pub(super) fn run_with_backend(
             no_inhibit: arguments.no_inhibit,
         };
         let result = if target.host.runtime_host == local_hostname {
-            match backend.build_helper(&source.store_path, target) {
-                Ok(helper) => backend.activate_local(&helper, &source.store_path, &request),
-                Err(error) => Err(error),
-            }
+            backend.activate_local(target, &source.store_path, &request)
         } else {
             backend.activate_remote(target, &source.store_path, &request)
         };
