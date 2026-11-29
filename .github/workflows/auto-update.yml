@@ -19,6 +19,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Materialize patched inputs
+        run: nix-build .tack -A _patched -o .tack/patched
+
       - name: Save current input lock
         run: cp .tack/pins.lock.json "$RUNNER_TEMP/pins.lock.before.json"
 
@@ -58,4 +61,6 @@ jobs:
           delete-branch: true
           add-paths: |
             .tack/default.nix
+            .tack/diffs/
+            .tack/patches/
             .tack/pins.lock.json
