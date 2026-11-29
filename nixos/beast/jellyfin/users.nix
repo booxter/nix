@@ -18,7 +18,7 @@ let
     {
       name = "Ihar";
       orderedLibraries = familyLibraryOrder;
-      audioLanguagePreference = "eng";
+      audioLanguagePreference = "OriginalLanguage";
       subtitleMode = "Always";
       isAdmin = true;
       isAdult = true;
@@ -27,6 +27,7 @@ let
     {
       name = "jellyfin";
       orderedLibraries = familyLibraryOrder;
+      audioLanguagePreference = "OriginalLanguage";
       subtitleMode = "Always";
       isAdmin = false;
       isAdult = false;
@@ -34,6 +35,7 @@ let
     {
       name = "Kasia";
       orderedLibraries = familyLibraryOrder;
+      audioLanguagePreference = "OriginalLanguage";
       subtitleMode = "Always";
       isAdult = true;
       allowWrite = true;
@@ -41,6 +43,7 @@ let
     {
       name = "Vatslau";
       orderedLibraries = familyLibraryOrder;
+      audioLanguagePreference = "eng";
       subtitleMode = "Always";
       isKid = true;
     }

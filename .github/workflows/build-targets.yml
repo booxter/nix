@@ -104,7 +104,6 @@ jobs:
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
-      max-parallel: 3
       matrix: ${{ fromJson(needs.format.outputs.nixos_test_matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
