@@ -24,6 +24,7 @@ let
     in
     "${pad clock.hour}:${pad clock.minute}";
   randomizedDelay = "${toString policy.randomizedDelayMinutes}min";
+  upgradeDirectory = "/run/nixos-upgrade";
   rebootWindow = {
     lower = formatClock policy.allowedWindow.start;
     upper = formatClock policy.allowedWindow.end;
@@ -81,7 +82,8 @@ in
 
       system.autoUpgrade = {
         enable = true;
-        flake = "github:booxter/nix#${hostname}";
+        # The prepended service script selects the revision for both rebuilds.
+        flake = "$upgrade_source#${hostname}";
         flags = [
           "-L"
           "--show-trace"
@@ -93,7 +95,20 @@ in
         rebootWindow = if rebootWithUpgrade then rebootWindow else null;
       };
 
-      systemd.services.nixos-upgrade.serviceConfig.TimeoutStartSec = "12h";
+      systemd.services.nixos-upgrade = {
+        serviceConfig = {
+          RuntimeDirectory = "nixos-upgrade";
+          TimeoutStartSec = "12h";
+        };
+        path = [ pkgs.jq ];
+        script = lib.mkBefore ''
+          upgrade_source=$(nix flake archive --json --refresh github:booxter/nix | jq -er .path)
+
+          # Root one revision and its patched inputs through both rebuilds and activation GC.
+          nix-store --realise "$upgrade_source" --add-root ${upgradeDirectory}/source
+          nix-build "$upgrade_source/.tack" -A _patched -o ${upgradeDirectory}/patched
+        '';
+      };
     }
 
     (lib.mkIf (maintenanceGuards != [ ]) {
