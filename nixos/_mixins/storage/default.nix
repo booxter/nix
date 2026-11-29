@@ -1,6 +1,7 @@
 {
   imports = [
     ./btrfs
+    ./mount-guards.nix
     ./resources
     ./volumes
   ];
