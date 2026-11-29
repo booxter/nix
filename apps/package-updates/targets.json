@@ -39,7 +39,9 @@
     {
       "attr": "jellyfin-plugin-letterboxd",
       "nixUpdateArgs": [
-        "--use-github-releases"
+        "--use-github-releases",
+        "--version-regex",
+        "V(.*)"
       ],
       "system": "x86_64-linux"
     },

@@ -213,7 +213,3 @@ jobs:
           body: ${{ steps.update_oci_images.outputs.body }}
           branch: ci/oci-image-update-${{ matrix.branch }}
           delete-branch: true
-          add-paths: |
-            nixos/_mixins/paperless/gpt-image-pin.nix
-            nixos/_mixins/pinepods/image-pin.nix
-            nixos/_mixins/watchstate/image-pin.nix

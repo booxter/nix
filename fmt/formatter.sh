@@ -15,6 +15,7 @@ mbake format --config ./fmt/bake.toml Makefile
 git ls-files -z -- '*.sh' | xargs -0 -r shellcheck
 
 # Sort JSON keys without changing file ownership or permissions.
+# Tack owns the generated lock file's key order.
 while IFS= read -r -d '' file; do
   tmp=$(mktemp)
   trap 'rm -f "$tmp"' EXIT
@@ -23,7 +24,7 @@ while IFS= read -r -d '' file; do
   chown --reference="$file" "$tmp" 2>/dev/null || true
   mv "$tmp" "$file"
   trap - EXIT
-done < <(git ls-files -z -- '*.json')
+done < <(git ls-files -z -- '*.json' ':(exclude).tack/pins.lock.json')
 
 actionlint .github/workflows/*.yml
 
