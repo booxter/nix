@@ -9,7 +9,7 @@ flake-parts = "flake-parts"
 systems = "systems"
 
 [inputs.nixpkgs]
-url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst"
+url = "https://channels.nixos.org/nixpkgs-26.11/nixexprs.tar.zst"
 patches = ["https://github.com/NixOS/nixpkgs/pull/594613"]
 
 [inputs.nixpkgs-unstable]

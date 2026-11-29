@@ -1,6 +1,6 @@
 {
   "$declared": {
-    "nixpkgs": "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst"
+    "nixpkgs": "https://channels.nixos.org/nixpkgs-26.11/nixexprs.tar.zst"
   },
   "brew-src": {
     "type": "github",
@@ -140,14 +140,14 @@
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11beta506.113c61690ba6/nixexprs.tar.zst?lastModified=1795925868&rev=113c61690ba6e41a3ad5d24e97c0e34f87667543",
-    "rev": "113c61690ba6e41a3ad5d24e97c0e34f87667543",
-    "narHash": "sha256-kHGOWDAPZsuu9KO37Woo6LswTd86eyS8RsK51wfEMTY=",
-    "lastModified": 1795925868,
+    "url": "https://releases.nixos.org/nixpkgs/26.11/nixpkgs-26.11pre1130056.4d50d69dbfac/nixexprs.tar.zst?lastModified=1795948494&rev=4d50d69dbfacd5f2d8070cffd33d7cbbccb9cdfd",
+    "rev": "4d50d69dbfacd5f2d8070cffd33d7cbbccb9cdfd",
+    "narHash": "sha256-E1ZazMH+1PbepZxTBG8ciPcEntTrm/J5KwDZYP2Rrg4=",
+    "lastModified": 1795948494,
     "patched": {
-      "path": "/nix/store/i2fzm31xr3fl9wxz2njx0rkxp3lycjg2-source",
-      "narHash": "sha256-Rcygpn+ao64Zn8Urnx4Sqwxc1x4Vf9nS+5yx3h368wc=",
-      "lastModified": 1795925868,
+      "path": "/nix/store/yba2h0zal477i2xicn845h147xyaxr8f-source",
+      "narHash": "sha256-Jkr1hmSiy+TvH+BscO1QBuqHwJOvRD9cRQAgxlrudvM=",
+      "lastModified": 1795948494,
       "patches": [
         {
           "source": "https://github.com/NixOS/nixpkgs/pull/594613",
