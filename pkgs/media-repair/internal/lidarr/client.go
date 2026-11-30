@@ -16,7 +16,6 @@ import (
 
 type QueueStatus string
 type TrackedDownloadStatus string
-type DownloadProtocol string
 
 type StatusMessage struct {
 	Title    string
@@ -38,7 +37,7 @@ type QueueRecord struct {
 	StatusMessages                []StatusMessage
 	ErrorMessage                  string
 	DownloadID                    string
-	Protocol                      DownloadProtocol
+	Protocol                      controller.DownloadProtocol
 	DownloadClient                string
 	Indexer                       string
 	OutputPath                    string
@@ -47,7 +46,7 @@ type QueueRecord struct {
 
 func (record QueueRecord) DownloadSubject() controller.DownloadSubject {
 	return controller.DownloadSubject{
-		DownloadID: record.DownloadID, Protocol: controller.DownloadProtocol(record.Protocol),
+		DownloadID: record.DownloadID, Protocol: record.Protocol,
 		DownloadClient: record.DownloadClient, OutputPath: record.OutputPath,
 	}
 }
@@ -176,7 +175,7 @@ func mapQueueRecord(record *apiQueueRecord) (QueueRecord, error) {
 		StatusMessages:                messages,
 		ErrorMessage:                  record.ErrorMessage,
 		DownloadID:                    record.DownloadID,
-		Protocol:                      DownloadProtocol(record.Protocol),
+		Protocol:                      controller.DownloadProtocol(servarr.NormalizeDownloadProtocol(record.Protocol)),
 		DownloadClient:                record.DownloadClient,
 		Indexer:                       record.Indexer,
 		OutputPath:                    normalizeOutputPath(record.OutputPath),
