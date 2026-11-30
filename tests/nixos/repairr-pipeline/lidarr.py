@@ -18,7 +18,7 @@ if ARCHIVED:
     (DOWNLOAD / "Album.cue").write_text(
         'PERFORMER "Example Artist"\n'
         'FILE "01.oga" WAVE\n  TRACK 01 AUDIO\n    TITLE "First track"\n    INDEX 01 00:00:00\n'
-        'FILE "02.flac" WAVE\n  TRACK 02 AUDIO\n    TITLE "Alternate title"\n'
+        'FILE "02.wav" WAVE\n  TRACK 02 AUDIO\n    TITLE "Alternate title"\n'
         '    PERFORMER "Guest Artist"\n    INDEX 01 00:00:00\n'
     )
     with tarfile.open(DOWNLOAD / "release.tar.gz", "w:gz") as archive:

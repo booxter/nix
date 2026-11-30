@@ -23,10 +23,7 @@ func matchDiscs(sheets []imageSheet, audio []directoryFile) (*cuePlan, error) {
 	if len(sheets) != len(audio) {
 		return nil, fmt.Errorf("%w: expected one cue per image", errDirectoryCue)
 	}
-	files := make(map[string]directoryFile, len(audio))
-	for _, file := range audio {
-		files[file.relative] = file
-	}
+	files := indexCueAudio(audio)
 	seen := make(map[string]bool)
 	result := &cuePlan{}
 	var tracks int
@@ -40,7 +37,11 @@ func matchDiscs(sheets []imageSheet, audio []directoryFile) (*cuePlan, error) {
 		if _, err := strconv.Atoi(disc); err != nil {
 			return nil, fmt.Errorf("%w: invalid disc number", errDirectoryCue)
 		}
-		image, ok := discImage(directory, sheet.plan.Segments[0].Track.Name, files)
+		name := sheet.plan.Segments[0].Track.Name
+		if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\") {
+			return nil, fmt.Errorf("%w: invalid disc image reference", errDirectoryCue)
+		}
+		image, ok := files.resolve(path.Join(directory, name))
 		if !ok {
 			return nil, fmt.Errorf("%w: unmatched disc image", errDirectoryCue)
 		}
@@ -52,34 +53,7 @@ func matchDiscs(sheets []imageSheet, audio []directoryFile) (*cuePlan, error) {
 			sheet.plan.Segments[i].Track.Disc = disc
 		}
 		result.images = append(result.images, imageSplit{plan: sheet.plan, image: image, directory: directory})
-		delete(files, image.relative)
 		seen[disc] = true
 	}
 	return result, nil
-}
-
-func discImage(directory, name string, files map[string]directoryFile) (directoryFile, bool) {
-	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\") {
-		return directoryFile{}, false
-	}
-	reference := path.Join(directory, name)
-	if exact, found := files[reference]; found {
-		return exact, true
-	}
-	// Ripping software often writes the original WAV name in the cue.
-	ext := path.Ext(reference)
-	if !strings.EqualFold(ext, ".wav") {
-		return directoryFile{}, false
-	}
-	var candidate directoryFile
-	for _, file := range files {
-		actualExt := path.Ext(file.relative)
-		if strings.EqualFold(actualExt, ".flac") && strings.TrimSuffix(file.relative, actualExt) == strings.TrimSuffix(reference, ext) {
-			if candidate.relative != "" {
-				return directoryFile{}, false
-			}
-			candidate = file
-		}
-	}
-	return candidate, candidate.relative != ""
 }

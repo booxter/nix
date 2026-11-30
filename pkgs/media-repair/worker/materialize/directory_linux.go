@@ -303,25 +303,24 @@ func matchCue(plan cuesheet.Plan, sheet string, audio []directoryFile) (*cuePlan
 		return &cuePlan{images: []imageSplit{{plan: plan, image: audio[0]}}}, nil
 	}
 
+	files := indexCueAudio(audio)
 	tracks := make(map[string]cuesheet.TrackFile, len(plan.Files))
 	for _, track := range plan.Files {
 		name := strings.ReplaceAll(track.Name, "\\", "/")
 		if !filepath.IsLocal(name) || path.Clean(name) != name {
 			return nil, fmt.Errorf("%w: invalid file reference", errDirectoryCue)
 		}
-		name = path.Join(path.Dir(sheet), name)
-		if _, exists := tracks[name]; exists {
+		file, found := files.resolve(path.Join(path.Dir(sheet), name))
+		if !found {
+			return nil, fmt.Errorf("%w: unmatched audio file", errDirectoryCue)
+		}
+		if _, exists := tracks[file.relative]; exists {
 			return nil, fmt.Errorf("%w: repeated file reference", errDirectoryCue)
 		}
-		tracks[name] = track
+		tracks[file.relative] = track
 	}
 	if len(tracks) != len(audio) {
 		return nil, fmt.Errorf("%w: file count mismatch", errDirectoryCue)
-	}
-	for _, file := range audio {
-		if _, ok := tracks[file.relative]; !ok {
-			return nil, fmt.Errorf("%w: unmatched audio file", errDirectoryCue)
-		}
 	}
 	return &cuePlan{tracks: tracks}, nil
 }
