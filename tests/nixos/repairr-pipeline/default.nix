@@ -106,6 +106,12 @@ let
       '';
     };
     lidarr-import = albumNode;
+    lidarr-rejected-cue = {
+      imports = [ albumNode ];
+      systemd.services.repairr-fixture.preStart = lib.mkAfter ''
+        cp ${./rejected.cue} "${album}/Album.cue"
+      '';
+    };
     lidarr-lost-response = albumNode;
     lidarr-single-track = albumNode;
     lidarr-multidisc = {

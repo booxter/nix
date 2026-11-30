@@ -37,13 +37,13 @@ type RemovalAcceptedError struct {
 func (failure *RemovalAcceptedError) Error() string { return failure.Err.Error() }
 func (failure *RemovalAcceptedError) Unwrap() error { return failure.Err }
 
-func (store *Store) RequestRemoval(ctx context.Context, expected Job, at time.Time) error {
-	return store.requestAction(ctx, expected, Delete, planning.Answer{}, &expected.SourceFingerprint, at)
+func (store *Store) RequestRemoval(ctx context.Context, expected Job, blocklist bool, at time.Time) error {
+	return store.requestAction(ctx, expected, Delete, planning.Answer{}, &expected.SourceFingerprint, blocklist, at)
 }
 
 // Automatic cleanup is authorized by the completed library item.
 func (store *Store) RequestCleanup(ctx context.Context, expected Job, at time.Time) error {
-	return store.requestAction(ctx, expected, Delete, planning.Answer{}, new(""), at)
+	return store.requestAction(ctx, expected, Delete, planning.Answer{}, new(""), false, at)
 }
 
 func (store *Store) FinishRemoval(ctx context.Context, requested Job, failure error, at time.Time) error {
@@ -66,6 +66,7 @@ func (store *Store) FinishRemoval(ctx context.Context, requested Job, failure er
 			job.PendingAction = ""
 			job.RemovalFingerprint = nil
 			job.RemovalAccepted = false
+			job.RemovalBlocklist = false
 			job.Reason = "queue removal completed"
 		case errors.As(failure, &notice):
 			if notice.Current != nil {

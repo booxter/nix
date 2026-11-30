@@ -77,6 +77,39 @@ func TestReadManualImports(t *testing.T) {
 	}
 }
 
+func TestWorkspaceScanOnlyOffersFilesIdentifiedAsTheQueuedMovie(t *testing.T) {
+	t.Parallel()
+	query := testManualImportQuery
+	query.FolderOnly = true
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		values := request.URL.Query()
+		if values.Has("movieId") || values.Has("downloadId") || values.Get("folder") != query.Folder ||
+			values.Get("filterExistingFiles") != "false" {
+			t.Errorf("workspace query = %v", values)
+		}
+		unknown := validManualImportResponse(0, "", query.Folder+"/VIDEO_TS/VTS_01_1.VOB")
+		unknown["movie"] = nil
+		writeJSON(t, writer, []any{
+			unknown,
+			validManualImportResponse(43, "", query.Folder+"/Other.mkv"),
+			validManualImportResponse(42, "", query.Folder+"/Example.mkv"),
+		})
+	}))
+	defer server.Close()
+	client, err := New(server.URL, "key", server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	imports, err := client.ReadManualImports(context.Background(), query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(imports) != 1 || imports[0].RelativePath != "Example.mkv" ||
+		imports[0].MovieID != query.MovieID || imports[0].DownloadID != query.DownloadID {
+		t.Fatalf("workspace import options = %+v", imports)
+	}
+}
+
 func TestReadManualImportsRejectsInvalidQuery(t *testing.T) {
 	t.Parallel()
 

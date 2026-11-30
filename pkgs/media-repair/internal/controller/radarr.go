@@ -36,6 +36,7 @@ type RadarrManualImportQuery struct {
 	MovieID    int64
 	DownloadID string
 	Folder     string
+	FolderOnly bool
 }
 
 type RadarrStatusMessage struct {

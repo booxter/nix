@@ -15,7 +15,7 @@ import (
 type Client interface {
 	lidarrrepair.Lidarr
 	lidarrrepair.ImportClient
-	FinalizeQueue(context.Context, int64, bool) error
+	FinalizeQueue(context.Context, int64, servarr.QueueRemovalOptions) error
 }
 
 type Inspector interface {

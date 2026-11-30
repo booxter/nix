@@ -61,6 +61,7 @@ func collectFileProbes(ctx context.Context, in collectionInput) (addFact, error)
 func collectImportOptions(ctx context.Context, in collectionInput) (addFact, error) {
 	imports, err := in.radarr.ReadManualImports(ctx, controller.RadarrManualImportQuery{
 		MovieID: in.movieID, DownloadID: in.downloadID, Folder: in.source.Root,
+		FolderOnly: in.source.Workspace != nil,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read Radarr manual imports: %w", err)

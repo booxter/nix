@@ -1,0 +1,10 @@
+PERFORMER "Cue-only artist"
+FILE "01.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "Cue-only title"
+    INDEX 01 00:00:00
+FILE "02.flac" WAVE
+  TRACK 02 AUDIO
+    INDEX 01 00:00:00
+  TRACK 03 MODEx/2xxx
+    INDEX 00 00:00:10

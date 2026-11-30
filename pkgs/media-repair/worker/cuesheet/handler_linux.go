@@ -22,6 +22,7 @@ const (
 )
 
 var ErrInvalid = errors.New("invalid cue sheet")
+var ErrParserRejected = fmt.Errorf("%w: cueconvert rejected input", ErrInvalid)
 
 type Plan struct {
 	Segments []Segment
@@ -103,6 +104,10 @@ func (handler *Handler) Inspect(ctx context.Context, input *os.File) (Plan, erro
 	}
 	normalized, err := runCueTool(ctx, handler.cueconvert, input, "-i", "cue", "-o", "cue")
 	if err != nil {
+		var exit *exec.ExitError
+		if ctx.Err() == nil && errors.As(err, &exit) && exit.ExitCode() > 0 {
+			return Plan{}, fmt.Errorf("%w: %v", ErrParserRejected, err)
+		}
 		return Plan{}, fmt.Errorf("%w: cueconvert: %v", ErrInvalid, err)
 	}
 	plan, err := parseLayout(normalized)

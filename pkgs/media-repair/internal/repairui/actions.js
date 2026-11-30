@@ -9,6 +9,9 @@ function bindAction(form, job) {
       revision: job.revision,
       fingerprint: job.fingerprint,
     };
+    if (form.elements.namedItem("blocklist")) {
+      request.blocklist = fields.has("blocklist");
+    }
     if (fields.has("choice")) {
       request.choice = fields.get("choice");
     }

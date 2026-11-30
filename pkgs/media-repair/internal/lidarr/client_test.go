@@ -136,7 +136,7 @@ func TestFinalizeQueueControlsDownloadRemoval(t *testing.T) {
 					return
 				}
 				query := request.URL.Query()
-				if query.Get("removeFromClient") != strconv.FormatBool(removeFromClient) || query.Get("blocklist") != "false" ||
+				if query.Get("removeFromClient") != strconv.FormatBool(removeFromClient) || query.Get("blocklist") != strconv.FormatBool(!removeFromClient) ||
 					query.Get("skipRedownload") != "true" || query.Get("changeCategory") != "false" {
 					t.Errorf("query = %v", query)
 					http.Error(writer, "bad query", http.StatusBadRequest)
@@ -149,7 +149,8 @@ func TestFinalizeQueueControlsDownloadRemoval(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := client.FinalizeQueue(context.Background(), 42, removeFromClient); err != nil {
+			options := servarr.QueueRemovalOptions{RemoveFromClient: removeFromClient, Blocklist: !removeFromClient}
+			if err := client.FinalizeQueue(context.Background(), 42, options); err != nil {
 				t.Fatal(err)
 			}
 		})

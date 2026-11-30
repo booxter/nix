@@ -8,12 +8,14 @@ import (
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/queuefinalize"
+	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
 type removalQueue struct {
 	entries           []queuefinalize.Entry
 	retain            bool
 	downloadPresent   bool
+	blocklisted       bool
 	fingerprint       string
 	hidden            bool
 	loseReply         bool
@@ -33,11 +35,12 @@ func (queue *removalQueue) RemovalQueue(context.Context) ([]queuefinalize.Entry,
 	return queue.entries, queue.queueError
 }
 
-func (queue *removalQueue) FinalizeQueue(_ context.Context, id int64, removeFromClient bool) error {
+func (queue *removalQueue) FinalizeQueue(_ context.Context, id int64, options servarr.QueueRemovalOptions) error {
 	queue.removals++
 	for index, entry := range queue.entries {
 		if entry.QueueID == id {
-			if removeFromClient {
+			queue.blocklisted = options.Blocklist
+			if options.RemoveFromClient {
 				queue.downloadPresent = false
 			}
 			if queue.retain {
@@ -101,6 +104,27 @@ func TestRemovalFollowsChangedQueueID(t *testing.T) {
 		if !retain && len(queue.entries) != 0 {
 			t.Fatal("reported removal without deleting the current entry")
 		}
+	}
+}
+
+func TestAutomaticCleanupKeepsReleaseAvailable(t *testing.T) {
+	engine, _, job := readyJobFixture(t, jobs.Lidarr)
+	if err := engine.Store.RequestCleanup(t.Context(), job, engine.Now()); err != nil {
+		t.Fatal(err)
+	}
+	request, err := engine.Store.StartRemoval(t.Context(), job.ID, engine.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := &removalQueue{entries: []queuefinalize.Entry{{
+		QueueID: job.QueueID, DownloadID: job.DownloadID, SubjectID: 1,
+		Status: "completed", TrackedDownloadStatus: "warning",
+	}}}
+	if err := RemoveTracking(t.Context(), queue, request); err != nil {
+		t.Fatal(err)
+	}
+	if queue.blocklisted || len(queue.entries) != 0 {
+		t.Fatalf("unexpected cleanup: %+v", queue)
 	}
 }
 
@@ -195,7 +219,7 @@ func removalFixture(t *testing.T, app jobs.Service) (*Scheduler, *removalQueue, 
 		QueueID: job.QueueID, DownloadID: job.DownloadID, SubjectID: 1,
 		Status: "completed", TrackedDownloadStatus: "warning",
 	}}}
-	if err := engine.Store.RequestRemoval(t.Context(), job, engine.Now()); err != nil {
+	if err := engine.Store.RequestRemoval(t.Context(), job, false, engine.Now()); err != nil {
 		t.Fatal(err)
 	}
 	return &Scheduler{

@@ -48,7 +48,7 @@ func TestQueueRemovalExcludesRepairAndDisappearsFromCurrentJobs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RequestRemoval(ctx, job, time.Now()); err != nil {
+	if err := store.RequestRemoval(ctx, job, false, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 
