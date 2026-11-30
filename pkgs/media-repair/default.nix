@@ -5,6 +5,7 @@
   ffmpeg-full,
   goModels,
   lib,
+  libarchive,
   lsdvd,
   makeWrapper,
   mkvtoolnixCli,
@@ -52,6 +53,7 @@ in
         ffmpeg-full
         cuetools
         lsdvd
+        libarchive
         mkvtoolnixCli
         wavpack
         unar
@@ -86,6 +88,7 @@ in
       nativeBuildInputs = [ makeWrapper ];
       postInstall = ''
         wrapProgram "$out/bin/media-repair-helper" \
+          --prefix PATH : ${lib.makeBinPath [ libarchive ]} \
           --add-flags ${lib.escapeShellArg "--ffprobe ${lib.getExe' ffmpeg-full "ffprobe"}"} \
           --add-flags ${lib.escapeShellArg "--ffmpeg ${lib.getExe' ffmpeg-full "ffmpeg"}"} \
           --add-flags ${lib.escapeShellArg "--lsdvd ${lib.getExe' lsdvd "lsdvd"}"} \

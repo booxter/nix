@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -285,6 +286,50 @@ func TestMaterializeTarPreservesTreeAndReusesVerifiedWorkspace(t *testing.T) {
 	}
 	if data, err := os.ReadFile(track); err != nil || string(data) != "first" {
 		t.Fatalf("corrupt file remains: %q, %v", data, err)
+	}
+}
+
+func TestMaterializeCompressedTar(t *testing.T) {
+	t.Parallel()
+	bsdtar, err := exec.LookPath("bsdtar")
+	if err != nil {
+		t.Skip("libarchive tools are unavailable")
+	}
+	source := t.TempDir()
+	if err := os.WriteFile(filepath.Join(source, "track.oga"), []byte("track data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []struct{ name, flag string }{
+		{"album.tgz", "--gzip"}, {"album.tar.bz2", "--bzip2"},
+		{"album.txz", "--xz"}, {"album.tar.zst", "--zstd"},
+	} {
+		t.Run(format.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.Mkdir(filepath.Join(root, workspaceDirectory), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			archive := filepath.Join(root, format.name)
+			cmd := exec.CommandContext(t.Context(), bsdtar, "-c", format.flag, "-f", archive, "-C", source, "track.oga")
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("create archive: %v: %s", err, output)
+			}
+			executor, err := NewExecutor(&fakeFiles{root: root}, &fakeProber{}, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := executor.Execute(t.Context(), validRequest(t, archive))
+			if result.Success == nil || len(result.Success.Artifacts) != 1 {
+				t.Fatalf("unexpected archive result: %+v", result)
+			}
+			member := result.Success.Artifacts[0]
+			if member.RelativePath != format.name+"/track.oga" {
+				t.Fatalf("unexpected member: %s", member.RelativePath)
+			}
+			data, err := os.ReadFile(filepath.Join(append([]string{root}, member.PathComponents...)...))
+			if err != nil || string(data) != "track data" {
+				t.Fatalf("extracted track: %q, %v", data, err)
+			}
+		})
 	}
 }
 

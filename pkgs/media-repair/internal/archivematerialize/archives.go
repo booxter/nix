@@ -87,8 +87,7 @@ func findArchives(inventory controller.FileInventory) ([]workerclient.ArchiveInp
 		if len(file.PathComponents) == 0 {
 			continue
 		}
-		extension := strings.ToLower(filepath.Ext(file.PathComponents[len(file.PathComponents)-1]))
-		if extension != ".tar" && extension != ".rar" && extension != ".iso" {
+		if materialize.ArchiveFormat(file.PathComponents[len(file.PathComponents)-1]) == "" {
 			continue
 		}
 		path, found := paths[file.ID]

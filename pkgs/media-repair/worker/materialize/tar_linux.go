@@ -9,14 +9,69 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 )
 
+func extractCompressedTar(ctx context.Context, archive *os.File, w workspace) ([]Artifact, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	decoder := exec.CommandContext(ctx, "bsdcat")
+	decoder.Stdin = archive
+	reader, err := decoder.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := decoder.Start(); err != nil {
+		return nil, err
+	}
+	artifacts, extractErr := readCompressedTar(ctx, reader, w)
+	if extractErr != nil {
+		cancel()
+	}
+	if err := errors.Join(extractErr, decoder.Wait()); err != nil {
+		return nil, err
+	}
+	return artifacts, nil
+}
+
+func readCompressedTar(ctx context.Context, reader io.Reader, w workspace) ([]Artifact, error) {
+	// Count the whole expanded stream, including tar headers and padding.
+	expanded := &io.LimitedReader{R: reader, N: maximumTotalBytes + 1}
+	artifacts, err := extractTar(ctx, expanded, w)
+	if err != nil {
+		return nil, err
+	}
+	// Tar can finish before the decoder. Consume any remaining tar padding
+	// before waiting for the decoder's exit status.
+	var padding [32 * 1024]byte
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		n, err := expanded.Read(padding[:])
+		if expanded.N == 0 {
+			return nil, fmt.Errorf("archive expansion exceeds limits")
+		}
+		for _, b := range padding[:n] {
+			if b != 0 {
+				return nil, fmt.Errorf("unexpected data after tar")
+			}
+		}
+		if err == io.EOF {
+			return artifacts, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+}
+
 func extractTar(
 	ctx context.Context,
-	archive *os.File,
+	archive io.Reader,
 	w workspace,
 ) ([]Artifact, error) {
 	reader := tar.NewReader(archive)

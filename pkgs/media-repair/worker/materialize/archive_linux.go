@@ -131,10 +131,11 @@ func (executor *Executor) extractArchives(ctx context.Context, archives []opened
 		child := workspace{partial: directory, components: appendCopy(w.components, components...), group: w.group}
 		var extracted []Artifact
 		var err error
-		extension := strings.ToLower(filepath.Ext(components[len(components)-1]))
-		switch extension {
+		switch ArchiveFormat(components[len(components)-1]) {
 		case ".tar":
 			extracted, err = extractTar(ctx, archive.file, child)
+		case "compressed-tar":
+			extracted, err = extractCompressedTar(ctx, archive.file, child)
 		case ".rar", ".iso":
 			if executor.archives == nil {
 				return nil, fmt.Errorf("archive extractor is unavailable")
