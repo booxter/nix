@@ -14,67 +14,82 @@ import (
 	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/fileidentity"
-	"github.com/booxter/nix-config/media-repair/worker/mediaevidence"
 )
 
 var (
-	errRARListing   = errors.New("invalid RAR listing")
-	errRARExtract   = errors.New("RAR extraction failed")
-	errRARContent   = errors.New("invalid extracted RAR content")
-	errRAREncrypted = errors.New("encrypted RAR archive")
+	errArchiveListing   = errors.New("invalid archive listing")
+	errArchiveExtract   = errors.New("archive extraction failed")
+	errArchiveContent   = errors.New("invalid extracted archive content")
+	errArchiveEncrypted = errors.New("encrypted archive")
 )
 
-const maximumRARListingBytes = 8 << 20
+const maximumArchiveListingBytes = 8 << 20
 
-type ExternalRARExtractor struct {
+type ExternalArchiveExtractor struct {
 	lsar string
 	unar string
 }
 
-func NewRARExtractor(lsar, unar string) (*ExternalRARExtractor, error) {
+func NewArchiveExtractor(lsar, unar string) (*ExternalArchiveExtractor, error) {
 	for name, executable := range map[string]string{"lsar": lsar, "unar": unar} {
 		if executable == "" || !filepath.IsAbs(executable) || filepath.Clean(executable) != executable {
 			return nil, fmt.Errorf("%s executable must be an absolute clean path", name)
 		}
 	}
-	return &ExternalRARExtractor{lsar: lsar, unar: unar}, nil
+	return &ExternalArchiveExtractor{lsar: lsar, unar: unar}, nil
 }
 
-type rarListing struct {
-	FormatVersion int        `json:"lsarFormatVersion"`
-	Contents      []rarEntry `json:"lsarContents"`
+type archiveListing struct {
+	FormatVersion int            `json:"lsarFormatVersion"`
+	Contents      []archiveEntry `json:"lsarContents"`
 }
 
-type rarEntry struct {
-	FileName    string `json:"XADFileName"`
-	FileSize    *int64 `json:"XADFileSize"`
-	IsDirectory bool   `json:"XADIsDirectory"`
-	IsLink      bool   `json:"XADIsLink"`
-	IsEncrypted bool   `json:"XADIsEncrypted"`
+type archiveEntry struct {
+	FileName    string      `json:"XADFileName"`
+	FileSize    *int64      `json:"XADFileSize"`
+	IsDirectory archiveFlag `json:"XADIsDirectory"`
+	IsLink      archiveFlag `json:"XADIsLink"`
+	IsEncrypted archiveFlag `json:"XADIsEncrypted"`
 }
 
-func (extractor *ExternalRARExtractor) Extract(
+// lsar emits these flags as either JSON booleans or the numbers 0 and 1,
+// depending on the archive parser. Reject other values rather than guessing.
+type archiveFlag bool
+
+func (flag *archiveFlag) UnmarshalJSON(data []byte) error {
+	switch string(bytes.TrimSpace(data)) {
+	case "true", "1":
+		*flag = true
+	case "false", "0":
+		*flag = false
+	default:
+		return fmt.Errorf("invalid archive flag")
+	}
+	return nil
+}
+
+func (extractor *ExternalArchiveExtractor) Extract(
 	ctx context.Context,
 	archive *os.File,
 	destination string,
 ) error {
 	if extractor == nil || archive == nil || destination == "" {
-		return errRARExtract
+		return errArchiveExtract
 	}
 	listingData, err := runArchiveCommand(
-		ctx, extractor.lsar, archive, maximumRARListingBytes, "-j", "-nr",
+		ctx, extractor.lsar, archive, maximumArchiveListingBytes, "-j", "-nr",
 	)
 	if err != nil {
-		return fmt.Errorf("%w: %v", errRARListing, err)
+		return fmt.Errorf("%w: %v", errArchiveListing, err)
 	}
-	if err := validateRARListing(listingData); err != nil {
+	if err := validateArchiveListing(listingData); err != nil {
 		return err
 	}
 	if _, err := runArchiveCommand(
 		ctx, extractor.unar, archive, 64<<10,
 		"-q", "-D", "-s", "-nr", "-o", destination,
 	); err != nil {
-		return fmt.Errorf("%w: %v", errRARExtract, err)
+		return fmt.Errorf("%w: %v", errArchiveExtract, err)
 	}
 	return nil
 }
@@ -129,8 +144,8 @@ func (writer *limitWriter) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 
-func validateRARListing(data []byte) error {
-	var listing rarListing
+func validateArchiveListing(data []byte) error {
+	var listing archiveListing
 	// lsar intentionally exposes format-specific keys. Decode once into a loose
 	// envelope, then strictly validate the fields that define extraction safety.
 	var envelope struct {
@@ -138,56 +153,54 @@ func validateRARListing(data []byte) error {
 		Contents      []json.RawMessage `json:"lsarContents"`
 	}
 	if err := json.Unmarshal(data, &envelope); err != nil {
-		return fmt.Errorf("%w: %v", errRARListing, err)
+		return fmt.Errorf("%w: %v", errArchiveListing, err)
 	}
 	listing.FormatVersion = envelope.FormatVersion
-	listing.Contents = make([]rarEntry, len(envelope.Contents))
+	listing.Contents = make([]archiveEntry, len(envelope.Contents))
 	for index, raw := range envelope.Contents {
 		if err := json.Unmarshal(raw, &listing.Contents[index]); err != nil {
-			return fmt.Errorf("%w: entry %d: %v", errRARListing, index, err)
+			return fmt.Errorf("%w: entry %d: %v", errArchiveListing, index, err)
 		}
 	}
 	if listing.FormatVersion != 2 || len(listing.Contents) == 0 ||
 		len(listing.Contents) > maximumEntries {
-		return errRARListing
+		return errArchiveListing
 	}
 	seen := make(map[string]struct{}, len(listing.Contents))
 	var total int64
 	for _, entry := range listing.Contents {
-		name, err := safeArchiveName(entry.FileName, entry.IsDirectory)
+		name, err := safeArchiveName(entry.FileName, bool(entry.IsDirectory))
 		if err != nil {
-			return fmt.Errorf("%w: %v", errRARListing, err)
+			return fmt.Errorf("%w: %v", errArchiveListing, err)
 		}
 		if _, duplicate := seen[name]; duplicate {
-			return fmt.Errorf("%w: duplicate path", errRARListing)
+			return fmt.Errorf("%w: duplicate path", errArchiveListing)
 		}
 		seen[name] = struct{}{}
 		if entry.IsEncrypted {
-			return errRAREncrypted
+			return errArchiveEncrypted
 		}
 		if entry.IsLink {
-			return fmt.Errorf("%w: link entry", errRARListing)
+			return fmt.Errorf("%w: link entry", errArchiveListing)
 		}
 		if entry.IsDirectory {
 			continue
 		}
 		if entry.FileSize == nil || *entry.FileSize < 0 || *entry.FileSize > maximumFileBytes ||
 			total > maximumTotalBytes-*entry.FileSize {
-			return fmt.Errorf("%w: expansion exceeds limits", errRARListing)
+			return fmt.Errorf("%w: expansion exceeds limits", errArchiveListing)
 		}
 		total += *entry.FileSize
 	}
 	return nil
 }
 
-func (executor *Executor) collectExtractedMedia(
+func collectExtractedFiles(
 	ctx context.Context,
 	quarantine string,
 	workspacePath string,
 	workspaceComponents []string,
 	groupID int,
-	extensions map[string]struct{},
-	mediaName string,
 ) ([]Artifact, error) {
 	artifacts := make([]Artifact, 0)
 	entries := 0
@@ -204,46 +217,36 @@ func (executor *Executor) collectExtractedMedia(
 		}
 		entries++
 		if entries > maximumEntries {
-			return errRARContent
+			return errArchiveContent
 		}
 		relative, err := filepath.Rel(quarantine, path)
 		if err != nil {
-			return errRARContent
+			return errArchiveContent
 		}
 		name, err := safeArchiveName(filepath.ToSlash(relative), entry.IsDir())
 		if err != nil {
-			return fmt.Errorf("%w: %v", errRARContent, err)
+			return fmt.Errorf("%w: %v", errArchiveContent, err)
 		}
 		info, err := entry.Info()
 		if err != nil {
-			return fmt.Errorf("%w: %v", errRARContent, err)
+			return fmt.Errorf("%w: %v", errArchiveContent, err)
 		}
 		if info.Mode()&os.ModeSymlink != 0 || (!info.IsDir() && !info.Mode().IsRegular()) {
-			return errRARContent
+			return errArchiveContent
 		}
 		if info.IsDir() {
-			return nil
+			return ensureWorkspaceDirectory(filepath.Join(workspacePath, filepath.FromSlash(name)), groupID)
 		}
 		if info.Size() < 0 || info.Size() > maximumFileBytes || total > maximumTotalBytes-info.Size() {
-			return errRARContent
+			return errArchiveContent
 		}
 		total += info.Size()
-		if _, supported := extensions[strings.ToLower(filepath.Ext(name))]; !supported {
-			return nil
-		}
 		artifact, err := copyExtractedFile(
 			path, workspacePath, workspaceComponents, name, info.Size(), groupID,
 		)
 		if err != nil {
 			return err
 		}
-		evidence, err := executor.prober.Probe(
-			ctx, filepath.Join(workspacePath, filepath.FromSlash(name)),
-		)
-		if err != nil {
-			return fmt.Errorf("probe extracted %s: %w", mediaName, err)
-		}
-		artifact.Evidence = mediaevidence.FromProbe(evidence)
 		artifacts = append(artifacts, artifact)
 		return nil
 	})
@@ -251,7 +254,7 @@ func (executor *Executor) collectExtractedMedia(
 		return nil, err
 	}
 	if len(artifacts) == 0 {
-		return nil, fmt.Errorf("%w: no supported %s", errRARContent, mediaName)
+		return nil, fmt.Errorf("%w: no files", errArchiveContent)
 	}
 	sort.Slice(artifacts, func(left, right int) bool {
 		return artifacts[left].RelativePath < artifacts[right].RelativePath
@@ -259,15 +262,18 @@ func (executor *Executor) collectExtractedMedia(
 	return artifacts, nil
 }
 
-func (executor *Executor) extractRAR(ctx context.Context, archive *os.File, w workspace, extensions map[string]struct{}, mediaName string) ([]Artifact, error) {
-	quarantine := filepath.Join(w.partial, ".rar-extract")
-	if err := os.Mkdir(quarantine, 0o700); err != nil {
+func (executor *Executor) extractExternalArchive(ctx context.Context, archive *os.File, w workspace) ([]Artifact, error) {
+	// Keep untrusted extraction outside its destination tree so a member name
+	// cannot overlap the directory being walked while it is copied.
+	quarantine, err := os.MkdirTemp(filepath.Dir(w.partial), ".archive-extract-")
+	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errWorkspace, err)
 	}
-	if err := executor.rar.Extract(ctx, archive, quarantine); err != nil {
+	defer os.RemoveAll(quarantine)
+	if err := executor.archives.Extract(ctx, archive, quarantine); err != nil {
 		return nil, err
 	}
-	artifacts, err := executor.collectExtractedMedia(ctx, quarantine, w.partial, w.components, w.group, extensions, mediaName)
+	artifacts, err := collectExtractedFiles(ctx, quarantine, w.partial, w.components, w.group)
 	if err != nil {
 		return nil, err
 	}

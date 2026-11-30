@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/booxter/nix-config/media-repair/internal/archivematerialize"
 	"github.com/booxter/nix-config/media-repair/internal/casebuilder"
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/dvdvideo"
@@ -18,12 +19,13 @@ type RadarrReader interface {
 	controller.RadarrManualImportReader
 }
 
-type VideoArchiveMaterializer interface {
-	MaterializeVideo(
+type ArchiveMaterializer interface {
+	Materialize(
 		context.Context,
+		string,
 		int64,
 		controller.FileInventory,
-	) (controller.VideoSource, bool, error)
+	) (archivematerialize.Source, bool, error)
 }
 
 type InspectorConfig struct {
@@ -34,7 +36,7 @@ type InspectorConfig struct {
 	Probes            controller.MediaProbeReader
 	Playlists         mkvmerge.Identifier
 	DVDs              dvdvideo.Identifier
-	Archives          VideoArchiveMaterializer
+	Archives          ArchiveMaterializer
 	CollectionTimeout time.Duration
 }
 

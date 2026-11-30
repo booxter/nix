@@ -131,7 +131,7 @@ func testPlannedImport(t *testing.T, albumHasFiles bool) (Record, Evidence) {
 		Quality: quality, DownloadID: "download",
 	}}
 	record := Record{
-		QueueID: 1, SourceKind: SourceTarAudio,
+		QueueID: 1, SourceKind: SourceArchiveAudio,
 		SourcePath:        "/downloads/album.tar",
 		SourceFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		WorkspaceRoot:     "/downloads/staged",
@@ -141,7 +141,7 @@ func testPlannedImport(t *testing.T, albumHasFiles bool) (Record, Evidence) {
 		Queue: lidarr.QueueRecord{
 			ID: 1, DownloadID: "download", AlbumID: pointer(int64(3)), ArtistID: pointer(int64(2)),
 		},
-		SourceKind: SourceTarAudio, SourcePath: "/downloads/album.tar",
+		SourceKind: SourceArchiveAudio, SourcePath: "/downloads/album.tar",
 		SourceFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		WorkspaceRoot:     "/downloads/staged", Case: repairCase,
 		Bindings: append([]ImportBinding(nil), bindings...),

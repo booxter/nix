@@ -3,7 +3,6 @@ package materialize
 import (
 	"archive/tar"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -222,7 +221,7 @@ func (prober *fakeProber) Probe(_ context.Context, _ string) (controller.ProbeEv
 	return controller.ProbeEvidence{}, prober.err
 }
 
-func TestMaterializeTarAudio(t *testing.T) {
+func TestMaterializeTarPreservesTreeAndReusesVerifiedWorkspace(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, workspaceDirectory), 0o750); err != nil {
@@ -245,39 +244,30 @@ func TestMaterializeTarAudio(t *testing.T) {
 	if response.Success == nil || response.Failure != nil {
 		t.Fatalf("response = %#v, failure = %#v", response, response.Failure)
 	}
-	archiveInfo, err := os.Stat(archive)
-	if err != nil {
-		t.Fatal(err)
-	}
-	archiveSnapshot, err := fileidentity.FromFileInfo(archiveInfo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := response.Success.SourceFingerprint, archiveSnapshot.StableFingerprint(); got != want {
-		t.Fatalf("source fingerprint = %q, want %q", got, want)
-	}
 	retry := validRequest(t, archive)
 	retry.RequestID = "request:retry"
 	prober.err = errors.New("probe unavailable")
 	retried := executor.Execute(context.Background(), retry)
-	if retried.Success == nil || retried.Success.RequestID != retry.RequestID || retried.Failure != nil {
+	if retried.Success == nil || retried.Success.RequestID != retry.RequestID || retried.Failure != nil ||
+		retried.Success.SourceFingerprint != response.Success.SourceFingerprint {
 		t.Fatalf("retried response = %#v, failure = %#v", retried, retried.Failure)
 	}
 	prober.err = nil
-	if len(response.Success.Artifacts) != 2 {
+	if len(response.Success.Artifacts) != 3 {
 		t.Fatalf("response = %#v", response)
 	}
-	if response.Success.Artifacts[0].RelativePath != "release/01.flac" ||
-		response.Success.Artifacts[1].RelativePath != "release/02.flac" {
+	if response.Success.Artifacts[0].RelativePath != "release.tar/release/01.flac" ||
+		response.Success.Artifacts[1].RelativePath != "release.tar/release/02.flac" ||
+		response.Success.Artifacts[2].RelativePath != "release.tar/release/cover.jpg" {
 		t.Fatalf("artifacts = %#v", response.Success.Artifacts)
 	}
 	workspace := filepath.Join(root, workspaceDirectory, "workspaces", "workspace:test")
 	for relative, expected := range map[string]string{"release/01.flac": "first", "release/02.flac": "second"} {
-		data, err := os.ReadFile(filepath.Join(workspace, relative))
+		data, err := os.ReadFile(filepath.Join(workspace, "release.tar", relative))
 		if err != nil || string(data) != expected {
 			t.Fatalf("contents for %s = %q, error = %v", relative, data, err)
 		}
-		info, err := os.Stat(filepath.Join(workspace, relative))
+		info, err := os.Stat(filepath.Join(workspace, "release.tar", relative))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -285,40 +275,20 @@ func TestMaterializeTarAudio(t *testing.T) {
 			t.Fatalf("mode for %s = %o", relative, info.Mode().Perm())
 		}
 	}
-	manifestPath := filepath.Join(workspace, workspaceManifest)
-	data, err := os.ReadFile(manifestPath)
-	if err != nil {
+	// A same-size edit must trigger extraction rather than reuse stale files.
+	track := filepath.Join(workspace, "release.tar", "release", "01.flac")
+	if err := os.WriteFile(track, []byte("other"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	var stored manifest
-	if err := json.Unmarshal(data, &stored); err != nil {
-		t.Fatal(err)
+	if repaired := executor.Execute(t.Context(), retry); repaired.Success == nil {
+		t.Fatalf("corrupt workspace was not rebuilt: %+v", repaired.Failure)
 	}
-	stored.Version = "media-repair-workspace/v2"
-	data, err = json.Marshal(stored)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(manifestPath, data, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	stalePath := filepath.Join(workspace, "stale")
-	if err := os.WriteFile(stalePath, []byte("stale"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	outdated := validRequest(t, archive)
-	outdated.RequestID = "request:outdated-workspace"
-	rebuilt := executor.Execute(context.Background(), outdated)
-	if rebuilt.Success == nil || rebuilt.Success.RequestID != outdated.RequestID ||
-		rebuilt.Failure != nil {
-		t.Fatalf("rebuilt response = %#v, failure = %#v", rebuilt, rebuilt.Failure)
-	}
-	if _, err := os.Stat(stalePath); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("stale workspace entry remains: %v", err)
+	if data, err := os.ReadFile(track); err != nil || string(data) != "first" {
+		t.Fatalf("corrupt file remains: %q, %v", data, err)
 	}
 }
 
-func TestMaterializeTarVideo(t *testing.T) {
+func TestMaterializeTarPreservesDiscNavigationWithoutProbing(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, workspaceDirectory), 0o750); err != nil {
@@ -326,22 +296,21 @@ func TestMaterializeTarVideo(t *testing.T) {
 	}
 	archive := filepath.Join(root, "release.tar")
 	writeTar(t, archive, []tarEntry{
-		{name: "Movie/cover.jpg", body: "cover"},
-		{name: "Movie/movie.mkv", body: "video"},
+		{name: "VIDEO_TS/VIDEO_TS.IFO", body: "navigation"},
+		{name: "VIDEO_TS/VTS_01_1.VOB", body: "video"},
 	})
-	prober := &fakeProber{}
+	prober := &fakeProber{err: errors.New("extraction must not probe media")}
 	executor, err := NewExecutor(&fakeFiles{root: root, archive: archive}, prober, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := validRequest(t, archive)
-	request.Operation = OperationMaterializeTarVideo
 	request.WorkspaceID = "workspace:video"
 	response := executor.Execute(context.Background(), request)
 	if response.Success == nil || response.Failure != nil ||
-		response.Success.Operation != OperationMaterializeTarVideo ||
-		len(response.Success.Artifacts) != 1 ||
-		response.Success.Artifacts[0].RelativePath != "Movie/movie.mkv" {
+		len(response.Success.Artifacts) != 2 ||
+		response.Success.Artifacts[0].RelativePath != "release.tar/VIDEO_TS/VIDEO_TS.IFO" ||
+		response.Success.Artifacts[1].RelativePath != "release.tar/VIDEO_TS/VTS_01_1.VOB" {
 		t.Fatalf("response = %#v, failure = %#v", response, response.Failure)
 	}
 }
@@ -423,12 +392,11 @@ func validRequest(t *testing.T, archive string) Request {
 		t.Fatal(err)
 	}
 	return Request{
-		SchemaVersion:       SchemaVersion,
-		RequestID:           "request:test",
-		Operation:           OperationMaterializeTar,
-		RootID:              "root:test",
-		SourceComponents:    []string{"release.tar"},
-		ExpectedFingerprint: snapshot.StrictFingerprint(),
-		WorkspaceID:         "workspace:test",
+		SchemaVersion: SchemaVersion,
+		RequestID:     "request:test",
+		Operation:     OperationMaterializeArchives,
+		RootID:        "root:test",
+		Archives:      []ArchiveSource{{PathComponents: []string{filepath.Base(archive)}, Fingerprint: snapshot.StrictFingerprint()}},
+		WorkspaceID:   "workspace:test",
 	}
 }

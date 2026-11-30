@@ -66,7 +66,7 @@ func (executor *Executor) ExecuteDirectory(ctx context.Context, request Request)
 	if err != nil {
 		return request.fail(reasonForDirectoryError(err))
 	}
-	w, cached, err := openWorkspace(rootPath, request, source.fingerprint)
+	w, cached, err := openWorkspace(ctx, rootPath, request, source.fingerprint)
 	if err != nil {
 		return request.fail("workspace_error")
 	}
@@ -364,7 +364,7 @@ func (executor *Executor) copyAndProbeDirectory(
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", errDirectoryProbe, err)
 		}
-		artifact.Evidence = mediaevidence.FromProbe(evidence)
+		artifact.Evidence = new(mediaevidence.FromProbe(evidence))
 		artifacts = append(artifacts, artifact)
 	}
 	return artifacts, nil
@@ -418,7 +418,7 @@ func (executor *Executor) splitAndProbeDirectory(
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", errDirectoryProbe, err)
 		}
-		artifact.Evidence = mediaevidence.FromProbe(evidence)
+		artifact.Evidence = new(mediaevidence.FromProbe(evidence))
 		artifacts = append(artifacts, artifact)
 	}
 	if len(artifacts) != len(plan.plan.Starts) {

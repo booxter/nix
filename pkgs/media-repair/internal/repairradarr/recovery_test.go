@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/booxter/nix-config/media-repair/internal/archivematerialize"
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/fileidentity"
 	"github.com/booxter/nix-config/media-repair/internal/workspaces"
@@ -40,9 +41,8 @@ func TestMovieInspectionRecoversVerifiedWorkspaceAndRefreshesLibrary(t *testing.
 		t.Fatal(err)
 	}
 	id := controller.FileID("artifact:movie")
-	fixture.archives = &fakeArchiveMaterializer{found: true, source: controller.VideoSource{
-		Root: workspaceRoot,
-		Workspace: &workspaces.Snapshot{Root: workspaceRoot, Files: []workspaces.File{{
+	fixture.archives = &fakeArchiveMaterializer{found: true, source: archivematerialize.Source{
+		Workspace: workspaces.Snapshot{Root: workspaceRoot, Files: []workspaces.File{{
 			ID: string(id), RelativePath: "movie.mkv", SizeBytes: 5,
 			Fingerprint: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte("video"))),
 		}}},
@@ -53,8 +53,8 @@ func TestMovieInspectionRecoversVerifiedWorkspaceAndRefreshesLibrary(t *testing.
 			}},
 			Paths: []controller.FilePathMapping{{FileID: id, AbsolutePath: path}},
 		},
-		ExistingProbes: []controller.FileProbe{{FileID: id, Outcome: controller.SuccessfulMediaProbe(testProbeEvidence(5))}},
 	}}
+	fixture.probes.files = map[string]controller.FileFingerprint{path: snapshot}
 	inspector := newTestInspector(t, fixture.dependencies())
 	planned := requireCase(t, inspector.Inspect(t.Context(), fixture.record, nil))
 	if err := os.RemoveAll(downloadRoot); err != nil {

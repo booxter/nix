@@ -59,11 +59,9 @@ func IsUnsupportedSource(err error) bool {
 
 const (
 	SchemaVersion                       = "media-repair-worker/v1"
-	OperationMaterializeTar             = "materialize_tar_audio_v1"
+	OperationMaterializeArchives        = "materialize_archives_v1"
 	OperationMaterializeDirectory       = "materialize_directory_audio_v1"
-	OperationMaterializeTarVideo        = "materialize_tar_video_v1"
-	OperationMaterializeRAR             = "materialize_rar_audio_v1"
-	OperationMaterializeRARVideo        = "materialize_rar_video_v1"
+	MaxArchives                         = 8
 	MaxRequestBytes               int64 = 64 << 10
 	MaxResponseBytes                    = 8 << 20
 )
@@ -72,23 +70,28 @@ var opaqueID = regexp.MustCompile(`^[a-z][a-z0-9_:-]{0,127}$`)
 var fingerprint = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 type Request struct {
-	SchemaVersion       string   `json:"schema_version"`
-	RequestID           string   `json:"request_id"`
-	Operation           string   `json:"operation"`
-	RootID              string   `json:"root_id"`
-	SourceComponents    []string `json:"source_path_components"`
-	SelectedFiles       []string `json:"selected_files,omitempty"`
-	ExpectedFingerprint string   `json:"expected_fingerprint,omitempty"`
-	WorkspaceID         string   `json:"workspace_id"`
+	SchemaVersion    string          `json:"schema_version"`
+	RequestID        string          `json:"request_id"`
+	Operation        string          `json:"operation"`
+	RootID           string          `json:"root_id"`
+	SourceComponents []string        `json:"source_path_components"`
+	Archives         []ArchiveSource `json:"archives,omitempty"`
+	SelectedFiles    []string        `json:"selected_files,omitempty"`
+	WorkspaceID      string          `json:"workspace_id"`
+}
+
+type ArchiveSource struct {
+	PathComponents []string `json:"path_components"`
+	Fingerprint    string   `json:"fingerprint"`
 }
 
 type Artifact struct {
-	ArtifactID     string                   `json:"artifact_id"`
-	PathComponents []string                 `json:"path_components"`
-	RelativePath   string                   `json:"relative_path"`
-	SizeBytes      int64                    `json:"size_bytes"`
-	Fingerprint    string                   `json:"fingerprint"`
-	Evidence       workercontracts.Evidence `json:"evidence"`
+	ArtifactID     string                    `json:"artifact_id"`
+	PathComponents []string                  `json:"path_components"`
+	RelativePath   string                    `json:"relative_path"`
+	SizeBytes      int64                     `json:"size_bytes"`
+	Fingerprint    string                    `json:"fingerprint"`
+	Evidence       *workercontracts.Evidence `json:"evidence,omitempty"`
 }
 
 type Success struct {
@@ -173,7 +176,19 @@ func validateRequest(request Request) error {
 		!opaqueID.MatchString(request.WorkspaceID) {
 		return fmt.Errorf("invalid materialization identity")
 	}
-	if !validComponents(request.SourceComponents) {
+	if request.Operation != OperationMaterializeDirectory {
+		if len(request.SourceComponents) != 0 || len(request.Archives) == 0 || len(request.Archives) > MaxArchives {
+			return fmt.Errorf("archive materialization requires bounded sources")
+		}
+		seen := make(map[string]bool)
+		for _, archive := range request.Archives {
+			name := strings.Join(archive.PathComponents, "/")
+			if !validComponents(archive.PathComponents) || !fingerprint.MatchString(archive.Fingerprint) || seen[name] {
+				return fmt.Errorf("invalid archive source")
+			}
+			seen[name] = true
+		}
+	} else if !validComponents(request.SourceComponents) || len(request.Archives) != 0 {
 		return fmt.Errorf("invalid source path")
 	}
 	if request.SelectedFiles != nil && (request.Operation != OperationMaterializeDirectory || len(request.SelectedFiles) == 0) {
@@ -185,16 +200,6 @@ func validateRequest(request Request) error {
 			return fmt.Errorf("invalid directory file selection")
 		}
 		seen[name] = true
-	}
-	if request.Operation == OperationMaterializeTar ||
-		request.Operation == OperationMaterializeTarVideo ||
-		request.Operation == OperationMaterializeRAR ||
-		request.Operation == OperationMaterializeRARVideo {
-		if !fingerprint.MatchString(request.ExpectedFingerprint) {
-			return fmt.Errorf("invalid materialization identity")
-		}
-	} else if request.ExpectedFingerprint != "" {
-		return fmt.Errorf("directory materialization cannot supply a fingerprint")
 	}
 	return nil
 }
@@ -213,9 +218,12 @@ func validateResponse(response Response) error {
 		seen := make(map[string]struct{}, len(response.Success.Artifacts))
 		for _, artifact := range response.Success.Artifacts {
 			if !opaqueID.MatchString(artifact.ArtifactID) ||
-				!fingerprint.MatchString(artifact.Fingerprint) || artifact.SizeBytes <= 0 ||
+				!fingerprint.MatchString(artifact.Fingerprint) || artifact.SizeBytes < 0 ||
 				artifact.RelativePath == "" || !validComponents(artifact.PathComponents) {
 				return fmt.Errorf("materialization artifact is incomplete")
+			}
+			if response.Success.Operation == OperationMaterializeDirectory && artifact.Evidence == nil {
+				return fmt.Errorf("audio materialization artifact has no probe")
 			}
 			if _, duplicate := seen[artifact.ArtifactID]; duplicate {
 				return fmt.Errorf("materialization artifact is duplicated")
@@ -237,11 +245,7 @@ func validateResponse(response Response) error {
 
 func validOperation(operation string) bool {
 	switch operation {
-	case OperationMaterializeTar,
-		OperationMaterializeDirectory,
-		OperationMaterializeTarVideo,
-		OperationMaterializeRAR,
-		OperationMaterializeRARVideo:
+	case OperationMaterializeArchives, OperationMaterializeDirectory:
 		return true
 	default:
 		return false

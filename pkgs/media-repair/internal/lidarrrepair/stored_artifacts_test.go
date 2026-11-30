@@ -16,7 +16,7 @@ func TestInspectAlbumAfterDownloadDisappears(t *testing.T) {
 	root := t.TempDir()
 	client := evidenceClient(root)
 	downloads := &fakeDownloadSource{}
-	collector := NewEvidenceCollector(client, &fakeWorker{root: root}, downloads, filesystem.New(), time.Minute)
+	collector := NewEvidenceCollector(client, &fakeWorker{root: root, directoryAudio: true}, downloads, filesystem.New(), time.Minute)
 	queue := evidenceQueue(t.TempDir())
 	archive := filepath.Join(queue.OutputPath, "album.tar")
 	if err := os.WriteFile(archive, []byte("archive"), 0o600); err != nil {

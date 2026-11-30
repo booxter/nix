@@ -8,114 +8,36 @@ import (
 	"github.com/booxter/nix-config/media-repair/worker/materialize"
 )
 
-func (client *Client) MaterializeTarAudio(
-	ctx context.Context,
-	archivePath string,
-	fingerprint fileidentity.Snapshot,
-	workspaceID string,
-) (materialize.Success, error) {
-	return client.materializeArchive(
-		ctx,
-		archivePath,
-		fingerprint,
-		workspaceID,
-		materialize.OperationMaterializeTar,
-		"/v1/materialize/tar-audio",
-	)
+type ArchiveInput struct {
+	Path     string
+	Snapshot fileidentity.Snapshot
 }
 
-func (client *Client) MaterializeTarVideo(
-	ctx context.Context,
-	archivePath string,
-	fingerprint fileidentity.Snapshot,
-	workspaceID string,
-) (materialize.Success, error) {
-	return client.materializeArchive(
-		ctx,
-		archivePath,
-		fingerprint,
-		workspaceID,
-		materialize.OperationMaterializeTarVideo,
-		"/v1/materialize/tar-video",
-	)
-}
-
-func (client *Client) MaterializeRARAudio(
-	ctx context.Context,
-	archivePath string,
-	fingerprint fileidentity.Snapshot,
-	workspaceID string,
-) (materialize.Success, error) {
-	return client.materializeArchive(
-		ctx, archivePath, fingerprint, workspaceID,
-		materialize.OperationMaterializeRAR, "/v1/materialize/rar-audio",
-	)
-}
-
-func (client *Client) MaterializeRARVideo(
-	ctx context.Context,
-	archivePath string,
-	fingerprint fileidentity.Snapshot,
-	workspaceID string,
-) (materialize.Success, error) {
-	return client.materializeArchive(
-		ctx, archivePath, fingerprint, workspaceID,
-		materialize.OperationMaterializeRARVideo, "/v1/materialize/rar-video",
-	)
-}
-
-func (client *Client) materializeArchive(
-	ctx context.Context,
-	archivePath string,
-	fingerprint fileidentity.Snapshot,
-	workspaceID string,
-	operation string,
-	endpoint string,
-) (materialize.Success, error) {
+func (client *Client) MaterializeArchives(ctx context.Context, archives []ArchiveInput, workspaceID string) (materialize.Success, error) {
 	if !client.configured() {
 		return materialize.Success{}, fmt.Errorf("worker client is not configured")
 	}
-	rootID, components, err := client.resolve(archivePath)
-	if err != nil {
-		return materialize.Success{}, err
+	request := materialize.Request{
+		SchemaVersion: materialize.SchemaVersion, RequestID: client.nextID(),
+		Operation: materialize.OperationMaterializeArchives, WorkspaceID: workspaceID,
 	}
-	requestID := client.nextID()
-	payload, err := materialize.EncodeRequest(materialize.Request{
-		SchemaVersion: materialize.SchemaVersion, RequestID: requestID,
-		Operation: operation, RootID: rootID,
-		SourceComponents: components, ExpectedFingerprint: fingerprint.StrictFingerprint(),
-		WorkspaceID: workspaceID,
-	})
-	if err != nil {
-		return materialize.Success{}, fmt.Errorf("construct worker materialization request: %w", err)
+	for _, archive := range archives {
+		rootID, components, err := client.resolve(archive.Path)
+		if err != nil {
+			return materialize.Success{}, err
+		}
+		if request.RootID != "" && request.RootID != rootID {
+			return materialize.Success{}, fmt.Errorf("archives belong to different download roots")
+		}
+		request.RootID = rootID
+		request.Archives = append(request.Archives, materialize.ArchiveSource{
+			PathComponents: components, Fingerprint: archive.Snapshot.StrictFingerprint(),
+		})
 	}
-	data, err := client.postWithTimeout(
-		ctx, endpoint, payload, materialize.MaxResponseBytes, client.stageTimeout,
-	)
-	if err != nil {
-		return materialize.Success{}, err
-	}
-	response, err := materialize.DecodeResponse(data)
-	if err != nil {
-		return materialize.Success{}, &Failure{Kind: FailureInvalidResponse, cause: err}
-	}
-	if response.Success != nil && response.Success.RequestID == requestID &&
-		response.Success.Operation == operation {
-		return *response.Success, nil
-	}
-	if response.Failure != nil && response.Failure.RequestID == requestID &&
-		response.Failure.Operation == operation {
-		return materialize.Success{}, &materialize.Rejection{Reason: response.Failure.Reason}
-	}
-	return materialize.Success{}, &Failure{Kind: FailureInvalidResponse}
+	return client.postMaterialization(ctx, "/v1/materialize/archives", request)
 }
 
-func (client *Client) MaterializeDirectoryAudio(
-	ctx context.Context,
-	directoryPath string,
-	workspaceID string,
-	selectedFiles []string,
-) (materialize.Success, error) {
+func (client *Client) MaterializeDirectoryAudio(ctx context.Context, directoryPath, workspaceID string, selectedFiles []string) (materialize.Success, error) {
 	if !client.configured() {
 		return materialize.Success{}, fmt.Errorf("worker client is not configured")
 	}
@@ -123,20 +45,22 @@ func (client *Client) MaterializeDirectoryAudio(
 	if err != nil {
 		return materialize.Success{}, err
 	}
-	requestID := client.nextID()
-	payload, err := materialize.EncodeRequest(materialize.Request{
-		SchemaVersion: materialize.SchemaVersion, RequestID: requestID,
+	return client.postMaterialization(ctx, "/v1/materialize/directory-audio", materialize.Request{
+		SchemaVersion: materialize.SchemaVersion, RequestID: client.nextID(),
 		Operation: materialize.OperationMaterializeDirectory, RootID: rootID,
-		SourceComponents: components, WorkspaceID: workspaceID,
-		SelectedFiles: selectedFiles,
+		SourceComponents: components, WorkspaceID: workspaceID, SelectedFiles: selectedFiles,
 	})
+}
+
+func (client *Client) postMaterialization(ctx context.Context, endpoint string, request materialize.Request) (materialize.Success, error) {
+	if !client.configured() {
+		return materialize.Success{}, fmt.Errorf("worker client is not configured")
+	}
+	payload, err := materialize.EncodeRequest(request)
 	if err != nil {
 		return materialize.Success{}, fmt.Errorf("construct worker materialization request: %w", err)
 	}
-	data, err := client.postWithTimeout(
-		ctx, "/v1/materialize/directory-audio", payload,
-		materialize.MaxResponseBytes, client.stageTimeout,
-	)
+	data, err := client.postWithTimeout(ctx, endpoint, payload, materialize.MaxResponseBytes, client.stageTimeout)
 	if err != nil {
 		return materialize.Success{}, err
 	}
@@ -144,10 +68,12 @@ func (client *Client) MaterializeDirectoryAudio(
 	if err != nil {
 		return materialize.Success{}, &Failure{Kind: FailureInvalidResponse, cause: err}
 	}
-	if response.Success != nil && response.Success.RequestID == requestID {
+	if response.Success != nil && response.Success.RequestID == request.RequestID &&
+		response.Success.Operation == request.Operation && response.Success.RootID == request.RootID {
 		return *response.Success, nil
 	}
-	if response.Failure != nil && response.Failure.RequestID == requestID {
+	if response.Failure != nil && response.Failure.RequestID == request.RequestID &&
+		response.Failure.Operation == request.Operation {
 		return materialize.Success{}, &materialize.Rejection{Reason: response.Failure.Reason}
 	}
 	return materialize.Success{}, &Failure{Kind: FailureInvalidResponse}

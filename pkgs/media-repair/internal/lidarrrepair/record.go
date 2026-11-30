@@ -11,8 +11,7 @@ import (
 type SourceKind string
 
 const (
-	SourceTarAudio       SourceKind = "tar_audio_v1"
-	SourceRARAudio       SourceKind = "rar_audio_v1"
+	SourceArchiveAudio   SourceKind = "archive_audio_v1"
 	SourceDirectoryAudio SourceKind = "directory_audio_v1"
 )
 

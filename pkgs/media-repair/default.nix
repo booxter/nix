@@ -11,6 +11,7 @@
   tesseract,
   unar,
   wavpack,
+  xorriso,
 }:
 let
   common = {
@@ -53,6 +54,8 @@ in
         lsdvd
         mkvtoolnixCli
         wavpack
+        unar
+        xorriso
       ];
 
       preCheck = ''

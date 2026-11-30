@@ -24,10 +24,6 @@ var audioExtensions = map[string]struct{}{
 	".mp3": {}, ".ogg": {}, ".opus": {},
 }
 
-var videoExtensions = map[string]struct{}{
-	".ts": {}, ".m2ts": {}, ".mp4": {}, ".mkv": {}, ".avi": {},
-}
-
 type Files interface {
 	Open(string, []string, string) (*os.File, error)
 	OpenDirectory(string, []string) (*os.File, error)
@@ -39,7 +35,7 @@ type Prober interface {
 	Probe(context.Context, string) (controller.ProbeEvidence, error)
 }
 
-type RARExtractor interface {
+type ArchiveExtractor interface {
 	Extract(context.Context, *os.File, string) error
 }
 
@@ -50,17 +46,17 @@ type CueHandler interface {
 }
 
 type Executor struct {
-	files  Files
-	prober Prober
-	rar    RARExtractor
-	cue    CueHandler
+	files    Files
+	prober   Prober
+	archives ArchiveExtractor
+	cue      CueHandler
 }
 
-func NewExecutor(files Files, prober Prober, rar RARExtractor, cue CueHandler) (*Executor, error) {
+func NewExecutor(files Files, prober Prober, archives ArchiveExtractor, cue CueHandler) (*Executor, error) {
 	if files == nil || prober == nil {
 		return nil, fmt.Errorf("materialization requires media access and probing")
 	}
-	return &Executor{files: files, prober: prober, rar: rar, cue: cue}, nil
+	return &Executor{files: files, prober: prober, archives: archives, cue: cue}, nil
 }
 
 func (request Request) fail(reason string) Response {
@@ -80,9 +76,9 @@ func reasonForError(err error) string {
 	switch {
 	case errors.Is(err, errWorkspace):
 		return "workspace_error"
-	case errors.Is(err, errRAREncrypted):
+	case errors.Is(err, errArchiveEncrypted):
 		return FailureEncryptedArchive
-	case errors.Is(err, errRARExtract):
+	case errors.Is(err, errArchiveExtract):
 		return "extract_failed"
 	default:
 		return sourceFailureReason(err, FailureInvalidArchive)

@@ -78,14 +78,16 @@ func (inspector *Inspector) archiveSource(ctx context.Context, input sourceInput
 	if inspector.dependencies.Archives == nil {
 		return nil, nil
 	}
-	source, found, err := inspector.dependencies.Archives.MaterializeVideo(ctx, input.queueID, input.source.Inventory)
+	source, found, err := inspector.dependencies.Archives.Materialize(ctx, "radarr", input.queueID, input.source.Inventory)
 	if err != nil {
-		return nil, fmt.Errorf("materialize archive video: %w", err)
+		return nil, fmt.Errorf("materialize archive: %w", err)
 	}
 	if !found {
 		return nil, nil
 	}
-	return &source, nil
+	return &controller.VideoSource{
+		Root: source.Workspace.Root, Workspace: &source.Workspace, Inventory: source.Inventory,
+	}, nil
 }
 
 // The shared resolver verified every staged file against its content hash.

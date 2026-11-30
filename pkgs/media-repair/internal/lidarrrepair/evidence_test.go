@@ -8,14 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
-	"github.com/booxter/nix-config/media-repair/internal/fileidentity"
 	"github.com/booxter/nix-config/media-repair/internal/filesystem"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
+	"github.com/booxter/nix-config/media-repair/internal/workerclient"
 	"github.com/booxter/nix-config/media-repair/lidarrcontracts"
 	workercontracts "github.com/booxter/nix-config/media-repair/worker/contracts"
 	"github.com/booxter/nix-config/media-repair/worker/materialize"
@@ -107,28 +106,31 @@ type fakeWorker struct {
 	archiveError   error
 }
 
-func (fake *fakeWorker) MaterializeRARAudio(
+func (fake *fakeWorker) MaterializeArchives(
 	_ context.Context,
-	_ string,
-	snapshot fileidentity.Snapshot,
+	_ []workerclient.ArchiveInput,
 	_ string,
 ) (materialize.Success, error) {
 	if fake.archiveError != nil {
 		return materialize.Success{}, fake.archiveError
 	}
-	return testMaterialization(materialize.OperationMaterializeRAR, snapshot.StableFingerprint()), nil
-}
-
-func (fake *fakeWorker) MaterializeTarAudio(
-	_ context.Context,
-	_ string,
-	snapshot fileidentity.Snapshot,
-	_ string,
-) (materialize.Success, error) {
-	if fake.archiveError != nil {
-		return materialize.Success{}, fake.archiveError
+	result := testMaterialization(materialize.OperationMaterializeArchives,
+		"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+	for index := range result.Artifacts {
+		artifact := &result.Artifacts[index]
+		artifact.Evidence = nil
+		path, err := fake.ResolvePublishedPath(result.RootID, artifact.PathComponents)
+		if err != nil {
+			return materialize.Success{}, err
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			return materialize.Success{}, err
+		}
+		if err := os.WriteFile(path, []byte(testAudio), 0o640); err != nil {
+			return materialize.Success{}, err
+		}
 	}
-	return testMaterialization(materialize.OperationMaterializeTar, snapshot.StableFingerprint()), nil
+	return result, nil
 }
 
 const testAudio = "recorded audio"
@@ -149,7 +151,7 @@ func testMaterialization(operation, sourceFingerprint string) materialize.Succes
 			},
 			RelativePath: "01.flac", SizeBytes: int64(len(testAudio)),
 			Fingerprint: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(testAudio))),
-			Evidence: workercontracts.Evidence{
+			Evidence: &workercontracts.Evidence{
 				Format: workercontracts.Format{
 					Names: []string{"flac"}, DurationMS: &duration, SizeBytes: pointer(int64(len(testAudio))),
 				},
@@ -189,8 +191,9 @@ func TestEvidenceCollectorMaterializesSourcesAndRefreshesEvidence(t *testing.T) 
 		filename   string
 		sourceKind SourceKind
 	}{
-		{name: "tar", filename: "album.tar", sourceKind: SourceTarAudio},
-		{name: "rar", filename: "album.rar", sourceKind: SourceRARAudio},
+		{name: "tar", filename: "album.tar", sourceKind: SourceArchiveAudio},
+		{name: "rar", filename: "album.rar", sourceKind: SourceArchiveAudio},
+		{name: "iso", filename: "album.iso", sourceKind: SourceArchiveAudio},
 		{name: "directory", filename: "01.flac", sourceKind: SourceDirectoryAudio},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -199,8 +202,9 @@ func TestEvidenceCollectorMaterializesSourcesAndRefreshesEvidence(t *testing.T) 
 				t.Fatal(err)
 			}
 			queue := evidenceQueue(download)
-			client := evidenceClient("/downloads")
-			collector := newTestCollector(client, &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
+			root := t.TempDir()
+			client := evidenceClient(root)
+			collector := newTestCollector(client, &fakeWorker{root: root, directoryAudio: true}, time.Minute)
 			collector.now = func() time.Time { return time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC) }
 
 			first := requireAlbumEvidence(t, collector.Inspect(context.Background(), queue, nil))
@@ -302,7 +306,7 @@ func TestEvidenceCollectorRejectsUnsupportedArchive(t *testing.T) {
 	}
 }
 
-func TestEvidenceCollectorRejectsAmbiguousDownload(t *testing.T) {
+func TestEvidenceCollectorPreparesMultipleArchives(t *testing.T) {
 	t.Parallel()
 	directory := t.TempDir()
 	for _, name := range []string{"one.tar", "two.TAR"} {
@@ -310,10 +314,11 @@ func TestEvidenceCollectorRejectsAmbiguousDownload(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	collector := newTestCollector(evidenceClient("/downloads"), &fakeWorker{}, time.Minute)
-	result := collector.Inspect(context.Background(), evidenceQueue(directory), nil)
-	if result.Err == nil || !strings.Contains(result.Err.Error(), "multiple supported archives") {
-		t.Fatalf("expected an ambiguous download error, got %v", result.Err)
+	root := t.TempDir()
+	collector := newTestCollector(evidenceClient(root), &fakeWorker{root: root, directoryAudio: true}, time.Minute)
+	evidence := requireAlbumEvidence(t, collector.Inspect(t.Context(), evidenceQueue(directory), nil))
+	if evidence.SourceKind != SourceArchiveAudio {
+		t.Fatalf("multiple archives were not prepared as audio: %+v", evidence)
 	}
 }
 
