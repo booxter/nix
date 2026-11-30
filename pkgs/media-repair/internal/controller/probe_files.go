@@ -4,20 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
+
+	"github.com/booxter/nix-config/media-repair/internal/pipeline"
 )
 
 type FileProbe struct {
 	FileID  FileID
 	Outcome MediaProbeOutcome
-}
-
-var errCollectionTimeout = errors.New("collection time limit reached")
-
-// WithCollectionTimeout lets probes distinguish their time budget from a
-// deadline or cancellation imposed by the caller.
-func WithCollectionTimeout(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
-	return context.WithTimeoutCause(ctx, limit, errCollectionTimeout)
 }
 
 // ProbeFiles reuses results from extraction when available. Otherwise it probes
@@ -76,7 +69,7 @@ func probeFile(
 		err = fmt.Errorf("probe candidate file %q: %w", assessment.File.ID, probeErr)
 	}
 
-	if errors.Is(context.Cause(ctx), errCollectionTimeout) {
+	if errors.Is(context.Cause(ctx), pipeline.ErrCollectionTimeout) {
 		return UncollectedMediaProbe(MediaProbeCollectionLimit), nil
 	}
 	if ctx.Err() != nil {

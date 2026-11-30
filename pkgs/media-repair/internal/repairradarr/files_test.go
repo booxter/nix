@@ -29,8 +29,8 @@ func TestSourceSelectionPrefersDiscAndMediaFilesToArchives(t *testing.T) {
 			fixture.files.inventory = sourceInventory(scenario.paths...)
 			fixture.archives = &fakeArchiveMaterializer{err: errors.New("cover archive contains no video")}
 			inspector := newTestInspector(t, fixture.dependencies())
-			source, err := inspector.prepareSource(context.Background(), controller.DownloadCorrelation{
-				Radarr: fixture.record, DownloadRoot: fixture.record.OutputPath,
+			source, err := inspector.prepareSource(context.Background(), fixture.record.ID, controller.DownloadCorrelation{
+				Subject: fixture.record.DownloadSubject(), DownloadRoot: fixture.record.OutputPath,
 			})
 			if err != nil || source.Root != fixture.record.OutputPath || !reflect.DeepEqual(source.Inventory, fixture.files.inventory) {
 				t.Fatalf("original media lost to its companion archive: %+v, %v", source, err)
@@ -50,7 +50,7 @@ func TestSourceSelectionContinuesPastUnrecognizedDiscInputs(t *testing.T) {
 			fixture.files.inventory = sourceInventory(paths...)
 			fixture.archives = &fakeArchiveMaterializer{found: true, source: controller.VideoSource{Root: "/extracted"}}
 			inspector := newTestInspector(t, fixture.dependencies())
-			source, err := inspector.prepareSource(context.Background(), controller.DownloadCorrelation{Radarr: fixture.record})
+			source, err := inspector.prepareSource(context.Background(), fixture.record.ID, controller.DownloadCorrelation{Subject: fixture.record.DownloadSubject()})
 			if err != nil || source.Root != "/extracted" {
 				t.Fatalf("archive was not selected after disc handlers declined: %+v, %v", source, err)
 			}
@@ -63,8 +63,8 @@ func TestSourceSelectionRetainsUnknownInputAndArchiveErrors(t *testing.T) {
 	fixture.files.inventory = sourceInventory("readme.txt")
 	fixture.archives = &fakeArchiveMaterializer{}
 	inspector := newTestInspector(t, fixture.dependencies())
-	correlation := controller.DownloadCorrelation{Radarr: fixture.record, DownloadRoot: fixture.record.OutputPath}
-	source, err := inspector.prepareSource(context.Background(), correlation)
+	correlation := controller.DownloadCorrelation{Subject: fixture.record.DownloadSubject(), DownloadRoot: fixture.record.OutputPath}
+	source, err := inspector.prepareSource(context.Background(), fixture.record.ID, correlation)
 	if err != nil || !reflect.DeepEqual(source.Inventory, fixture.files.inventory) || source.Root != correlation.DownloadRoot {
 		t.Fatalf("unknown input evidence was lost: %+v, %v", source, err)
 	}
@@ -72,7 +72,7 @@ func TestSourceSelectionRetainsUnknownInputAndArchiveErrors(t *testing.T) {
 	archiveError := errors.New("archive extraction failed")
 	fixture.files.inventory = sourceInventory("movie.rar")
 	fixture.archives.err = archiveError
-	if _, err := inspector.prepareSource(context.Background(), correlation); !errors.Is(err, archiveError) {
+	if _, err := inspector.prepareSource(context.Background(), fixture.record.ID, correlation); !errors.Is(err, archiveError) {
 		t.Fatalf("archive failure was hidden by fallback: %v", err)
 	}
 }
@@ -86,7 +86,7 @@ func TestDiscInspectionFailureDoesNotFallBackToArchive(t *testing.T) {
 	dependencies := fixture.dependencies()
 	dependencies.DVDs = failingDVDIdentifier{err: discError}
 	inspector := newTestInspector(t, dependencies)
-	result := inspector.Inspect(context.Background(), fixture.record)
+	result := inspector.Inspect(context.Background(), fixture.record, nil)
 	if !errors.Is(result.Err, discError) || result.Case != nil {
 		t.Fatalf("DVD failure was hidden by another handler: %+v", result)
 	}

@@ -95,12 +95,12 @@ func ValidateManualImport(
 	}
 
 	observation := assembly.LocalSnapshot.Observation
-	if binding.File.DownloadID != observation.Correlation.Radarr.DownloadID {
+	if binding.File.DownloadID != observation.Queue.DownloadID {
 		return nil, ManualImportDownloadMismatch
 	}
-	if observation.Movie == nil || observation.Correlation.Radarr.MovieID == nil ||
+	if observation.Movie == nil || observation.Queue.MovieID == nil ||
 		binding.File.MovieID != observation.Movie.ID ||
-		binding.File.MovieID != *observation.Correlation.Radarr.MovieID {
+		binding.File.MovieID != *observation.Queue.MovieID {
 		return nil, ManualImportMovieMismatch
 	}
 

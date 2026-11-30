@@ -35,12 +35,12 @@ func TestSavedPlanAfterRadarrBlocksImport(t *testing.T) {
 		return result
 	}
 	pending := testObservation()
-	pending.Correlation.Radarr.TrackedDownloadState = "importPending"
+	pending.Queue.TrackedDownloadState = "importPending"
 	planned := assemble(pending)
 	blocked := assemble(testObservation())
 	current, ok := blocked.ForSavedPlan(planned)
 	if !ok || current.Request.CaseID != planned.Request.CaseID || current.LocalSnapshot.CaseID != planned.Request.CaseID ||
-		current.LocalSnapshot.Observation.Correlation.Radarr.TrackedDownloadState != "importBlocked" {
+		current.LocalSnapshot.Observation.Queue.TrackedDownloadState != "importBlocked" {
 		t.Fatal("expected the saved plan to remain usable with the live blocked queue record")
 	}
 	if _, ok := planned.ForSavedPlan(blocked); ok {
@@ -139,7 +139,7 @@ func TestAssembleBoundsRadarrStatusEvidence(t *testing.T) {
 			Messages: messages,
 		}
 	}
-	observation.Correlation.Radarr.StatusMessages = statuses
+	observation.Queue.StatusMessages = statuses
 
 	assembly, err := Assemble(observation)
 	if err != nil {
@@ -154,8 +154,8 @@ func TestAssembleBoundsRadarrStatusEvidence(t *testing.T) {
 			t.Fatalf("bounded status = %#v", status)
 		}
 	}
-	if len(assembly.LocalSnapshot.Observation.Correlation.Radarr.StatusMessages) != 45 ||
-		len(assembly.LocalSnapshot.Observation.Correlation.Radarr.StatusMessages[0].Messages) != 20 {
+	if len(assembly.LocalSnapshot.Observation.Queue.StatusMessages) != 45 ||
+		len(assembly.LocalSnapshot.Observation.Queue.StatusMessages[0].Messages) != 20 {
 		t.Fatal("local snapshot did not retain complete Radarr diagnostics")
 	}
 }
@@ -164,7 +164,7 @@ func TestAssembleMarksNonconformingEvidenceAsInvalid(t *testing.T) {
 	t.Parallel()
 
 	observation := testObservation()
-	observation.Correlation.Radarr.Title = strings.Repeat("x", 513)
+	observation.Queue.Title = strings.Repeat("x", 513)
 	_, err := Assemble(observation)
 	var invalidEvidence *InvalidEvidenceError
 	if !errors.As(err, &invalidEvidence) {
@@ -290,8 +290,8 @@ func TestAssembleOffersManualImportForOneFile(t *testing.T) {
 	t.Parallel()
 
 	observation := testObservation()
-	observation.Correlation.Radarr.StatusMessages = nil
-	observation.Correlation.Radarr.SizeBytes = 1_000
+	observation.Queue.StatusMessages = nil
+	observation.Queue.SizeBytes = 1_000
 	observation.Correlation.Download.TotalSizeBytes = 1_000
 	observation.Correlation.Download.Files = observation.Correlation.Download.Files[:1]
 	observation.ManualImports = observation.ManualImports[:1]
@@ -328,7 +328,7 @@ func TestAssembleProducesMissingMovieCaseWithCandidates(t *testing.T) {
 	t.Parallel()
 
 	observation := testObservation()
-	observation.Correlation.Radarr.MovieID = nil
+	observation.Queue.MovieID = nil
 	observation.Movie = nil
 	observation.History = nil
 	observation.ManualImports = nil
@@ -349,7 +349,7 @@ func TestAssembleOffersJoinCandidatePool(t *testing.T) {
 	t.Parallel()
 
 	observation := testObservation()
-	observation.Correlation.Radarr.StatusMessages[0].Messages = []string{"Unable to parse file"}
+	observation.Queue.StatusMessages[0].Messages = []string{"Unable to parse file"}
 	for index, name := range []string{"Alpha.mkv", "Unrelated.mkv"} {
 		observation.Inventory.Files[index].PathComponents = []string{name}
 		path := "/srv/downloads/Example.Movie.2024/" + name
@@ -679,7 +679,7 @@ func TestAssembleKeepsUsableCandidatesWhenAnotherProbeFails(t *testing.T) {
 		},
 	)
 	observation.Correlation.Download.TotalSizeBytes += 500
-	observation.Correlation.Radarr.SizeBytes += 500
+	observation.Queue.SizeBytes += 500
 
 	assembly, err := Assemble(observation)
 	if err != nil {
@@ -908,27 +908,27 @@ func testObservation() Observation {
 	}
 	return Observation{
 		ObservedAt: observedAt,
+		Queue: controller.RadarrQueueRecord{
+			ID:                    71,
+			MovieID:               &movieID,
+			Title:                 "Example.Movie.2024.1080p.BluRay-GROUP",
+			Status:                "completed",
+			TrackedDownloadStatus: "warning",
+			TrackedDownloadState:  "importBlocked",
+			StatusMessages: []controller.RadarrStatusMessage{{
+				Title: "Import failed",
+				Messages: []string{
+					"File is suspected multi-part file, Radarr doesn't support this",
+				},
+			}},
+			DownloadID:         strings.ToUpper(testDownloadHash),
+			Protocol:           "torrent",
+			OutputPath:         "/srv/downloads/Example.Movie.2024",
+			SizeBytes:          3_000,
+			SizeRemainingBytes: 0,
+		},
 		Correlation: controller.DownloadCorrelation{
 			DownloadRoot: "/srv/downloads/Example.Movie.2024",
-			Radarr: controller.RadarrQueueRecord{
-				ID:                    71,
-				MovieID:               &movieID,
-				Title:                 "Example.Movie.2024.1080p.BluRay-GROUP",
-				Status:                "completed",
-				TrackedDownloadStatus: "warning",
-				TrackedDownloadState:  "importBlocked",
-				StatusMessages: []controller.RadarrStatusMessage{{
-					Title: "Import failed",
-					Messages: []string{
-						"File is suspected multi-part file, Radarr doesn't support this",
-					},
-				}},
-				DownloadID:         strings.ToUpper(testDownloadHash),
-				Protocol:           "torrent",
-				OutputPath:         "/srv/downloads/Example.Movie.2024",
-				SizeBytes:          3_000,
-				SizeRemainingBytes: 0,
-			},
 			Download: controller.Download{
 				Client:           controller.DownloadClientTransmission,
 				SourceType:       controller.DownloadSourceTorrent,

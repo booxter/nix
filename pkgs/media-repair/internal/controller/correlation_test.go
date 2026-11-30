@@ -26,7 +26,7 @@ func TestCorrelateDownloadAcceptsStableCompletedDownload(t *testing.T) {
 	if correlation.DownloadRoot != "/downloads/Example_Movie" {
 		t.Fatalf("download root = %q", correlation.DownloadRoot)
 	}
-	if !reflect.DeepEqual(correlation.Radarr, record) ||
+	if !reflect.DeepEqual(correlation.Subject, record) ||
 		!reflect.DeepEqual(correlation.Download, download) {
 		t.Fatal("correlation changed its observations")
 	}
@@ -45,7 +45,7 @@ func TestCorrelateDownloadChecksClientIdentityRule(t *testing.T) {
 		{
 			name: "missing Radarr ID", downloadID: correlationIDLower,
 			comparison:  DownloadIDASCIIInsensitive,
-			wantReasons: []CorrelationRejectionReason{CorrelationInvalidRadarrDownloadID},
+			wantReasons: []CorrelationRejectionReason{CorrelationInvalidSubjectDownloadID},
 		},
 		{
 			name: "missing download ID", radarrID: correlationIDUpper,
@@ -135,31 +135,31 @@ func TestCorrelateDownloadRequiresExactSafeRoot(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		mutate func(*RadarrQueueRecord, *Download)
+		mutate func(*DownloadSubject, *Download)
 		want   CorrelationRejectionReason
 	}{
 		{
 			name:   "relative client root",
-			mutate: func(_ *RadarrQueueRecord, download *Download) { download.OutputPath = "downloads" },
+			mutate: func(_ *DownloadSubject, download *Download) { download.OutputPath = "downloads" },
 			want:   CorrelationInvalidDownloadRoot,
 		},
 		{
 			name: "unclean client root",
-			mutate: func(_ *RadarrQueueRecord, download *Download) {
+			mutate: func(_ *DownloadSubject, download *Download) {
 				download.OutputPath = "/downloads/../downloads"
 			},
 			want: CorrelationInvalidDownloadRoot,
 		},
 		{
 			name: "invalid Radarr root",
-			mutate: func(record *RadarrQueueRecord, _ *Download) {
+			mutate: func(record *DownloadSubject, _ *Download) {
 				record.OutputPath = "/downloads/../Example_Movie"
 			},
 			want: CorrelationInvalidDownloadRoot,
 		},
 		{
 			name: "different roots",
-			mutate: func(record *RadarrQueueRecord, _ *Download) {
+			mutate: func(record *DownloadSubject, _ *Download) {
 				record.OutputPath = "/downloads/Other.Movie"
 			},
 			want: CorrelationDownloadRootMismatch,
@@ -182,10 +182,11 @@ func TestCorrelateDownloadRequiresExactSafeRoot(t *testing.T) {
 	}
 }
 
-func correlatedDownloadObservations() (RadarrQueueRecord, Download) {
-	record := eligibleCandidateRecord()
-	record.DownloadID = correlationIDUpper
-	record.OutputPath = "/downloads/Example_Movie"
+func correlatedDownloadObservations() (DownloadSubject, Download) {
+	record := DownloadSubject{
+		DownloadID: correlationIDUpper, Protocol: "torrent", DownloadClient: "Transmission",
+		OutputPath: "/downloads/Example_Movie",
+	}
 	download := Download{
 		Client: DownloadClientTransmission, SourceType: DownloadSourceTorrent,
 		ID: correlationIDLower, IDComparison: DownloadIDASCIIInsensitive,

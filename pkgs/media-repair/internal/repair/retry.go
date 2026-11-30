@@ -10,6 +10,8 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 )
 
+var errQueueItemAbsent = errors.New("download is not currently visible in the queue")
+
 type preparationRetry struct {
 	cause   error
 	at      time.Time
@@ -42,7 +44,7 @@ func (grace ImportGracePeriod) CheckImportState(state string, stableSince time.T
 // The shared preparation pipeline applies this only to repeatable read steps.
 func retryableRead(err error) error {
 	var network net.Error
-	if (errors.As(err, &network) && network.Timeout()) ||
+	if errors.Is(err, errQueueItemAbsent) || (errors.As(err, &network) && network.Timeout()) ||
 		errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ECONNRESET) {
 		return &preparationRetry{cause: err}
 	}

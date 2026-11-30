@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, scenario }:
 let
   inherit (pkgs) lib;
   downloads = "/var/lib/repairr-pipeline";
@@ -7,7 +7,7 @@ let
   album = "${downloads}/Example.Album";
   fixtureURL = "http://127.0.0.1:7878";
   roots."root:downloads" = downloads;
-  helper = import ../../nixos/_mixins/media-repair/helper.nix {
+  helper = import ../../../nixos/_mixins/media-repair/helper.nix {
     inherit lib pkgs roots;
   };
   key = pkgs.writeText "repairr-test-key" "test-key";
@@ -42,6 +42,7 @@ let
     };
   };
   node = fixture: {
+    systemd.tmpfiles.rules = [ "d ${downloads}/.media-repair 0750 root root -" ];
     environment.systemPackages = [
       pkgs.curl
       pkgs.jq
@@ -55,7 +56,7 @@ let
       wantedBy = [ "multi-user.target" ];
       serviceConfig = {
         RuntimeDirectory = "repairr-planner";
-        ExecStart = "${pkgs.systemd}/bin/systemd-socket-activate -l ${plannerSocket} ${lib.getExe pkgs.python3} ${./repairr-pipeline/planner.py}";
+        ExecStart = "${pkgs.systemd}/bin/systemd-socket-activate -l ${plannerSocket} ${lib.getExe pkgs.python3} ${./planner.py}";
       };
     };
     # The test starts the daemon with repairs paused so it can see the saved
@@ -65,36 +66,36 @@ let
       ExecStart = "${lib.getExe pkgs.repairr} --config /etc/repairr.json";
     };
   };
-  movieNode = node (import ./repairr-pipeline/movie-fixture.nix { inherit pkgs video; });
+  movieNode = node (import ./movie-fixture.nix { inherit pkgs video; });
   albumNode = {
     imports = [
       (node (
-        import ./repairr-pipeline/album-fixture.nix {
+        import ./album-fixture.nix {
           inherit pkgs album;
           port = 7878;
         }
       ))
     ];
-    systemd.tmpfiles.rules = [ "d ${downloads}/.media-repair 0750 root root -" ];
   };
-in
-pkgs.testers.runNixOSTest {
-  name = "repairr-pipeline";
-  nodes = {
-    machine = movieNode;
-    replaced = movieNode;
-    missingMovie = movieNode;
-    lostResponse = movieNode;
-    interrupted = movieNode;
-    fileChoice = {
+  scenarios = {
+    radarr-import = movieNode;
+    radarr-workspace-recovery = {
+      imports = [ movieNode ];
+      systemd.services.repairr-fixture.environment.ARCHIVED_DOWNLOAD = "1";
+    };
+    radarr-removal = movieNode;
+    radarr-missing-movie = movieNode;
+    radarr-lost-response = movieNode;
+    radarr-interrupted = movieNode;
+    radarr-file-choice = {
       imports = [ movieNode ];
       systemd.services.repairr-fixture.preStart = lib.mkAfter ''
         cp ${video} ${release}/theatrical.mkv
       '';
     };
-    albumImport = albumNode;
-    albumLostResponse = albumNode;
-    releaseChoice = {
+    lidarr-import = albumNode;
+    lidarr-lost-response = albumNode;
+    lidarr-release-choice = {
       imports = [ albumNode ];
       systemd.services.repairr-fixture.environment.OFFER_REISSUE = "1";
       # Exercise the same HTTPS origin and secure cookie checks as the operator UI.
@@ -110,9 +111,13 @@ pkgs.testers.runNixOSTest {
         pkgs.chromedriver
         (pkgs.python3.withPackages (ps: [ ps.selenium ]))
       ];
-      environment.etc."choose-release.py".source = ./repairr-pipeline/choose-release.py;
+      environment.etc."choose-release.py".source = ./choose-release.py;
     };
-    unfinishedAlbum = albumNode;
+    lidarr-recheck = albumNode;
   };
-  testScript = builtins.readFile ./repairr-pipeline/test.py;
+in
+pkgs.testers.runNixOSTest {
+  name = "repairr-pipeline-${scenario}";
+  nodes.machine = scenarios.${scenario};
+  testScript = builtins.readFile ./helpers.py + "\n" + builtins.readFile (./. + "/${scenario}.py");
 }

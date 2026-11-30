@@ -68,7 +68,8 @@ func TestMaterializeVideoArchive(t *testing.T) {
 	inventory := controller.FileInventory{
 		Files: []controller.InventoryFile{{
 			ID: "archive", PathComponents: []string{"release.rar"},
-			Fingerprint: fileidentity.Snapshot{Device: 1, Inode: 2, SizeBytes: 100, MTimeNS: 3},
+			Fingerprint:  fileidentity.Snapshot{Device: 1, Inode: 2, SizeBytes: 100, MTimeNS: 3},
+			DownloadFile: &controller.DownloadFileReference{LengthBytes: 100, BytesCompleted: 100, Selected: true},
 		}},
 		Paths: []controller.FilePathMapping{{FileID: "archive", AbsolutePath: "/downloads/release.rar"}},
 	}

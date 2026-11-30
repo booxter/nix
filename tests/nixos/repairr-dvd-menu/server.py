@@ -1,6 +1,7 @@
 """Serve the Radarr and download-client boundaries around the real repair pipeline."""
 
 import json
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -36,7 +37,7 @@ def history():
                 "downloadId": DOWNLOAD,
                 "eventType": "downloadFolderImported",
                 "sourceTitle": ROOT.name,
-                "date": "2026-11-28T19:00:00Z",
+                "date": datetime.fromtimestamp(imported.stat().st_mtime, UTC).isoformat(),
                 "quality": QUALITY,
                 "languages": LANGUAGES,
                 "data": {

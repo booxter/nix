@@ -3,12 +3,14 @@ package lidarrrepair
 import (
 	"context"
 	"fmt"
-	"sync"
 	"time"
 
+	"github.com/booxter/nix-config/media-repair/internal/controller"
+	"github.com/booxter/nix-config/media-repair/internal/downloadsource"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
 	"github.com/booxter/nix-config/media-repair/internal/planning"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
+	"github.com/booxter/nix-config/media-repair/internal/workspaces"
 	"github.com/booxter/nix-config/media-repair/lidarrcontracts"
 )
 
@@ -31,6 +33,7 @@ type ImportClient interface {
 }
 
 type Evidence struct {
+	Correlation       controller.DownloadCorrelation
 	Queue             lidarr.QueueRecord
 	SourceKind        SourceKind
 	SourcePath        string
@@ -42,26 +45,30 @@ type Evidence struct {
 }
 
 type EvidenceCollector struct {
-	lidarr      Lidarr
-	worker      Worker
-	workspaceMu sync.Mutex
+	lidarr            Lidarr
+	worker            Worker
+	downloads         controller.DownloadResolver
+	files             controller.FileInventoryReader
+	workspaceLock     *workspaces.Lock
+	collectionTimeout time.Duration
 
 	now func() time.Time
 }
 
-func NewEvidenceCollector(client Lidarr, worker Worker) *EvidenceCollector {
-	return &EvidenceCollector{lidarr: client, worker: worker, now: time.Now}
+func NewEvidenceCollector(client Lidarr, worker Worker, downloads controller.DownloadResolver, files controller.FileInventoryReader, collectionTimeout time.Duration) *EvidenceCollector {
+	return &EvidenceCollector{
+		lidarr: client, worker: worker, now: time.Now,
+		downloads: downloads, files: files,
+		workspaceLock: workspaces.NewLock(), collectionTimeout: collectionTimeout,
+	}
 }
 
 // Even when the files come from a saved workspace, ask Lidarr which tracks
 // are missing today and how it would import each file.
-func (inspection albumInspection) collectEvidence(ctx context.Context, queue lidarr.QueueRecord) (Evidence, error) {
-	// The removal worker can inspect while the scheduler polls. Keep the
-	// prepared workspace intact until Lidarr has finished assessing its files.
-	inspection.workspaceMu.Lock()
-	defer inspection.workspaceMu.Unlock()
+func (inspection albumInspection) collectEvidence(ctx context.Context, entry resolvedAlbum) (Evidence, error) {
+	queue := entry.queue
 
-	workspace, err := inspection.prepareWorkspace(ctx, queue)
+	workspace, err := inspection.prepareWorkspace(ctx, queue, entry.source)
 	if err != nil {
 		return Evidence{}, err
 	}
@@ -75,15 +82,31 @@ func (inspection albumInspection) collectEvidence(ctx context.Context, queue lid
 	if err := albumCollectors.Collect(ctx, input, &facts); err != nil {
 		return Evidence{}, err
 	}
+	if err := ctx.Err(); err != nil {
+		return Evidence{}, err
+	}
 
 	repairCase, bindings, err := assembleAlbum(inspection.now(), queue, workspace, facts)
 	if err != nil {
 		return Evidence{}, fmt.Errorf("assemble album case: %w", err)
 	}
 	return Evidence{
-		Queue: queue, Case: repairCase, Bindings: bindings,
+		Correlation: *entry.source.Correlation,
+		Queue:       queue, Case: repairCase, Bindings: bindings,
 		SourceKind: workspace.sourceKind, SourcePath: workspace.sourcePath,
 		SourceFingerprint: workspace.fingerprint, WorkspaceRoot: workspace.root,
 		Recovered: workspace.recovered,
 	}, nil
+}
+
+func (inspection albumInspection) inspectSource(ctx context.Context, queue lidarr.QueueRecord) (downloadsource.Inspection, error) {
+	var saved *downloadsource.SavedSource
+	if inspection.previous != nil {
+		var err error
+		saved, err = inspection.previous.savedSource()
+		if err != nil {
+			return downloadsource.Inspection{}, err
+		}
+	}
+	return downloadsource.Inspect(ctx, inspection.downloads, queue.DownloadSubject(), saved)
 }

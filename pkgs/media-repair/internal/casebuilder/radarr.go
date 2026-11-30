@@ -21,7 +21,7 @@ func mapRadarr(
 	downloadRef string,
 	manualImports []manualImportMatch,
 ) (contracts.Radarr, error) {
-	failure := observation.Correlation.Radarr
+	failure := observation.Queue
 	includedStatuses := failure.StatusMessages
 	if len(includedStatuses) > maximumStatusMessages {
 		includedStatuses = includedStatuses[:maximumStatusMessages]

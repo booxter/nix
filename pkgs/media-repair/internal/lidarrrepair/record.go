@@ -3,6 +3,7 @@ package lidarrrepair
 import (
 	"encoding/json"
 
+	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
 	"golift.io/starr"
 )
@@ -25,14 +26,15 @@ type ImportBinding struct {
 }
 
 type Record struct {
-	QueueID           int64           `json:"queue_id"`
-	SourceKind        SourceKind      `json:"source_kind"`
-	SourcePath        string          `json:"source_path"`
-	SourceFingerprint string          `json:"source_fingerprint"`
-	WorkspaceRoot     string          `json:"workspace_root"`
-	Case              json.RawMessage `json:"case"`
-	Decision          json.RawMessage `json:"decision"`
-	Bindings          []ImportBinding `json:"bindings"`
+	Correlation       controller.DownloadCorrelation `json:"correlation"`
+	QueueID           int64                          `json:"queue_id"`
+	SourceKind        SourceKind                     `json:"source_kind"`
+	SourcePath        string                         `json:"source_path"`
+	SourceFingerprint string                         `json:"source_fingerprint"`
+	WorkspaceRoot     string                         `json:"workspace_root"`
+	Case              json.RawMessage                `json:"case"`
+	Decision          json.RawMessage                `json:"decision"`
+	Bindings          []ImportBinding                `json:"bindings"`
 }
 
 func bindingFromImport(

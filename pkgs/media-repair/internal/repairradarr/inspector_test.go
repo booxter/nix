@@ -21,7 +21,7 @@ func TestInspectCollectsOneEligibleCandidate(t *testing.T) {
 	fixture := inspectionFixture()
 	inspector := newTestInspector(t, fixture.dependencies())
 
-	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record))
+	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record, nil))
 	result := assembly.Request
 	if !result.ObservedAt.Equal(fixture.clock.now) || result.Radarr.Movie == nil ||
 		result.Radarr.Movie.Title != fixture.radarr.movie.Title || result.Radarr.Failure.Title != fixture.record.Title ||
@@ -91,7 +91,7 @@ func TestInspectBuildsCaseForCompletedSABOutputTree(t *testing.T) {
 	)
 
 	inspector := newTestInspector(t, fixture.dependencies())
-	assembly := requireCase(t, inspector.Inspect(context.Background(), record))
+	assembly := requireCase(t, inspector.Inspect(context.Background(), record, nil))
 	if assembly.Request.Download.Client != contracts.Sabnzbd ||
 		assembly.Request.Download.SourceType != contracts.Usenet ||
 		assembly.Request.Download.ContentOwnership != contracts.OutputTree {
@@ -143,7 +143,7 @@ func TestInspectUsesMaterializedArchiveVideo(t *testing.T) {
 	}
 	inspector := newTestInspector(t, fixture.dependencies())
 
-	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record))
+	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record, nil))
 	if len(assembly.Request.Files) != 1 || assembly.Request.Files[0].FileID != string(materializedFile.ID) ||
 		assembly.Request.Files[0].Probe.Status != contracts.Ok {
 		t.Fatalf("archive source was not used: %#v", assembly.Request.Files)
@@ -164,7 +164,7 @@ func TestInspectRecoversMovieIDFromHistory(t *testing.T) {
 	fixture.radarr.recoveredMovieFound = true
 	inspector := newTestInspector(t, fixture.dependencies())
 
-	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record))
+	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record, nil))
 	radarr := assembly.Request.Radarr
 	if radarr.Movie == nil || radarr.Movie.Title != fixture.radarr.movie.Title ||
 		len(radarr.History) != 1 || len(radarr.ManualImports) != 1 {
@@ -181,7 +181,7 @@ func TestInspectRejectsIneligibleRecord(t *testing.T) {
 	fixture := inspectionFixture()
 	fixture.record.Protocol = "usenet"
 	inspector := newTestInspector(t, fixture.dependencies())
-	result := inspector.Inspect(context.Background(), fixture.record)
+	result := inspector.Inspect(context.Background(), fixture.record, nil)
 	if result.Err != nil || result.Case != nil || !slices.Equal(result.Findings, []string{"unsupported_download_source"}) {
 		t.Fatalf("inspection = %+v", result)
 	}
@@ -232,7 +232,7 @@ func TestInspectRejectsUnsafeOrIncompleteCollection(t *testing.T) {
 			fixture := inspectionFixture()
 			test.mutate(&fixture)
 			inspector := newTestInspector(t, fixture.dependencies())
-			result := inspector.Inspect(context.Background(), fixture.record)
+			result := inspector.Inspect(context.Background(), fixture.record, nil)
 			if result.Case != nil {
 				t.Fatal("unexpected case")
 			}
@@ -254,7 +254,7 @@ func TestInspectHonorsCancellationBeforeReading(t *testing.T) {
 	inspector := newTestInspector(t, fixture.dependencies())
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := inspector.Inspect(ctx, fixture.record).Err; !errors.Is(err, context.Canceled) {
+	if err := inspector.Inspect(ctx, fixture.record, nil).Err; !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -275,7 +275,7 @@ func TestZeroValueInspectorIsUnconfigured(t *testing.T) {
 	t.Parallel()
 
 	var inspector Inspector
-	if err := inspector.Inspect(context.Background(), controller.RadarrQueueRecord{}).Err; err == nil ||
+	if err := inspector.Inspect(context.Background(), controller.RadarrQueueRecord{}, nil).Err; err == nil ||
 		!strings.Contains(err.Error(), "inspector is not configured") {
 		t.Fatalf("error = %v", err)
 	}
@@ -294,7 +294,7 @@ func TestInspectRetainsProbeFailuresAndEvidenceOnlyFiles(t *testing.T) {
 		controller.MediaProbeUnsupportedFormat,
 	)
 	inspector := newTestInspector(t, fixture.dependencies())
-	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record))
+	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record, nil))
 	files := assembly.Request.Files
 	if len(files) != 3 || files[0].Probe.Status != contracts.Failed ||
 		files[1].Probe.Status != contracts.Failed || files[2].Probe.Status != contracts.NotProbed ||
@@ -311,7 +311,7 @@ func TestInspectRetainsCollectionDeadlineAsIncompleteEvidence(t *testing.T) {
 	dependencies := fixture.dependencies()
 	dependencies.CollectionTimeout = 20 * time.Millisecond
 	inspector := newTestInspector(t, dependencies)
-	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record))
+	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record, nil))
 	if len(assembly.Request.Files) != 2 {
 		t.Fatalf("files = %#v", assembly.Request.Files)
 	}
@@ -332,9 +332,22 @@ func TestInspectStopsWhenCallerDeadlineExpires(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 
-	result := inspector.Inspect(ctx, fixture.record)
+	result := inspector.Inspect(ctx, fixture.record, nil)
 	if result.Case != nil || !errors.Is(result.Err, context.DeadlineExceeded) {
 		t.Fatalf("expected the caller's deadline to stop inspection, got %+v", result)
+	}
+}
+
+func TestInspectBoundsDownloadResolution(t *testing.T) {
+	t.Parallel()
+	fixture := inspectionFixture()
+	fixture.transmission.waitForCancellation = true
+	dependencies := fixture.dependencies()
+	dependencies.CollectionTimeout = 20 * time.Millisecond
+	inspector := newTestInspector(t, dependencies)
+	result := inspector.Inspect(t.Context(), fixture.record, nil)
+	if result.Case != nil || !errors.Is(result.Err, context.DeadlineExceeded) {
+		t.Fatalf("expected download resolution deadline, got %+v", result)
 	}
 }
 
@@ -508,11 +521,12 @@ func (reader *fakeRadarr) ReadManualImports(
 }
 
 type fakeTransmission struct {
-	torrent    controller.Download
-	found      bool
-	downloadID string
-	protocol   controller.DownloadProtocol
-	clientName string
+	waitForCancellation bool
+	torrent             controller.Download
+	found               bool
+	downloadID          string
+	protocol            controller.DownloadProtocol
+	clientName          string
 }
 
 func (reader *fakeTransmission) Supports(
@@ -532,15 +546,19 @@ func (reader *fakeTransmission) Supports(
 
 func (reader *fakeTransmission) Resolve(
 	ctx context.Context,
-	record controller.RadarrQueueRecord,
+	record controller.DownloadSubject,
 ) (controller.Download, bool, error) {
 	return reader.FindDownload(ctx, record.DownloadID)
 }
 
 func (reader *fakeTransmission) FindDownload(
-	_ context.Context,
+	ctx context.Context,
 	downloadID string,
 ) (controller.Download, bool, error) {
+	if reader.waitForCancellation {
+		<-ctx.Done()
+		return controller.Download{}, false, ctx.Err()
+	}
 	reader.downloadID = downloadID
 	return reader.torrent, reader.found, nil
 }

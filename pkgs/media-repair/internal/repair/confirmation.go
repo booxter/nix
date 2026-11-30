@@ -2,6 +2,7 @@ package repair
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -10,18 +11,58 @@ import (
 )
 
 type ConfirmationSteps struct {
-	// Return the complete selection, or nil while any file is missing from history.
-	FindImportedFiles func(context.Context, jobs.Attempt) ([]servarr.ImportedFile, error)
-	ReadCommandStatus func(context.Context, int64) (servarr.Command, error)
+	ReadImportEvidence func(context.Context, json.RawMessage) (ImportEvidence, error)
+	ReadCommandStatus  func(context.Context, int64) (servarr.Command, error)
 	// Radarr includes a result with a completed command. Lidarr can omit it.
 	RequireCompletionResult bool
+}
+
+// Adapters identify the requested movie or tracks. The engine matches paths,
+// enforces freshness, and requires a receipt for every requested import.
+type ImportTarget struct {
+	DroppedPath string
+	Matches     func(servarr.ImportedFile) bool
+}
+
+type ImportEvidence struct {
+	Targets []ImportTarget
+	History []servarr.ImportedFile
+}
+
+func (evidence ImportEvidence) confirmedFiles(attempt jobs.Attempt) ([]servarr.ImportedFile, error) {
+	if len(evidence.Targets) == 0 {
+		return nil, fmt.Errorf("stored import has no selected files")
+	}
+	confirmed := make([]servarr.ImportedFile, 0, len(evidence.Targets))
+	for _, target := range evidence.Targets {
+		var selected servarr.ImportedFile
+		found := false
+		for _, imported := range evidence.History {
+			if imported.HistoryID <= attempt.HistoryIDBefore || imported.OccurredAt.Before(attempt.ImportStartedAt) ||
+				imported.DroppedPath != target.DroppedPath || !target.Matches(imported) {
+				continue
+			}
+			if !found || imported.HistoryID < selected.HistoryID {
+				selected, found = imported, true
+			}
+		}
+		if !found {
+			return nil, nil
+		}
+		confirmed = append(confirmed, selected)
+	}
+	return confirmed, nil
 }
 
 // History confirms the import even when the submission response was lost.
 // Check command status only while we are still waiting for a receipt.
 func (engine *Engine) checkImport(ctx context.Context, attempt *jobs.Attempt) error {
 	steps := engine.Adapter.ConfirmationSteps()
-	files, err := steps.FindImportedFiles(ctx, *attempt)
+	evidence, err := steps.ReadImportEvidence(ctx, attempt.ImportRequest)
+	if err != nil {
+		return err
+	}
+	files, err := evidence.confirmedFiles(*attempt)
 	if err != nil {
 		return err
 	}

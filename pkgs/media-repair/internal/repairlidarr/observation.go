@@ -63,6 +63,7 @@ func encodeEvidence(evidence lidarrrepair.Evidence) (jobs.InspectedCase, error) 
 	}
 
 	record, err := json.Marshal(lidarrrepair.Record{
+		Correlation:       evidence.Correlation,
 		QueueID:           evidence.Queue.ID,
 		SourceKind:        evidence.SourceKind,
 		SourcePath:        evidence.SourcePath,

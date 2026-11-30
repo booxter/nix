@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
@@ -24,17 +23,28 @@ type Inspector interface {
 }
 
 type Adapter struct {
-	repair.ImportGracePeriod
 	Client    Client
 	Inspector Inspector
 	Planner   lidarrrepair.Planner
 }
 
 func (adapter *Adapter) ImportSteps() repair.ImportFlow {
-	return repair.ImportSteps[lidarrrepair.AuthorizedImport, lidarr.ManualImportCommand]{
+	return repair.ImportSteps[lidarr.QueueRecord, lidarrrepair.Evidence, lidarrrepair.AuthorizedImport, lidarr.ManualImportCommand]{
+		Recheck:       adapter.recheckSteps(),
 		Authorize:     adapter.authorize,
 		PrepareImport: adapter.prepareImport,
 		ReadHistory:   adapter.readImportHistory,
+	}
+}
+
+func (adapter *Adapter) recheckSteps() repair.RecheckSteps[lidarr.QueueRecord, lidarrrepair.Evidence] {
+	return repair.RecheckSteps[lidarr.QueueRecord, lidarrrepair.Evidence]{
+		ReadQueue: adapter.Client.ReadQueue,
+		Key: func(entry lidarr.QueueRecord) jobs.QueueKey {
+			return jobs.QueueKey{QueueID: entry.ID, DownloadID: entry.DownloadID}
+		},
+		ImportState: func(entry lidarr.QueueRecord) string { return entry.TrackedDownloadState },
+		Inspect:     adapter.inspectAlbum,
 	}
 }
 
@@ -44,6 +54,7 @@ func (adapter *Adapter) authorize(
 	ctx context.Context,
 	job jobs.Job,
 	plan json.RawMessage,
+	fresh lidarrrepair.Evidence,
 ) (lidarrrepair.AuthorizedImport, error) {
 	var planned lidarrrepair.Record
 	if err := json.Unmarshal(job.Evidence, &planned); err != nil {
@@ -51,23 +62,7 @@ func (adapter *Adapter) authorize(
 	}
 	planned.Decision = plan
 
-	queue, err := adapter.findQueue(ctx, job.QueueKey())
-	if err != nil {
-		return lidarrrepair.AuthorizedImport{}, err
-	}
-
-	result := adapter.Inspector.Inspect(ctx, queue, &planned)
-	if result.Err != nil {
-		return lidarrrepair.AuthorizedImport{}, result.Err
-	}
-	if err := repair.CheckEligibility(result.Findings); err != nil {
-		return lidarrrepair.AuthorizedImport{}, err
-	}
-	if err := adapter.CheckImportState(queue.TrackedDownloadState, job.StableSince); err != nil {
-		return lidarrrepair.AuthorizedImport{}, err
-	}
-
-	authorized, accepted, err := lidarrrepair.AuthorizeImport(planned, *result.Case)
+	authorized, accepted, err := lidarrrepair.AuthorizeImport(planned, fresh)
 	if err != nil {
 		blocked := &repair.BlockedError{Reason: err.Error()}
 		var changed *lidarrrepair.EvidenceChangedError
@@ -94,12 +89,6 @@ func (adapter *Adapter) prepareImport(
 
 func (adapter *Adapter) readImportHistory(ctx context.Context, command lidarr.ManualImportCommand) ([]servarr.ImportedFile, error) {
 	return adapter.Client.ReadImportedTracks(ctx, command.Files[0].AlbumID, "")
-}
-
-func (adapter *Adapter) findQueue(ctx context.Context, key jobs.QueueKey) (lidarr.QueueRecord, error) {
-	return repair.ReadQueueEntry(ctx, key, adapter.Client.ReadQueue, func(entry lidarr.QueueRecord) jobs.QueueKey {
-		return jobs.QueueKey{QueueID: entry.ID, DownloadID: entry.DownloadID}
-	})
 }
 
 func importCommand(authorized lidarrrepair.AuthorizedImport) lidarr.ManualImportCommand {
@@ -132,38 +121,33 @@ func (adapter *Adapter) Submit(ctx context.Context, data json.RawMessage) (int64
 
 func (adapter *Adapter) ConfirmationSteps() repair.ConfirmationSteps {
 	return repair.ConfirmationSteps{
-		FindImportedFiles: adapter.findImportedFiles,
-		ReadCommandStatus: adapter.Client.ReadManualImportCommand,
+		ReadImportEvidence: adapter.readImportEvidence,
+		ReadCommandStatus:  adapter.Client.ReadManualImportCommand,
 	}
 }
 
-// An album receipt is complete only when history includes every selected track.
-func (adapter *Adapter) findImportedFiles(ctx context.Context, attempt jobs.Attempt) ([]servarr.ImportedFile, error) {
+func (adapter *Adapter) readImportEvidence(ctx context.Context, data json.RawMessage) (repair.ImportEvidence, error) {
 	var request lidarr.ManualImportCommand
-	if err := json.Unmarshal(attempt.ImportRequest, &request); err != nil {
-		return nil, err
+	if err := json.Unmarshal(data, &request); err != nil {
+		return repair.ImportEvidence{}, err
 	}
 	if len(request.Files) == 0 {
-		return nil, fmt.Errorf("stored import has no selected tracks")
+		return repair.ImportEvidence{}, nil
 	}
 
-	history, err := adapter.Client.ReadImportedTracks(ctx, request.Files[0].AlbumID, "")
+	history, err := adapter.readImportHistory(ctx, request)
 	if err != nil {
-		return nil, err
+		return repair.ImportEvidence{}, err
 	}
 
-	confirmed := make([]servarr.ImportedFile, 0, len(request.Files))
+	targets := make([]repair.ImportTarget, 0, len(request.Files))
 	for _, file := range request.Files {
-		imported, found := lidarr.FindImportedTrack(history, lidarr.ImportedTrackMatch{
-			TrackID:        file.TrackID,
-			DroppedPath:    file.Path,
-			AfterHistoryID: attempt.HistoryIDBefore,
-			NotBefore:      attempt.ImportStartedAt,
+		targets = append(targets, repair.ImportTarget{
+			DroppedPath: file.Path,
+			// Lidarr's manual import omits download identity; the staged path
+			// and track identify the receipt within this album's history.
+			Matches: func(imported servarr.ImportedFile) bool { return imported.TrackID == file.TrackID },
 		})
-		if !found {
-			return nil, nil
-		}
-		confirmed = append(confirmed, imported)
 	}
-	return confirmed, nil
+	return repair.ImportEvidence{Targets: targets, History: history}, nil
 }

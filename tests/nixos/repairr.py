@@ -103,6 +103,7 @@ with subtest("an unfinished album appears in the operator activity page"):
         "missing_output_path",
         "missing_album_id",
         "missing_artist_id",
+        "download_not_found",
     }, album
     page = browser_page("/activity?service=lidarr")
     assert album["title"] in page and "Waiting for download" in page

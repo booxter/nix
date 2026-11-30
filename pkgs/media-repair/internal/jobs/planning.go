@@ -47,6 +47,7 @@ func (store *Store) requestAction(ctx context.Context, expected Job, action stri
 		job.PendingAction = action
 		job.AttemptQuestion = nil
 		job.RemovalFingerprint = removalFingerprint
+		job.RemovalAccepted = false
 		job.Reason = ""
 		job.Outcome = ""
 		job.RetryAt = time.Time{}
@@ -133,19 +134,8 @@ func (store *Store) ReconcileQueue(ctx context.Context, service Service, present
 
 			job.InQueue = false
 			job.UpdatedAt = at
-			// The removal worker confirms an absent row even if the previous
-			// DELETE failed or its response was lost.
-			if !active(job.State) && job.State != Imported && job.PendingAction != Delete {
-				// Queue presence is independent of a completed repair outcome.
-				// Keep failures actionable if the same download returns later.
-				if job.State != Blocked && job.State != Failed {
-					job.State = Removed
-					job.Reason = "no longer in the queue"
-					job.Outcome = OutcomeOther
-				}
-				job.PendingAction = ""
-				job.RemovalFingerprint = nil
-			}
+			// Download-client outages can temporarily hide queue entries.
+			// Presence pauses new work without changing its saved progress.
 			if err := tx.Save(&job).Error; err != nil {
 				return err
 			}

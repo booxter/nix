@@ -84,12 +84,14 @@ type Job struct {
 	// A queued deletion pins the fingerprint approved by the operator. An
 	// empty value means queue-only removal. Older requests have no value.
 	RemovalFingerprint *string
-	Revision           int64
-	InQueue            bool
-	State              State
-	Reason             string
-	Outcome            Outcome
-	UpdatedAt          time.Time `gorm:"autoUpdateTime:false"`
+	// Retain a successful DELETE acknowledgement while queue confirmation retries.
+	RemovalAccepted bool
+	Revision        int64
+	InQueue         bool
+	State           State
+	Reason          string
+	Outcome         Outcome
+	UpdatedAt       time.Time `gorm:"autoUpdateTime:false"`
 }
 
 // Older jobs only have a text explanation. Keep it available until the next

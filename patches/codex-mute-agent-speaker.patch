@@ -681,8 +681,8 @@ index 1991aa9..820185d 100644
  
    Keymap
    All configurable shortcuts.
--  156 actions, 1 customized, 5 unbound.
-+  157 actions, 1 customized, 5 unbound.
+-  158 actions, 1 customized, 5 unbound.
++  159 actions, 1 customized, 5 unbound.
  
     All   Common   Customized (1)   Unbound (5)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
  
@@ -703,8 +703,8 @@ index 177db85..02d9744 100644
  
    Keymap
    All configurable shortcuts.
--  157 actions, 0 customized, 6 unbound.
-+  158 actions, 0 customized, 6 unbound.
+-  159 actions, 0 customized, 6 unbound.
++  160 actions, 0 customized, 6 unbound.
  
     All   Common   Customized (0)   Unbound (6)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
  
@@ -724,8 +724,8 @@ index eafff9a..c44e4cc 100644
  source: tui/src/keymap_setup.rs
  expression: snapshot
  ---
--tab: All (156 selectable)
-+tab: All (157 selectable)
+-tab: All (158 selectable)
++tab: All (159 selectable)
  tab: Common (20 selectable)
  tab: Customized (0) (0 selectable)
  tab: Unbound (5) (5 selectable)
@@ -742,8 +742,8 @@ index 7afb72b..7f273b0 100644
  
    Keymap
    All configurable shortcuts.
--  156 actions, 1 customized, 8 unbound.
-+  157 actions, 1 customized, 8 unbound.
+-  158 actions, 1 customized, 8 unbound.
++  159 actions, 1 customized, 8 unbound.
  
     All   Common   Customized (1)   Unbound (8)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
  
@@ -764,8 +764,8 @@ index 730fc49..265263e 100644
  
    Keymap
    All configurable shortcuts.
--  156 actions, 0 customized, 5 unbound.
-+  157 actions, 0 customized, 5 unbound.
+-  158 actions, 0 customized, 5 unbound.
++  159 actions, 0 customized, 5 unbound.
  
     All   Common   Customized (0)   Unbound (5)   App   Composer   Editor   ›
  
@@ -786,8 +786,8 @@ index 85568ba..cf58f80 100644
  
    Keymap
    All configurable shortcuts.
--  156 actions, 0 customized, 5 unbound.
-+  157 actions, 0 customized, 5 unbound.
+-  158 actions, 0 customized, 5 unbound.
++  159 actions, 0 customized, 5 unbound.
  
     All   Common   Customized (0)   Unbound (5)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
  

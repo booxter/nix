@@ -66,6 +66,13 @@ type RadarrQueueRecord struct {
 	DownloadClientHasPostCategory bool
 }
 
+func (record RadarrQueueRecord) DownloadSubject() DownloadSubject {
+	return DownloadSubject{
+		DownloadID: record.DownloadID, Protocol: record.Protocol,
+		DownloadClient: record.DownloadClient, OutputPath: record.OutputPath,
+	}
+}
+
 type RadarrMovie struct {
 	ID              int64
 	TMDBID          int64

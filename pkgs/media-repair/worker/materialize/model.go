@@ -77,6 +77,7 @@ type Request struct {
 	Operation           string   `json:"operation"`
 	RootID              string   `json:"root_id"`
 	SourceComponents    []string `json:"source_path_components"`
+	SelectedFiles       []string `json:"selected_files,omitempty"`
 	ExpectedFingerprint string   `json:"expected_fingerprint,omitempty"`
 	WorkspaceID         string   `json:"workspace_id"`
 }
@@ -174,6 +175,16 @@ func validateRequest(request Request) error {
 	}
 	if !validComponents(request.SourceComponents) {
 		return fmt.Errorf("invalid source path")
+	}
+	if request.SelectedFiles != nil && (request.Operation != OperationMaterializeDirectory || len(request.SelectedFiles) == 0) {
+		return fmt.Errorf("file selection requires directory materialization")
+	}
+	seen := make(map[string]bool, len(request.SelectedFiles))
+	for _, name := range request.SelectedFiles {
+		if !validComponents(strings.Split(name, "/")) || seen[name] {
+			return fmt.Errorf("invalid directory file selection")
+		}
+		seen[name] = true
 	}
 	if request.Operation == OperationMaterializeTar ||
 		request.Operation == OperationMaterializeTarVideo ||

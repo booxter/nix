@@ -28,6 +28,15 @@ func (notice *RemovalNeedsConfirmation) Error() string {
 	return "the source changed after removal was approved; review the item and confirm removal again"
 }
 
+// The service accepted DELETE, but the subsequent queue check could not
+// confirm its effect. Persist that acknowledgement before the next retry.
+type RemovalAcceptedError struct {
+	Err error
+}
+
+func (failure *RemovalAcceptedError) Error() string { return failure.Err.Error() }
+func (failure *RemovalAcceptedError) Unwrap() error { return failure.Err }
+
 func (store *Store) RequestRemoval(ctx context.Context, expected Job, at time.Time) error {
 	return store.requestAction(ctx, expected, Delete, planning.Answer{}, &expected.SourceFingerprint, at)
 }
@@ -56,6 +65,7 @@ func (store *Store) FinishRemoval(ctx context.Context, requested Job, failure er
 			job.InQueue = false
 			job.PendingAction = ""
 			job.RemovalFingerprint = nil
+			job.RemovalAccepted = false
 			job.Reason = "queue removal completed"
 		case errors.As(failure, &notice):
 			if notice.Current != nil {
@@ -66,10 +76,15 @@ func (store *Store) FinishRemoval(ctx context.Context, requested Job, failure er
 			job.Revision++
 			job.PendingAction = ConfirmRemoval
 			job.RemovalFingerprint = nil
+			job.RemovalAccepted = false
 			job.State = Blocked
 			job.RetryAt = time.Time{}
 			job.Reason = notice.Error()
 		default:
+			var accepted *RemovalAcceptedError
+			if errors.As(failure, &accepted) {
+				job.RemovalAccepted = true
+			}
 			job.State = Blocked
 			job.Reason = failure.Error()
 			job.RetryAt = at.Add(5 * time.Minute)

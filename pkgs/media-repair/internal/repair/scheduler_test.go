@@ -66,7 +66,7 @@ func checkPreparationReadRetry(t *testing.T, app jobs.Service, stage string, fai
 
 	service.authorizeError = nil
 	service.preparationHistoryError = nil
-	service.imported = []servarr.ImportedFile{{MovieFileID: 42}}
+	service.imported = []servarr.ImportedFile{importReceipt(waiting.RetryAt)}
 	job.TrackedDownloadState = "importBlocked"
 	service.observed = Observation{Jobs: []jobs.Job{job}}
 	if err := scheduler.observe(ctx); err != nil {
@@ -85,6 +85,43 @@ func checkPreparationReadRetry(t *testing.T, app jobs.Service, stage string, fai
 	if err != nil || len(attempts) != 2 || service.submissions != 1 ||
 		attempts[0].State != jobs.Failed || string(attempts[1].Plan) != string(attempts[0].Plan) {
 		t.Fatalf("retry did not import once with its existing plan: %+v, %v", attempts, err)
+	}
+}
+
+func TestMissingQueueItemWaitsForReturn(t *testing.T) {
+	for _, app := range []jobs.Service{jobs.Radarr, jobs.Lidarr} {
+		t.Run(string(app), func(t *testing.T) {
+			engine, adapter, job := readyJobFixture(t, app)
+			now := engine.Now().UTC()
+			service := &waitingService{fakeAdapter: *adapter}
+			service.queue = nil
+			scheduler := Scheduler{
+				Store: engine.Store, Service: service, Name: app,
+				Now: func() time.Time { return now }, Disabled: func() (bool, error) { return false, nil },
+			}
+			if err := scheduler.advance(t.Context()); err == nil {
+				t.Fatal("missing queue entry did not postpone authorization")
+			}
+			waiting, err := engine.Store.Get(t.Context(), job.ID)
+			if err != nil || waiting.State != jobs.Ready || !waiting.RetryAt.After(now) ||
+				string(waiting.Plan) != string(job.Plan) || service.submissions != 0 || service.repairs != 0 {
+				t.Fatalf("missing queue entry lost its pending plan: %+v, %v", waiting, err)
+			}
+
+			service.queue = []jobs.QueueKey{job.QueueKey()}
+			service.imported = []servarr.ImportedFile{importReceipt(waiting.RetryAt)}
+			if err := scheduler.advance(t.Context()); err != nil || service.submissions != 0 {
+				t.Fatalf("return bypassed retry delay: %v, submissions=%d", err, service.submissions)
+			}
+			now = waiting.RetryAt
+			if err := scheduler.advance(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			assertState(t, engine, job.ID, jobs.Imported)
+			if service.submissions != 1 {
+				t.Fatalf("returned item received %d imports", service.submissions)
+			}
+		})
 	}
 }
 
@@ -167,7 +204,7 @@ func checkAuthorizationRetry(t *testing.T, interval time.Duration, nextState str
 	}
 
 	// The saved plan was ready, but the fresh queue read found a pending import.
-	service.authorizeError = grace.CheckImportState("importPending", start)
+	service.queueState = "importPending"
 	if err := scheduler.advance(ctx); err == nil {
 		t.Fatal("expected preparation to wait for the media service")
 	}
@@ -183,7 +220,7 @@ func checkAuthorizationRetry(t *testing.T, interval time.Duration, nextState str
 	if err := scheduler.observe(ctx); err != nil {
 		t.Fatal(err)
 	}
-	service.authorizeError = grace.CheckImportState(nextState, start)
+	service.queueState = nextState
 	if err := scheduler.advance(ctx); err != nil || service.submissions != 1 {
 		t.Fatalf("retry after observing %s: %v, submissions: %d", nextState, err, service.submissions)
 	}

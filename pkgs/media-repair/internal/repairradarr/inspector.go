@@ -9,6 +9,7 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/dvdvideo"
 	"github.com/booxter/nix-config/media-repair/internal/mkvmerge"
+	"github.com/booxter/nix-config/media-repair/internal/workspaces"
 )
 
 type RadarrReader interface {
@@ -38,7 +39,8 @@ type InspectorConfig struct {
 }
 
 type Inspector struct {
-	dependencies InspectorConfig
+	dependencies  InspectorConfig
+	workspaceLock *workspaces.Lock
 }
 
 // NewInspector requires readers for the movie, download, and files. Archive extraction
@@ -58,37 +60,37 @@ func NewInspector(dependencies InspectorConfig) (*Inspector, error) {
 	case dependencies.CollectionTimeout <= 0:
 		return nil, fmt.Errorf("collection timeout must be positive")
 	default:
-		return &Inspector{dependencies: dependencies}, nil
+		return &Inspector{dependencies: dependencies, workspaceLock: workspaces.NewLock()}, nil
 	}
 }
 
 // Inspect resolves the queue entry and returns all eligibility findings before
 // reading any files. Only an eligible entry can produce a case.
-func (inspector *Inspector) Inspect(ctx context.Context, record controller.RadarrQueueRecord) CollectionResult {
+func (inspector *Inspector) Inspect(ctx context.Context, record controller.RadarrQueueRecord, previous *casebuilder.Assembly) CollectionResult {
 	if inspector == nil || inspector.dependencies.Clock == nil {
 		return CollectionResult{Err: fmt.Errorf("inspector is not configured")}
 	}
-	if err := ctx.Err(); err != nil {
-		return CollectionResult{Err: err}
-	}
-	return collection.Inspect(ctx, inspector, record)
+	return collection.Inspect(ctx, inspection{Inspector: inspector, previous: previous}, record, inspector.dependencies.CollectionTimeout)
 }
 
 // collect builds a planner case for an entry that passed the pipeline's checks.
-// Its time limit starts after the movie and download lookup.
-func (inspector *Inspector) collect(ctx context.Context, entry resolvedEntry) (casebuilder.Assembly, error) {
-	collectionContext, cancel := controller.WithCollectionTimeout(ctx, inspector.dependencies.CollectionTimeout)
-	defer cancel()
-
-	correlation := *entry.source
-	source, err := inspector.prepareSource(collectionContext, correlation)
+// Resolution and collection share the pipeline's time budget.
+func (inspector inspection) collect(ctx context.Context, entry resolvedEntry) (casebuilder.Assembly, error) {
+	correlation := *entry.source.Correlation
+	var source controller.VideoSource
+	var err error
+	if entry.source.Recovered {
+		source, err = restoreVideoSource(inspector.previous.LocalSnapshot.Observation)
+	} else {
+		source, err = inspector.prepareSource(ctx, entry.record.ID, correlation)
+	}
 	if err != nil {
 		return casebuilder.Assembly{}, err
 	}
 
 	input := collectionInput{
 		movieID:    *entry.record.MovieID,
-		downloadID: correlation.Radarr.DownloadID,
+		downloadID: entry.record.DownloadID,
 		source:     source,
 		radarr:     inspector.dependencies.Radarr,
 		probes:     inspector.dependencies.Probes,
@@ -96,8 +98,10 @@ func (inspector *Inspector) collect(ctx context.Context, entry resolvedEntry) (c
 		dvds:       inspector.dependencies.DVDs,
 	}
 
-	facts := casebuilder.Observation{Correlation: correlation, Inventory: source.Inventory}
-	if err := radarrCollectors.Collect(collectionContext, input, &facts); err != nil {
+	facts := casebuilder.Observation{
+		Queue: entry.record, Correlation: correlation, Inventory: source.Inventory, Workspace: source.Workspace,
+	}
+	if err := radarrCollectors.Collect(ctx, input, &facts); err != nil {
 		return casebuilder.Assembly{}, err
 	}
 

@@ -13,6 +13,9 @@ type Collectors[Input, Facts any] []func(context.Context, Input) (AddFact[Facts]
 // collection and the caller discards the unfinished case.
 func (collectors Collectors[Input, Facts]) Collect(ctx context.Context, input Input, facts *Facts) error {
 	for _, collect := range collectors {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		add, err := collect(ctx, input)
 		if err != nil {
 			return err

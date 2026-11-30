@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 DOWNLOAD = Path(sys.argv[1])
+DOWNLOAD_SIZE = sum(path.stat().st_size for path in DOWNLOAD.iterdir() if path.is_file())
 ARTIST = {"id": 7, "artistName": "Example Artist"}
 RELEASE = {
     "id": 81,
@@ -87,6 +88,29 @@ def page(records):
     return {"page": 1, "pageSize": 250, "totalRecords": len(records), "records": records}
 
 
+def download_history(query):
+    slots = []
+    if (
+        query.get("nzo_ids") == [QUEUE_ENTRY["downloadId"]]
+        and not Path("/run/lidarr-fixture/download-expired").exists()
+    ):
+        downloading = Path("/run/lidarr-fixture/downloading").exists()
+        slots.append(
+            {
+                "nzo_id": QUEUE_ENTRY["downloadId"],
+                "name": DOWNLOAD.name,
+                "status": "Downloading" if downloading else "Completed",
+                "storage": str(DOWNLOAD),
+                "loaded": False,
+                "time_added": 1788549636,
+                "completed": 1788552041,
+                "bytes": DOWNLOAD_SIZE,
+                "category": "music",
+            }
+        )
+    return {"history": {"slots": slots}}
+
+
 class AlbumImport:
     def __init__(self):
         self.commands = []
@@ -94,7 +118,7 @@ class AlbumImport:
         self.imported_at = None
 
     def queue(self):
-        if self.commands:
+        if self.commands or Path("/run/lidarr-fixture/queue-hidden").exists():
             return page([UNFINISHED])
         if Path("/run/lidarr-fixture/downloading").exists():
             return page([{**QUEUE_ENTRY, "status": "downloading"}, UNFINISHED])
@@ -165,6 +189,8 @@ class Lidarr(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         query = parse_qs(url.query)
         match url.path:
+            case "/api":
+                payload = download_history(query)
             case "/api/v3/queue":
                 payload = page([])  # Radarr has no jobs in this VM.
             case "/api/v1/queue" if Path("/run/lidarr-fixture/queue-unavailable").exists():

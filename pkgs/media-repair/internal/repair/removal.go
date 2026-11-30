@@ -29,7 +29,10 @@ func RemoveTracking(ctx context.Context, client QueueRemover, job jobs.Job) erro
 		return err
 	}
 	if index < 0 {
-		return nil
+		if job.RemovalAccepted {
+			return nil
+		}
+		return errQueueItemAbsent
 	}
 	selected := entries[index]
 	if !selected.Eligible() {
@@ -48,11 +51,13 @@ func RemoveTracking(ctx context.Context, client QueueRemover, job jobs.Job) erro
 	}
 	remaining, err := client.RemovalQueue(ctx)
 	if err != nil {
-		return err
+		return &jobs.RemovalAcceptedError{Err: err}
 	}
 	for _, entry := range remaining {
 		if entry.DownloadID == job.DownloadID {
-			return fmt.Errorf("queue removal accepted but the item is still present")
+			return &jobs.RemovalAcceptedError{
+				Err: fmt.Errorf("queue removal accepted but the item is still present"),
+			}
 		}
 	}
 

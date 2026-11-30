@@ -10,12 +10,72 @@ import (
 	"time"
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
+	"github.com/booxter/nix-config/media-repair/internal/pipeline"
 	"github.com/booxter/nix-config/media-repair/internal/planning"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
+
+func TestRecheckStopsBeforePreparingMedia(t *testing.T) {
+	for _, service := range []jobs.Service{jobs.Radarr, jobs.Lidarr} {
+		for _, test := range []struct {
+			name     string
+			findings []string
+			err      error
+			state    jobs.State
+			outcome  jobs.Outcome
+		}{
+			{name: "incomplete download", findings: []string{"incomplete_download"}, state: jobs.Blocked, outcome: jobs.OutcomeIncompleteDownload},
+			{name: "import already started", findings: []string{"unsupported_queue_state"}, state: jobs.Blocked, outcome: jobs.OutcomeQueueNotReady},
+			{name: "inspection failed", err: errors.New("cannot inspect files"), state: jobs.Failed, outcome: jobs.OutcomeOther},
+		} {
+			t.Run(string(service)+"/"+test.name, func(t *testing.T) {
+				engine, adapter, job := readyJobFixture(t, service)
+				adapter.findings, adapter.inspectionError = test.findings, test.err
+				if err := engine.Run(t.Context(), job.ID); err == nil {
+					t.Fatal("expected recheck to stop the repair")
+				}
+				current, err := engine.Store.Get(t.Context(), job.ID)
+				if err != nil || current.State != test.state || current.Outcome != test.outcome {
+					t.Fatalf("job = %+v, error = %v", current, err)
+				}
+				if adapter.repairs != 0 || adapter.submissions != 0 {
+					t.Fatal("recheck failure allowed media preparation or import")
+				}
+			})
+		}
+	}
+}
+
+func TestImportGracePrecedesSavedSelectionChecks(t *testing.T) {
+	engine, adapter, job := fixture(t)
+	now := job.StableSince.Add(time.Minute)
+	engine.Now = func() time.Time { return now }
+	engine.ImportGrace = 15 * time.Minute
+	adapter.queueState = "importPending"
+	adapter.authorizeError = &BlockedError{Reason: "source changed", Code: jobs.OutcomeEvidenceChanged}
+	if err := engine.Run(t.Context(), job.ID); err == nil {
+		t.Fatal("expected pending import to delay the repair")
+	}
+	current, err := engine.Store.Get(t.Context(), job.ID)
+	if err != nil || current.State != jobs.Ready || current.Outcome != jobs.OutcomeImportPending {
+		t.Fatalf("job = %+v, error = %v", current, err)
+	}
+
+	now = job.StableSince.Add(engine.ImportGrace)
+	if err := engine.Run(t.Context(), job.ID); err == nil {
+		t.Fatal("expected changed evidence to block the repair after grace")
+	}
+	current, err = engine.Store.Get(t.Context(), job.ID)
+	if err != nil || current.State != jobs.Blocked || current.Outcome != jobs.OutcomeEvidenceChanged {
+		t.Fatalf("job = %+v, error = %v", current, err)
+	}
+	if adapter.repairs != 0 || adapter.submissions != 0 {
+		t.Fatal("changed evidence allowed media preparation or import")
+	}
+}
 
 func TestFailedAttemptRecordsItsErrorInTrace(t *testing.T) {
 	engine, adapter, job := fixture(t)
@@ -58,7 +118,7 @@ func TestRepairImportsAndKeepsUIStateCurrent(t *testing.T) {
 	}
 	// History still proves the import after Servarr drops the command.
 	adapter.command = servarr.Command{}
-	adapter.imported = []servarr.ImportedFile{{MovieFileID: 42}}
+	adapter.imported = []servarr.ImportedFile{importReceipt(engine.Now())}
 	if err := engine.Run(ctx, job.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +152,7 @@ func TestUncertainSubmissionIsReconciledAfterRestartWithoutResubmission(t *testi
 		t.Fatal(err)
 	}
 	assertState(t, engine, job.ID, jobs.Importing)
-	service.imported = []servarr.ImportedFile{{MovieFileID: 42}}
+	service.imported = []servarr.ImportedFile{importReceipt(engine.Now())}
 	if err := restarted.advance(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -213,12 +273,17 @@ func TestHistoryOutageDoesNotMakeImportRetryable(t *testing.T) {
 }
 
 type fakeAdapter struct {
-	store       *jobs.Store
-	jobID       int64
-	repairs     int
-	submissions int
-	imported    []servarr.ImportedFile
-	command     servarr.Command
+	store           *jobs.Store
+	jobID           int64
+	repairs         int
+	submissions     int
+	imported        []servarr.ImportedFile
+	targets         []ImportTarget
+	command         servarr.Command
+	queue           []jobs.QueueKey
+	queueState      string
+	findings        []string
+	inspectionError error
 
 	authorizeError          error
 	prepareError            error
@@ -228,14 +293,26 @@ type fakeAdapter struct {
 }
 
 func (adapter *fakeAdapter) ImportSteps() ImportFlow {
-	return ImportSteps[string, json.RawMessage]{
+	return ImportSteps[jobs.QueueKey, string, string, json.RawMessage]{
+		Recheck: RecheckSteps[jobs.QueueKey, string]{
+			ReadQueue:   func(context.Context) ([]jobs.QueueKey, error) { return adapter.queue, nil },
+			Key:         func(key jobs.QueueKey) jobs.QueueKey { return key },
+			ImportState: func(jobs.QueueKey) string { return adapter.queueState },
+			Inspect: func(context.Context, jobs.QueueKey, json.RawMessage) pipeline.Result[string] {
+				if adapter.inspectionError != nil || len(adapter.findings) != 0 {
+					return pipeline.Result[string]{Err: adapter.inspectionError, Findings: adapter.findings}
+				}
+				path := "/repaired/movie.mkv"
+				return pipeline.Result[string]{Case: &path}
+			},
+		},
 		Authorize: adapter.authorize, PrepareImport: adapter.prepareImport,
 		ReadHistory: adapter.readImportHistory,
 	}
 }
 
-func (adapter *fakeAdapter) authorize(context.Context, jobs.Job, json.RawMessage) (string, error) {
-	return "/repaired/movie.mkv", adapter.authorizeError
+func (adapter *fakeAdapter) authorize(_ context.Context, _ jobs.Job, _ json.RawMessage, fresh string) (string, error) {
+	return fresh, adapter.authorizeError
 }
 
 func (adapter *fakeAdapter) prepareImport(_ context.Context, _ jobs.Attempt, path string) (ImportRequest[json.RawMessage], error) {
@@ -265,8 +342,8 @@ func (adapter *fakeAdapter) Submit(ctx context.Context, request json.RawMessage)
 
 func (adapter *fakeAdapter) ConfirmationSteps() ConfirmationSteps {
 	return ConfirmationSteps{
-		FindImportedFiles: func(context.Context, jobs.Attempt) ([]servarr.ImportedFile, error) {
-			return adapter.imported, adapter.historyError
+		ReadImportEvidence: func(context.Context, json.RawMessage) (ImportEvidence, error) {
+			return ImportEvidence{Targets: adapter.targets, History: adapter.imported}, adapter.historyError
 		},
 		ReadCommandStatus: func(_ context.Context, id int64) (servarr.Command, error) {
 			if id != adapter.command.ID {
@@ -295,7 +372,7 @@ func readyJobFixture(t *testing.T, service jobs.Service) (*Engine, *fakeAdapter,
 	})
 	ctx := context.Background()
 	job, err := store.Observe(ctx, jobs.Job{
-		Service: service, QueueID: 42, SourceFingerprint: "source",
+		Service: service, QueueID: 42, DownloadID: "download", SourceFingerprint: "source",
 		Evidence: json.RawMessage(`{"files":"source"}`), UpdatedAt: time.Now().UTC(),
 	})
 	if err != nil {
@@ -310,8 +387,19 @@ func readyJobFixture(t *testing.T, service jobs.Service) (*Engine, *fakeAdapter,
 	adapter := &fakeAdapter{
 		store: store, jobID: job.ID,
 		command: servarr.Command{ID: 12, Status: servarr.CommandQueued},
+		queue:   []jobs.QueueKey{job.QueueKey()},
+		targets: []ImportTarget{{
+			DroppedPath: "/repaired/movie.mkv",
+			Matches:     func(file servarr.ImportedFile) bool { return file.MovieFileID == 42 },
+		}},
 	}
 	return &Engine{Store: store, Adapter: adapter, Now: time.Now}, adapter, job
+}
+
+func importReceipt(at time.Time) servarr.ImportedFile {
+	return servarr.ImportedFile{
+		HistoryID: 8, MovieFileID: 42, DroppedPath: "/repaired/movie.mkv", OccurredAt: at,
+	}
 }
 
 func assertState(t *testing.T, engine *Engine, id int64, state jobs.State) {

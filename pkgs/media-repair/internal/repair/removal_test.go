@@ -4,26 +4,37 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/queuefinalize"
 )
 
 type removalQueue struct {
-	entries         []queuefinalize.Entry
-	retain          bool
-	downloadPresent bool
+	entries           []queuefinalize.Entry
+	retain            bool
+	downloadPresent   bool
+	fingerprint       string
+	hidden            bool
+	loseReply         bool
+	confirmationError error
+	queueError        error
+	removals          int
 }
 
 func (queue *removalQueue) InspectRemoval(context.Context, jobs.QueueKey) (jobs.InspectedCase, error) {
-	return jobs.InspectedCase{Fingerprint: "movie"}, nil
+	return jobs.InspectedCase{Fingerprint: queue.fingerprint}, nil
 }
 
 func (queue *removalQueue) RemovalQueue(context.Context) ([]queuefinalize.Entry, error) {
-	return queue.entries, nil
+	if queue.hidden {
+		return nil, nil
+	}
+	return queue.entries, queue.queueError
 }
 
 func (queue *removalQueue) FinalizeQueue(_ context.Context, id int64, removeFromClient bool) error {
+	queue.removals++
 	for index, entry := range queue.entries {
 		if entry.QueueID == id {
 			if removeFromClient {
@@ -37,6 +48,10 @@ func (queue *removalQueue) FinalizeQueue(_ context.Context, id int64, removeFrom
 			break
 		}
 	}
+	if queue.loseReply {
+		return context.DeadlineExceeded
+	}
+	queue.queueError = queue.confirmationError
 	return nil
 }
 
@@ -56,6 +71,7 @@ func TestRemovalCleansSABnzbdAndPreservesOtherDownloads(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			queue := &removalQueue{
 				downloadPresent: true,
+				fingerprint:     "movie",
 				entries: []queuefinalize.Entry{{
 					QueueID: 20, DownloadID: "download", SubjectID: 1,
 					Status: "completed", TrackedDownloadStatus: "warning",
@@ -88,7 +104,7 @@ func TestRemovalFollowsChangedQueueID(t *testing.T) {
 	}
 }
 
-func TestLegacyRemovalNeedsConfirmationOnlyIfStillQueued(t *testing.T) {
+func TestLegacyRemovalWaitsForAVisibleQueueEntry(t *testing.T) {
 	job := jobs.Job{QueueID: 10, DownloadID: "download"}
 	queue := &removalQueue{entries: []queuefinalize.Entry{
 		{QueueID: 10, DownloadID: "download", Status: "completed", TrackedDownloadStatus: "warning", SubjectID: 1},
@@ -98,9 +114,103 @@ func TestLegacyRemovalNeedsConfirmationOnlyIfStillQueued(t *testing.T) {
 		t.Fatalf("legacy request with no saved approval: %v, queue %+v", err, queue.entries)
 	}
 	queue.entries = nil
-	if err := RemoveTracking(context.Background(), queue, job); err != nil {
-		t.Fatalf("already removed: %v", err)
+	if err := RemoveTracking(context.Background(), queue, job); err == nil {
+		t.Fatal("absence completed an unacknowledged removal")
 	}
+}
+
+func TestAcknowledgedRemovalSurvivesConfirmationOutage(t *testing.T) {
+	for _, app := range []jobs.Service{jobs.Radarr, jobs.Lidarr} {
+		t.Run(string(app), func(t *testing.T) {
+			scheduler, queue, job := removalFixture(t, app)
+			queue.confirmationError = context.DeadlineExceeded
+			if err := scheduler.removeRequested(t.Context()); err == nil {
+				t.Fatal("lost queue confirmation error")
+			}
+			waiting := readRemovalJob(t, scheduler, job.ID)
+			if waiting.State != jobs.Blocked || waiting.PendingAction != jobs.Delete || queue.removals != 1 {
+				t.Fatalf("confirmation outage lost pending removal: %+v", waiting)
+			}
+
+			queue.queueError = nil
+			scheduler.Now = func() time.Time { return waiting.RetryAt }
+			if err := scheduler.removeRequested(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			removed := readRemovalJob(t, scheduler, job.ID)
+			if removed.State != jobs.Removed || removed.PendingAction != "" || queue.removals != 1 {
+				t.Fatalf("acknowledged removal was repeated or not confirmed: %+v", removed)
+			}
+		})
+	}
+}
+
+func TestUnacknowledgedRemovalWaitsForReturn(t *testing.T) {
+	for _, app := range []jobs.Service{jobs.Radarr, jobs.Lidarr} {
+		for _, failure := range []string{"hidden queue", "lost reply"} {
+			t.Run(string(app)+"/"+failure, func(t *testing.T) {
+				scheduler, queue, job := removalFixture(t, app)
+				entries := append([]queuefinalize.Entry(nil), queue.entries...)
+				queue.hidden = failure == "hidden queue"
+				queue.loseReply = failure == "lost reply"
+				for range 2 {
+					if err := scheduler.removeRequested(t.Context()); err == nil {
+						t.Fatal("absence completed an unacknowledged removal")
+					}
+					waiting := readRemovalJob(t, scheduler, job.ID)
+					if waiting.State != jobs.Blocked || waiting.PendingAction != jobs.Delete {
+						t.Fatalf("lost removal request: %+v", waiting)
+					}
+					scheduler.Now = func() time.Time { return waiting.RetryAt }
+				}
+				previousRemovals := queue.removals
+				queue.hidden, queue.loseReply = false, false
+				queue.entries = entries
+				if err := scheduler.removeRequested(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+				removed := readRemovalJob(t, scheduler, job.ID)
+				if removed.State != jobs.Removed || removed.PendingAction != "" ||
+					queue.removals != previousRemovals+1 {
+					t.Fatalf("returned item was not removed: %+v", removed)
+				}
+			})
+		}
+	}
+}
+
+type removalService struct {
+	waitingService
+	queue *removalQueue
+}
+
+func (service *removalService) Remove(ctx context.Context, job jobs.Job) error {
+	return RemoveTracking(ctx, service.queue, job)
+}
+
+func removalFixture(t *testing.T, app jobs.Service) (*Scheduler, *removalQueue, jobs.Job) {
+	t.Helper()
+	engine, _, job := readyJobFixture(t, app)
+	queue := &removalQueue{fingerprint: job.SourceFingerprint, entries: []queuefinalize.Entry{{
+		QueueID: job.QueueID, DownloadID: job.DownloadID, SubjectID: 1,
+		Status: "completed", TrackedDownloadStatus: "warning",
+	}}}
+	if err := engine.Store.RequestRemoval(t.Context(), job, engine.Now()); err != nil {
+		t.Fatal(err)
+	}
+	return &Scheduler{
+		Store: engine.Store, Name: app, Now: engine.Now,
+		Service: &removalService{queue: queue},
+	}, queue, job
+}
+
+func readRemovalJob(t *testing.T, scheduler *Scheduler, id int64) jobs.Job {
+	t.Helper()
+	job, err := scheduler.Store.Get(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return job
 }
 
 func TestRemovalRejectsAmbiguousChangedQueueID(t *testing.T) {

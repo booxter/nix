@@ -95,7 +95,7 @@ func mapHistorySlot(raw *historySlot) (controller.Download, error) {
 	if err != nil {
 		return controller.Download{}, err
 	}
-	outputPath, err := radarrOutputPath(*raw.Storage, *raw.Name)
+	outputPath, err := downloadOutputPath(*raw.Storage, *raw.Name)
 	if err != nil {
 		return controller.Download{}, err
 	}
@@ -142,7 +142,7 @@ func unixTime(field string, value int64) (*time.Time, error) {
 	return &timestamp, nil
 }
 
-func radarrOutputPath(storage, name string) (string, error) {
+func downloadOutputPath(storage, name string) (string, error) {
 	if storage == "" || strings.ContainsRune(storage, '\x00') ||
 		!filepath.IsAbs(storage) || filepath.Clean(storage) != storage {
 		return "", fmt.Errorf("SABnzbd storage path is invalid")

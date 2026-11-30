@@ -127,7 +127,7 @@ func (scheduler *Scheduler) advance(ctx context.Context) error {
 		return err
 	}
 
-	engine := Engine{Store: scheduler.Store, Adapter: scheduler.Service, Now: scheduler.Now}
+	engine := Engine{Store: scheduler.Store, Adapter: scheduler.Service, Now: scheduler.Now, ImportGrace: scheduler.Interval}
 	var failures []error
 	for _, job := range listed {
 		if err := ctx.Err(); err != nil {

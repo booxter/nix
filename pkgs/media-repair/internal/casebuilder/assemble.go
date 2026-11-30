@@ -13,12 +13,15 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/dvdvideo"
 	"github.com/booxter/nix-config/media-repair/internal/mkvmerge"
+	"github.com/booxter/nix-config/media-repair/internal/workspaces"
 )
 
 const opaqueIDDomain = "radarr-repair-opaque-id-v1\x00"
 
 type Observation struct {
 	ObservedAt      time.Time
+	Queue           controller.RadarrQueueRecord
+	Workspace       *workspaces.Snapshot
 	Correlation     controller.DownloadCorrelation
 	Movie           *controller.RadarrMovie
 	History         []controller.RadarrHistoryEvent
@@ -61,8 +64,8 @@ func Assemble(observation Observation) (Assembly, error) {
 	if !observation.Correlation.Eligible() {
 		return Assembly{}, fmt.Errorf("download correlation is ineligible")
 	}
-	if observation.Movie != nil && (observation.Correlation.Radarr.MovieID == nil ||
-		*observation.Correlation.Radarr.MovieID != observation.Movie.ID) {
+	if observation.Movie != nil && (observation.Queue.MovieID == nil ||
+		*observation.Queue.MovieID != observation.Movie.ID) {
 		return Assembly{}, fmt.Errorf("Radarr movie does not match the queue record")
 	}
 
@@ -332,7 +335,7 @@ func rejectLocalValues(request contracts.RepairCaseV3, observation Observation) 
 		}
 	}
 	for _, identifier := range []string{
-		observation.Correlation.Radarr.DownloadID,
+		observation.Queue.DownloadID,
 		observation.Correlation.Download.ID,
 	} {
 		if identifier != "" && strings.Contains(strings.ToLower(encoded), strings.ToLower(identifier)) {
@@ -345,7 +348,7 @@ func rejectLocalValues(request contracts.RepairCaseV3, observation Observation) 
 func localPaths(observation Observation) []string {
 	paths := []string{
 		observation.Correlation.DownloadRoot,
-		observation.Correlation.Radarr.OutputPath,
+		observation.Queue.OutputPath,
 		observation.Correlation.Download.OutputPath,
 	}
 	for _, file := range observation.Correlation.Download.Files {

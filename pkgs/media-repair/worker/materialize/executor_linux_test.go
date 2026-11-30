@@ -93,6 +93,24 @@ func TestMaterializeDirectoryAudio(t *testing.T) {
 		changedResponse.Success.SourceFingerprint == response.Success.SourceFingerprint {
 		t.Fatalf("changed response = %#v", changedResponse)
 	}
+
+	selected := request
+	selected.SelectedFiles = []string{"Disc 1/01.flac"}
+	selectedResponse := executor.ExecuteDirectory(t.Context(), selected)
+	if selectedResponse.Success == nil || len(selectedResponse.Success.Artifacts) != 1 ||
+		selectedResponse.Success.Artifacts[0].RelativePath != "Disc 1/01.flac" {
+		t.Fatalf("unselected tracks entered the workspace: %#v", selectedResponse)
+	}
+	if _, err := os.Stat(filepath.Join(workspace, "02.flac")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unselected file remains published: %v", err)
+	}
+	if err := os.Remove(filepath.Join(source, "Disc 1/01.flac")); err != nil {
+		t.Fatal(err)
+	}
+	missing := executor.ExecuteDirectory(t.Context(), selected)
+	if missing.Failure == nil || missing.Failure.Reason != "source_changed" {
+		t.Fatalf("missing selected file reused cached output: %#v", missing)
+	}
 }
 
 func TestDirectoryFailuresCleanWorkspace(t *testing.T) {
