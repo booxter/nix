@@ -225,6 +225,11 @@ func (executor *Executor) scanDirectory(
 	result.fingerprint = directoryFingerprint(
 		append(append([]directoryFile(nil), result.files...), result.cueFiles...),
 	)
+	if plan != nil && len(plan.plan.Segments) > 0 {
+		// Older splits omitted the cue tags even for the same source files.
+		sum := sha256.Sum256([]byte("tagged-cue-split/v1\x00" + result.fingerprint))
+		result.fingerprint = "sha256:" + hex.EncodeToString(sum[:])
+	}
 	return result, nil
 }
 
@@ -465,7 +470,7 @@ func (executor *Executor) splitAndProbeDirectory(
 		artifact.Evidence = new(mediaevidence.FromProbe(evidence))
 		artifacts = append(artifacts, artifact)
 	}
-	if len(artifacts) != len(plan.plan.Starts) {
+	if len(artifacts) != len(plan.plan.Segments) {
 		return nil, fmt.Errorf("%w: split output count changed", errDirectoryCue)
 	}
 	return artifacts, nil

@@ -73,6 +73,7 @@ let
         import ./album-fixture.nix {
           inherit pkgs album;
           singleTrack = scenario == "lidarr-single-track";
+          splitImage = scenario == "lidarr-cue-tags";
           port = 7878;
         }
       ))
@@ -100,6 +101,10 @@ let
     };
     lidarr-lost-response = albumNode;
     lidarr-single-track = albumNode;
+    lidarr-cue-tags = {
+      imports = [ albumNode ];
+      environment.systemPackages = [ pkgs.ffmpeg-headless ];
+    };
     lidarr-release-choice = {
       imports = [ albumNode ];
       systemd.services.repairr-fixture.environment.OFFER_REISSUE = "1";

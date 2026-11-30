@@ -3,6 +3,7 @@
   album,
   port,
   singleTrack ? false,
+  splitImage ? false,
 }:
 let
   ffmpeg = "${pkgs.ffmpeg-headless}/bin/ffmpeg";
@@ -16,6 +17,11 @@ in
       ''
         ${ffmpeg} -v error -y -f lavfi -i sine=frequency=440:duration=1 "${album}/Complete performance.flac"
         cp ${./single-track.cue} "${album}/Album.cue"
+      ''
+    else if splitImage then
+      ''
+        ${ffmpeg} -v error -y -f lavfi -i sine=frequency=440:duration=2 "${album}/Album.flac"
+        cp ${./album-image.cue} "${album}/Album.cue"
       ''
     else
       ''

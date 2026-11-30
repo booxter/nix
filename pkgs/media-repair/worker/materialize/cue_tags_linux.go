@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
-	"github.com/booxter/nix-config/media-repair/internal/ffprobe"
 	"github.com/booxter/nix-config/media-repair/worker/cuesheet"
 )
 
@@ -23,12 +22,8 @@ func addCueTags(evidence *controller.ProbeEvidence, track cuesheet.TrackFile) {
 	for _, stream := range evidence.Streams {
 		record(stream.Tags)
 	}
-	for _, tag := range []controller.ProbeTag{
-		{Name: "title", Value: track.Title},
-		{Name: "artist", Value: track.Performer},
-		{Name: "track", Value: track.Number},
-	} {
-		if !present[tag.Name] && strings.TrimSpace(tag.Value) != "" && ffprobe.ValidateTagValue(tag.Value) == nil {
+	for _, tag := range track.Tags() {
+		if !present[tag.Name] {
 			evidence.Format.Tags = append(evidence.Format.Tags, tag)
 		}
 	}
