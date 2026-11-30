@@ -1,8 +1,13 @@
 { inputs, pkgs }:
 let
   jellyfin = inputs.self.nixosConfigurations.beast.config.services.jellyfin.package;
-  serverName = "api.themoviedb.org";
-  pki = import ./lib/tls-pki.nix { inherit pkgs serverName; };
+  serverNames = [
+    "api.themoviedb.org"
+    "www.theaudiodb.com"
+  ];
+  certificates = pkgs.lib.genAttrs serverNames (
+    serverName: import ./lib/tls-pki.nix { inherit pkgs serverName; }
+  );
   fixtures =
     pkgs.runCommand "jellyfin-artwork-fixtures" { nativeBuildInputs = [ pkgs.ffmpeg-headless ]; }
       ''
@@ -11,6 +16,12 @@ let
         ffmpeg -v error -f lavfi -i color=c=red:s=64x96 -frames:v 1 -threads 1 "$out/poster.png"
         ffmpeg -v error -f lavfi -i color=c=green:s=96x64 -frames:v 1 -threads 1 "$out/backdrop.png"
         ffmpeg -v error -f lavfi -i color=c=yellow:s=64x96 -frames:v 1 -threads 1 "$out/custom.png"
+        for title in Missing Custom Unchanged; do
+          ffmpeg -v error -f lavfi -i sine=frequency=440 -t 2 -c:a flac \
+            -metadata title=Track -metadata artist='Fixture Artist' \
+            -metadata album_artist='Fixture Artist' -metadata album="$title" \
+            "$out/$title.flac"
+        done
       '';
 in
 pkgs.testers.runNixOSTest {
@@ -22,8 +33,8 @@ pkgs.testers.runNixOSTest {
       diskSize = 8192;
       memorySize = 3072;
     };
-    networking.hosts."127.0.0.1" = [ serverName ];
-    security.pki.certificateFiles = [ "${pki}/ca.crt" ];
+    networking.hosts."127.0.0.1" = serverNames;
+    security.pki.certificateFiles = map (name: "${certificates.${name}}/ca.crt") serverNames;
     environment.systemPackages = [
       pkgs.curl
       pkgs.python3
@@ -36,19 +47,23 @@ pkgs.testers.runNixOSTest {
     };
     services.nginx = {
       enable = true;
-      virtualHosts.${serverName} = {
+      virtualHosts = pkgs.lib.genAttrs serverNames (name: {
         forceSSL = true;
-        sslCertificate = "${pki}/server.crt";
-        sslCertificateKey = "${pki}/server.key";
+        sslCertificate = "${certificates.${name}}/server.crt";
+        sslCertificateKey = "${certificates.${name}}/server.key";
         locations."/".proxyPass = "http://127.0.0.1:18080";
-      };
+      });
     };
 
     systemd.services.jellyfin-artwork-fixture = {
       wantedBy = [ "multi-user.target" ];
       serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 /etc/jellyfin-artwork-probe.py serve ${fixtures}";
     };
-    systemd.tmpfiles.rules = [ "d /srv/movies 0777 root root -" ];
+    systemd.tmpfiles.rules = map (name: "d /srv/${name} 0777 root root -") [
+      "movies"
+      "shows"
+      "music"
+    ];
   };
 
   testScript = ''
@@ -58,9 +73,9 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_open_port(8096)
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8096/health | grep -qx Healthy")
 
-    with subtest("replacement movies recover missing artwork and preserve existing posters"):
+    with subtest("replacement movies, episodes and albums recover missing artwork"):
         try:
-            print(machine.succeed("python3 /etc/jellyfin-artwork-probe.py check ${fixtures}", timeout=240))
+            print(machine.succeed("python3 /etc/jellyfin-artwork-probe.py check ${fixtures}", timeout=360))
         except Exception:
             print(machine.succeed("journalctl -u jellyfin -u jellyfin-artwork-fixture -u nginx -n 200 --no-pager"))
             raise
