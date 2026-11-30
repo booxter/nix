@@ -26,22 +26,24 @@ jobs:
         run: cp .tack/pins.lock.json "$RUNNER_TEMP/pins.lock.before.json"
 
       - name: Update flake inputs
+        id: update
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: nix run .#tack -- update
+        run: nix run .#tack -- update 2>&1 | tee "$RUNNER_TEMP/tack-update.log"
 
-      - name: Generate pull request body
+      - name: Prepare update pull request
+        id: prepare
+        if: ${{ !cancelled() && (steps.update.outcome == 'success' || steps.update.outcome == 'failure') }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          TRIGGER: ${{ github.event_name }}
-        run: |
-          nix run .#flake-input-update-summary -- \
-            "$RUNNER_TEMP/pins.lock.before.json" \
-            .tack/pins.lock.json \
-            --trigger "$TRIGGER" \
-            --output "$RUNNER_TEMP/flake-update-body.md"
+          UPDATE_OUTCOME: ${{ steps.update.outcome }}
+        with:
+          script: await require("./.github/scripts/prepare-input-update.cjs")({ exec, core, context });
 
       - name: Create update token
         id: app-token
+        if: ${{ !cancelled() && steps.prepare.outputs.publish == 'true' }}
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
@@ -50,6 +52,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Create pull request
+        if: ${{ !cancelled() && steps.prepare.outputs.publish == 'true' && steps.app-token.outcome == 'success' }}
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
         with:
           token: ${{ steps.app-token.outputs.token }}
@@ -59,8 +62,4 @@ jobs:
           body-path: ${{ runner.temp }}/flake-update-body.md
           branch: ci/flake-update
           delete-branch: true
-          add-paths: |
-            .tack/default.nix
-            .tack/diffs/
-            .tack/patches/
-            .tack/pins.lock.json
+          add-paths: ${{ steps.prepare.outputs.add-paths }}
