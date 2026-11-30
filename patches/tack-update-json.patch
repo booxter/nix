@@ -1,0 +1,215 @@
+diff --git a/src/api.rs b/src/api.rs
+index 4758ab9..508066a 100644
+--- a/src/api.rs
++++ b/src/api.rs
+@@ -132,6 +132,7 @@ impl<'a> Tack<'a> {
+                 names,
+                 accept,
+                 refresh_patches,
++                ..
+             } => {
+                 let selection = commands::Selection::new(&names, &exclude);
+                 self.recorded(label, || {
+diff --git a/src/app.rs b/src/app.rs
+index 42503c3..72fd896 100644
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -73,8 +73,23 @@ pub fn run(cmd: Command) -> misstep::Result<()> {
+             names,
+             accept,
+             refresh_patches,
++            json_report,
+         } => {
+             recorded(&project, &label, || {
++                if let Some(path) = json_report {
++                    let report = commands::update(
++                        &project,
++                        commands::Selection::new(&names, &exclude),
++                        accept,
++                        refresh_patches,
++                    )?;
++                    std::fs::write(path, serde_json::to_vec(&report.to_json())?)?;
++                    if let Some(message) = report.user_error() {
++                        crate::error::user_bail!("{message}");
++                    }
++                    return Ok(());
++                }
++
+                 commands::update_cli(
+                     &project,
+                     commands::Selection {
+diff --git a/src/cli.rs b/src/cli.rs
+index 4669cf1..441f3d1 100644
+--- a/src/cli.rs
++++ b/src/cli.rs
+@@ -1,6 +1,6 @@
+ // SPDX-License-Identifier: EUPL-1.2
+ 
+-use std::collections::BTreeSet;
++use std::{collections::BTreeSet, path::PathBuf};
+ 
+ use pound::{
+     Parse,
+@@ -37,6 +37,7 @@ pub enum Command {
+         names:           Vec<String>,
+         accept:          bool,
+         refresh_patches: bool,
++        json_report:     Option<PathBuf>,
+     },
+     Look {
+         exclude: Vec<String>,
+@@ -133,6 +134,9 @@ enum Cli {
+     },
+     /// fetch pins and rewrite the lock
+     Update {
++        /// write a per-pin JSON report to this file, including on partial failure
++        #[pound(long)]
++        json_report:     Option<PathBuf>,
+         /// relock drifted pins instead of failing
+         #[pound(long)]
+         accept:          bool,
+@@ -447,12 +451,14 @@ impl From<Cli> for Command {
+                 refresh_patches,
+                 exclude,
+                 names,
++                json_report,
+             } => {
+                 Self::Update {
+                     names,
+                     exclude: split_list(&exclude),
+                     accept,
+                     refresh_patches,
++                    json_report,
+                 }
+             },
+             Cli::Look {
+diff --git a/src/report.rs b/src/report.rs
+index a68b306..ef03a9f 100644
+--- a/src/report.rs
++++ b/src/report.rs
+@@ -145,6 +145,29 @@ pub struct UpdateReport {
+ }
+ 
+ impl UpdateReport {
++    /// A CLI report deliberately independent of the internal outcome enum's shape.
++    pub fn to_json(&self) -> serde_json::Value {
++        let pins = self
++            .pins
++            .iter()
++            .map(|pin| {
++                let (status, error) = match &pin.outcome {
++                    UpdateOutcome::Unchanged => ("unchanged", None),
++                    UpdateOutcome::Updated { .. } | UpdateOutcome::Tagged(_) => ("updated", None),
++                    UpdateOutcome::Frozen => ("frozen", None),
++                    UpdateOutcome::Drift { accepted: true, .. }
++                    | UpdateOutcome::FixedDrift { accepted: true, .. } => ("updated", None),
++                    UpdateOutcome::Drift { .. } | UpdateOutcome::FixedDrift { .. } => {
++                        ("drift", Some("upstream content differs from lock"))
++                    },
++                    UpdateOutcome::Failed(message) => ("failed", Some(message.as_str())),
++                };
++                serde_json::json!({ "name": pin.name, "status": status, "error": error })
++            })
++            .collect::<Vec<_>>();
++        serde_json::json!({ "kind": "tack-update", "pins": pins, "warnings": self.warnings })
++    }
++
+     pub fn user_error(&self) -> Option<String> {
+         let failed = self
+             .pins
+diff --git a/tests/update_json.rs b/tests/update_json.rs
+new file mode 100644
+index 0000000..0b13467
+--- /dev/null
++++ b/tests/update_json.rs
+@@ -0,0 +1,90 @@
++use std::{
++    fs,
++    path::Path,
++    process::{Command, Output},
++};
++
++fn tack(root: &Path, args: &[&str]) -> Output {
++    let output = Command::new(env!("CARGO_BIN_EXE_tack"))
++        .current_dir(root)
++        .env("XDG_STATE_HOME", root.join("state"))
++        .args(args)
++        .output()
++        .unwrap();
++    if !output.status.success() {
++        eprintln!("tack {args:?}: {output:?}");
++    }
++    output
++}
++
++fn report(root: &Path) -> serde_json::Value {
++    serde_json::from_slice(&fs::read(root.join("report.json")).unwrap()).unwrap()
++}
++
++#[test]
++fn json_reports_success_unchanged_and_partial_failure() {
++    let tmp = tempfile::tempdir().unwrap();
++    let sources = tempfile::tempdir().unwrap();
++    let root = tmp.path();
++    assert!(tack(root, &["init"]).status.success());
++    let mut pins = toml_edit::DocumentMut::new();
++    for name in ["good", "bad"] {
++        let source = sources.path().join(name);
++        fs::create_dir(&source).unwrap();
++        fs::write(source.join("value"), "original\n").unwrap();
++        pins["inputs"][name]["url"] = toml_edit::value(format!("path:{}", source.display()));
++        pins["inputs"][name]["type"] = toml_edit::value("fetch");
++    }
++    fs::write(root.join(".tack/pins.toml"), pins.to_string()).unwrap();
++    let initial = tack(root, &["update", "--json-report", "report.json"]);
++    assert!(initial.status.success());
++    let initial = report(root);
++    assert_eq!(initial["kind"], "tack-update");
++    assert!(
++        initial["pins"]
++            .as_array()
++            .unwrap()
++            .iter()
++            .all(|pin| pin["status"] == "updated")
++    );
++
++    let unchanged = tack(root, &["update", "--json-report", "report.json"]);
++    assert!(unchanged.status.success());
++    assert!(
++        report(root)["pins"]
++            .as_array()
++            .unwrap()
++            .iter()
++            .all(|pin| pin["status"] == "unchanged")
++    );
++
++    let lock_path = root.join(".tack/pins.lock.json");
++    let before: serde_json::Value = serde_json::from_slice(&fs::read(&lock_path).unwrap()).unwrap();
++    fs::write(sources.path().join("good/value"), "a newer upstream value\n").unwrap();
++    pins["inputs"]["bad"]["url"] = toml_edit::value("unsupported:bad");
++    fs::write(root.join(".tack/pins.toml"), pins.to_string()).unwrap();
++    let partial = tack(root, &["update", "--json-report", "report.json"]);
++    assert_eq!(partial.status.code(), Some(1));
++    let partial = report(root);
++    let results = partial["pins"].as_array().unwrap();
++    let bad = results.iter().find(|pin| pin["name"] == "bad").unwrap();
++    let good = results.iter().find(|pin| pin["name"] == "good").unwrap();
++    assert_eq!(bad["status"], "failed");
++    assert!(!bad["error"].as_str().unwrap().is_empty());
++    assert_eq!(good["status"], "updated");
++    let after: serde_json::Value = serde_json::from_slice(&fs::read(&lock_path).unwrap()).unwrap();
++    assert_eq!(before["bad"], after["bad"]);
++    assert_ne!(before["good"], after["good"]);
++}
++
++#[test]
++fn empty_selection_is_json_and_default_output_still_lists_pins() {
++    let tmp = tempfile::tempdir().unwrap();
++    assert!(tack(tmp.path(), &["init"]).status.success());
++    let empty = tack(tmp.path(), &["update", "--json-report", "report.json"]);
++    assert!(empty.status.success());
++    assert_eq!(report(tmp.path())["pins"], serde_json::json!([]));
++    let human = tack(tmp.path(), &["update"]);
++    assert!(human.status.success());
++    assert!(String::from_utf8_lossy(&human.stdout).contains("no pins"));
++}

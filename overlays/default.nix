@@ -40,6 +40,10 @@
         __darwinAllowLocalNetworking = true;
       };
 
+      tack-json = final.tack.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ../patches/tack-update-json.patch ];
+      });
+
       attic-client = prev.attic-client.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
           # Drop when the packaged client honors NIX_SSL_CERT_FILE.
