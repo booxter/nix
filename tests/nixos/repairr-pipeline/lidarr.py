@@ -4,12 +4,18 @@ import json
 import os
 import shutil
 import sys
+import tarfile
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 DOWNLOAD = Path(sys.argv[1])
+if os.environ.get("ARCHIVED_DOWNLOAD"):
+    with tarfile.open(DOWNLOAD / "release.tar", "w") as archive:
+        for path in sorted(DOWNLOAD.glob("*.flac")):
+            archive.add(path, arcname=path.name)
+            path.unlink()
 DOWNLOAD_SIZE = sum(path.stat().st_size for path in DOWNLOAD.iterdir() if path.is_file())
 ARTIST = {"id": 7, "artistName": "Example Artist"}
 RELEASE = {
@@ -114,7 +120,6 @@ def download_history(query):
 class AlbumImport:
     def __init__(self):
         self.commands = []
-        self.workspace = None
         self.imported_at = None
 
     def queue(self):
@@ -125,10 +130,10 @@ class AlbumImport:
         return page([QUEUE_ENTRY, UNFINISHED])
 
     def manual_imports(self, folder):
-        self.workspace = Path(folder)
+        workspace = Path(folder)
         files = []
         for track in TRACKS:
-            path = self.workspace / f"{track['absoluteTrackNumber']:02}.flac"
+            (path,) = workspace.rglob(f"{track['absoluteTrackNumber']:02}.flac")
             files.append(
                 {
                     "path": str(path),
@@ -158,6 +163,11 @@ class AlbumImport:
             return page([])
         Path("/run/lidarr-fixture/history-checked").touch()
         release_id = self.commands[-1]["files"][0]["albumReleaseId"]
+        submitted_paths = {
+            track_id: item["path"]
+            for item in self.commands[-1]["files"]
+            for track_id in item["trackIds"]
+        }
         tracks = TRACKS_BY_RELEASE[release_id]
         visible = tracks if PUBLISH_SECOND.exists() else tracks[:1]
         records = []
@@ -173,7 +183,7 @@ class AlbumImport:
                     "artistId": ARTIST["id"],
                     "trackId": track["id"],
                     "data": {
-                        "droppedPath": str(self.workspace / name),
+                        "droppedPath": submitted_paths[track["id"]],
                         "importedPath": f"/music/Example Album/{name}",
                     },
                 }

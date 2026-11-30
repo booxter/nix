@@ -93,7 +93,10 @@ let
         cp ${video} ${release}/theatrical.mkv
       '';
     };
-    lidarr-import = albumNode;
+    lidarr-import = {
+      imports = [ albumNode ];
+      systemd.services.repairr-fixture.environment.ARCHIVED_DOWNLOAD = "1";
+    };
     lidarr-lost-response = albumNode;
     lidarr-release-choice = {
       imports = [ albumNode ];

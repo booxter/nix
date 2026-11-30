@@ -30,6 +30,7 @@ with subtest("Lidarr confirms the album only after both selected tracks appear i
     for file in command["files"]:
         path = PurePosixPath(file["path"])
         assert path.is_relative_to("/var/lib/repairr-pipeline/.media-repair/workspaces"), file
+        assert "release.tar" in path.parts, file
         assert (file["artistId"], file["albumId"], file["albumReleaseId"]) == (7, 3, 81), file
         (track_id,) = file["trackIds"]
         assert track_id == expected[path.name], file

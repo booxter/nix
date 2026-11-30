@@ -8,6 +8,9 @@ from datetime import timedelta
 start_all()
 machine.wait_for_open_port(7878)
 machine.wait_until_succeeds("test -S /run/repairr-planner/planner.sock")
+source_hashes = machine.succeed(
+    "find /srv/downloads/Menu.Movie.2026 -type f -exec sha256sum {} + | sort"
+)
 
 try:
     machine.wait_until_succeeds(
@@ -23,10 +26,16 @@ try:
             "test -s /var/lib/repairr/model-case.json", timeout=timedelta(seconds=120)
         )
         case = json.loads(machine.succeed("cat /var/lib/repairr/model-case.json"))
+        if source_format == "iso":
+            with subtest("two ISO images retain independent DVD navigation trees"):
+                files = ["/".join(item["path_components"]) for item in case["files"]]
+                for image in ("Menu.Movie.iso", "Other.Movie.iso"):
+                    navigation = image + "/VIDEO_TS/VIDEO_TS.IFO"
+                    assert any(path.endswith(navigation) for path in files), files
         titles = {
             item["title_number"]: item
             for item in case["capabilities"]
-            if item["action"] == "remux_dvd_v2"
+            if item["action"] == "remux_dvd_v2" and item.get("menu_buttons")
         }
         buttons = {
             number: {button["button_number"]: button["label"] for button in title["menu_buttons"]}
@@ -77,7 +86,7 @@ try:
                 assert red > 150 and blue < 50 and green < 50, (red, green, blue)
 
     with subtest("joining normalizes surround while copying video and mono audio"):
-        source = "/srv/downloads/Menu.Movie.2026"
+        source = "/etc/reference-dvd"
 
         def packet_hashes(arguments, stream):
             command = shlex.join(
@@ -136,5 +145,8 @@ try:
             diagnostic = machine.succeed(command + " 2>&1")
             (level,) = re.findall(r"max_volume: ([\d.-]+) dB", diagnostic)
             assert (float(level) < -80) == silent, diagnostic
+    with subtest("original download files remain unchanged"):
+        machine.succeed("printf %s " + shlex.quote(source_hashes) + " | sha256sum --check --status")
 finally:
+    print(machine.succeed("curl -fsS http://127.0.0.1:8790/api/jobs"))
     print(machine.succeed("journalctl -u repairr -u repairr-planner --no-pager -n 100"))

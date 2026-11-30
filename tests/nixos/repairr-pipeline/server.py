@@ -180,7 +180,7 @@ def response_for(path: str, query: dict[str, list[str]]) -> object | None:
         if ARCHIVED_DOWNLOAD:
             folder = Path(query["folder"][0])
             return [
-                manual_import(path, path.stat().st_size) for path in sorted(folder.glob("*.mkv"))
+                manual_import(path, path.stat().st_size) for path in sorted(folder.rglob("*.mkv"))
             ]
         return [manual_import(path, size) for path, size in VIDEO_SIZES.items()]
 

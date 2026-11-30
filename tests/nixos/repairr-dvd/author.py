@@ -149,7 +149,25 @@ def author(destination: str, font_path: str, part_one: str, part_two: str) -> No
     run("dvdauthor", "-x", "dvd.xml")
 
 
+def author_other(destination: str) -> None:
+    video(
+        "other.mpg",
+        ["-f", "lavfi", "-i", "color=green:size=720x576:rate=25"],
+        "2",
+    )
+    dvd = ET.Element("dvdauthor", dest=destination)
+    manager = ET.SubElement(ET.SubElement(dvd, "vmgm"), "menus")
+    ET.SubElement(manager, "video", format="pal")
+    titles = ET.SubElement(ET.SubElement(dvd, "titleset"), "titles")
+    ET.SubElement(titles, "video", format="pal", aspect="4:3")
+    ET.SubElement(ET.SubElement(titles, "pgc"), "vob", file="other.mpg")
+    ET.ElementTree(dvd).write("other.xml")
+    run("dvdauthor", "-x", "other.xml")
+
+
 destination, font_path, part_one, part_two = sys.argv[1:]
+Path(destination).mkdir()
 with tempfile.TemporaryDirectory() as work:
     os.chdir(work)
-    author(destination, font_path, part_one, part_two)
+    author(str(Path(destination) / "movie"), font_path, part_one, part_two)
+    author_other(str(Path(destination) / "other"))
