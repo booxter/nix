@@ -8,8 +8,9 @@ from zipfile import ZipFile
 
 import pytest
 from package_updates.common import CommandResult, SubprocessRunner, UpdateError
-from package_updates.go import CommandGoBackend, build_parser, run, run_cli, update_go_module
-from package_updates.models import GoTarget, PackageTarget
+from package_updates.go import CommandGoBackend, run_cli
+from package_updates.models import ModuleTarget, PackageTarget
+from package_updates.module_updates import build_parser, run, update_module
 from pydantic import ValidationError
 
 
@@ -72,7 +73,7 @@ def add_module(proxy: Path, module: str, versions: tuple[str, ...]) -> None:
 
 
 @pytest.fixture
-def go_module(tmp_path: Path) -> tuple[Path, GoTarget, CommandGoBackend, RecordingHashes]:
+def go_module(tmp_path: Path) -> tuple[Path, ModuleTarget, CommandGoBackend, RecordingHashes]:
     go = shutil.which("go")
     assert go is not None, "Go is required for package-updates tests"
     proxy = tmp_path / "proxy"
@@ -91,18 +92,18 @@ def go_module(tmp_path: Path) -> tuple[Path, GoTarget, CommandGoBackend, Recordi
     )
     (module / "app.go").write_text('package app\n\nimport _ "example.com/dependency"\n')
     (module / "app_test.go").write_text('package app\n\nimport _ "example.com/testdependency"\n')
-    target = GoTarget(attr="demo", system="aarch64-darwin", directory="module")
+    target = ModuleTarget(attr="demo", system="aarch64-darwin", directory="module")
     hashes = RecordingHashes(module)
     backend = CommandGoBackend(tmp_path, OfflineRunner(tmp_path), go, hashes)
     return module, target, backend, hashes
 
 
 def test_updates_dependencies_tidies_and_refreshes_hash(
-    go_module: tuple[Path, GoTarget, CommandGoBackend, RecordingHashes], tmp_path: Path
+    go_module: tuple[Path, ModuleTarget, CommandGoBackend, RecordingHashes], tmp_path: Path
 ) -> None:
     module, target, backend, hashes = go_module
     summary = tmp_path / "nested" / "summary.md"
-    update_go_module(target, backend, summary)
+    update_module(target, backend, summary, language="Go")
 
     mod = (module / "go.mod").read_text()
     sums = (module / "go.sum").read_text()
@@ -117,11 +118,14 @@ def test_updates_dependencies_tidies_and_refreshes_hash(
     assert (hash_target.attr, hash_target.system) == ("demo", "aarch64-darwin")
     assert (hash_mod, hash_sums) == (mod, sums)
     text = summary.read_text()
+    assert text.startswith(
+        "Update Go dependencies for `demo`.\n\n| Dependency | Previous | Updated |\n"
+    )
     assert "| `example.com/dependency` | `v1.0.0` | `v1.1.0` |" in text
     assert "| `example.com/testdependency` | `v1.0.0` | `v1.1.0` |" in text
     assert "| `example.com/unused` | `v1.0.0` | `—` |" in text
 
-    update_go_module(target, backend, summary)
+    update_module(target, backend, summary, language="Go")
     assert (module / "go.mod").read_text() == mod
     assert (module / "go.sum").read_text() == sums
     assert hashes.updates[-1][1:] == (mod, sums)
@@ -129,26 +133,26 @@ def test_updates_dependencies_tidies_and_refreshes_hash(
 
 
 def test_go_failure_does_not_write_success_summary(
-    go_module: tuple[Path, GoTarget, CommandGoBackend, RecordingHashes], tmp_path: Path
+    go_module: tuple[Path, ModuleTarget, CommandGoBackend, RecordingHashes], tmp_path: Path
 ) -> None:
     module, target, backend, hashes = go_module
     (module / "app.go").write_text('package app\n\nimport _ "example.com/missing"\n')
     summary = tmp_path / "summary.md"
     with pytest.raises(UpdateError, match="Go dependency update for demo failed"):
-        update_go_module(target, backend, summary)
+        update_module(target, backend, summary, language="Go")
     assert not summary.exists()
     assert not hashes.updates
 
 
 def test_updates_packages_available_only_on_the_target_platform(
-    go_module: tuple[Path, GoTarget, CommandGoBackend, RecordingHashes], tmp_path: Path
+    go_module: tuple[Path, ModuleTarget, CommandGoBackend, RecordingHashes], tmp_path: Path
 ) -> None:
     module, _, backend, hashes = go_module
     (module / "app.go").rename(module / "app_linux.go")
     (module / "app_test.go").rename(module / "app_linux_test.go")
-    target = GoTarget(attr="demo", system="x86_64-linux", directory="module")
+    target = ModuleTarget(attr="demo", system="x86_64-linux", directory="module")
 
-    update_go_module(target, backend, tmp_path / "summary.md")
+    update_module(target, backend, tmp_path / "summary.md", language="Go")
 
     assert "example.com/dependency v1.1.0" in (module / "go.mod").read_text()
     assert "example.com/testdependency v1.1.0" in (module / "go.mod").read_text()
@@ -156,18 +160,18 @@ def test_updates_packages_available_only_on_the_target_platform(
 
 
 def test_hash_failure_does_not_write_success_summary(
-    go_module: tuple[Path, GoTarget, CommandGoBackend, RecordingHashes], tmp_path: Path
+    go_module: tuple[Path, ModuleTarget, CommandGoBackend, RecordingHashes], tmp_path: Path
 ) -> None:
     module, target, backend, _ = go_module
     backend.hashes = RecordingHashes(module, fail=True)
     summary = tmp_path / "summary.md"
     with pytest.raises(UpdateError, match="hash update failed"):
-        update_go_module(target, backend, summary)
+        update_module(target, backend, summary, language="Go")
     assert not summary.exists()
 
 
 def test_lists_and_selects_targets(
-    go_module: tuple[Path, GoTarget, CommandGoBackend, RecordingHashes],
+    go_module: tuple[Path, ModuleTarget, CommandGoBackend, RecordingHashes],
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -179,27 +183,29 @@ def test_lists_and_selects_targets(
             {"targets": [{"attr": "demo", "system": "aarch64-darwin", "directory": "module"}]}
         )
     )
-    parser = build_parser()
-    run(parser.parse_args(["--list-targets"]), tmp_path, backend)
+    parser = build_parser("Update dependencies")
+    run(parser.parse_args(["--list-targets"]), tmp_path, backend, language="Go")
     assert capsys.readouterr().out == "demo\taarch64-darwin\tmodule\n"
 
-    run(parser.parse_args(["--target", "demo"]), tmp_path, backend)
+    run(parser.parse_args(["--target", "demo"]), tmp_path, backend, language="Go")
     assert len(hashes.updates) == 1
     assert (tmp_path / "go-update-summary.md").exists()
 
     with pytest.raises(UpdateError, match="No Go update target matched: missing"):
-        run(parser.parse_args(["--target", "missing"]), tmp_path, backend)
+        run(parser.parse_args(["--target", "missing"]), tmp_path, backend, language="Go")
 
 
 def test_rejects_invalid_inventory(
-    go_module: tuple[Path, GoTarget, CommandGoBackend, RecordingHashes], tmp_path: Path
+    go_module: tuple[Path, ModuleTarget, CommandGoBackend, RecordingHashes], tmp_path: Path
 ) -> None:
     _, _, backend, _ = go_module
     inventory = tmp_path / "invalid.json"
     inventory.write_text(json.dumps({"targets": [{"attr": "demo"}]}))
-    arguments = build_parser().parse_args(["--targets-file", str(inventory), "--list-targets"])
+    arguments = build_parser("Update dependencies").parse_args(
+        ["--targets-file", str(inventory), "--list-targets"]
+    )
     with pytest.raises(ValidationError):
-        run(arguments, tmp_path, backend)
+        run(arguments, tmp_path, backend, language="Go")
 
 
 def test_cli_lists_targets_and_reports_errors(

@@ -17,7 +17,13 @@ from package_updates.common import (
     find_repo_root,
     print_error,
 )
-from package_updates.models import GoTarget, GoTargets, OciTargets, PackageTarget, PackageTargets
+from package_updates.models import (
+    ModuleTarget,
+    ModuleTargets,
+    OciTargets,
+    PackageTarget,
+    PackageTargets,
+)
 from pydantic import ValidationError
 
 
@@ -31,7 +37,7 @@ class UpdateJob:
 
 
 def target_jobs(
-    targets: Sequence[PackageTarget | GoTarget],
+    targets: Sequence[PackageTarget | ModuleTarget],
     requested: str,
     *,
     app: str,
@@ -56,14 +62,16 @@ def target_jobs(
 
 def plan_updates(
     packages: PackageTargets,
-    go: GoTargets,
+    go: ModuleTargets,
+    rust: ModuleTargets,
     oci: OciTargets,
     *,
     target: str = "",
     go_target: str = "",
+    rust_target: str = "",
     oci_target: str = "",
 ) -> tuple[UpdateJob, ...]:
-    all_targets = not any((target, go_target, oci_target))
+    all_targets = not any((target, go_target, rust_target, oci_target))
     jobs: list[UpdateJob] = []
     if all_targets or target:
         jobs.extend(
@@ -85,6 +93,16 @@ def plan_updates(
                 title="{target}: update Go dependencies",
             )
         )
+    if all_targets or rust_target:
+        jobs.extend(
+            target_jobs(
+                rust.targets,
+                rust_target,
+                app="update-rust-crates",
+                branch_prefix="ci/rust-crate-update-",
+                title="{target}: update Rust dependencies",
+            )
+        )
     if all_targets or oci_target:
         jobs.extend(
             target_jobs(
@@ -99,18 +117,24 @@ def plan_updates(
 
 
 def run_cli(cli_arguments: Sequence[str] | None, start: Path, runner: Runner) -> int:
-    parser = argparse.ArgumentParser(description="Plan scheduled package, Go, and OCI updates.")
+    parser = argparse.ArgumentParser(
+        description="Plan scheduled package, Go, Rust, and OCI updates."
+    )
     parser.add_argument("--target", default="")
     parser.add_argument("--go-target", default="")
+    parser.add_argument("--rust-target", default="")
     parser.add_argument("--oci-target", default="")
     arguments = parser.parse_args(cli_arguments)
     try:
         repo_root = find_repo_root(start)
         inventory = repo_root / "apps/package-updates"
         packages = PackageTargets.model_validate_json((inventory / "targets.json").read_text())
-        go = GoTargets.model_validate_json((inventory / "go-targets.json").read_text())
+        go = ModuleTargets.model_validate_json((inventory / "go-targets.json").read_text())
+        rust = ModuleTargets.model_validate_json((inventory / "rust-targets.json").read_text())
         oci = OciTargets({})
-        if arguments.oci_target or not any((arguments.target, arguments.go_target)):
+        if arguments.oci_target or not any(
+            (arguments.target, arguments.go_target, arguments.rust_target)
+        ):
             output = checked(
                 runner.run(
                     [
@@ -128,9 +152,11 @@ def run_cli(cli_arguments: Sequence[str] | None, start: Path, runner: Runner) ->
         jobs = plan_updates(
             packages,
             go,
+            rust,
             oci,
             target=arguments.target,
             go_target=arguments.go_target,
+            rust_target=arguments.rust_target,
             oci_target=arguments.oci_target,
         )
         print(json.dumps({"include": [asdict(job) for job in jobs]}, separators=(",", ":")))

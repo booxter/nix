@@ -19,7 +19,7 @@ class PackageTargets(BaseModel):
     targets: tuple[PackageTarget, ...]
 
 
-class GoTarget(BaseModel):
+class ModuleTarget(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     attr: str = Field(min_length=1)
@@ -27,10 +27,10 @@ class GoTarget(BaseModel):
     directory: str = Field(min_length=1)
 
 
-class GoTargets(BaseModel):
+class ModuleTargets(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    targets: tuple[GoTarget, ...]
+    targets: tuple[ModuleTarget, ...]
 
 
 class OciPin(BaseModel):

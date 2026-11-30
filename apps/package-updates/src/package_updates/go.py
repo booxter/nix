@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import argparse
 import os
 import sys
 from collections.abc import Sequence
@@ -16,7 +15,8 @@ from package_updates.common import (
     find_repo_root,
     print_error,
 )
-from package_updates.models import GoTarget, GoTargets, PackageTarget
+from package_updates.models import ModuleTarget, PackageTarget
+from package_updates.module_updates import build_parser, run
 from package_updates.packages import CommandPackageBackend
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -48,7 +48,7 @@ class CommandGoBackend:
         self.go = go
         self.hashes = hashes
 
-    def _go(self, target: GoTarget, arguments: Sequence[str]) -> str:
+    def _go(self, target: ModuleTarget, arguments: Sequence[str]) -> str:
         architecture, _, operating_system = target.system.partition("-")
         return checked(
             self.runner.run(
@@ -66,7 +66,7 @@ class CommandGoBackend:
             f"Go dependency update for {target.attr}",
         )
 
-    def update(self, target: GoTarget) -> tuple[dict[str, str], dict[str, str]]:
+    def update(self, target: ModuleTarget) -> tuple[dict[str, str], dict[str, str]]:
         before = GoMod.model_validate_json(self._go(target, ["mod", "edit", "-json"]))
         self._go(target, ["get", "-u", "-t", "./..."])
         self._go(target, ["mod", "tidy"])
@@ -82,53 +82,8 @@ class CommandGoBackend:
         return before.versions(), after.versions()
 
 
-def update_go_module(target: GoTarget, backend: CommandGoBackend, summary_file: Path) -> None:
-    before, after = backend.update(target)
-    lines = [
-        f"Update Go dependencies for `{target.attr}` and refresh its Nix vendor hash.",
-        "",
-        "| Module | Previous | Updated |",
-        "| --- | --- | --- |",
-    ]
-    for module in sorted(before.keys() | after.keys()):
-        old = before.get(module, "—")
-        new = after.get(module, "—")
-        if old != new:
-            lines.append(f"| `{module}` | `{old}` | `{new}` |")
-
-    summary_file.parent.mkdir(parents=True, exist_ok=True)
-    summary_file.write_text("\n".join(lines) + "\n")
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Update an in-tree Go module and its Nix vendor hash."
-    )
-    parser.add_argument("--targets-file", type=Path)
-    parser.add_argument("--list-targets", action="store_true")
-    parser.add_argument("--target")
-    parser.add_argument("--summary-file", type=Path)
-    return parser
-
-
-def run(arguments: argparse.Namespace, repo_root: Path, backend: CommandGoBackend) -> None:
-    path = arguments.targets_file or repo_root / "apps/package-updates/go-targets.json"
-    targets = GoTargets.model_validate_json(path.read_text())
-    if arguments.list_targets:
-        for target in targets.targets:
-            print(f"{target.attr}\t{target.system}\t{target.directory}")
-        return
-
-    selected = next((target for target in targets.targets if target.attr == arguments.target), None)
-    if selected is None:
-        raise UpdateError(f"No Go update target matched: {arguments.target}")
-
-    summary = arguments.summary_file or repo_root / "go-update-summary.md"
-    update_go_module(selected, backend, summary)
-
-
 def run_cli(cli_arguments: Sequence[str] | None, start: Path) -> int:
-    parser = build_parser()
+    parser = build_parser("Update an in-tree Go module and its Nix vendor hash.")
     arguments = parser.parse_args(cli_arguments)
     if not arguments.list_targets and not arguments.target:
         parser.error("--target is required unless --list-targets is used")
@@ -140,7 +95,7 @@ def run_cli(cli_arguments: Sequence[str] | None, start: Path) -> int:
         backend = CommandGoBackend(
             repo_root, runner, os.environ.get("PACKAGE_UPDATES_GO", "go"), hashes
         )
-        run(arguments, repo_root, backend)
+        run(arguments, repo_root, backend, language="Go")
     except (OSError, UpdateError, ValidationError) as error:
         return print_error(error, sys.stderr)
     return 0

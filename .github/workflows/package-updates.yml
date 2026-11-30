@@ -15,6 +15,10 @@ on:
         description: Optional Go module attr from apps/package-updates/go-targets.json.
         required: false
         type: string
+      rust_target:
+        description: Optional Rust package attr from apps/package-updates/rust-targets.json.
+        required: false
+        type: string
   schedule:
     - cron: "30 7 * * *"
 
@@ -41,13 +45,15 @@ jobs:
           TARGET: ${{ github.event.inputs.target || '' }}
           OCI_TARGET: ${{ github.event.inputs.oci_target || '' }}
           GO_TARGET: ${{ github.event.inputs.go_target || '' }}
+          RUST_TARGET: ${{ github.event.inputs.rust_target || '' }}
         run: |
           set -euo pipefail
 
           matrix="$(nix run .#plan-package-updates -- \
             --target "${TARGET}" \
             --oci-target "${OCI_TARGET}" \
-            --go-target "${GO_TARGET}")"
+            --go-target "${GO_TARGET}" \
+            --rust-target "${RUST_TARGET}")"
           printf 'matrix=%s\n' "${matrix}" >> "${GITHUB_OUTPUT}"
 
   update:
