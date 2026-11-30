@@ -19,9 +19,9 @@ let
         ];
       }
       ''
-        python3 ${./repairr-dvd-menu/author.py} "$out" \
+        python3 ${./repairr-dvd/author.py} "$out" \
           ${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf \
-          ${./repairr-dvd-menu/part-1.png} ${./repairr-dvd-menu/part-2.png}
+          ${./repairr-dvd/part-1.png} ${./repairr-dvd/part-2.png}
       '';
   roots."root:downloads" = "/srv/downloads";
   helper = import ../../nixos/_mixins/media-repair/helper.nix { inherit lib pkgs roots; };
@@ -58,7 +58,7 @@ let
   };
 in
 pkgs.testers.runNixOSTest {
-  name = "repairr-dvd-menu";
+  name = "repairr-dvd";
   nodes.machine = {
     virtualisation.memorySize = 3072;
     environment.systemPackages = [
@@ -75,14 +75,14 @@ pkgs.testers.runNixOSTest {
         cp -r --no-preserve=mode ${disc}/. /srv/downloads/Menu.Movie.2026/
         touch /run/pause-repairs
       '';
-      serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${./repairr-dvd-menu/server.py}";
+      serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${./repairr-dvd/server.py}";
     };
     systemd.services.repairr-planner = {
       wantedBy = [ "multi-user.target" ];
       environment.PYTHONPATH = "${pkgs.media-repair-planner}/${pkgs.python3.sitePackages}";
       serviceConfig = {
         RuntimeDirectory = "repairr-planner";
-        ExecStart = "${pkgs.systemd}/bin/systemd-socket-activate -E PYTHONPATH -l ${socket} ${plannerPython}/bin/python3 ${./repairr-dvd-menu/planner.py} --socket-fd 3 --model fixture/menu --openrouter-provider fixture --openrouter-api-key-file ${key} --output-tokens 1024 --reasoning none --timeout-seconds 30 --planning-timeout-seconds 30";
+        ExecStart = "${pkgs.systemd}/bin/systemd-socket-activate -E PYTHONPATH -l ${socket} ${plannerPython}/bin/python3 ${./repairr-dvd/planner.py} --socket-fd 3 --model fixture/menu --openrouter-provider fixture --openrouter-api-key-file ${key} --output-tokens 1024 --reasoning none --timeout-seconds 30 --planning-timeout-seconds 30";
       };
     };
     systemd.services.repairr = {
@@ -94,5 +94,5 @@ pkgs.testers.runNixOSTest {
       };
     };
   };
-  testScript = builtins.readFile ./repairr-dvd-menu/test.py;
+  testScript = builtins.readFile ./repairr-dvd/test.py;
 }

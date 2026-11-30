@@ -22,16 +22,37 @@ def run(*arguments: str) -> None:
     subprocess.run(arguments, check=True)
 
 
-def video(path: str, source: list[str], duration: str) -> None:
+def video(
+    path: str, source: list[str], duration: str, layout: str = "stereo", *, feature: bool = False
+) -> None:
+    audio = ["-f", "lavfi", "-i", f"anullsrc=r=48000:cl={layout}"]
+    if feature:
+        # Both feature parts carry surround and mono soundtracks. Part 1 has
+        # no LFE channel; Part 2 has a real low-frequency signal to preserve.
+        channels = 5 if layout == "5.0(side)" else 6
+        tone = "|".join(["0.1*sin(2*PI*60*t)"] * channels)
+        audio = [
+            "-f",
+            "lavfi",
+            "-i",
+            f"aevalsrc={tone}:s=48000:c={layout}",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=880:sample_rate=48000",
+            "-map",
+            "0:v",
+            "-map",
+            "1:a",
+            "-map",
+            "2:a",
+        ]
     run(
         "ffmpeg",
         "-v",
         "error",
         *source,
-        "-f",
-        "lavfi",
-        "-i",
-        "anullsrc=r=48000:cl=stereo",
+        *audio,
         "-t",
         duration,
         "-target",
@@ -76,7 +97,14 @@ def author(destination: str, font_path: str, part_one: str, part_two: str) -> No
         ("dummy", "black", "0.4"),
         ("first", "blue", "6"),
     ]:
-        video(name + ".mpg", ["-f", "lavfi", "-i", f"color={color}:size=720x576:rate=25"], duration)
+        layout = "5.0(side)" if name == "first" else "5.1(side)"
+        video(
+            name + ".mpg",
+            ["-f", "lavfi", "-i", f"color={color}:size=720x576:rate=25"],
+            duration,
+            layout,
+            feature=True,
+        )
 
     subtitles = ET.Element("subpictures")
     stream = ET.SubElement(subtitles, "stream")
