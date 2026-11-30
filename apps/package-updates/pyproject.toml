@@ -11,8 +11,11 @@ dependencies = ["atomic-file-writes", "natsort", "pydantic", "semantic-version"]
 
 [project.scripts]
 select-nodejs = "package_updates.nodejs:main"
+plan-package-updates = "package_updates.plan:main"
 update-oci-images = "package_updates.oci:main"
 update-packages = "package_updates.packages:main"
+update-go-modules = "package_updates.go:main"
+update-rust-crates = "package_updates.rust:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

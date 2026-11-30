@@ -31,10 +31,14 @@ pythonPackages.buildPythonApplication {
     pkgs.git
     pkgs.nix
     pkgs.nix-update
+    pkgs.go
+    pkgs.cargo
+    pkgs.rustc
     pkgs.pythonRuffCheckHook
     mypy
     pytestCheckHook
     pytest-cov
+    tomli-w
   ];
 
   makeWrapperArgs = [
@@ -65,6 +69,15 @@ pythonPackages.buildPythonApplication {
     "--set"
     "PACKAGE_UPDATES_NIX_UPDATE"
     (pkgs.lib.getExe pkgs.nix-update)
+    "--set"
+    "PACKAGE_UPDATES_GO"
+    (pkgs.lib.getExe pkgs.go)
+    "--set"
+    "PACKAGE_UPDATES_CARGO"
+    (pkgs.lib.getExe pkgs.cargo)
+    "--set"
+    "PACKAGE_UPDATES_RUSTC"
+    (pkgs.lib.getExe pkgs.rustc)
     "--set"
     "PACKAGE_UPDATES_SKOPEO"
     (pkgs.lib.getExe pkgs.skopeo)

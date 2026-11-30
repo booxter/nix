@@ -23,7 +23,7 @@ rustPlatform.buildRustPackage {
     ];
   };
 
-  cargoHash = "sha256-m/dxQqGoN6rMA2uDTaSYgzKNp4vSZhh+OYWwRaXPadg=";
+  cargoLock.lockFile = ./Cargo.lock;
 
   RESET_OIDC_SSH = lib.getExe openssh;
 
@@ -37,15 +37,12 @@ rustPlatform.buildRustPackage {
   ];
   buildInputs = [ aws-lc ];
 
-  cargoBuildFlags = [ "--ignore-rust-version" ];
-
   preCheck = ''
     cargo fmt --check
-    cargo clippy --all-targets --ignore-rust-version -- -D warnings
+    cargo clippy --all-targets -- -D warnings
   '';
   cargoTestFlags = [
     "--all-targets"
-    "--ignore-rust-version"
   ];
 
   postFixup = ''

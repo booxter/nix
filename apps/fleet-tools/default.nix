@@ -35,7 +35,7 @@ rustPlatform.buildRustPackage {
     ];
   };
 
-  cargoHash = "sha256-Vdr61US/XgBBhcwOT9yxxn8NgJU/Dn50Fq8lz3GVClw=";
+  cargoLock.lockFile = ./Cargo.lock;
 
   DIFF_DIX = lib.getExe dix;
   DIFF_GNU_DIFF = lib.getExe' diffutils "diff";

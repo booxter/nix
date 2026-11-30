@@ -11,6 +11,14 @@ on:
         description: Optional service-owned OCI image target.
         required: false
         type: string
+      go_target:
+        description: Optional Go module attr from apps/package-updates/go-targets.json.
+        required: false
+        type: string
+      rust_target:
+        description: Optional Rust package attr from apps/package-updates/rust-targets.json.
+        required: false
+        type: string
   schedule:
     - cron: "30 7 * * *"
 
@@ -25,10 +33,7 @@ jobs:
     name: Plan update targets
     runs-on: nix-ci
     outputs:
-      package-targets: ${{ steps.plan.outputs.package-targets }}
-      has-package-targets: ${{ steps.plan.outputs.has-package-targets }}
-      oci-targets: ${{ steps.plan.outputs.oci-targets }}
-      has-oci-targets: ${{ steps.plan.outputs.has-oci-targets }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,106 +44,46 @@ jobs:
         env:
           TARGET: ${{ github.event.inputs.target || '' }}
           OCI_TARGET: ${{ github.event.inputs.oci_target || '' }}
+          GO_TARGET: ${{ github.event.inputs.go_target || '' }}
+          RUST_TARGET: ${{ github.event.inputs.rust_target || '' }}
         run: |
           set -euo pipefail
 
-          run_packages=1
-          run_oci_images=1
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            if [[ -n "${TARGET}" && -z "${OCI_TARGET}" ]]; then
-              run_oci_images=0
-            fi
-            if [[ -z "${TARGET}" && -n "${OCI_TARGET}" ]]; then
-              run_packages=0
-            fi
-          fi
+          matrix="$(nix run .#plan-package-updates -- \
+            --target "${TARGET}" \
+            --oci-target "${OCI_TARGET}" \
+            --go-target "${GO_TARGET}" \
+            --rust-target "${RUST_TARGET}")"
+          printf 'matrix=%s\n' "${matrix}" >> "${GITHUB_OUTPUT}"
 
-          package_targets='[]'
-          oci_targets='[]'
-
-          if [[ "${run_packages}" -eq 1 ]]; then
-            package_targets="$(
-              jq -c --arg target "${TARGET}" '
-                def branch_slug: gsub("[^A-Za-z0-9._-]"; "-");
-                [
-                  .targets[]
-                  | select($target == "" or .attr == $target)
-                  | {
-                      target: .attr,
-                      branch: (.attr | branch_slug),
-                      os: (if .system == "aarch64-darwin" then "nix-ci-darwin" else "nix-ci" end)
-                    }
-                ]
-              ' apps/package-updates/targets.json
-            )"
-            if [[ "$(jq 'length' <<< "${package_targets}")" -eq 0 ]]; then
-              echo "No package update targets matched: ${TARGET}" >&2
-              exit 1
-            fi
-          fi
-
-          if [[ "${run_oci_images}" -eq 1 ]]; then
-            oci_targets="$(
-              nix eval --json --file apps/package-updates/oci-targets.nix | jq -c --arg target "${OCI_TARGET}" '
-                def branch_slug: gsub("[^A-Za-z0-9._-]"; "-");
-                [
-                  to_entries[]
-                  | select($target == "" or .key == $target)
-                  | {target: .key, branch: (.key | branch_slug)}
-                ]
-              '
-            )"
-            if [[ "$(jq 'length' <<< "${oci_targets}")" -eq 0 ]]; then
-              echo "No OCI image targets matched: ${OCI_TARGET}" >&2
-              exit 1
-            fi
-          fi
-
-          {
-            printf 'package-targets=%s\n' "${package_targets}"
-            printf 'has-package-targets=%s\n' "$(jq -r 'length > 0' <<< "${package_targets}")"
-            printf 'oci-targets=%s\n' "${oci_targets}"
-            printf 'has-oci-targets=%s\n' "$(jq -r 'length > 0' <<< "${oci_targets}")"
-          } >> "${GITHUB_OUTPUT}"
-
-  update-packages:
-    name: Package source (${{ matrix.target }})
+  update:
+    name: ${{ matrix.title }}
     needs:
       - plan
-    if: needs.plan.outputs.has-package-targets == 'true'
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
-      matrix:
-        include: ${{ fromJson(needs.plan.outputs.package-targets) }}
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Update package sources
-        id: update_packages
+      - name: Update target
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
+          UPDATE_APP: ${{ matrix.app }}
         run: |
           set -euo pipefail
-
-          summary_file="${RUNNER_TEMP}/package-update-pr-body.md"
-          args=(--summary-file "${summary_file}")
-          args+=(--target "${TARGET}")
 
           # .NET needs a private runtime directory for NuGet's named mutexes.
           XDG_RUNTIME_DIR=$(mktemp -d "${RUNNER_TEMP}/xdg-runtime.XXXXXX")
           export XDG_RUNTIME_DIR
           trap 'rm -rf -- "$XDG_RUNTIME_DIR"' EXIT
 
-          nix run .#update-packages -- "${args[@]}"
-
-          {
-            echo "body<<EOF"
-            cat "${summary_file}"
-            echo "EOF"
-          } >> "${GITHUB_OUTPUT}"
+          nix run ".#${UPDATE_APP}" -- \
+            --summary-file "${RUNNER_TEMP}/package-update-pr-body.md" \
+            --target "${TARGET}"
 
       - name: Create update token
         id: app-token
@@ -149,67 +94,13 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Create package update pull request
+      - name: Create update pull request
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
         with:
           token: ${{ steps.app-token.outputs.token }}
           sign-commits: true
-          commit-message: "packages: update ${{ matrix.target }}"
-          title: "packages: update ${{ matrix.target }}"
-          body: ${{ steps.update_packages.outputs.body }}
-          branch: ci/package-update-${{ matrix.branch }}
-          delete-branch: true
-
-  update-oci-images:
-    name: OCI image tag (${{ matrix.target }})
-    needs:
-      - plan
-    if: needs.plan.outputs.has-oci-targets == 'true'
-    runs-on: nix-ci
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJson(needs.plan.outputs.oci-targets) }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Update OCI image tags
-        id: update_oci_images
-        shell: bash
-        env:
-          OCI_TARGET: ${{ matrix.target }}
-        run: |
-          set -euo pipefail
-
-          summary_file="${RUNNER_TEMP}/oci-image-update-pr-body.md"
-          args=(--summary-file "${summary_file}")
-          args+=(--target "${OCI_TARGET}")
-
-          nix run .#update-oci-images -- "${args[@]}"
-
-          {
-            echo "body<<EOF"
-            cat "${summary_file}"
-            echo "EOF"
-          } >> "${GITHUB_OUTPUT}"
-
-      - name: Create update token
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-
-      - name: Create OCI image update pull request
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          sign-commits: true
-          commit-message: "${{ matrix.target }}: update container image"
-          title: "${{ matrix.target }}: update container image"
-          body: ${{ steps.update_oci_images.outputs.body }}
-          branch: ci/oci-image-update-${{ matrix.branch }}
+          commit-message: ${{ matrix.title }}
+          title: ${{ matrix.title }}
+          body-path: ${{ runner.temp }}/package-update-pr-body.md
+          branch: ${{ matrix.branch }}
           delete-branch: true

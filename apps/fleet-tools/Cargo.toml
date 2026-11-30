@@ -2,16 +2,12 @@
 name = "fleet-tools"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.93"
 license = "MIT"
 publish = false
 
 [dependencies]
 anyhow = "1.0.102"
 clap = { version = "4.6.0", features = ["derive"] }
-# gix accepts kstring 2.0.3 and newer, but those releases require Rust 1.96
-# while nixpkgs currently provides 1.95. Cargo.lock pins kstring 2.0.2;
-# remove the pin once the nixpkgs toolchain reaches 1.96.
 gix = { version = "0.83.0", default-features = false, features = [
   "blocking-http-transport-curl",
   "merge",

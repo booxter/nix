@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
 
@@ -15,6 +17,20 @@ class PackageTargets(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     targets: tuple[PackageTarget, ...]
+
+
+class ModuleTarget(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    attr: str = Field(min_length=1)
+    system: Literal["x86_64-linux", "aarch64-darwin"]
+    directory: str = Field(min_length=1)
+
+
+class ModuleTargets(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    targets: tuple[ModuleTarget, ...]
 
 
 class OciPin(BaseModel):

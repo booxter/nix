@@ -1,0 +1,19 @@
+{
+  "targets": [
+    {
+      "attr": "fleet-tools",
+      "directory": "apps/fleet-tools",
+      "system": "x86_64-linux"
+    },
+    {
+      "attr": "kanidm-tools",
+      "directory": "nixos/_mixins/sso/provider/pkgs/kanidm-tools",
+      "system": "x86_64-linux"
+    },
+    {
+      "attr": "ssh-askpass-linux",
+      "directory": "hm/_mixins/ssh/pkgs/ssh-askpass-linux",
+      "system": "x86_64-linux"
+    }
+  ]
+}
