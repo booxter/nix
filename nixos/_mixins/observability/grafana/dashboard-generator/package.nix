@@ -8,7 +8,7 @@ buildGoModule {
 
   src = ./.;
 
-  vendorHash = "sha256-4Qbf+6Zn2yq/yyvyZldKtiWhDyYw0fsaRYRAJDzdmbI=";
+  vendorHash = "sha256-UTyM336WvF7QeOnTaKKfLQYzyodhk+UXWxvIsUjea/I=";
 
   subPackages = [ "cmd/grafana-dashboards" ];
 
