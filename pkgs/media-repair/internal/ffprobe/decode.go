@@ -97,6 +97,8 @@ type Chapter struct {
 // Tags is the union of metadata keys requested for formats, streams,
 // programs, and chapters. Arbitrary ffprobe tags are intentionally excluded.
 type Tags struct {
+	Artist          *string `json:"artist"`
+	Track           *string `json:"track"`
 	Language        *string `json:"language"`
 	Title           *string `json:"title"`
 	HandlerName     *string `json:"handler_name"`

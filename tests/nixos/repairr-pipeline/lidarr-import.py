@@ -4,7 +4,22 @@ from pathlib import PurePosixPath
 
 with subtest("Lidarr recovers staged tracks after source cleanup and queue outages"):
     machine.start()
+    machine.succeed("touch /run/capture-album-artifacts.json")
     job = plan_with_repairs_paused(machine, "lidarr", "Example Album")
+    artifacts = json.loads(machine.succeed("cat /run/capture-album-artifacts.json"))
+    expected_tags = {
+        "01.flac": ("First track", "Example Artist", 1),
+        "02.flac": ("Second track", "Guest Artist", 2),
+    }
+    assert len(artifacts) == len(expected_tags), artifacts
+    for artifact in artifacts:
+        name = PurePosixPath(artifact["relative_path"]).name
+        tags = {tag["name"]: tag["value"] for tag in artifact["tags"]}
+        assert (tags["title"], tags["artist"], int(tags["track"])) == expected_tags[name], tags
+        checksum = machine.succeed(
+            f"tar -xOf /var/lib/repairr-pipeline/Example.Album/release.tar {name} | sha256sum"
+        ).split()[0]
+        assert artifact["fingerprint"] == f"sha256:{checksum}", artifact
     machine.succeed(
         "rm -r /var/lib/repairr-pipeline/Example.Album",
         "touch /run/lidarr-fixture/download-expired",

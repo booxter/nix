@@ -6,7 +6,7 @@ import (
 )
 
 type TrackFile struct {
-	Name string
+	Name, Title, Performer, Number string
 }
 
 // cueconvert emits one FILE directive whenever the source changes. A sheet
@@ -17,6 +17,7 @@ func splitTrackFiles(normalized []byte) ([]TrackFile, error) {
 	wholeTracks := true
 	zeroStarts := 0
 	name := ""
+	albumPerformer := ""
 	for line := range strings.SplitSeq(string(normalized), "\n") {
 		key, value, _ := strings.Cut(strings.TrimSpace(line), " ")
 		value = strings.TrimSpace(value)
@@ -36,7 +37,18 @@ func splitTrackFiles(normalized []byte) ([]TrackFile, error) {
 			if len(tracks)+1 != fileCount {
 				wholeTracks = false
 			}
-			tracks = append(tracks, TrackFile{Name: name})
+			tracks = append(tracks, TrackFile{Name: name, Number: fields[0], Performer: albumPerformer})
+		case "TITLE":
+			if len(tracks) > 0 {
+				tracks[len(tracks)-1].Title = strings.Trim(value, "\"")
+			}
+		case "PERFORMER":
+			performer := strings.Trim(value, "\"")
+			if len(tracks) == 0 {
+				albumPerformer = performer
+			} else {
+				tracks[len(tracks)-1].Performer = performer
+			}
 		case "INDEX":
 			if fields := strings.Fields(value); len(fields) == 2 && fields[0] == "01" && fields[1] == "00:00:00" {
 				zeroStarts++

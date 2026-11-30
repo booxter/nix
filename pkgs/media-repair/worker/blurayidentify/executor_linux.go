@@ -92,7 +92,7 @@ func (executor *Executor) Execute(
 	}
 }
 
-func wireDetails(path string, details mkvmerge.Playlist) ([]string, []workercontracts.Track, error) {
+func wireDetails(path string, details mkvmerge.Playlist) ([]string, []workercontracts.BlurayTrackV1, error) {
 	streamDir := filepath.Join(filepath.Dir(filepath.Dir(path)), "STREAM")
 	if len(details.ClipPaths) == 0 || len(details.Tracks) == 0 || len(details.Tracks) > 32 {
 		return nil, nil, fmt.Errorf("Blu-ray identification is incomplete")
@@ -105,7 +105,7 @@ func wireDetails(path string, details mkvmerge.Playlist) ([]string, []workercont
 		}
 		clipNames = append(clipNames, name)
 	}
-	tracks := make([]workercontracts.Track, 0, len(details.Tracks))
+	tracks := make([]workercontracts.BlurayTrackV1, 0, len(details.Tracks))
 	for _, track := range details.Tracks {
 		if len(track.Codec) == 0 || len(track.Codec) > 128 || len(track.Language) > 32 ||
 			(track.Kind != "video" && track.Kind != "audio" && track.Kind != "subtitles") {
@@ -115,7 +115,7 @@ func wireDetails(path string, details mkvmerge.Playlist) ([]string, []workercont
 		if track.Language != "" {
 			language = &track.Language
 		}
-		tracks = append(tracks, workercontracts.Track{
+		tracks = append(tracks, workercontracts.BlurayTrackV1{
 			Kind: workercontracts.TrackKind(track.Kind), Codec: track.Codec,
 			Language: language,
 		})

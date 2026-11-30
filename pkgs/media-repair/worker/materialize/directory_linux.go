@@ -400,6 +400,9 @@ func (executor *Executor) copyAndProbeDirectory(
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", errDirectoryProbe, err)
 		}
+		if source.cue != nil {
+			addCueTags(&evidence, source.cue.tracks[sourceFile.relative])
+		}
 		artifact.Evidence = new(mediaevidence.FromProbe(evidence))
 		artifacts = append(artifacts, artifact)
 	}

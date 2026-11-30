@@ -13,8 +13,10 @@ from urllib.parse import parse_qs, urlsplit
 DOWNLOAD = Path(sys.argv[1])
 if os.environ.get("ARCHIVED_DOWNLOAD"):
     (DOWNLOAD / "Album.cue").write_text(
-        'FILE "01.flac" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n'
-        'FILE "02.flac" WAVE\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n'
+        'PERFORMER "Example Artist"\n'
+        'FILE "01.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "First track"\n    INDEX 01 00:00:00\n'
+        'FILE "02.flac" WAVE\n  TRACK 02 AUDIO\n    TITLE "Alternate title"\n'
+        '    PERFORMER "Guest Artist"\n    INDEX 01 00:00:00\n'
     )
     with tarfile.open(DOWNLOAD / "release.tar", "w") as archive:
         for path in sorted([*DOWNLOAD.glob("*.flac"), DOWNLOAD / "Album.cue"]):

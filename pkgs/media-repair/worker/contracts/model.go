@@ -7,7 +7,6 @@ type DVDTitleV1 = TitleElement
 type DVDTrackV1 = TitleTrack
 type DVDOverlapV1 = OverlapElement
 type DVDOverlapRangeV1 = RangeElement
-type Track = BlurayIdentifySuccessResponseV1Track
 
 type DVDIdentifyResponseV1 struct {
 	Kind    ProbeResponseKind
@@ -22,6 +21,7 @@ func (response DVDIdentifyResponseV1) RequestID() string {
 }
 
 type BlurayIdentifyRequestV1 = RadarrRepairWorkerBluRayIdentificationRequest
+type BlurayTrackV1 = BlurayIdentifySuccessResponseV1Track
 type BlurayIdentifySuccessV1 = BlurayIdentifySuccessResponseV1Class
 type BlurayIdentifyFailureV1 = BlurayIdentifyFailureResponseV1Class
 
