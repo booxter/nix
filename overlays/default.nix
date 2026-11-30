@@ -35,10 +35,14 @@
         zoom-us
         ;
 
-      tack = inputs.nixpkgs.legacyPackages.${system}.tack.overrideAttrs {
+      tack = pkgsNixpkgsUnstable.tack.overrideAttrs {
         # The HTTP credential test binds a loopback server.
         __darwinAllowLocalNetworking = true;
       };
+
+      tack-json = final.tack.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ../patches/tack-update-json.patch ];
+      });
 
       attic-client = prev.attic-client.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
