@@ -13,6 +13,7 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/dvdvideo"
 	"github.com/booxter/nix-config/media-repair/internal/mkvmerge"
+	"github.com/booxter/nix-config/media-repair/internal/workspaces"
 )
 
 const opaqueIDDomain = "radarr-repair-opaque-id-v1\x00"
@@ -20,6 +21,7 @@ const opaqueIDDomain = "radarr-repair-opaque-id-v1\x00"
 type Observation struct {
 	ObservedAt      time.Time
 	Queue           controller.RadarrQueueRecord
+	Workspace       *workspaces.Snapshot
 	Correlation     controller.DownloadCorrelation
 	Movie           *controller.RadarrMovie
 	History         []controller.RadarrHistoryEvent

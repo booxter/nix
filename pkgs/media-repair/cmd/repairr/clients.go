@@ -83,6 +83,10 @@ func (configuration config) newRepairServices(
 	if err != nil {
 		return nil, err
 	}
+	downloads, err := configuration.downloads(httpClient)
+	if err != nil {
+		return nil, err
+	}
 
 	radarrAdapter := &repairradarr.Adapter{
 		Client:    radarrClient,
@@ -92,7 +96,7 @@ func (configuration config) newRepairServices(
 	}
 	lidarrAdapter := &repairlidarr.Adapter{
 		Client:    lidarrClient,
-		Inspector: lidarrrepair.NewEvidenceCollector(lidarrClient, media, configuration.Timeouts.mediaRequest()),
+		Inspector: lidarrrepair.NewEvidenceCollector(lidarrClient, media, downloads, filesystem.New(), configuration.Timeouts.mediaRequest()),
 		Planner:   planner,
 	}
 	return repairServices{jobs.Radarr: radarrAdapter, jobs.Lidarr: lidarrAdapter}, nil

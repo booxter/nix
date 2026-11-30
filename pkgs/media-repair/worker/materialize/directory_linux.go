@@ -58,7 +58,7 @@ func (executor *Executor) ExecuteDirectory(ctx context.Context, request Request)
 	if err := ctx.Err(); err != nil {
 		return request.fail("timeout")
 	}
-	source, err := executor.scanDirectory(ctx, request.RootID, request.SourceComponents)
+	source, err := executor.scanDirectory(ctx, request.RootID, request.SourceComponents, request.SelectedFiles)
 	if err != nil {
 		return request.fail(reasonForDirectoryError(err))
 	}
@@ -80,7 +80,7 @@ func (executor *Executor) ExecuteDirectory(ctx context.Context, request Request)
 		_ = os.RemoveAll(w.partial)
 		return request.fail(reasonForDirectoryError(err))
 	}
-	current, err := executor.scanDirectory(ctx, request.RootID, request.SourceComponents)
+	current, err := executor.scanDirectory(ctx, request.RootID, request.SourceComponents, request.SelectedFiles)
 	if err != nil || current.fingerprint != source.fingerprint {
 		_ = os.RemoveAll(w.partial)
 		if err == nil {
@@ -97,8 +97,13 @@ func (executor *Executor) scanDirectory(
 	ctx context.Context,
 	rootID string,
 	sourceComponents []string,
+	selectedFiles []string,
 ) (directorySource, error) {
 	result := directorySource{}
+	selection := make(map[string]bool, len(selectedFiles))
+	for _, name := range selectedFiles {
+		selection[name] = false
+	}
 	entries := 0
 	var visit func([]string, []string) error
 	visit = func(absoluteComponents, relativeComponents []string) (visitErr error) {
@@ -158,6 +163,13 @@ func (executor *Executor) scanDirectory(
 			if fileType != unix.S_IFREG {
 				return errDirectorySpecial
 			}
+			if selectedFiles != nil {
+				path := strings.Join(relative, "/")
+				if _, selected := selection[path]; !selected {
+					continue
+				}
+				selection[path] = true
+			}
 			_, audio := audioExtensions[strings.ToLower(filepath.Ext(name))]
 			isCue := cueCandidate(name)
 			if !audio && !isCue {
@@ -194,6 +206,11 @@ func (executor *Executor) scanDirectory(
 	}
 	if err := visit(sourceComponents, nil); err != nil {
 		return directorySource{}, err
+	}
+	for _, found := range selection {
+		if !found {
+			return directorySource{}, errDirectoryChanged
+		}
 	}
 	if len(result.files) == 0 {
 		return directorySource{}, errNoSupportedAudio

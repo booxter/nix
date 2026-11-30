@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/booxter/nix-config/media-repair/internal/downloadsource"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
 	"github.com/booxter/nix-config/media-repair/internal/pipeline"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
@@ -16,16 +17,30 @@ type albumInspection struct {
 	previous *Record
 }
 
+type resolvedAlbum struct {
+	queue  lidarr.QueueRecord
+	source downloadsource.Inspection
+}
+
 var collection = pipeline.CollectionFlow[
 	albumInspection,
 	lidarr.QueueRecord,
-	lidarr.QueueRecord,
+	resolvedAlbum,
 	Evidence,
 ]{
-	Resolve: albumInspection.recoverQueueIdentity,
-	Validators: pipeline.Validators[lidarr.QueueRecord]{
-		downloadFindings,
-		albumIdentityFindings,
+	Acquire: func(inspection albumInspection, ctx context.Context) (func(), error) {
+		return inspection.workspaceLock.Acquire(ctx)
+	},
+	Resolve: albumInspection.resolve,
+	Validators: pipeline.Validators[resolvedAlbum]{
+		func(entry resolvedAlbum) []string { return downloadFindings(entry.queue) },
+		func(entry resolvedAlbum) []string { return albumIdentityFindings(entry.queue) },
+		func(entry resolvedAlbum) []string {
+			if !entry.source.Supported {
+				return []string{"unsupported_download_source"}
+			}
+			return entry.source.Findings()
+		},
 	},
 	Collect: albumInspection.collectEvidence,
 }
@@ -43,19 +58,20 @@ func (collector *EvidenceCollector) Inspect(
 
 // Lidarr can omit the album or artist from a queue entry. Look them up in
 // download history only when the entry is otherwise ready for repair.
-func (inspection albumInspection) recoverQueueIdentity(
+func (inspection albumInspection) resolve(
 	ctx context.Context,
 	queue lidarr.QueueRecord,
-) (lidarr.QueueRecord, error) {
-	if len(downloadFindings(queue)) > 0 {
-		return queue, nil
+) (resolvedAlbum, error) {
+	recovered := queue
+	if len(downloadFindings(queue)) == 0 {
+		var err error
+		recovered, err = lidarr.RecoverQueueIdentity(ctx, inspection.lidarr, queue)
+		if err != nil {
+			return resolvedAlbum{}, fmt.Errorf("recover Lidarr album identity: %w", err)
+		}
 	}
-
-	recovered, err := lidarr.RecoverQueueIdentity(ctx, inspection.lidarr, queue)
-	if err != nil {
-		return queue, fmt.Errorf("recover Lidarr album identity: %w", err)
-	}
-	return recovered, nil
+	source, err := inspection.inspectSource(ctx, recovered)
+	return resolvedAlbum{queue: recovered, source: source}, err
 }
 
 func albumIdentityFindings(queue lidarr.QueueRecord) []string {

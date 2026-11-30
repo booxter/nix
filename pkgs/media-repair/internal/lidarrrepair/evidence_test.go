@@ -12,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/fileidentity"
+	"github.com/booxter/nix-config/media-repair/internal/filesystem"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
 	"github.com/booxter/nix-config/media-repair/lidarrcontracts"
 	workercontracts "github.com/booxter/nix-config/media-repair/worker/contracts"
@@ -165,6 +167,7 @@ func (fake *fakeWorker) MaterializeDirectoryAudio(
 	context.Context,
 	string,
 	string,
+	[]string,
 ) (materialize.Success, error) {
 	if fake.directoryAudio {
 		return testMaterialization(
@@ -197,7 +200,7 @@ func TestEvidenceCollectorMaterializesSourcesAndRefreshesEvidence(t *testing.T) 
 			}
 			queue := evidenceQueue(download)
 			client := evidenceClient("/downloads")
-			collector := NewEvidenceCollector(client, &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
+			collector := newTestCollector(client, &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
 			collector.now = func() time.Time { return time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC) }
 
 			first := requireAlbumEvidence(t, collector.Inspect(context.Background(), queue, nil))
@@ -245,7 +248,7 @@ func TestAlbumInspectionStopsWhenLidarrCannotSupplyFacts(t *testing.T) {
 		{"manual imports", fakeLidarr{importsErr: unavailable}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			collector := NewEvidenceCollector(&test.client, &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
+			collector := newTestCollector(&test.client, &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
 			result := collector.Inspect(t.Context(), evidenceQueue(t.TempDir()), nil)
 			if result.Case != nil || !errors.Is(result.Err, unavailable) {
 				t.Fatalf("expected inspection to stop with the Lidarr error, got %+v", result)
@@ -262,7 +265,7 @@ func TestEvidenceCollectorRecoversAlbumIdentity(t *testing.T) {
 	client := evidenceClient("/downloads")
 	client.recoveredIdentity = lidarr.AlbumIdentity{AlbumID: 3, ArtistID: 2}
 	client.recoveredFound = true
-	collector := NewEvidenceCollector(client, &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
+	collector := newTestCollector(client, &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
 
 	evidence := requireAlbumEvidence(t, collector.Inspect(context.Background(), queue, nil))
 	if evidence.Queue.AlbumID == nil || *evidence.Queue.AlbumID != 3 ||
@@ -274,7 +277,7 @@ func TestEvidenceCollectorRecoversAlbumIdentity(t *testing.T) {
 
 func TestAlbumInspectionLeavesActiveAndFinishedImportsToLidarr(t *testing.T) {
 	queue := evidenceQueue(t.TempDir())
-	collector := NewEvidenceCollector(evidenceClient("/downloads"), &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
+	collector := newTestCollector(evidenceClient("/downloads"), &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
 	for _, state := range []string{"importing", "imported"} {
 		queue.TrackedDownloadState = state
 		result := collector.Inspect(t.Context(), queue, nil)
@@ -290,7 +293,7 @@ func TestEvidenceCollectorRejectsUnsupportedArchive(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(download, "album.rar"), []byte("not rar"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	collector := NewEvidenceCollector(evidenceClient("/downloads"), &fakeWorker{
+	collector := newTestCollector(evidenceClient("/downloads"), &fakeWorker{
 		archiveError: &materialize.Rejection{Reason: materialize.FailureInvalidArchive},
 	}, time.Minute)
 	result := collector.Inspect(context.Background(), evidenceQueue(download), nil)
@@ -307,7 +310,7 @@ func TestEvidenceCollectorRejectsAmbiguousDownload(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	collector := NewEvidenceCollector(evidenceClient("/downloads"), &fakeWorker{}, time.Minute)
+	collector := newTestCollector(evidenceClient("/downloads"), &fakeWorker{}, time.Minute)
 	result := collector.Inspect(context.Background(), evidenceQueue(directory), nil)
 	if result.Err == nil || !strings.Contains(result.Err.Error(), "multiple supported archives") {
 		t.Fatalf("expected an ambiguous download error, got %v", result.Err)
@@ -326,7 +329,7 @@ func TestAlbumInspectionCanCancelWhileAnotherInspectionUsesWorkspace(t *testing.
 	started, release := make(chan struct{}, 1), make(chan struct{})
 	client := evidenceClient("/downloads")
 	client.catalogStarted, client.catalogRelease = started, release
-	collector := NewEvidenceCollector(client, &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
+	collector := newTestCollector(client, &fakeWorker{root: "/downloads", directoryAudio: true}, time.Minute)
 	queue := evidenceQueue(t.TempDir())
 	first := make(chan CollectionResult, 1)
 	go func() { first <- collector.Inspect(t.Context(), queue, nil) }()
@@ -375,7 +378,7 @@ func TestAlbumInspectionHonorsCollectionAndCallerDeadlines(t *testing.T) {
 					defer cancel()
 					limit = time.Minute
 				}
-				collector := NewEvidenceCollector(client, &fakeWorker{root: "/downloads", directoryAudio: true}, limit)
+				collector := newTestCollector(client, &fakeWorker{root: "/downloads", directoryAudio: true}, limit)
 				result := collector.Inspect(ctx, queue, nil)
 				if result.Case != nil || !errors.Is(result.Err, context.DeadlineExceeded) {
 					t.Fatalf("expected inspection deadline, got %+v", result)
@@ -388,7 +391,7 @@ func TestAlbumInspectionHonorsCollectionAndCallerDeadlines(t *testing.T) {
 func TestAlbumWithBytesRemainingWaitsForDownload(t *testing.T) {
 	queue := evidenceQueue(t.TempDir())
 	queue.SizeRemainingBytes = 1
-	collector := NewEvidenceCollector(&fakeLidarr{}, &fakeWorker{}, time.Minute)
+	collector := newTestCollector(&fakeLidarr{}, &fakeWorker{}, time.Minute)
 	result := collector.Inspect(t.Context(), queue, nil)
 	if result.Err != nil || result.Case != nil || !slices.Contains(result.Findings, "incomplete_download") {
 		t.Fatalf("expected an incomplete download, got %+v", result)
@@ -401,6 +404,7 @@ func evidenceQueue(download string) lidarr.QueueRecord {
 		ID: 9, AlbumID: &albumID, ArtistID: &artistID, Title: "Artist - Album",
 		Status: "completed", TrackedDownloadStatus: "warning",
 		DownloadID: "download", OutputPath: download,
+		Protocol: "usenet", DownloadClient: "SABnzbd",
 	}
 }
 
@@ -413,4 +417,66 @@ func evidenceClient(root string) *fakeLidarr {
 			Title: "Track", Artist: "Artist", Album: "Album", TrackNumbers: []int{1},
 		},
 	}}}
+}
+
+func TestAlbumInspectionChecksDownloadClientBeforePreparingFiles(t *testing.T) {
+	for _, mismatch := range []string{"identity", "root", "incomplete", "unstable"} {
+		t.Run(mismatch, func(t *testing.T) {
+			queue := evidenceQueue(t.TempDir())
+			download := controller.Download{
+				ID: queue.DownloadID, IDComparison: controller.DownloadIDExact,
+				OutputPath: queue.OutputPath, Complete: true, Stable: true,
+				ContentOwnership: controller.DownloadContentOutputTree,
+			}
+			var finding string
+			switch mismatch {
+			case "identity":
+				download.ID = "another-download"
+				finding = "download_id_mismatch"
+			case "root":
+				download.OutputPath = t.TempDir()
+				finding = "download_root_mismatch"
+			case "incomplete":
+				download.Complete = false
+				finding = "incomplete_download"
+			case "unstable":
+				download.Stable = false
+				finding = "unstable_download"
+			}
+			collector := NewEvidenceCollector(evidenceClient("/downloads"), &fakeWorker{},
+				&fakeDownloadSource{download: &download}, filesystem.New(), time.Minute)
+			result := collector.Inspect(t.Context(), queue, nil)
+			if result.Case != nil || result.Err != nil || !slices.Contains(result.Findings, finding) {
+				t.Fatalf("download client mismatch was ignored: %+v", result)
+			}
+		})
+	}
+}
+
+func newTestCollector(client Lidarr, worker Worker, limit time.Duration) *EvidenceCollector {
+	return NewEvidenceCollector(client, worker, &fakeDownloadSource{}, filesystem.New(), limit)
+}
+
+type fakeDownloadSource struct {
+	download *controller.Download
+	missing  bool
+	err      error
+}
+
+func (source *fakeDownloadSource) Supports(protocol controller.DownloadProtocol, client string) bool {
+	return protocol == "usenet" && client == "SABnzbd" || protocol == "torrent" && client == "Transmission"
+}
+
+func (source *fakeDownloadSource) Resolve(_ context.Context, subject controller.DownloadSubject) (controller.Download, bool, error) {
+	if source.err != nil || source.missing {
+		return controller.Download{}, false, source.err
+	}
+	if source.download != nil {
+		return *source.download, true, nil
+	}
+	return controller.Download{
+		ID: subject.DownloadID, IDComparison: controller.DownloadIDExact,
+		Stable: true, Complete: true, OutputPath: subject.OutputPath,
+		ContentOwnership: controller.DownloadContentOutputTree,
+	}, true, nil
 }

@@ -81,6 +81,7 @@ func TestDirectoryRequestRoundTrip(t *testing.T) {
 		SchemaVersion: SchemaVersion, RequestID: "request:directory",
 		Operation: OperationMaterializeDirectory, RootID: "downloads",
 		SourceComponents: []string{"Artist", "Album"}, WorkspaceID: "workspace:directory",
+		SelectedFiles: []string{"01.flac", "Disc 2/02.flac"},
 	}
 	data, err := EncodeRequest(request)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 	"golift.io/starr"
 	starrLidarr "golift.io/starr/lidarr"
@@ -42,6 +43,13 @@ type QueueRecord struct {
 	Indexer                       string
 	OutputPath                    string
 	DownloadClientHasPostCategory bool
+}
+
+func (record QueueRecord) DownloadSubject() controller.DownloadSubject {
+	return controller.DownloadSubject{
+		DownloadID: record.DownloadID, Protocol: controller.DownloadProtocol(record.Protocol),
+		DownloadClient: record.DownloadClient, OutputPath: record.OutputPath,
+	}
 }
 
 type Client struct {

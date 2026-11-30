@@ -114,6 +114,7 @@ func (client *Client) MaterializeDirectoryAudio(
 	ctx context.Context,
 	directoryPath string,
 	workspaceID string,
+	selectedFiles []string,
 ) (materialize.Success, error) {
 	if !client.configured() {
 		return materialize.Success{}, fmt.Errorf("worker client is not configured")
@@ -127,6 +128,7 @@ func (client *Client) MaterializeDirectoryAudio(
 		SchemaVersion: materialize.SchemaVersion, RequestID: requestID,
 		Operation: materialize.OperationMaterializeDirectory, RootID: rootID,
 		SourceComponents: components, WorkspaceID: workspaceID,
+		SelectedFiles: selectedFiles,
 	})
 	if err != nil {
 		return materialize.Success{}, fmt.Errorf("construct worker materialization request: %w", err)

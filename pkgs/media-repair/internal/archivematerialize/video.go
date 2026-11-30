@@ -12,6 +12,7 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/fileidentity"
 	"github.com/booxter/nix-config/media-repair/internal/workerclient"
+	"github.com/booxter/nix-config/media-repair/internal/workspaces"
 	"github.com/booxter/nix-config/media-repair/worker/materialize"
 )
 
@@ -36,10 +37,10 @@ func New(worker Worker) (*Materializer, error) {
 	return &Materializer{worker: worker}, nil
 }
 
-type archiveCandidate struct {
-	path      string
-	snapshot  fileidentity.Snapshot
-	extension string
+type Archive struct {
+	Path      string
+	Snapshot  fileidentity.Snapshot
+	Extension string
 }
 
 func (instance *Materializer) MaterializeVideo(
@@ -53,15 +54,42 @@ func (instance *Materializer) MaterializeVideo(
 	if queueID <= 0 {
 		return controller.VideoSource{}, false, fmt.Errorf("queue ID must be positive")
 	}
+	candidate, err := FindArchive(inventory)
+	if err != nil {
+		return controller.VideoSource{}, false, err
+	}
+	if candidate == nil {
+		return controller.VideoSource{}, false, nil
+	}
+	workspaceID := videoWorkspaceID(queueID, candidate.Snapshot.StableFingerprint())
+	var result materialize.Success
+	if candidate.Extension == ".tar" {
+		result, err = instance.worker.MaterializeTarVideo(ctx, candidate.Path, candidate.Snapshot, workspaceID)
+	} else {
+		result, err = instance.worker.MaterializeRARVideo(ctx, candidate.Path, candidate.Snapshot, workspaceID)
+	}
+	if err != nil {
+		return controller.VideoSource{}, true, err
+	}
+	return instance.sourceFromResult(result)
+}
+
+// FindArchive considers only complete files owned and selected by this download.
+// A neighboring or deselected archive must not enter the repair workspace.
+func FindArchive(inventory controller.FileInventory) (*Archive, error) {
 	paths := make(map[controller.FileID]string, len(inventory.Paths))
 	for _, mapping := range inventory.Paths {
 		if _, duplicate := paths[mapping.FileID]; duplicate {
-			return controller.VideoSource{}, false, fmt.Errorf("archive inventory contains duplicate paths")
+			return nil, fmt.Errorf("archive inventory contains duplicate paths")
 		}
 		paths[mapping.FileID] = mapping.AbsolutePath
 	}
-	var candidate *archiveCandidate
+	var candidate *Archive
 	for _, file := range inventory.Files {
+		if file.DownloadFile == nil || !file.DownloadFile.Selected ||
+			file.DownloadFile.BytesCompleted != file.DownloadFile.LengthBytes {
+			continue
+		}
 		if len(file.PathComponents) == 0 {
 			continue
 		}
@@ -71,32 +99,14 @@ func (instance *Materializer) MaterializeVideo(
 		}
 		path, found := paths[file.ID]
 		if !found {
-			return controller.VideoSource{}, false, fmt.Errorf("archive candidate has no local path")
+			return nil, fmt.Errorf("archive candidate has no local path")
 		}
 		if candidate != nil {
-			return controller.VideoSource{}, true, fmt.Errorf("download contains multiple supported archives")
+			return nil, fmt.Errorf("download contains multiple supported archives")
 		}
-		candidate = &archiveCandidate{path: path, snapshot: file.Fingerprint, extension: extension}
+		candidate = &Archive{Path: path, Snapshot: file.Fingerprint, Extension: extension}
 	}
-	if candidate == nil {
-		return controller.VideoSource{}, false, nil
-	}
-	workspaceID := videoWorkspaceID(queueID, candidate.snapshot.StableFingerprint())
-	var result materialize.Success
-	var err error
-	if candidate.extension == ".tar" {
-		result, err = instance.worker.MaterializeTarVideo(
-			ctx, candidate.path, candidate.snapshot, workspaceID,
-		)
-	} else {
-		result, err = instance.worker.MaterializeRARVideo(
-			ctx, candidate.path, candidate.snapshot, workspaceID,
-		)
-	}
-	if err != nil {
-		return controller.VideoSource{}, true, err
-	}
-	return instance.sourceFromResult(result)
+	return candidate, nil
 }
 
 func (instance *Materializer) sourceFromResult(
@@ -107,7 +117,8 @@ func (instance *Materializer) sourceFromResult(
 		return controller.VideoSource{}, true, fmt.Errorf("resolve materialized video workspace: %w", err)
 	}
 	source := controller.VideoSource{
-		Root: root,
+		Root:      root,
+		Workspace: &workspaces.Snapshot{Root: root},
 		Inventory: controller.FileInventory{
 			Files: make([]controller.InventoryFile, 0, len(result.Artifacts)),
 			Paths: make([]controller.FilePathMapping, 0, len(result.Artifacts)),
@@ -128,6 +139,10 @@ func (instance *Materializer) sourceFromResult(
 			return controller.VideoSource{}, true, fmt.Errorf("materialized video artifact changed")
 		}
 		fileID := controller.FileID(artifact.ArtifactID)
+		source.Workspace.Files = append(source.Workspace.Files, workspaces.File{
+			ID: artifact.ArtifactID, RelativePath: artifact.RelativePath,
+			SizeBytes: artifact.SizeBytes, Fingerprint: artifact.Fingerprint,
+		})
 		source.Inventory.Files = append(source.Inventory.Files, controller.InventoryFile{
 			ID:             fileID,
 			PathComponents: strings.Split(artifact.RelativePath, "/"),

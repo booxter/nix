@@ -86,7 +86,7 @@ func TestDiscInspectionFailureDoesNotFallBackToArchive(t *testing.T) {
 	dependencies := fixture.dependencies()
 	dependencies.DVDs = failingDVDIdentifier{err: discError}
 	inspector := newTestInspector(t, dependencies)
-	result := inspector.Inspect(context.Background(), fixture.record)
+	result := inspector.Inspect(context.Background(), fixture.record, nil)
 	if !errors.Is(result.Err, discError) || result.Case != nil {
 		t.Fatalf("DVD failure was hidden by another handler: %+v", result)
 	}

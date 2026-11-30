@@ -2,54 +2,43 @@ package repairradarr
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
+	"github.com/booxter/nix-config/media-repair/internal/downloadsource"
 	"github.com/booxter/nix-config/media-repair/internal/radarr"
 )
 
 // resolvedEntry pairs a Radarr queue entry with what we found in the download client.
 type resolvedEntry struct {
-	record          controller.RadarrQueueRecord
-	sourceSupported bool
-	source          *controller.DownloadCorrelation
-}
-
-func (entry resolvedEntry) canLookUpDownload() bool {
-	return entry.sourceSupported && entry.record.HasDownloadID()
+	record controller.RadarrQueueRecord
+	source downloadsource.Inspection
 }
 
 // resolve looks up unfinished downloads too, so a single report can explain
 // both why Radarr is waiting and whether the download client still lists the download.
-func (inspector *Inspector) resolve(ctx context.Context, record controller.RadarrQueueRecord) (resolvedEntry, error) {
-	entry := resolvedEntry{
-		record:          record,
-		sourceSupported: inspector.dependencies.Downloads.Supports(record.Protocol, record.DownloadClient),
+func (inspector inspection) resolve(ctx context.Context, record controller.RadarrQueueRecord) (resolvedEntry, error) {
+	if inspector.dependencies.Downloads.Supports(record.Protocol, record.DownloadClient) && record.HasDownloadID() {
+		var err error
+		record, err = radarr.ResolveQueueMovie(ctx, inspector.dependencies.Radarr, record)
+		if err != nil {
+			return resolvedEntry{}, err
+		}
 	}
-	if !entry.canLookUpDownload() {
-		return entry, nil
+	var saved *downloadsource.SavedSource
+	if inspector.previous != nil {
+		observation := inspector.previous.LocalSnapshot.Observation
+		if observation.Workspace != nil {
+			saved = &downloadsource.SavedSource{Correlation: observation.Correlation, Workspace: *observation.Workspace}
+		}
 	}
-	var err error
-	entry.record, err = radarr.ResolveQueueMovie(ctx, inspector.dependencies.Radarr, entry.record)
-	if err != nil {
-		return resolvedEntry{}, err
-	}
-
-	download, found, err := inspector.dependencies.Downloads.Resolve(ctx, entry.record.DownloadSubject())
-	if err != nil {
-		return resolvedEntry{}, fmt.Errorf("read download: %w", err)
-	}
-	if found {
-		source := controller.CorrelateDownload(entry.record.DownloadSubject(), download)
-		entry.source = &source
-	}
-	return entry, nil
+	source, err := downloadsource.Inspect(ctx, inspector.dependencies.Downloads, record.DownloadSubject(), saved)
+	return resolvedEntry{record: record, source: source}, err
 }
 
 // queueFindings reports why the queue entry should be skipped, even if its download was found.
 func (entry resolvedEntry) queueFindings() []string {
 	var findings []string
-	for _, reason := range entry.record.RejectionReasons(entry.sourceSupported) {
+	for _, reason := range entry.record.RejectionReasons(entry.source.Supported) {
 		findings = append(findings, string(reason))
 	}
 	return findings
@@ -61,15 +50,5 @@ func (entry resolvedEntry) sourceFindings() []string {
 	if entry.record.MovieID == nil || *entry.record.MovieID <= 0 {
 		findings = append(findings, "missing_movie_id")
 	}
-	if entry.source == nil {
-		// Report a missing download only if we could actually ask its client.
-		if entry.canLookUpDownload() {
-			findings = append(findings, "download_not_found")
-		}
-		return findings
-	}
-	for _, reason := range entry.source.RejectionReasons {
-		findings = append(findings, string(reason))
-	}
-	return findings
+	return append(findings, entry.source.Findings()...)
 }

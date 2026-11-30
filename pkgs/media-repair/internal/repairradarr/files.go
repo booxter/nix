@@ -3,9 +3,14 @@ package repairradarr
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 
+	"github.com/booxter/nix-config/media-repair/internal/casebuilder"
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/dvdvideo"
+	"github.com/booxter/nix-config/media-repair/internal/fileidentity"
 	"github.com/booxter/nix-config/media-repair/internal/mkvmerge"
 )
 
@@ -81,4 +86,31 @@ func (inspector *Inspector) archiveSource(ctx context.Context, input sourceInput
 		return nil, nil
 	}
 	return &source, nil
+}
+
+// The shared resolver verified every staged file against its content hash.
+// Reuse media facts, but bind execution to the files' current local metadata.
+func restoreVideoSource(saved casebuilder.Observation) (controller.VideoSource, error) {
+	workspace := saved.Workspace
+	source := controller.VideoSource{Root: workspace.Root, Workspace: workspace, ExistingProbes: saved.Probes}
+	for _, file := range workspace.Files {
+		path := filepath.Join(workspace.Root, filepath.FromSlash(file.RelativePath))
+		info, err := os.Lstat(path)
+		if err != nil {
+			return controller.VideoSource{}, err
+		}
+		snapshot, err := fileidentity.FromFileInfo(info)
+		if err != nil {
+			return controller.VideoSource{}, err
+		}
+		id := controller.FileID(file.ID)
+		source.Inventory.Files = append(source.Inventory.Files, controller.InventoryFile{
+			ID: id, PathComponents: strings.Split(file.RelativePath, "/"), Fingerprint: snapshot,
+			DownloadFile: &controller.DownloadFileReference{
+				LengthBytes: file.SizeBytes, BytesCompleted: file.SizeBytes, Selected: true,
+			},
+		})
+		source.Inventory.Paths = append(source.Inventory.Paths, controller.FilePathMapping{FileID: id, AbsolutePath: path})
+	}
+	return source, nil
 }

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/booxter/nix-config/media-repair/internal/filesystem"
 	"github.com/booxter/nix-config/media-repair/lidarrcontracts"
 )
 
@@ -14,7 +15,8 @@ func TestInspectAlbumAfterDownloadDisappears(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	client := evidenceClient(root)
-	collector := NewEvidenceCollector(client, &fakeWorker{root: root}, time.Minute)
+	downloads := &fakeDownloadSource{}
+	collector := NewEvidenceCollector(client, &fakeWorker{root: root}, downloads, filesystem.New(), time.Minute)
 	queue := evidenceQueue(t.TempDir())
 	archive := filepath.Join(queue.OutputPath, "album.tar")
 	if err := os.WriteFile(archive, []byte("archive"), 0o600); err != nil {
@@ -39,7 +41,8 @@ func TestInspectAlbumAfterDownloadDisappears(t *testing.T) {
 		t.Fatal(err)
 	}
 	record := Record{
-		QueueID: queue.ID, Case: data, Bindings: fresh.Bindings,
+		Correlation: fresh.Correlation,
+		QueueID:     queue.ID, Case: data, Bindings: fresh.Bindings,
 		WorkspaceRoot: fresh.WorkspaceRoot, SourcePath: fresh.SourcePath,
 		SourceKind: fresh.SourceKind, SourceFingerprint: fresh.SourceFingerprint,
 	}
@@ -47,6 +50,7 @@ func TestInspectAlbumAfterDownloadDisappears(t *testing.T) {
 	if err := os.RemoveAll(queue.OutputPath); err != nil {
 		t.Fatal(err)
 	}
+	downloads.missing = true
 	client.trackInLibrary = true
 	client.imports[0].IndexerFlags = 7
 	recovered := requireAlbumEvidence(t, collector.Inspect(t.Context(), queue, &record))

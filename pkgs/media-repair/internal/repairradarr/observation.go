@@ -3,6 +3,7 @@ package repairradarr
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/booxter/nix-config/media-repair/internal/casebuilder"
 	"github.com/booxter/nix-config/media-repair/internal/controller"
@@ -24,11 +25,22 @@ func (adapter *Adapter) Observe(ctx context.Context, saved []jobs.Job) (repair.O
 				TrackedDownloadState: string(entry.TrackedDownloadState),
 			}
 		},
-		Inspect: func(ctx context.Context, entry controller.RadarrQueueRecord, _ json.RawMessage) CollectionResult {
-			return adapter.Inspector.Inspect(ctx, entry)
-		},
+		Inspect:    adapter.inspectMovie,
 		EncodeCase: encodeCase,
 	}.Observe(ctx, saved)
+}
+
+func (adapter *Adapter) inspectMovie(ctx context.Context, entry controller.RadarrQueueRecord, saved json.RawMessage) CollectionResult {
+	var previous *casebuilder.Assembly
+	if len(saved) != 0 {
+		var evidence Evidence
+		if err := json.Unmarshal(saved, &evidence); err != nil {
+			return CollectionResult{Err: fmt.Errorf("read saved movie case: %w", err)}
+		}
+		assembly := evidence.Assembly()
+		previous = &assembly
+	}
+	return adapter.Inspector.Inspect(ctx, entry, previous)
 }
 
 func encodeCase(assembly casebuilder.Assembly) (jobs.InspectedCase, error) {

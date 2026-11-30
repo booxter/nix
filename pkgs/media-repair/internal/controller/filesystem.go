@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/booxter/nix-config/media-repair/internal/fileidentity"
+	"github.com/booxter/nix-config/media-repair/internal/workspaces"
 )
 
 type FileInventoryReader interface {
@@ -44,6 +45,7 @@ type FileInventory struct {
 // VideoSource identifies the download or extracted archive that will be
 // inspected for import. Archive extraction also supplies probes for its files.
 type VideoSource struct {
+	Workspace      *workspaces.Snapshot
 	Root           string
 	Inventory      FileInventory
 	ExistingProbes []FileProbe

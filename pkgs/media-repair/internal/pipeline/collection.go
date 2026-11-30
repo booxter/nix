@@ -11,6 +11,7 @@ import (
 // CollectionFlow defines how to turn a queue entry into a case for the planner.
 // Validators share the result of one lookup per entry.
 type CollectionFlow[Clients, Entry, Resolved, Case any] struct {
+	Acquire    func(Clients, context.Context) (func(), error)
 	Resolve    func(Clients, context.Context, Entry) (Resolved, error)
 	Validators Validators[Resolved]
 	Collect    func(Clients, context.Context, Resolved) (Case, error)
@@ -88,6 +89,11 @@ func (flow CollectionFlow[Clients, Entry, Resolved, Case]) Inspect(
 	}
 	collectionCtx, cancel := context.WithTimeoutCause(ctx, limit, ErrCollectionTimeout)
 	defer cancel()
+	release, err := flow.Acquire(clients, collectionCtx)
+	if err != nil {
+		return Result[Case]{Err: err}
+	}
+	defer release()
 
 	resolved, err := flow.Resolve(clients, collectionCtx, entry)
 	if err != nil {

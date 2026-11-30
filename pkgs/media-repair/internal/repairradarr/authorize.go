@@ -62,9 +62,7 @@ func (adapter *Adapter) recheckSteps() repair.RecheckSteps[controller.RadarrQueu
 			return jobs.QueueKey{QueueID: entry.ID, DownloadID: entry.DownloadID}
 		},
 		ImportState: func(entry controller.RadarrQueueRecord) string { return string(entry.TrackedDownloadState) },
-		Inspect: func(ctx context.Context, entry controller.RadarrQueueRecord, _ json.RawMessage) CollectionResult {
-			return adapter.Inspector.Inspect(ctx, entry)
-		},
+		Inspect:     adapter.inspectMovie,
 	}
 }
 
