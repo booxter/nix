@@ -1,0 +1,25 @@
+name: Periodic workflow status
+
+on:
+  workflow_run:
+    workflows: ["**", "!Periodic workflow status"]
+    types: [completed]
+
+jobs:
+  report:
+    if: github.event.workflow_run.event == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    concurrency:
+      group: periodic-status-${{ github.event.workflow_run.workflow_id }}
+    steps:
+      # Use the reporter from the default branch at the workflow event's SHA.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: await require("./.github/scripts/periodic-status.cjs")({ github, context, core });
