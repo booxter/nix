@@ -12,8 +12,12 @@ from urllib.parse import parse_qs, urlsplit
 
 DOWNLOAD = Path(sys.argv[1])
 if os.environ.get("ARCHIVED_DOWNLOAD"):
+    (DOWNLOAD / "Album.cue").write_text(
+        'FILE "01.flac" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n'
+        'FILE "02.flac" WAVE\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n'
+    )
     with tarfile.open(DOWNLOAD / "release.tar", "w") as archive:
-        for path in sorted(DOWNLOAD.glob("*.flac")):
+        for path in sorted([*DOWNLOAD.glob("*.flac"), DOWNLOAD / "Album.cue"]):
             archive.add(path, arcname=path.name)
             path.unlink()
 DOWNLOAD_SIZE = sum(path.stat().st_size for path in DOWNLOAD.iterdir() if path.is_file())

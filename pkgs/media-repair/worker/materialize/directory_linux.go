@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -41,8 +42,9 @@ type directorySource struct {
 }
 
 type cuePlan struct {
-	plan  cuesheet.Plan
-	image directoryFile
+	plan   cuesheet.Plan
+	image  directoryFile
+	tracks map[string]cuesheet.TrackFile
 }
 
 type directoryFile struct {
@@ -271,12 +273,46 @@ func (executor *Executor) readCuePlan(
 				"%w: %v", errDirectoryCue, errors.Join(verifyErr, closeErr),
 			)
 		}
-		if selected != nil || len(audioFiles) != 1 {
+		if selected != nil {
 			return nil, fmt.Errorf("%w: ambiguous cue sources", errDirectoryCue)
 		}
-		selected = &cuePlan{plan: plan, image: audioFiles[0]}
+		selected, err = matchCue(plan, cueFile.relative, audioFiles)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return selected, nil
+}
+
+func matchCue(plan cuesheet.Plan, sheet string, audio []directoryFile) (*cuePlan, error) {
+	if len(plan.Files) == 0 {
+		if len(audio) != 1 {
+			return nil, fmt.Errorf("%w: ambiguous image source", errDirectoryCue)
+		}
+		return &cuePlan{plan: plan, image: audio[0]}, nil
+	}
+
+	tracks := make(map[string]cuesheet.TrackFile, len(plan.Files))
+	for _, track := range plan.Files {
+		name := strings.ReplaceAll(track.Name, "\\", "/")
+		if !filepath.IsLocal(name) || path.Clean(name) != name {
+			return nil, fmt.Errorf("%w: invalid file reference", errDirectoryCue)
+		}
+		name = path.Join(path.Dir(sheet), name)
+		if _, exists := tracks[name]; exists {
+			return nil, fmt.Errorf("%w: repeated file reference", errDirectoryCue)
+		}
+		tracks[name] = track
+	}
+	if len(tracks) != len(audio) {
+		return nil, fmt.Errorf("%w: file count mismatch", errDirectoryCue)
+	}
+	for _, file := range audio {
+		if _, ok := tracks[file.relative]; !ok {
+			return nil, fmt.Errorf("%w: unmatched audio file", errDirectoryCue)
+		}
+	}
+	return &cuePlan{tracks: tracks}, nil
 }
 
 func (executor *Executor) readEmbeddedCuePlan(
@@ -332,7 +368,7 @@ func (executor *Executor) copyAndProbeDirectory(
 	workspaceComponents []string,
 	groupID int,
 ) ([]Artifact, error) {
-	if source.cue != nil {
+	if source.cue != nil && source.cue.tracks == nil {
 		return executor.splitAndProbeDirectory(
 			ctx, request, *source.cue, workspacePath, workspaceComponents, groupID,
 		)

@@ -25,6 +25,7 @@ var ErrInvalid = errors.New("invalid cue sheet")
 
 type Plan struct {
 	Starts []time.Duration
+	Files  []TrackFile
 }
 
 type Handler struct {
@@ -85,12 +86,23 @@ func (handler *Handler) InspectEmbedded(ctx context.Context, input *os.File) (Pl
 	if inspectErr != nil || closeErr != nil {
 		return Plan{}, false, errors.Join(inspectErr, closeErr)
 	}
+	if len(plan.Files) != 0 {
+		return Plan{}, false, fmt.Errorf("%w: embedded sheet references multiple files", ErrInvalid)
+	}
 	return plan, true, nil
 }
 
 func (handler *Handler) Inspect(ctx context.Context, input *os.File) (Plan, error) {
 	if handler == nil || input == nil {
 		return Plan{}, ErrInvalid
+	}
+	normalized, err := runCueTool(ctx, handler.cueconvert, input, "-i", "cue", "-o", "cue")
+	if err != nil {
+		return Plan{}, fmt.Errorf("%w: cueconvert: %v", ErrInvalid, err)
+	}
+	files, err := splitTrackFiles(normalized)
+	if err != nil || files != nil {
+		return Plan{Files: files}, err
 	}
 	toc, err := runCueTool(
 		ctx, handler.cueconvert, input, "-i", "cue", "-o", "toc",
