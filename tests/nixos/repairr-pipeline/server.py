@@ -148,6 +148,18 @@ def import_history() -> dict[str, object]:
     return page(*records)
 
 
+def manual_imports(query: dict[str, list[str]]) -> list[dict[str, object]] | None:
+    if ARCHIVED_DOWNLOAD and "movieId" not in query and "downloadId" not in query:
+        folder = Path(query["folder"][0])
+        return [
+            {**manual_import(path, path.stat().st_size), "downloadId": None}
+            for path in sorted(folder.rglob("*.mkv"))
+        ]
+    if query.get("movieId") == ["42"] and query.get("downloadId") == [COMPLETED_ID]:
+        return [manual_import(path, size) for path, size in VIDEO_SIZES.items()]
+    return None
+
+
 def response_for(path: str, query: dict[str, list[str]]) -> object | None:
     if path == "/fixture/removals":
         return REMOVALS
@@ -176,13 +188,8 @@ def response_for(path: str, query: dict[str, list[str]]) -> object | None:
         and query.get("downloadId") == [COMPLETED_ID]
     ):
         return import_history()
-    if path == "/api/v3/manualimport" and query.get("movieId") == ["42"]:
-        if ARCHIVED_DOWNLOAD:
-            folder = Path(query["folder"][0])
-            return [
-                manual_import(path, path.stat().st_size) for path in sorted(folder.rglob("*.mkv"))
-            ]
-        return [manual_import(path, size) for path, size in VIDEO_SIZES.items()]
+    if path == "/api/v3/manualimport":
+        return manual_imports(query)
 
     if path == "/api" and query.get("nzo_ids") == [COMPLETED_ID]:
         if (FIXTURE / "download-expired").exists():

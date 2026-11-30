@@ -51,9 +51,14 @@ func (client *Client) ReadManualImports(
 		return nil, fmt.Errorf("Radarr manual-import response is null")
 	}
 
-	imports := make([]controller.RadarrManualImport, len(response))
+	imports := make([]controller.RadarrManualImport, 0, len(response))
 	seenPaths := make(map[string]struct{}, len(response))
 	for index, item := range response {
+		// A folder scan can include unidentified DVD files or another movie.
+		// They stay in the filesystem inventory for disc and probe inspection.
+		if query.FolderOnly && item != nil && (item.Movie == nil || item.Movie.ID != query.MovieID) {
+			continue
+		}
 		mapped, err := mapManualImport(item, query)
 		if err != nil {
 			return nil, fmt.Errorf("Radarr manual-import item %d: %w", index, err)
@@ -62,7 +67,7 @@ func (client *Client) ReadManualImports(
 			return nil, fmt.Errorf("Radarr manual imports contain duplicate path %q", mapped.Path)
 		}
 		seenPaths[mapped.Path] = struct{}{}
-		imports[index] = mapped
+		imports = append(imports, mapped)
 	}
 
 	sort.Slice(imports, func(left, right int) bool {
@@ -91,8 +96,12 @@ func validateManualImportQuery(query controller.RadarrManualImportQuery) error {
 func manualImportRequest(query controller.RadarrManualImportQuery) starr.Request {
 	values := make(url.Values)
 	values.Set("folder", query.Folder)
-	values.Set("downloadId", query.DownloadID)
-	values.Set("movieId", strconv.FormatInt(query.MovieID, 10))
+	// With these IDs Radarr resolves the download or library path itself.
+	// A workspace must be scanned at its extracted path.
+	if !query.FolderOnly {
+		values.Set("downloadId", query.DownloadID)
+		values.Set("movieId", strconv.FormatInt(query.MovieID, 10))
+	}
 	// Existing-file filtering can hide hardlinked files from the observation. The
 	// controller needs Radarr's decision for every video in the failed download.
 	values.Set("filterExistingFiles", "false")
@@ -128,7 +137,7 @@ func mapManualImport(
 			query.MovieID,
 		)
 	}
-	if item.DownloadID != query.DownloadID {
+	if item.DownloadID != query.DownloadID && !(query.FolderOnly && item.DownloadID == "") {
 		return controller.RadarrManualImport{}, fmt.Errorf("download ID does not match request")
 	}
 

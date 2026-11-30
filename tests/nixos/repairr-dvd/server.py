@@ -14,6 +14,33 @@ QUALITY = {"quality": {"id": 8, "name": "DVD"}, "revision": {"version": 1, "real
 LANGUAGES = [{"id": 1, "name": "English"}]
 
 
+def manual_imports(query):
+    images = sorted(ROOT.glob("*.iso"))
+    if not images:
+        return []
+    if "downloadId" in query or "movieId" in query:
+        return [
+            {
+                "path": str(path),
+                "relativePath": path.name,
+                "size": path.stat().st_size,
+                "movie": MOVIE,
+                "downloadId": DOWNLOAD,
+            }
+            for path in images
+        ]
+    folder = Path(query["folder"][0])
+    return [
+        {
+            "path": str(path),
+            "relativePath": str(path.relative_to(folder)),
+            "size": path.stat().st_size,
+            "movie": None,
+        }
+        for path in sorted(folder.rglob("*.VOB"))
+    ]
+
+
 def history():
     records = [
         {
@@ -98,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
                 {"page": 1, "pageSize": 250, "totalRecords": len(records), "records": records}
             )
         elif path == "/api/v3/manualimport":
-            self.send_json([])
+            self.send_json(manual_imports(query))
         elif path == "/api/v3/command/1":
             self.send_json(
                 {"id": 1, "name": "ManualImport", "status": "completed", "result": "successful"}
