@@ -21,6 +21,7 @@ type sourceHandler func(context.Context, sourceInput) (*controller.VideoSource, 
 // import options describe the same download or extracted archive.
 func (inspector *Inspector) prepareSource(
 	ctx context.Context,
+	queueID int64,
 	correlation controller.DownloadCorrelation,
 ) (controller.VideoSource, error) {
 	inventory, err := inspector.dependencies.Files.Inventory(ctx, correlation)
@@ -29,7 +30,7 @@ func (inspector *Inspector) prepareSource(
 	}
 
 	input := sourceInput{
-		queueID: correlation.Radarr.ID,
+		queueID: queueID,
 		source:  controller.VideoSource{Root: correlation.DownloadRoot, Inventory: inventory},
 	}
 	for _, handle := range []sourceHandler{dvdSource, bluRaySource, mediaSource, inspector.archiveSource} {

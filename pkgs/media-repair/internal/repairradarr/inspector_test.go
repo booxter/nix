@@ -546,7 +546,7 @@ func (reader *fakeTransmission) Supports(
 
 func (reader *fakeTransmission) Resolve(
 	ctx context.Context,
-	record controller.RadarrQueueRecord,
+	record controller.DownloadSubject,
 ) (controller.Download, bool, error) {
 	return reader.FindDownload(ctx, record.DownloadID)
 }

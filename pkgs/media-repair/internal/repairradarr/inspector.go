@@ -75,14 +75,14 @@ func (inspector *Inspector) Inspect(ctx context.Context, record controller.Radar
 // Resolution and collection share the pipeline's time budget.
 func (inspector *Inspector) collect(ctx context.Context, entry resolvedEntry) (casebuilder.Assembly, error) {
 	correlation := *entry.source
-	source, err := inspector.prepareSource(ctx, correlation)
+	source, err := inspector.prepareSource(ctx, entry.record.ID, correlation)
 	if err != nil {
 		return casebuilder.Assembly{}, err
 	}
 
 	input := collectionInput{
 		movieID:    *entry.record.MovieID,
-		downloadID: correlation.Radarr.DownloadID,
+		downloadID: entry.record.DownloadID,
 		source:     source,
 		radarr:     inspector.dependencies.Radarr,
 		probes:     inspector.dependencies.Probes,
@@ -90,7 +90,7 @@ func (inspector *Inspector) collect(ctx context.Context, entry resolvedEntry) (c
 		dvds:       inspector.dependencies.DVDs,
 	}
 
-	facts := casebuilder.Observation{Correlation: correlation, Inventory: source.Inventory}
+	facts := casebuilder.Observation{Queue: entry.record, Correlation: correlation, Inventory: source.Inventory}
 	if err := radarrCollectors.Collect(ctx, input, &facts); err != nil {
 		return casebuilder.Assembly{}, err
 	}

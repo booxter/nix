@@ -158,7 +158,7 @@ func TestValidateManualImportRequiresUnchangedLocalEvidence(t *testing.T) {
 		{
 			name: "different download",
 			mutate: func(assembly *casebuilder.Assembly) {
-				assembly.LocalSnapshot.Observation.Correlation.Radarr.DownloadID = "different"
+				assembly.LocalSnapshot.Observation.Queue.DownloadID = "different"
 			},
 			reason: ManualImportDownloadMismatch,
 		},
@@ -172,7 +172,7 @@ func TestValidateManualImportRequiresUnchangedLocalEvidence(t *testing.T) {
 		{
 			name: "missing queue movie",
 			mutate: func(assembly *casebuilder.Assembly) {
-				assembly.LocalSnapshot.Observation.Correlation.Radarr.MovieID = nil
+				assembly.LocalSnapshot.Observation.Queue.MovieID = nil
 			},
 			reason: ManualImportMovieMismatch,
 		},
@@ -344,10 +344,8 @@ func manualImportAssembly() casebuilder.Assembly {
 		LocalSnapshot: casebuilder.LocalSnapshot{
 			CaseID: caseID,
 			Observation: casebuilder.Observation{
-				Correlation: controller.DownloadCorrelation{
-					Radarr: controller.RadarrQueueRecord{
-						MovieID: &movieID, DownloadID: downloadID,
-					},
+				Queue: controller.RadarrQueueRecord{
+					MovieID: &movieID, DownloadID: downloadID,
 				},
 				Movie: &controller.RadarrMovie{
 					ID: movieID, RuntimeMinutes: &runtimeMinutes,

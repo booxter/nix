@@ -16,7 +16,16 @@ type DownloadSupport interface {
 
 type DownloadResolver interface {
 	DownloadSupport
-	Resolve(context.Context, RadarrQueueRecord) (Download, bool, error)
+	Resolve(context.Context, DownloadSubject) (Download, bool, error)
+}
+
+// DownloadSubject is the media service's claim about a download. Correlation
+// verifies it against the download client before any source files are used.
+type DownloadSubject struct {
+	DownloadID     string
+	Protocol       DownloadProtocol
+	DownloadClient string
+	OutputPath     string
 }
 
 type DownloadClient string

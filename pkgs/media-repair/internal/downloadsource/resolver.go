@@ -69,7 +69,7 @@ func (resolver *Resolver) Supports(
 
 func (resolver *Resolver) Resolve(
 	ctx context.Context,
-	record controller.RadarrQueueRecord,
+	record controller.DownloadSubject,
 ) (controller.Download, bool, error) {
 	if resolver == nil {
 		return controller.Download{}, false, fmt.Errorf("download resolver is not configured")

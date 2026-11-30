@@ -35,12 +35,12 @@ func (inspector *Inspector) resolve(ctx context.Context, record controller.Radar
 		return resolvedEntry{}, err
 	}
 
-	download, found, err := inspector.dependencies.Downloads.Resolve(ctx, entry.record)
+	download, found, err := inspector.dependencies.Downloads.Resolve(ctx, entry.record.DownloadSubject())
 	if err != nil {
 		return resolvedEntry{}, fmt.Errorf("read download: %w", err)
 	}
 	if found {
-		source := controller.CorrelateDownload(entry.record, download)
+		source := controller.CorrelateDownload(entry.record.DownloadSubject(), download)
 		entry.source = &source
 	}
 	return entry, nil

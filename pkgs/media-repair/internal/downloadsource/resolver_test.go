@@ -27,7 +27,7 @@ func TestResolverSelectsExactSourcePair(t *testing.T) {
 		t.Fatal("resolver did not use exact protocol and client-name pairs")
 	}
 
-	download, found, err := resolver.Resolve(context.Background(), controller.RadarrQueueRecord{
+	download, found, err := resolver.Resolve(context.Background(), controller.DownloadSubject{
 		Protocol: "usenet", DownloadClient: "SABnzbd", DownloadID: "sab-id",
 	})
 	if err != nil || !found || download.ID != "sab-id" {
@@ -75,13 +75,13 @@ func TestResolverPropagatesReaderResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = resolver.Resolve(context.Background(), controller.RadarrQueueRecord{
+	_, _, err = resolver.Resolve(context.Background(), controller.DownloadSubject{
 		Protocol: "usenet", DownloadClient: "SABnzbd", DownloadID: "sab-id",
 	})
 	if !errors.Is(err, want) {
 		t.Fatalf("resolve error = %v", err)
 	}
-	_, _, err = resolver.Resolve(context.Background(), controller.RadarrQueueRecord{
+	_, _, err = resolver.Resolve(context.Background(), controller.DownloadSubject{
 		Protocol: "usenet", DownloadClient: "Other", DownloadID: "sab-id",
 	})
 	if err == nil {

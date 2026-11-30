@@ -16,9 +16,9 @@ func (fresh Assembly) ForSavedPlan(planned Assembly) (Assembly, bool) {
 	comparison := fresh
 	if planned.Request.Radarr.Failure.TrackedDownloadState == "importPending" &&
 		fresh.Request.Radarr.Failure.TrackedDownloadState == "importBlocked" &&
-		fresh.LocalSnapshot.Observation.Correlation.Radarr.TrackedDownloadState == "importBlocked" {
+		fresh.LocalSnapshot.Observation.Queue.TrackedDownloadState == "importBlocked" {
 		comparison.Request.Radarr.Failure.TrackedDownloadState = "importPending"
-		comparison.LocalSnapshot.Observation.Correlation.Radarr.TrackedDownloadState = "importPending"
+		comparison.LocalSnapshot.Observation.Queue.TrackedDownloadState = "importPending"
 		id, err := contracts.CalculateCaseID(comparison.Request)
 		if err != nil {
 			return Assembly{}, false

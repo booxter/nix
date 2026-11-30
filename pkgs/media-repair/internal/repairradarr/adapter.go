@@ -95,7 +95,7 @@ func (adapter *Adapter) importCommand(
 		return controller.RadarrManualImportCommand{}, err
 	}
 
-	queue := fresh.LocalSnapshot.Observation.Correlation.Radarr
+	queue := fresh.LocalSnapshot.Observation.Queue
 	if queue.MovieID == nil {
 		return controller.RadarrManualImportCommand{}, fmt.Errorf("queue item has no movie identity")
 	}

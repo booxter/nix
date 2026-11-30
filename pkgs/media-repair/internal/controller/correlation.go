@@ -3,18 +3,18 @@ package controller
 type CorrelationRejectionReason string
 
 const (
-	CorrelationInvalidRadarrDownloadID CorrelationRejectionReason = "invalid_radarr_download_id"
-	CorrelationInvalidDownloadID       CorrelationRejectionReason = "invalid_download_id"
-	CorrelationDownloadIDMismatch      CorrelationRejectionReason = "download_id_mismatch"
-	CorrelationUnstableDownload        CorrelationRejectionReason = "unstable_download"
-	CorrelationIncompleteDownload      CorrelationRejectionReason = "incomplete_download"
-	CorrelationNoSelectedFiles         CorrelationRejectionReason = "no_selected_files"
-	CorrelationInvalidDownloadRoot     CorrelationRejectionReason = "invalid_download_root"
-	CorrelationDownloadRootMismatch    CorrelationRejectionReason = "download_root_mismatch"
+	CorrelationInvalidSubjectDownloadID CorrelationRejectionReason = "invalid_subject_download_id"
+	CorrelationInvalidDownloadID        CorrelationRejectionReason = "invalid_download_id"
+	CorrelationDownloadIDMismatch       CorrelationRejectionReason = "download_id_mismatch"
+	CorrelationUnstableDownload         CorrelationRejectionReason = "unstable_download"
+	CorrelationIncompleteDownload       CorrelationRejectionReason = "incomplete_download"
+	CorrelationNoSelectedFiles          CorrelationRejectionReason = "no_selected_files"
+	CorrelationInvalidDownloadRoot      CorrelationRejectionReason = "invalid_download_root"
+	CorrelationDownloadRootMismatch     CorrelationRejectionReason = "download_root_mismatch"
 )
 
 type DownloadCorrelation struct {
-	Radarr           RadarrQueueRecord
+	Subject          DownloadSubject
 	Download         Download
 	DownloadRoot     string
 	RejectionReasons []CorrelationRejectionReason
@@ -25,11 +25,11 @@ func (correlation DownloadCorrelation) Eligible() bool {
 }
 
 func CorrelateDownload(
-	record RadarrQueueRecord,
+	record DownloadSubject,
 	download Download,
 ) DownloadCorrelation {
 	correlation := DownloadCorrelation{
-		Radarr:   record,
+		Subject:  record,
 		Download: download,
 	}
 	addReason := func(reason CorrelationRejectionReason) {
@@ -42,7 +42,7 @@ func CorrelateDownload(
 	}
 
 	if record.DownloadID == "" {
-		addReason(CorrelationInvalidRadarrDownloadID)
+		addReason(CorrelationInvalidSubjectDownloadID)
 	}
 	validDownloadID := download.ID != "" &&
 		(download.IDComparison == DownloadIDExact ||
@@ -77,8 +77,8 @@ func CorrelateDownload(
 	}
 
 	validDownloadRoot := usableOutputPath(download.OutputPath)
-	validRadarrRoot := usableOutputPath(record.OutputPath)
-	if !validDownloadRoot || !validRadarrRoot {
+	validSubjectRoot := usableOutputPath(record.OutputPath)
+	if !validDownloadRoot || !validSubjectRoot {
 		addReason(CorrelationInvalidDownloadRoot)
 	} else if download.OutputPath != record.OutputPath {
 		addReason(CorrelationDownloadRootMismatch)

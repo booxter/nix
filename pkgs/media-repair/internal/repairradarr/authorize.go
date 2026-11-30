@@ -30,7 +30,7 @@ func (adapter *Adapter) authorize(ctx context.Context, job jobs.Job, plan json.R
 		return authorizedRepair{}, err
 	}
 
-	queue := fresh.LocalSnapshot.Observation.Correlation.Radarr
+	queue := fresh.LocalSnapshot.Observation.Queue
 	if selectedFileChanged(planned.Snapshot, fresh.LocalSnapshot, decision) {
 		return authorizedRepair{}, &repair.BlockedError{Reason: "selected file changed after planning", Code: jobs.OutcomeEvidenceChanged}
 	}
