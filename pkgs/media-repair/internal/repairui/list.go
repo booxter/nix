@@ -76,7 +76,10 @@ func needsReview(entry item) bool {
 	if job.PendingAction == jobs.ConfirmRemoval {
 		return true
 	}
-	if job.PendingAction != "" || entry.Outcome == jobs.OutcomeIncompleteDownload {
+	if job.PendingAction != "" && !(job.PendingAction == jobs.Reconsider && job.InspectionProblem() != "") {
+		return false
+	}
+	if entry.Outcome == jobs.OutcomeIncompleteDownload {
 		return false
 	}
 	if entry.Outcome == "no_repair_needed" {

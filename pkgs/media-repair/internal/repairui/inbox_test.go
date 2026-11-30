@@ -62,9 +62,14 @@ func TestInboxIncludesTechnicalStopsAndDeclinedRepairs(t *testing.T) {
 		t.Fatal(err)
 	}
 	addInboxJob(t, fixture, 106, "Already complete", jobs.Blocked, "no_repair_needed", "")
+	stalled := addInboxJob(t, fixture, 107, "Inspection failed", jobs.Blocked, "", "manual import path does not match the inventory")
+	if err := fixture.store.RequestReconsideration(context.Background(), stalled, planning.Answer{Guidance: "retry"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	inbox := fixture.listJobs(t, "view=inbox")
-	if len(inbox) != 3 || inbox[0].Title != "Choose my release" ||
-		inbox[1].Title != "Technical problem" || inbox[2].Title != "Missing audio" {
+	if len(inbox) != 4 || inbox[0].Title != "Choose my release" ||
+		inbox[1].Title != "Technical problem" || inbox[2].Title != "Missing audio" ||
+		inbox[3].Title != "Inspection failed" {
 		t.Fatalf("unexpected inbox: %+v", inbox)
 	}
 	titles := map[string]bool{}
