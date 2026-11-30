@@ -59,15 +59,21 @@ func AssessJoinFeasibility(parts []JoinPartEvidence) JoinFeasibilityAssessment {
 	}
 
 	inputContainer := AssessInputContainer(containerObservations)
+	streamPlan := PlanJoinStreams(probes)
+	outputContainer := SelectOutputContainer(inputContainer)
+	if len(streamPlan.Audio) > 0 && outputContainer.Container != nil {
+		container := OutputContainerMKV
+		outputContainer = OutputContainerAssessment{Container: &container}
+	}
 	sourceBytes, structuralIssue := assessJoinStructure(parts)
 	return JoinFeasibilityAssessment{
 		FileIDs:         fileIDs,
 		ProbeCoverage:   probeCoverage(len(parts), probed),
 		SourceBytes:     sourceBytes,
 		Duration:        AssessJoinDuration(probes),
-		Streams:         AssessStreamCompatibility(probes),
+		Streams:         streamPlan.Streams,
 		InputContainer:  inputContainer,
-		OutputContainer: SelectOutputContainer(inputContainer),
+		OutputContainer: outputContainer,
 		StructuralIssue: structuralIssue,
 	}
 }

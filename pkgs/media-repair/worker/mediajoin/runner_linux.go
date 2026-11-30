@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/booxter/nix-config/media-repair/internal/commanddiagnostics"
+	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/ffprobe"
 	"github.com/booxter/nix-config/media-repair/internal/joinverification"
 	"github.com/booxter/nix-config/media-repair/internal/telemetry"
@@ -90,6 +91,7 @@ type Runner struct {
 }
 
 type PacketProber interface {
+	ProbeFile(context.Context, *os.File) (controller.ProbeEvidence, error)
 	Timeline(context.Context, *os.File) (ffprobe.Timeline, error)
 }
 
@@ -159,7 +161,14 @@ func (runner *Runner) join(
 	joinContext, cancel := context.WithTimeout(ctx, runner.timeout)
 	defer cancel()
 
-	normalized, cleanup, err := runner.normalize(joinContext, parts, output, format)
+	probes, plan, err := runner.planStreams(joinContext, parts)
+	if err != nil {
+		return Result{}, err
+	}
+	if len(plan.Audio) > 0 && container != workercontracts.OutputContainerMKV {
+		return Result{}, fmt.Errorf("audio layout normalization requires Matroska output")
+	}
+	normalized, cleanup, err := runner.normalize(joinContext, parts, output, format, probes, plan)
 	if err != nil {
 		return Result{}, err
 	}
@@ -172,6 +181,19 @@ func (runner *Runner) join(
 		telemetry.EndPhase(phase, span, err)
 		if err != nil {
 			return Result{}, fmt.Errorf("read source part %d timing: %w", index+1, err)
+		}
+		if len(plan.Audio) > 0 {
+			timeline, err := runner.prober.Timeline(joinContext, normalized[index])
+			if err != nil {
+				return Result{}, err
+			}
+			if err := joinverification.ValidateAudioNormalization(timelines[index], timeline, plan.Audio); err != nil {
+				return Result{}, fmt.Errorf("normalized part %d: %w", index+1, err)
+			}
+			timelines[index] = timeline
+		}
+		if _, err := normalized[index].Seek(0, io.SeekStart); err != nil {
+			return Result{}, err
 		}
 	}
 
