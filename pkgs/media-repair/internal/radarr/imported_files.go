@@ -13,13 +13,6 @@ import (
 
 const importedHistoryEvent = "downloadFolderImported"
 
-type ImportedFileMatch struct {
-	MovieID        int64
-	DownloadID     string
-	DroppedPath    string
-	AfterHistoryID int64
-}
-
 func (client *Client) ReadImportedFiles(
 	ctx context.Context,
 	movieID int64,
@@ -41,27 +34,6 @@ func (client *Client) ReadImportedFiles(
 		imports = append(imports, imported)
 	}
 	return imports, nil
-}
-
-// FindImportedFile ignores exact matches that existed before the request.
-func FindImportedFile(
-	imports []servarr.ImportedFile,
-	match ImportedFileMatch,
-) (servarr.ImportedFile, bool) {
-	var selected servarr.ImportedFile
-	found := false
-	for _, imported := range imports {
-		if imported.MovieID != match.MovieID || imported.DownloadID != match.DownloadID ||
-			imported.DroppedPath != match.DroppedPath ||
-			imported.HistoryID <= match.AfterHistoryID {
-			continue
-		}
-		if !found || imported.HistoryID < selected.HistoryID {
-			selected = imported
-			found = true
-		}
-	}
-	return selected, found
 }
 
 func mapImportedFile(record *starrRadarr.HistoryRecord) (servarr.ImportedFile, error) {

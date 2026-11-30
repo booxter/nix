@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 	"golift.io/starr"
@@ -203,24 +202,4 @@ func (client *Client) ReadImportedTracks(
 		}
 	}
 	return nil, fmt.Errorf("Lidarr history exceeds %d records", maximumHistoryRecords)
-}
-
-type ImportedTrackMatch struct {
-	TrackID        int64
-	DownloadID     string
-	DroppedPath    string
-	AfterHistoryID int64
-	NotBefore      time.Time
-}
-
-func FindImportedTrack(imports []servarr.ImportedFile, match ImportedTrackMatch) (servarr.ImportedFile, bool) {
-	for _, imported := range imports {
-		if imported.HistoryID > match.AfterHistoryID && imported.TrackID == match.TrackID &&
-			(match.DownloadID == "" || imported.DownloadID == match.DownloadID) &&
-			imported.DroppedPath == match.DroppedPath &&
-			!imported.OccurredAt.Before(match.NotBefore) {
-			return imported, true
-		}
-	}
-	return servarr.ImportedFile{}, false
 }

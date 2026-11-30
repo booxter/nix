@@ -118,7 +118,7 @@ func TestRepairImportsAndKeepsUIStateCurrent(t *testing.T) {
 	}
 	// History still proves the import after Servarr drops the command.
 	adapter.command = servarr.Command{}
-	adapter.imported = []servarr.ImportedFile{{MovieFileID: 42}}
+	adapter.imported = []servarr.ImportedFile{importReceipt(engine.Now())}
 	if err := engine.Run(ctx, job.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestUncertainSubmissionIsReconciledAfterRestartWithoutResubmission(t *testi
 		t.Fatal(err)
 	}
 	assertState(t, engine, job.ID, jobs.Importing)
-	service.imported = []servarr.ImportedFile{{MovieFileID: 42}}
+	service.imported = []servarr.ImportedFile{importReceipt(engine.Now())}
 	if err := restarted.advance(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -278,6 +278,7 @@ type fakeAdapter struct {
 	repairs         int
 	submissions     int
 	imported        []servarr.ImportedFile
+	targets         []ImportTarget
 	command         servarr.Command
 	queue           []jobs.QueueKey
 	queueState      string
@@ -341,8 +342,8 @@ func (adapter *fakeAdapter) Submit(ctx context.Context, request json.RawMessage)
 
 func (adapter *fakeAdapter) ConfirmationSteps() ConfirmationSteps {
 	return ConfirmationSteps{
-		FindImportedFiles: func(context.Context, jobs.Attempt) ([]servarr.ImportedFile, error) {
-			return adapter.imported, adapter.historyError
+		ReadImportEvidence: func(context.Context, json.RawMessage) (ImportEvidence, error) {
+			return ImportEvidence{Targets: adapter.targets, History: adapter.imported}, adapter.historyError
 		},
 		ReadCommandStatus: func(_ context.Context, id int64) (servarr.Command, error) {
 			if id != adapter.command.ID {
@@ -387,8 +388,18 @@ func readyJobFixture(t *testing.T, service jobs.Service) (*Engine, *fakeAdapter,
 		store: store, jobID: job.ID,
 		command: servarr.Command{ID: 12, Status: servarr.CommandQueued},
 		queue:   []jobs.QueueKey{job.QueueKey()},
+		targets: []ImportTarget{{
+			DroppedPath: "/repaired/movie.mkv",
+			Matches:     func(file servarr.ImportedFile) bool { return file.MovieFileID == 42 },
+		}},
 	}
 	return &Engine{Store: store, Adapter: adapter, Now: time.Now}, adapter, job
+}
+
+func importReceipt(at time.Time) servarr.ImportedFile {
+	return servarr.ImportedFile{
+		HistoryID: 8, MovieFileID: 42, DroppedPath: "/repaired/movie.mkv", OccurredAt: at,
+	}
 }
 
 func assertState(t *testing.T, engine *Engine, id int64, state jobs.State) {

@@ -10,7 +10,6 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/mediaoperation"
-	"github.com/booxter/nix-config/media-repair/internal/radarr"
 	"github.com/booxter/nix-config/media-repair/internal/repair"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
@@ -122,30 +121,29 @@ func (adapter *Adapter) Submit(ctx context.Context, request json.RawMessage) (in
 
 func (adapter *Adapter) ConfirmationSteps() repair.ConfirmationSteps {
 	return repair.ConfirmationSteps{
-		FindImportedFiles:       adapter.findImportedFiles,
+		ReadImportEvidence:      adapter.readImportEvidence,
 		ReadCommandStatus:       adapter.Client.ReadManualImportCommand,
 		RequireCompletionResult: true,
 	}
 }
 
-// Match the file sent to Radarr against history recorded after this attempt began.
-func (adapter *Adapter) findImportedFiles(ctx context.Context, attempt jobs.Attempt) ([]servarr.ImportedFile, error) {
+func (adapter *Adapter) readImportEvidence(ctx context.Context, data json.RawMessage) (repair.ImportEvidence, error) {
 	var request controller.RadarrManualImportCommand
-	if err := json.Unmarshal(attempt.ImportRequest, &request); err != nil {
-		return nil, err
+	if err := json.Unmarshal(data, &request); err != nil {
+		return repair.ImportEvidence{}, err
 	}
 
-	history, err := adapter.Client.ReadImportedFiles(ctx, request.File.MovieID, request.File.DownloadID)
+	history, err := adapter.readImportHistory(ctx, request)
 	if err != nil {
-		return nil, err
+		return repair.ImportEvidence{}, err
 	}
-
-	imported, found := radarr.FindImportedFile(history, radarr.ImportedFileMatch{
-		MovieID: request.File.MovieID, DownloadID: request.File.DownloadID,
-		DroppedPath: request.File.Path, AfterHistoryID: attempt.HistoryIDBefore,
-	})
-	if !found {
-		return nil, nil
-	}
-	return []servarr.ImportedFile{imported}, nil
+	return repair.ImportEvidence{
+		History: history,
+		Targets: []repair.ImportTarget{{
+			DroppedPath: request.File.Path,
+			Matches: func(imported servarr.ImportedFile) bool {
+				return imported.MovieID == request.File.MovieID && imported.DownloadID == request.File.DownloadID
+			},
+		}},
+	}, nil
 }

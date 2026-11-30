@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
@@ -122,38 +121,33 @@ func (adapter *Adapter) Submit(ctx context.Context, data json.RawMessage) (int64
 
 func (adapter *Adapter) ConfirmationSteps() repair.ConfirmationSteps {
 	return repair.ConfirmationSteps{
-		FindImportedFiles: adapter.findImportedFiles,
-		ReadCommandStatus: adapter.Client.ReadManualImportCommand,
+		ReadImportEvidence: adapter.readImportEvidence,
+		ReadCommandStatus:  adapter.Client.ReadManualImportCommand,
 	}
 }
 
-// An album receipt is complete only when history includes every selected track.
-func (adapter *Adapter) findImportedFiles(ctx context.Context, attempt jobs.Attempt) ([]servarr.ImportedFile, error) {
+func (adapter *Adapter) readImportEvidence(ctx context.Context, data json.RawMessage) (repair.ImportEvidence, error) {
 	var request lidarr.ManualImportCommand
-	if err := json.Unmarshal(attempt.ImportRequest, &request); err != nil {
-		return nil, err
+	if err := json.Unmarshal(data, &request); err != nil {
+		return repair.ImportEvidence{}, err
 	}
 	if len(request.Files) == 0 {
-		return nil, fmt.Errorf("stored import has no selected tracks")
+		return repair.ImportEvidence{}, nil
 	}
 
-	history, err := adapter.Client.ReadImportedTracks(ctx, request.Files[0].AlbumID, "")
+	history, err := adapter.readImportHistory(ctx, request)
 	if err != nil {
-		return nil, err
+		return repair.ImportEvidence{}, err
 	}
 
-	confirmed := make([]servarr.ImportedFile, 0, len(request.Files))
+	targets := make([]repair.ImportTarget, 0, len(request.Files))
 	for _, file := range request.Files {
-		imported, found := lidarr.FindImportedTrack(history, lidarr.ImportedTrackMatch{
-			TrackID:        file.TrackID,
-			DroppedPath:    file.Path,
-			AfterHistoryID: attempt.HistoryIDBefore,
-			NotBefore:      attempt.ImportStartedAt,
+		targets = append(targets, repair.ImportTarget{
+			DroppedPath: file.Path,
+			// Lidarr's manual import omits download identity; the staged path
+			// and track identify the receipt within this album's history.
+			Matches: func(imported servarr.ImportedFile) bool { return imported.TrackID == file.TrackID },
 		})
-		if !found {
-			return nil, nil
-		}
-		confirmed = append(confirmed, imported)
 	}
-	return confirmed, nil
+	return repair.ImportEvidence{Targets: targets, History: history}, nil
 }

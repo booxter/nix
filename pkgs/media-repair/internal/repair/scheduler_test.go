@@ -66,7 +66,7 @@ func checkPreparationReadRetry(t *testing.T, app jobs.Service, stage string, fai
 
 	service.authorizeError = nil
 	service.preparationHistoryError = nil
-	service.imported = []servarr.ImportedFile{{MovieFileID: 42}}
+	service.imported = []servarr.ImportedFile{importReceipt(waiting.RetryAt)}
 	job.TrackedDownloadState = "importBlocked"
 	service.observed = Observation{Jobs: []jobs.Job{job}}
 	if err := scheduler.observe(ctx); err != nil {
@@ -109,7 +109,7 @@ func TestMissingQueueItemWaitsForReturn(t *testing.T) {
 			}
 
 			service.queue = []jobs.QueueKey{job.QueueKey()}
-			service.imported = []servarr.ImportedFile{{MovieFileID: 42}}
+			service.imported = []servarr.ImportedFile{importReceipt(waiting.RetryAt)}
 			if err := scheduler.advance(t.Context()); err != nil || service.submissions != 0 {
 				t.Fatalf("return bypassed retry delay: %v, submissions=%d", err, service.submissions)
 			}
