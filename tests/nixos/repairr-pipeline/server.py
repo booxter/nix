@@ -3,6 +3,8 @@
 import json
 import os
 import sys
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -15,7 +17,15 @@ FIXTURE = Path("/run/radarr-fixture")
 COMPLETED_ID = "SABnzbd_nzo_complete"
 UNFINISHED_ID = "SABnzbd_nzo_incomplete"
 MOVIE = {"id": 42, "tmdbId": 123456, "title": "Example Movie", "year": 2026}
-IMPORTS: list[dict] = []
+
+
+@dataclass(frozen=True)
+class SubmittedImport:
+    request: dict
+    occurred_at: str
+
+
+IMPORTS: list[SubmittedImport] = []
 REMOVALS: list[int] = []
 QUEUED = {"id": 1, "name": "ManualImport", "status": "queued"}
 
@@ -100,11 +110,13 @@ def manual_import(path: Path, size: int) -> dict[str, object]:
     }
 
 
-def import_record(history_id: int, file_id: int, dropped_path: str) -> dict[str, object]:
+def import_record(
+    history_id: int, file_id: int, dropped_path: str, occurred_at: str
+) -> dict[str, object]:
     return {
         "id": history_id,
         "eventType": "downloadFolderImported",
-        "date": "2026-11-01T09:00:00Z",
+        "date": occurred_at,
         "movieId": MOVIE["id"],
         "sourceTitle": VIDEO.parent.name,
         "downloadId": COMPLETED_ID,
@@ -117,14 +129,14 @@ def import_record(history_id: int, file_id: int, dropped_path: str) -> dict[str,
 
 
 def import_history() -> dict[str, object]:
-    # The older entry matches the movie, download and path, so only the
-    # history baseline recorded before submission rules it out.
-    records = [import_record(50, 7, str(VIDEO))]
+    # The older entry matches the movie, download and path but predates this repair.
+    records = [import_record(50, 7, str(VIDEO), "2026-11-01T09:00:00Z")]
     if IMPORTS:
         (FIXTURE / "history-checked").touch()
         if (FIXTURE / "publish-import").exists():
-            (selected,) = IMPORTS[-1]["files"]
-            records.append(import_record(51, 8, selected["path"]))
+            submitted = IMPORTS[-1]
+            (selected,) = submitted.request["files"]
+            records.append(import_record(51, 8, selected["path"], submitted.occurred_at))
     return page(*records)
 
 
@@ -132,7 +144,7 @@ def response_for(path: str, query: dict[str, list[str]]) -> object | None:
     if path == "/fixture/removals":
         return REMOVALS
     if path == "/fixture/imports":
-        return IMPORTS
+        return [submitted.request for submitted in IMPORTS]
     if path == "/api/v1/queue":
         return page()
     if path == "/api/v3/command/1":
@@ -200,7 +212,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/api/v3/command":
             self.send_error(404)
             return
-        IMPORTS.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        IMPORTS.append(SubmittedImport(request, datetime.now(UTC).isoformat()))
         if (FIXTURE / "drop-reply").exists():
             # The command is already recorded. Close without sending HTTP headers.
             self.close_connection = True
