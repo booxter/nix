@@ -9,7 +9,7 @@ buildGoModule {
 
   src = ./.;
 
-  vendorHash = "sha256-WOE+6bYAcerTiONLfSgz78Kjz/riiA8FGspdQSfdSGM=";
+  vendorHash = "sha256-k0Duqa8KtwTy/tcxMl0sW9ftyAezxGBB1EP2CvdETuI=";
 
   subPackages = [
     "cmd/sketchybar-alertmanager"
