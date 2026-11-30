@@ -19,7 +19,7 @@ rustPlatform.buildRustPackage {
     ];
   };
 
-  cargoHash = "sha256-IAk7H2QUtjly81FkbZo6p84WtZsX/haa4XXiRUUvfEg=";
+  cargoLock.lockFile = ./Cargo.lock;
 
   ZENITY = lib.getExe zenity;
 
