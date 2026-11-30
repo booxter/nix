@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: node --test .github/scripts/tests/*.test.js
+      - run: node --test .github/scripts/tests/*.test.cjs
 
   format:
     name: Format check
@@ -73,7 +73,7 @@ jobs:
           CI_INVENTORY: ${{ steps.ci_inventory.outputs.inventory }}
         with:
           script: |
-            const targetInventory = require("./.github/scripts/ci-target-inventory.js");
+            const targetInventory = require("./.github/scripts/ci-target-inventory.cjs");
             const inventory = JSON.parse(process.env.CI_INVENTORY);
             const buildMatrix = {
               include: targetInventory.toBuildMatrixEntries(inventory.buildTargets)

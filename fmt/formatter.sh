@@ -50,6 +50,6 @@ markdownlint-cli2 --config ./fmt/codex-context.markdownlint.json \
 git ls-files -z -- '*.py' | xargs -0 -r ruff format --config ./ruff.toml
 git ls-files -z -- '*.py' | xargs -0 -r ruff check --config ./ruff.toml
 
-git ls-files -z -- '*.js' | xargs -0 -r eslint \
+git ls-files -z -- '*.js' '*.cjs' | xargs -0 -r eslint \
   --no-config-lookup \
   --config ./fmt/eslint.config.js

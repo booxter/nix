@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const report = require("../periodic-status.js");
+const report = require("../periodic-status.cjs");
 
 function run(number, conclusion, fields = {}) {
   return {

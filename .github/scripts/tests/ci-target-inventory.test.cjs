@@ -6,7 +6,7 @@ const {
   toBuildMatrixEntries,
   toCheckBatchMatrixEntries,
   toNixosTestMatrixEntries,
-} = require("../ci-target-inventory.js");
+} = require("../ci-target-inventory.cjs");
 
 test("only the first full system build for each host produces a config diff", () => {
   const system = "nixosConfigurations.frame.config.system.build.toplevel";
