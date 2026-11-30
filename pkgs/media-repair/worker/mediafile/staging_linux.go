@@ -315,10 +315,6 @@ func (rootSet *RootSet) PublishCompletedAt(
 	expectedFingerprint string,
 	directoryComponents []string,
 ) ([]string, error) {
-	if len(directoryComponents) > 0 && (!validComponents(directoryComponents) ||
-		directoryComponents[0] == workspaceDirectoryName) {
-		return nil, &Failure{Kind: FailureInvalidPath}
-	}
 	return rootSet.publishCompletedAt(
 		rootID, artifactID, container, expectedFingerprint, directoryComponents,
 	)
@@ -331,6 +327,9 @@ func (rootSet *RootSet) publishCompletedAt(
 	expectedFingerprint string,
 	directoryComponents []string,
 ) ([]string, error) {
+	if !publicationDirectoryAllowed(directoryComponents) {
+		return nil, &Failure{Kind: FailureInvalidPath}
+	}
 	if rootSet == nil || rootSet.roots == nil {
 		return nil, &Failure{Kind: FailureInternal}
 	}
@@ -549,10 +548,23 @@ func commonInputDirectory(inputPaths [][]string) ([]string, error) {
 		}
 		common = common[:matched]
 	}
-	if len(common) > 0 && common[0] == workspaceDirectoryName {
-		return nil, &Failure{Kind: FailureInvalidPath}
-	}
 	return common, nil
+}
+
+func publicationDirectoryAllowed(components []string) bool {
+	if len(components) == 0 {
+		return true
+	}
+	if !validComponents(components) {
+		return false
+	}
+	if components[0] != workspaceDirectoryName {
+		return true
+	}
+	// A published materialization is an import source just like a download.
+	// Its opaque ID has no dots; staging and partial workspaces stay private.
+	return len(components) >= 3 && components[1] == "workspaces" &&
+		!strings.Contains(components[2], ".")
 }
 
 func openMediaDirectory(root *os.File, components []string) (*os.File, error) {
