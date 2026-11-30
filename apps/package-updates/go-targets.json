@@ -1,0 +1,39 @@
+{
+  "targets": [
+    {
+      "attr": "grafana-dashboards",
+      "directory": "nixos/_mixins/observability/grafana/dashboard-generator",
+      "system": "x86_64-linux"
+    },
+    {
+      "attr": "lan-wan-exporter",
+      "directory": "nixos/_mixins/lan-wan-accounting/pkgs/lan-wan-exporter",
+      "system": "x86_64-linux"
+    },
+    {
+      "attr": "qosctl",
+      "directory": "nixos/_mixins/qos/pkgs/qosctl",
+      "system": "x86_64-linux"
+    },
+    {
+      "attr": "repairr",
+      "directory": "pkgs/media-repair",
+      "system": "x86_64-linux"
+    },
+    {
+      "attr": "seerr-tools",
+      "directory": "nixos/_mixins/seerr/tools",
+      "system": "x86_64-linux"
+    },
+    {
+      "attr": "sketchybar-tools",
+      "directory": "hm/_mixins/gui/sketchybar/pkgs/sketchybar-tools",
+      "system": "aarch64-darwin"
+    },
+    {
+      "attr": "vpn-namespace-bridge-access",
+      "directory": "nixos/_mixins/vpn/pkgs/bridge-access",
+      "system": "x86_64-linux"
+    }
+  ]
+}

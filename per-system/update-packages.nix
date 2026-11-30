@@ -11,6 +11,7 @@ let
 in
 lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
   ismc = plainPkgs.callPackage ../darwin/_mixins/thermal-accounting/pkgs/ismc { };
+  sketchybar-tools = plainPkgs.callPackage ../hm/_mixins/gui/sketchybar/pkgs/sketchybar-tools { };
 }
 // lib.optionalAttrs (lib.hasSuffix "-linux" system) {
   inherit (sharedPackages) aiosqlitepool firefox-devtools-mcp oomd;
@@ -18,6 +19,16 @@ lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
     inherit (pkgs) nix-update-script;
   };
   houndarr = pkgs.houndarr;
+  grafana-dashboards =
+    plainPkgs.callPackage ../nixos/_mixins/observability/grafana/dashboard-generator/package.nix
+      { };
+  lan-wan-exporter =
+    plainPkgs.callPackage ../nixos/_mixins/lan-wan-accounting/pkgs/lan-wan-exporter
+      { };
+  qosctl = plainPkgs.callPackage ../nixos/_mixins/qos/pkgs/qosctl { };
+  repairr = pkgs.repairr;
+  seerr-tools = (plainPkgs.callPackage ../nixos/_mixins/seerr/tools { }).package;
+  vpn-namespace-bridge-access = plainPkgs.callPackage ../nixos/_mixins/vpn/pkgs/bridge-access { };
   nico-cli = (import ../hm/_mixins/dev/nvidia/pkgs { pkgs = plainPkgs; }).nico-cli;
   paperless-llm-ocr =
     plainPkgs.paperless-ngx.python.pkgs.callPackage ../nixos/_mixins/paperless/pkgs/paperless-llm-ocr
