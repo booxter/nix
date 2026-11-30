@@ -2,6 +2,7 @@
 
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const failedInputs = require("./tack-report.cjs");
 
 module.exports = async function prepare({
   exec,
@@ -70,10 +71,11 @@ module.exports = async function prepare({
   );
 
   if (outcome === "failure") {
-    const log = await fs.readFile(path.join(temp, "tack-update.log"), "utf8");
-    const failures = Array.from(
-      log.matchAll(/^([\w.-]+): FAILED: (.+)$/gm),
-      ([, name, reason]) => `- \`${name}\` stayed pinned. ${reason}`,
+    const report = JSON.parse(
+      await fs.readFile(path.join(temp, "tack-update.json"), "utf8"),
+    );
+    const failures = failedInputs(report).map(
+      ({ name, error }) => `- \`${name}\` stayed pinned. ${error}`,
     );
     const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
     await fs.appendFile(

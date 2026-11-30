@@ -27,8 +27,14 @@ async function fixture(
     JSON.stringify(after),
   );
   await fs.writeFile(
-    path.join(temp, "tack-update.log"),
-    "bad: FAILED: patch conflict\ntack: 1 pin(s) failed to update\n",
+    path.join(temp, "tack-update.json"),
+    JSON.stringify({
+      kind: "tack-update",
+      pins: [
+        { name: "good", status: "updated", error: null },
+        { name: "bad", status: "failed", error: "patch conflict" },
+      ],
+    }),
   );
   const outputs = {};
   const options = {
@@ -128,5 +134,15 @@ test("an invalid lock fails preparation without publishing", async (t) => {
     "invalid lock",
   );
   await assert.rejects(prepare(options), SyntaxError);
+  assert.equal(outputs.publish, undefined);
+});
+
+test("an invalid report fails preparation without publishing", async (t) => {
+  const { options, outputs } = await fixture(t);
+  await fs.writeFile(
+    path.join(options.temp, "tack-update.json"),
+    JSON.stringify({ kind: "tack-update", pins: [{}] }),
+  );
+  await assert.rejects(prepare(options), /Invalid tack update report/);
   assert.equal(outputs.publish, undefined);
 });

@@ -30,7 +30,15 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: nix run .#tack -- update 2>&1 | tee "$RUNNER_TEMP/tack-update.log"
+        run: nix run .#tack -- update --json-report "$RUNNER_TEMP/tack-update.json"
+
+      - name: Upload input update report
+        if: ${{ !cancelled() && (steps.update.outcome == 'success' || steps.update.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tack-update-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tack-update.json
+          if-no-files-found: ignore
 
       - name: Prepare update pull request
         id: prepare

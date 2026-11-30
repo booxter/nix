@@ -1,6 +1,8 @@
 "use strict";
 
-const { Buffer } = require("node:buffer");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const failedInputs = require("./tack-report.cjs");
 
 const failures = new Set([
   "failure",
@@ -50,29 +52,27 @@ async function openReport(github, repo, marker) {
   }
 }
 
-async function tackConflicts(github, repo, job, core) {
-  // Quote only the pin, upstream patch URL and rejected file from tack's diagnostic.
-  const pattern =
-    /^\S+ ([\w.-]+): FAILED: apply (https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+), [^\n]*?\.rej: ([\w./-]+): error applying hunk/gm;
+async function readInputReport() {
+  const file = path.join(
+    process.env.RUNNER_TEMP,
+    "input-update-report",
+    "tack-update.json",
+  );
+  return JSON.parse(await fs.readFile(file, "utf8"));
+}
+
+async function tackFailures(readReport, core) {
   try {
-    const { data } = await github.rest.actions.downloadJobLogsForWorkflowRun({
-      ...repo,
-      job_id: job.id,
-    });
-    return Array.from(
-      Buffer.from(data).toString().matchAll(pattern),
-      ([, pin, url, file]) =>
-        `  - \`${pin}\`: [patch](${url}) failed to apply to \`${file}\`.`,
+    return failedInputs(await readReport()).map(
+      ({ name, error }) => `  - \`${name}\`: ${error}`,
     );
   } catch (error) {
-    core.warning(
-      `Could not read tack diagnostics for job ${job.id}: ${error.message}`,
-    );
+    core.warning(`Could not read tack report: ${error.message}`);
     return [];
   }
 }
 
-async function failedJobs(github, repo, run, core) {
+async function failedJobs(github, repo, run, core, readReport) {
   const jobs = await github.paginate(
     github.rest.actions.listJobsForWorkflowRun,
     {
@@ -91,13 +91,18 @@ async function failedJobs(github, repo, run, core) {
       ...steps.map((step) => `  - ${step}`),
     );
     if (steps.includes("Update flake inputs")) {
-      lines.push(...(await tackConflicts(github, repo, job, core)));
+      lines.push(...(await tackFailures(readReport, core)));
     }
   }
   return lines.join("\n");
 }
 
-module.exports = async function report({ github, context, core }) {
+module.exports = async function report({
+  github,
+  context,
+  core,
+  readReport = readInputReport,
+}) {
   const trigger = context.payload.workflow_run;
   if (
     trigger.event !== "schedule" ||
@@ -109,7 +114,11 @@ module.exports = async function report({ github, context, core }) {
   // Completion events can arrive out of order, including reruns of older schedules.
   const repo = context.repo;
   const run = await latestScheduledResult(github, repo, trigger.workflow_id);
-  if (!run) {
+  if (
+    !run ||
+    run.id !== trigger.id ||
+    run.run_attempt !== trigger.run_attempt
+  ) {
     return;
   }
   const marker = `<!-- periodic-workflow:${run.workflow_id} -->`;
@@ -131,7 +140,7 @@ module.exports = async function report({ github, context, core }) {
   const first = issue
     ? issue.body.split(latestHeading)[0]
     : `${marker}\n\nFirst failure: ${runLink(run)}`;
-  const details = await failedJobs(github, repo, run, core);
+  const details = await failedJobs(github, repo, run, core, readReport);
   const body =
     `${first}${latestHeading}${runLink(run)} (${run.conclusion})\n\n${details}`.trimEnd();
   if (!issue) {

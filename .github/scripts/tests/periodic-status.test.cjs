@@ -32,7 +32,7 @@ class Repository {
   runs = [];
   jobs = [];
   issues = [];
-  log = "";
+  updateReport = null;
 
   async deliver(trigger) {
     const paginate = async (endpoint, params) => endpoint(params);
@@ -46,12 +46,6 @@ class Repository {
         ),
       listJobsForWorkflowRun: ({ run_id }) =>
         this.jobs.filter((job) => job.run_id === run_id),
-      downloadJobLogsForWorkflowRun: () => {
-        if (this.log === null) {
-          throw new Error("Log expired");
-        }
-        return { data: this.log };
-      },
     };
     const issues = {
       listForRepo: ({ state }) =>
@@ -72,6 +66,12 @@ class Repository {
         payload: { workflow_run: trigger },
       },
       core: { warning() {} },
+      readReport: async () => {
+        if (!this.updateReport) {
+          throw new Error("Report missing");
+        }
+        return this.updateReport;
+      },
     });
   }
 
@@ -124,22 +124,43 @@ test("matrix failures share one owner-assigned issue until the schedule recovers
 test("a tack patch conflict identifies the input, patch and rejected file", async () => {
   const repo = new Repository();
   const url = "https://github.com/SaumonNet/proxmox-nixos/pull/284";
-  repo.log = `2026-11-30T11:01:40.8713071Z proxmox-nixos: FAILED: apply ${url}, the hunks that failed are in patches/proxmox-nixos/pr-284.patch.rej: flake.lock: error applying hunk #1`;
+  const error = `apply [upstream patch](${url}): flake.lock: error applying hunk #1`;
+  repo.updateReport = {
+    kind: "tack-update",
+    pins: [{ name: "proxmox-nixos", status: "failed", error }],
+  };
   await repo.finish(run(1, "failure"), [
     failedJob("update", "Update flake inputs"),
   ]);
-  assert.ok(
-    repo.issues[0].body.includes(
-      `\`proxmox-nixos\`: [patch](${url}) failed to apply to \`flake.lock\``,
-    ),
-  );
+  assert.ok(repo.issues[0].body.includes(`\`proxmox-nixos\`: ${error}`));
 });
 
-test("expired logs still leave a link to the failed step's job", async () => {
+test("a missing report still leaves a link to the failed step's job", async () => {
   const repo = new Repository();
-  repo.log = null;
   const job = failedJob("update", "Update flake inputs");
   await repo.finish(run(1, "failure"), [job]);
   assert.ok(repo.issues[0].body.includes(job.html_url));
   assert.match(repo.issues[0].body, /Update flake inputs/);
+});
+
+test("a delayed event cannot replace a rerun's report with its older artifact", async () => {
+  const repo = new Repository();
+  const first = {
+    kind: "tack-update",
+    pins: [{ name: "old", status: "failed", error: "old failure" }],
+  };
+  repo.updateReport = first;
+  await repo.finish(run(1, "failure"), [
+    failedJob("update", "Update flake inputs"),
+  ]);
+  repo.updateReport = {
+    kind: "tack-update",
+    pins: [{ name: "new", status: "failed", error: "new failure" }],
+  };
+  await repo.finish(run(1, "failure", { run_attempt: 2 }));
+  const latestBody = repo.issues[0].body;
+  assert.match(latestBody, /new failure/);
+  repo.updateReport = first;
+  await repo.deliver(run(1, "failure"));
+  assert.equal(repo.issues[0].body, latestBody);
 });

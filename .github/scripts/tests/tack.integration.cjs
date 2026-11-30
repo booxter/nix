@@ -26,6 +26,8 @@ function commit(root) {
   command(root, "git", ["add", "."]);
   command(root, "git", [
     "-c",
+    "commit.gpgSign=false",
+    "-c",
     "user.name=Fixture",
     "-c",
     "user.email=fixture@example.org",
@@ -74,14 +76,18 @@ test("real tack keeps a conflicting pin while publishing the other input's updat
     upstream.rev = commit(upstream.path);
   }
 
-  const result = spawnSync(process.env.TACK_BIN, ["update"], {
-    cwd: root,
-    encoding: "utf8",
-  });
+  const reportPath = path.join(temp, "tack-update.json");
+  const result = spawnSync(
+    process.env.TACK_BIN,
+    ["update", "--json-report", reportPath],
+    {
+      cwd: root,
+      encoding: "utf8",
+    },
+  );
   assert.equal(result.status, 1, result.stderr);
-  const log = result.stdout + result.stderr;
-  assert.match(log, /bad: FAILED:/);
-  await fs.writeFile(path.join(temp, "tack-update.log"), log);
+  const report = JSON.parse(await fs.readFile(reportPath, "utf8"));
+  assert.equal(report.pins.find((pin) => pin.name === "bad").status, "failed");
   const newLock = JSON.parse(await fs.readFile(lockPath, "utf8"));
   assert.equal(newLock.good.rev, upstreams.good.rev);
   assert.deepEqual(newLock.bad, oldLock.bad);
