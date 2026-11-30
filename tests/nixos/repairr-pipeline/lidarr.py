@@ -26,7 +26,11 @@ if ARCHIVED:
             path = DOWNLOAD / name
             archive.add(path, arcname=path.name)
             path.unlink()
-DOWNLOAD_SIZE = sum(path.stat().st_size for path in DOWNLOAD.rglob("*") if path.is_file())
+DOWNLOAD_SIZE = (
+    DOWNLOAD.stat().st_size
+    if DOWNLOAD.is_file()
+    else sum(path.stat().st_size for path in DOWNLOAD.rglob("*") if path.is_file())
+)
 ARTIST = {"id": 7, "artistName": "Example Artist"}
 RELEASE = {
     "id": 81,

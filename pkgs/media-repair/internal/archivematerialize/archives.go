@@ -87,7 +87,7 @@ func findArchives(inventory controller.FileInventory) ([]workerclient.ArchiveInp
 		if len(file.PathComponents) == 0 {
 			continue
 		}
-		if materialize.ArchiveFormat(file.PathComponents[len(file.PathComponents)-1]) == "" {
+		if !file.IsISO9660 && materialize.ArchiveFormat(file.PathComponents[len(file.PathComponents)-1]) == "" {
 			continue
 		}
 		path, found := paths[file.ID]

@@ -4,11 +4,14 @@
   port,
   singleTrack ? false,
   splitImage ? false,
+  isoImage ? false,
   multiDisc ? false,
   archived ? false,
 }:
 let
   ffmpeg = "${pkgs.ffmpeg-headless}/bin/ffmpeg";
+  imageName = if isoImage then "Album.wv" else "Album.iso.wv";
+  cue = pkgs.replaceVars ./album-image.cue { inherit imageName; };
   firstTrack = if archived then "-c:a libvorbis ${album}/01.oga" else "${album}/01.flac";
 in
 {
@@ -32,8 +35,12 @@ in
       ''
     else if splitImage then
       ''
-        ${ffmpeg} -v error -y -f lavfi -i sine=frequency=440:duration=2 "${album}/Album.flac"
-        cp ${./album-image.cue} "${album}/Album.cue"
+        imageDir=${if isoImage then ''"$(mktemp -d)"'' else album}
+        ${ffmpeg} -v error -y -f lavfi -i sine=frequency=440:duration=2 "$imageDir/${imageName}"
+        cp ${cue} "$imageDir/Album.cue"
+      ''
+      + pkgs.lib.optionalString isoImage ''
+        ${pkgs.xorriso}/bin/xorriso -as mkisofs -quiet -J -R -o "${album}/Album.iso.wv" "$imageDir"
       ''
     else
       ''
@@ -48,6 +55,6 @@ in
     // pkgs.lib.optionalAttrs multiDisc { MULTI_DISC = "1"; };
   serviceConfig = {
     RuntimeDirectory = "lidarr-fixture";
-    ExecStart = "${pkgs.python3}/bin/python3 ${./lidarr.py} ${album} ${toString port}";
+    ExecStart = "${pkgs.python3}/bin/python3 ${./lidarr.py} ${album}${pkgs.lib.optionalString isoImage "/Album.iso.wv"} ${toString port}";
   };
 }

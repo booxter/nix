@@ -18,6 +18,7 @@ type openedArchive struct {
 	source ArchiveSource
 	file   *os.File
 	stable string
+	format string
 }
 
 func (executor *Executor) Execute(ctx context.Context, request Request) Response {
@@ -77,26 +78,46 @@ func (executor *Executor) openArchives(request Request) ([]openedArchive, error)
 	})
 	var archives []openedArchive
 	for _, source := range sources {
-		file, err := executor.files.Open(request.RootID, source.PathComponents, source.Fingerprint)
+		archive, err := executor.openArchive(request.RootID, source)
 		if err != nil {
 			closeArchives(archives)
 			return nil, err
 		}
-		info, err := file.Stat()
-		if err != nil {
-			_ = file.Close()
-			closeArchives(archives)
-			return nil, err
-		}
-		snapshot, err := fileidentity.FromFileInfo(info)
-		if err != nil {
-			_ = file.Close()
-			closeArchives(archives)
-			return nil, err
-		}
-		archives = append(archives, openedArchive{source: source, file: file, stable: snapshot.StableFingerprint()})
+		archives = append(archives, archive)
 	}
 	return archives, nil
+}
+
+func (executor *Executor) openArchive(root string, source ArchiveSource) (_ openedArchive, resultErr error) {
+	file, err := executor.files.Open(root, source.PathComponents, source.Fingerprint)
+	if err != nil {
+		return openedArchive{}, err
+	}
+	defer func() {
+		if resultErr != nil {
+			_ = file.Close()
+		}
+	}()
+	info, err := file.Stat()
+	if err != nil {
+		return openedArchive{}, err
+	}
+	snapshot, err := fileidentity.FromFileInfo(info)
+	if err != nil {
+		return openedArchive{}, err
+	}
+	format := ArchiveFormat(source.PathComponents[len(source.PathComponents)-1])
+	iso, err := IsISO9660(file, info.Size())
+	if err != nil {
+		return openedArchive{}, err
+	}
+	if iso {
+		format = ".iso"
+	}
+	if format == "" {
+		return openedArchive{}, fmt.Errorf("unsupported archive format")
+	}
+	return openedArchive{source: source, file: file, stable: snapshot.StableFingerprint(), format: format}, nil
 }
 
 func closeArchives(archives []openedArchive) {
@@ -131,7 +152,7 @@ func (executor *Executor) extractArchives(ctx context.Context, archives []opened
 		child := workspace{partial: directory, components: appendCopy(w.components, components...), group: w.group}
 		var extracted []Artifact
 		var err error
-		switch ArchiveFormat(components[len(components)-1]) {
+		switch archive.format {
 		case ".tar":
 			extracted, err = extractTar(ctx, archive.file, child)
 		case "compressed-tar":

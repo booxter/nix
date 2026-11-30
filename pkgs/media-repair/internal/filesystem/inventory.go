@@ -3,6 +3,7 @@ package filesystem
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/fileidentity"
 	"github.com/booxter/nix-config/media-repair/internal/repairartifact"
+	"github.com/booxter/nix-config/media-repair/worker/materialize"
 )
 
 type rootHandle interface {
@@ -134,11 +136,14 @@ func (reader *Reader) Inventory(
 		case mode.IsDir():
 			return nil
 		case mode.IsRegular():
-			openedInfo, err := openRegularFile(root, path, entrySnapshot)
+			expected := manifest[path]
+			inspect := correlation.Download.ContentOwnership == controller.DownloadContentOutputTree ||
+				(expected != nil && expected.file.Selected && expected.file.BytesCompleted == expected.file.LengthBytes)
+			file, err := openRegularFile(root, path, entrySnapshot, inspect)
 			if err != nil {
 				return err
 			}
-			observed = append(observed, observedFile{path: path, info: openedInfo})
+			observed = append(observed, file)
 			return nil
 		case mode&os.ModeSymlink != 0:
 			return fmt.Errorf("filesystem entry %q is a symbolic link", path)
@@ -297,44 +302,47 @@ func manifestRelativePath(inventoryRoot, name string) (string, error) {
 }
 
 type observedFile struct {
-	path string
-	info os.FileInfo
+	path      string
+	info      os.FileInfo
+	isISO9660 bool
 }
 
 func openRegularFile(
 	root rootHandle,
 	path string,
 	before entrySnapshot,
-) (os.FileInfo, error) {
+	inspect bool,
+) (_ observedFile, resultErr error) {
 	// WalkDir never supplies trailing separators. Keeping that invariant also
 	// avoids the final-symlink-with-trailing-slash os.Root vulnerability present
 	// in Go 1.26.4.
 	if path == "." || strings.HasSuffix(path, "/") {
-		return nil, fmt.Errorf("regular file path %q is invalid", path)
+		return observedFile{}, fmt.Errorf("regular file path %q is invalid", path)
 	}
 	file, err := root.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("open regular file %q: %w", path, err)
+		return observedFile{}, fmt.Errorf("open regular file %q: %w", path, err)
 	}
 	info, statErr := file.Stat()
-	closeErr := file.Close()
+	defer func() { resultErr = errors.Join(resultErr, file.Close()) }()
 	if statErr != nil {
-		return nil, fmt.Errorf("inspect opened file %q: %w", path, statErr)
-	}
-	if closeErr != nil {
-		return nil, fmt.Errorf("close opened file %q: %w", path, closeErr)
+		return observedFile{}, fmt.Errorf("inspect opened file %q: %w", path, statErr)
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("filesystem entry %q changed type while it was opened", path)
+		return observedFile{}, fmt.Errorf("filesystem entry %q changed type while it was opened", path)
 	}
 	after, err := newEntrySnapshot(path, info)
 	if err != nil {
-		return nil, err
+		return observedFile{}, err
 	}
 	if !sameEntrySnapshot(before, after) {
-		return nil, fmt.Errorf("filesystem entry %q changed while it was opened", path)
+		return observedFile{}, fmt.Errorf("filesystem entry %q changed while it was opened", path)
 	}
-	return info, nil
+	result := observedFile{path: path, info: info}
+	if inspect {
+		result.isISO9660, err = materialize.IsISO9660(file, info.Size())
+	}
+	return result, err
 }
 
 type entrySnapshot struct {
@@ -447,6 +455,7 @@ func assembleInventory(
 			}
 		}
 		inventory.Files = append(inventory.Files, controller.InventoryFile{
+			IsISO9660:      observedFile.isISO9660,
 			ID:             fileID,
 			PathComponents: strings.Split(observedFile.path, "/"),
 			Fingerprint:    fingerprint,

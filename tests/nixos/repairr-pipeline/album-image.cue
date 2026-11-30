@@ -1,6 +1,6 @@
 PERFORMER "Example Artist"
 TITLE "Example Album"
-FILE "Album.flac" WAVE
+FILE "@imageName@" WAVE
   TRACK 01 AUDIO
     TITLE "First track"
     INDEX 01 00:00:00
