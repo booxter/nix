@@ -346,6 +346,11 @@ func (executor *Executor) readEmbeddedCuePlan(
 	if !found {
 		return nil, nil
 	}
+	if len(plan.Files) == 1 {
+		// An embedded cue describes its containing WavPack recording, even
+		// when its FILE directive names the original WAV.
+		return &cuePlan{tracks: map[string]cuesheet.TrackFile{image.relative: plan.Files[0]}}, nil
+	}
 	return &cuePlan{plan: plan, image: image}, nil
 }
 

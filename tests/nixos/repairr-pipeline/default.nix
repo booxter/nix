@@ -72,6 +72,7 @@ let
       (node (
         import ./album-fixture.nix {
           inherit pkgs album;
+          singleTrack = scenario == "lidarr-single-track";
           port = 7878;
         }
       ))
@@ -98,6 +99,7 @@ let
       systemd.services.repairr-fixture.environment.ARCHIVED_DOWNLOAD = "1";
     };
     lidarr-lost-response = albumNode;
+    lidarr-single-track = albumNode;
     lidarr-release-choice = {
       imports = [ albumNode ];
       systemd.services.repairr-fixture.environment.OFFER_REISSUE = "1";

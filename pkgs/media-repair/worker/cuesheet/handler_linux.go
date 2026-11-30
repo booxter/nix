@@ -86,7 +86,7 @@ func (handler *Handler) InspectEmbedded(ctx context.Context, input *os.File) (Pl
 	if inspectErr != nil || closeErr != nil {
 		return Plan{}, false, errors.Join(inspectErr, closeErr)
 	}
-	if len(plan.Files) != 0 {
+	if len(plan.Files) > 1 {
 		return Plan{}, false, fmt.Errorf("%w: embedded sheet references multiple files", ErrInvalid)
 	}
 	return plan, true, nil

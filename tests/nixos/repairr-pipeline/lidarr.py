@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 DOWNLOAD = Path(sys.argv[1])
+SINGLE_TRACK = bool(os.environ.get("SINGLE_TRACK"))
 if os.environ.get("ARCHIVED_DOWNLOAD"):
     (DOWNLOAD / "Album.cue").write_text(
         'PERFORMER "Example Artist"\n'
@@ -29,7 +30,7 @@ RELEASE = {
     "albumId": 3,
     "title": "Example Album",
     "foreignReleaseId": "example-release",
-    "trackCount": 2,
+    "trackCount": 1 if SINGLE_TRACK else 2,
     "mediumCount": 1,
     "format": "CD",
     "monitored": True,
@@ -77,6 +78,7 @@ TRACKS = [
         "duration": 1000,
     }
     for number, track_id, title in [(1, 12, "First track"), (2, 11, "Second track")]
+    if number <= RELEASE["trackCount"]
 ]
 TRACKS_BY_RELEASE = {81: TRACKS}
 if os.environ.get("OFFER_REISSUE"):
@@ -139,7 +141,12 @@ class AlbumImport:
         workspace = Path(folder)
         files = []
         for track in TRACKS:
-            (path,) = workspace.rglob(f"{track['absoluteTrackNumber']:02}.flac")
+            name = (
+                "Complete performance.flac"
+                if SINGLE_TRACK
+                else f"{track['absoluteTrackNumber']:02}.flac"
+            )
+            (path,) = workspace.rglob(name)
             files.append(
                 {
                     "path": str(path),
@@ -179,7 +186,7 @@ class AlbumImport:
         records = []
         for track in visible:
             number = track["absoluteTrackNumber"]
-            name = f"{number:02}.flac"
+            name = Path(submitted_paths[track["id"]]).name
             records.append(
                 {
                     "id": 90 + number,

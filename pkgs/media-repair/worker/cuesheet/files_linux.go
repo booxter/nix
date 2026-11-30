@@ -9,8 +9,8 @@ type TrackFile struct {
 	Name, Title, Performer, Number string
 }
 
-// cueconvert emits one FILE directive whenever the source changes. A sheet
-// with a single source still needs the image breakpoint calculation.
+// A single file with several tracks needs image breakpoints. Whole tracks
+// already have their boundaries in the files themselves.
 func splitTrackFiles(normalized []byte) ([]TrackFile, error) {
 	var tracks []TrackFile
 	fileCount := 0
@@ -55,10 +55,10 @@ func splitTrackFiles(normalized []byte) ([]TrackFile, error) {
 			}
 		}
 	}
-	if fileCount == 1 {
+	if fileCount == 1 && len(tracks) > 1 {
 		return nil, nil
 	}
-	if !wholeTracks || len(tracks) != fileCount || zeroStarts != len(tracks) || fileCount < 2 {
+	if !wholeTracks || len(tracks) != fileCount || zeroStarts != len(tracks) || fileCount == 0 {
 		return nil, fmt.Errorf("%w: expected one whole audio track per file", ErrInvalid)
 	}
 	return tracks, nil
