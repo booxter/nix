@@ -11,6 +11,67 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/planning"
 )
 
+func TestQueueAbsencePausesPendingWork(t *testing.T) {
+	for _, service := range []Service{Radarr, Lidarr} {
+		for _, state := range []State{Observed, Ready} {
+			t.Run(string(service)+"/"+string(state), func(t *testing.T) {
+				ctx := t.Context()
+				store := openStore(t, filepath.Join(t.TempDir(), "jobs.db"))
+				now := time.Now().UTC()
+				job, err := store.Observe(ctx, Job{
+					Service: service, QueueID: 10, DownloadID: "download",
+					SourceFingerprint: "source", Evidence: json.RawMessage(`{"files":[]}`),
+					Answer: planning.Answer{Guidance: "keep this instruction"},
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				job.State = state
+				job.Plan = json.RawMessage(`{"action":"join_parts_v1"}`)
+				job.Reason = "retry scheduled"
+				job.RetryAt = now.Add(time.Minute)
+				if err := store.FinishPlanning(ctx, job); err != nil {
+					t.Fatal(err)
+				}
+				if state == Observed {
+					if err := store.RequestReconsideration(ctx, job, job.Answer, now); err != nil {
+						t.Fatal(err)
+					}
+				}
+				before, err := store.Get(ctx, job.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				if err := store.ReconcileQueue(ctx, service, nil, now); err != nil {
+					t.Fatal(err)
+				}
+				due, err := store.DueRepairs(ctx, service, now.Add(time.Hour))
+				if err != nil || len(due) != 0 {
+					t.Fatalf("absent job became runnable: %+v, %v", due, err)
+				}
+
+				present := []QueueKey{{QueueID: 20, DownloadID: "download"}}
+				if err := store.ReconcileQueue(ctx, service, present, now); err != nil {
+					t.Fatal(err)
+				}
+				returned, err := store.Get(ctx, job.ID)
+				if err != nil || !returned.InQueue || returned.QueueID != 20 ||
+					returned.State != before.State || returned.Reason != before.Reason ||
+					!returned.RetryAt.Equal(before.RetryAt) || returned.Guidance != before.Guidance ||
+					returned.PendingAction != before.PendingAction || returned.Revision != before.Revision ||
+					string(returned.Plan) != string(before.Plan) {
+					t.Fatalf("return lost pending work: before=%+v, after=%+v, error=%v", before, returned, err)
+				}
+				due, err = store.DueRepairs(ctx, service, now.Add(time.Hour))
+				if err != nil || len(due) != 1 || due[0].ID != job.ID {
+					t.Fatalf("returned job did not resume: %+v, %v", due, err)
+				}
+			})
+		}
+	}
+}
+
 func TestQueueDisappearanceAndReturnPreserveRepairFailure(t *testing.T) {
 	for _, state := range []State{Blocked, Failed} {
 		t.Run(string(state), func(t *testing.T) {

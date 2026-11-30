@@ -94,7 +94,7 @@ class AlbumImport:
         self.imported_at = None
 
     def queue(self):
-        if self.commands:
+        if self.commands or Path("/run/lidarr-fixture/queue-hidden").exists():
             return page([UNFINISHED])
         if Path("/run/lidarr-fixture/downloading").exists():
             return page([{**QUEUE_ENTRY, "status": "downloading"}, UNFINISHED])

@@ -54,7 +54,7 @@ def radarr_queue() -> dict[str, object]:
         "trackedDownloadStatus": "ok",
         "trackedDownloadState": "downloading",
     }
-    if (FIXTURE / "removed").exists():
+    if (FIXTURE / "removed").exists() or (FIXTURE / "queue-hidden").exists():
         return page(active_download)
     if IMPORTS:
         if (FIXTURE / "drop-reply").exists():

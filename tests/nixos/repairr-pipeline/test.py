@@ -121,21 +121,44 @@ def restart_after_lost_reply(vm, job, service):
 
 
 def retry_after_queue_outage(vm, job, service):
-    """Fail the queue recheck after planning, then let the saved plan run again."""
+    """Keep a retry through temporary queue absence and a daemon restart."""
     outage = f"/run/{service}-fixture/queue-unavailable"
+    hidden = f"/run/{service}-fixture/queue-hidden"
     vm.succeed(f"touch {outage}", f"rm /run/pause-{service}-repairs")
     waiting = wait_for_json(vm, job, '.state == "ready" and .attempts[0].state == "failed"')
     (failed,) = waiting["attempts"]
     assert "503" in failed["reason"] and "commandId" not in failed, failed
     assert submitted_imports(vm) == []
 
-    # Passing the retry deadline with the planner offline proves that
-    # recovery uses the original decision without operator intervention.
+    # The media service can return a successful queue response that omits
+    # the download while its client is unavailable. Preserve the saved retry.
     vm.succeed(
+        "systemctl stop repairr.service",
         "systemctl stop scripted-planner.service",
         f"rm {outage}",
-        shlex.join(["date", "-s", waiting["retryAt"]]),
+        f"touch {hidden}",
+        "systemctl start repairr.service",
     )
+    absent_url = f"{REPAIRR}/api/jobs?service={service}&view=history&state=ready"
+    (absent,) = wait_for_json(vm, absent_url, "length == 1")
+    assert absent["id"] == waiting["id"], absent
+    absent = read_job(vm, job)
+    assert absent["retryAt"] == waiting["retryAt"], absent
+    assert absent["attempts"] == waiting["attempts"], absent
+
+    # Restart while the row is still hidden and advance beyond its retry
+    # deadline. Nothing should run until the item returns to the queue.
+    vm.succeed(
+        "systemctl stop repairr.service",
+        shlex.join(["date", "-s", waiting["retryAt"]]),
+        "systemctl start repairr.service",
+    )
+    (absent,) = wait_for_json(vm, absent_url, "length == 1")
+    assert absent["id"] == waiting["id"] and absent["state"] == "ready", absent
+    assert read_job(vm, job)["attempts"] == waiting["attempts"]
+    assert submitted_imports(vm) == []
+
+    vm.succeed(f"rm {hidden}", "systemctl restart repairr.service")
     importing = wait_for_json(vm, job, '.state == "importing" and .attempts[1].commandId == 1')
     assert "retryAt" not in importing, importing
 
@@ -219,7 +242,7 @@ with subtest("the unfinished download reports problems from both Radarr and SABn
     assert set(unfinished_job["findings"]) == expected, unfinished_job
     assert unfinished_job["fingerprint"] == "" and unfinished_job["attempts"] == [], unfinished_job
 
-with subtest("Radarr retries authorization after its queue returns 503"):
+with subtest("Radarr preserves its retry while the queue item disappears across restart"):
     retry_after_queue_outage(machine, job, "radarr")
 
 with subtest("the selected file is confirmed only when Radarr reports a new import"):
@@ -397,7 +420,7 @@ with subtest("an interrupted preparation waits for the operator before it tries 
     confirm_from_history(interrupted, job, attempt_number=2)
     interrupted.shutdown()
 
-with subtest("Lidarr retries authorization after its queue returns 503"):
+with subtest("Lidarr preserves its retry while the queue item disappears across restart"):
     albumImport.start()
     job = plan_with_repairs_paused(albumImport, "lidarr", "Example Album")
     retry_after_queue_outage(albumImport, job, "lidarr")
