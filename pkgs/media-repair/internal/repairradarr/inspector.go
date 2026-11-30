@@ -68,20 +68,14 @@ func (inspector *Inspector) Inspect(ctx context.Context, record controller.Radar
 	if inspector == nil || inspector.dependencies.Clock == nil {
 		return CollectionResult{Err: fmt.Errorf("inspector is not configured")}
 	}
-	if err := ctx.Err(); err != nil {
-		return CollectionResult{Err: err}
-	}
-	return collection.Inspect(ctx, inspector, record)
+	return collection.Inspect(ctx, inspector, record, inspector.dependencies.CollectionTimeout)
 }
 
 // collect builds a planner case for an entry that passed the pipeline's checks.
-// Its time limit starts after the movie and download lookup.
+// Resolution and collection share the pipeline's time budget.
 func (inspector *Inspector) collect(ctx context.Context, entry resolvedEntry) (casebuilder.Assembly, error) {
-	collectionContext, cancel := controller.WithCollectionTimeout(ctx, inspector.dependencies.CollectionTimeout)
-	defer cancel()
-
 	correlation := *entry.source
-	source, err := inspector.prepareSource(collectionContext, correlation)
+	source, err := inspector.prepareSource(ctx, correlation)
 	if err != nil {
 		return casebuilder.Assembly{}, err
 	}
@@ -97,7 +91,7 @@ func (inspector *Inspector) collect(ctx context.Context, entry resolvedEntry) (c
 	}
 
 	facts := casebuilder.Observation{Correlation: correlation, Inventory: source.Inventory}
-	if err := radarrCollectors.Collect(collectionContext, input, &facts); err != nil {
+	if err := radarrCollectors.Collect(ctx, input, &facts); err != nil {
 		return casebuilder.Assembly{}, err
 	}
 

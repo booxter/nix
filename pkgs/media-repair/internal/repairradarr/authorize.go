@@ -3,7 +3,6 @@ package repairradarr
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"github.com/booxter/nix-config/media-repair/contracts"
 	"github.com/booxter/nix-config/media-repair/internal/casebuilder"
@@ -64,11 +63,6 @@ func (adapter *Adapter) recheckSteps() repair.RecheckSteps[controller.RadarrQueu
 		},
 		ImportState: func(entry controller.RadarrQueueRecord) string { return string(entry.TrackedDownloadState) },
 		Inspect: func(ctx context.Context, entry controller.RadarrQueueRecord, _ json.RawMessage) CollectionResult {
-			if adapter.Inspector == nil {
-				return CollectionResult{Err: fmt.Errorf("inspector is not configured")}
-			}
-			ctx, cancel := controller.WithCollectionTimeout(ctx, adapter.Inspector.dependencies.CollectionTimeout)
-			defer cancel()
 			return adapter.Inspector.Inspect(ctx, entry)
 		},
 	}

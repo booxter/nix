@@ -338,6 +338,19 @@ func TestInspectStopsWhenCallerDeadlineExpires(t *testing.T) {
 	}
 }
 
+func TestInspectBoundsDownloadResolution(t *testing.T) {
+	t.Parallel()
+	fixture := inspectionFixture()
+	fixture.transmission.waitForCancellation = true
+	dependencies := fixture.dependencies()
+	dependencies.CollectionTimeout = 20 * time.Millisecond
+	inspector := newTestInspector(t, dependencies)
+	result := inspector.Inspect(t.Context(), fixture.record)
+	if result.Case != nil || !errors.Is(result.Err, context.DeadlineExceeded) {
+		t.Fatalf("expected download resolution deadline, got %+v", result)
+	}
+}
+
 func requireCase(t *testing.T, result CollectionResult) *casebuilder.Assembly {
 	t.Helper()
 	if result.Err != nil || result.Case == nil {
@@ -508,11 +521,12 @@ func (reader *fakeRadarr) ReadManualImports(
 }
 
 type fakeTransmission struct {
-	torrent    controller.Download
-	found      bool
-	downloadID string
-	protocol   controller.DownloadProtocol
-	clientName string
+	waitForCancellation bool
+	torrent             controller.Download
+	found               bool
+	downloadID          string
+	protocol            controller.DownloadProtocol
+	clientName          string
 }
 
 func (reader *fakeTransmission) Supports(
@@ -538,9 +552,13 @@ func (reader *fakeTransmission) Resolve(
 }
 
 func (reader *fakeTransmission) FindDownload(
-	_ context.Context,
+	ctx context.Context,
 	downloadID string,
 ) (controller.Download, bool, error) {
+	if reader.waitForCancellation {
+		<-ctx.Done()
+		return controller.Download{}, false, ctx.Err()
+	}
 	reader.downloadID = downloadID
 	return reader.torrent, reader.found, nil
 }

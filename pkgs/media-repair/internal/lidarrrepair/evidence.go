@@ -3,7 +3,6 @@ package lidarrrepair
 import (
 	"context"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
@@ -42,15 +41,19 @@ type Evidence struct {
 }
 
 type EvidenceCollector struct {
-	lidarr      Lidarr
-	worker      Worker
-	workspaceMu sync.Mutex
+	lidarr            Lidarr
+	worker            Worker
+	workspaceLock     chan struct{}
+	collectionTimeout time.Duration
 
 	now func() time.Time
 }
 
-func NewEvidenceCollector(client Lidarr, worker Worker) *EvidenceCollector {
-	return &EvidenceCollector{lidarr: client, worker: worker, now: time.Now}
+func NewEvidenceCollector(client Lidarr, worker Worker, collectionTimeout time.Duration) *EvidenceCollector {
+	return &EvidenceCollector{
+		lidarr: client, worker: worker, now: time.Now,
+		workspaceLock: make(chan struct{}, 1), collectionTimeout: collectionTimeout,
+	}
 }
 
 // Even when the files come from a saved workspace, ask Lidarr which tracks
@@ -58,8 +61,15 @@ func NewEvidenceCollector(client Lidarr, worker Worker) *EvidenceCollector {
 func (inspection albumInspection) collectEvidence(ctx context.Context, queue lidarr.QueueRecord) (Evidence, error) {
 	// The removal worker can inspect while the scheduler polls. Keep the
 	// prepared workspace intact until Lidarr has finished assessing its files.
-	inspection.workspaceMu.Lock()
-	defer inspection.workspaceMu.Unlock()
+	select {
+	case inspection.workspaceLock <- struct{}{}:
+		defer func() { <-inspection.workspaceLock }()
+	case <-ctx.Done():
+		return Evidence{}, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return Evidence{}, err
+	}
 
 	workspace, err := inspection.prepareWorkspace(ctx, queue)
 	if err != nil {
@@ -73,6 +83,9 @@ func (inspection albumInspection) collectEvidence(ctx context.Context, queue lid
 	}
 	var facts albumFacts
 	if err := albumCollectors.Collect(ctx, input, &facts); err != nil {
+		return Evidence{}, err
+	}
+	if err := ctx.Err(); err != nil {
 		return Evidence{}, err
 	}
 

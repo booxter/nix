@@ -29,9 +29,6 @@ func (inspector *Inspector) resolve(ctx context.Context, record controller.Radar
 	if !entry.canLookUpDownload() {
 		return entry, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, inspector.dependencies.CollectionTimeout)
-	defer cancel()
-
 	var err error
 	entry.record, err = radarr.ResolveQueueMovie(ctx, inspector.dependencies.Radarr, entry.record)
 	if err != nil {

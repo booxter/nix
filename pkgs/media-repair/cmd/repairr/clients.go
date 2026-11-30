@@ -92,7 +92,7 @@ func (configuration config) newRepairServices(
 	}
 	lidarrAdapter := &repairlidarr.Adapter{
 		Client:    lidarrClient,
-		Inspector: lidarrrepair.NewEvidenceCollector(lidarrClient, media),
+		Inspector: lidarrrepair.NewEvidenceCollector(lidarrClient, media, configuration.Timeouts.mediaRequest()),
 		Planner:   planner,
 	}
 	return repairServices{jobs.Radarr: radarrAdapter, jobs.Lidarr: lidarrAdapter}, nil

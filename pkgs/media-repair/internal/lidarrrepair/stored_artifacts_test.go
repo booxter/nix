@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/booxter/nix-config/media-repair/lidarrcontracts"
 )
@@ -13,7 +14,7 @@ func TestInspectAlbumAfterDownloadDisappears(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	client := evidenceClient(root)
-	collector := NewEvidenceCollector(client, &fakeWorker{root: root})
+	collector := NewEvidenceCollector(client, &fakeWorker{root: root}, time.Minute)
 	queue := evidenceQueue(t.TempDir())
 	archive := filepath.Join(queue.OutputPath, "album.tar")
 	if err := os.WriteFile(archive, []byte("archive"), 0o600); err != nil {

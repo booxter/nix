@@ -14,10 +14,11 @@ import (
 var radarrCollectors = pipeline.Collectors[collectionInput, casebuilder.Observation]{
 	collectMovie,
 	collectHistory,
-	collectFileProbes,
 	collectImportOptions,
 	collectBluRayPlaylists,
 	collectDVDTitles,
+	// Probes may use the remaining budget and retain uncollected-file evidence.
+	collectFileProbes,
 }
 
 type addFact = pipeline.AddFact[casebuilder.Observation]

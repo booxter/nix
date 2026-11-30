@@ -38,7 +38,7 @@ func (collector *EvidenceCollector) Inspect(
 	previous *Record,
 ) CollectionResult {
 	inspection := albumInspection{EvidenceCollector: collector, previous: previous}
-	return collection.Inspect(ctx, inspection, queue)
+	return collection.Inspect(ctx, inspection, queue, collector.collectionTimeout)
 }
 
 // Lidarr can omit the album or artist from a queue entry. Look them up in

@@ -2,8 +2,10 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"time"
 )
 
 // CollectionFlow defines how to turn a queue entry into a case for the planner.
@@ -37,6 +39,10 @@ type Result[Case any] struct {
 	Findings []string
 	Err      error
 }
+
+// Collectors can record unfinished optional evidence when this budget expires.
+// A deadline imposed by the caller must still cancel the whole inspection.
+var ErrCollectionTimeout = errors.New("collection time limit reached")
 
 // ScanQueue continues after an error on one entry. A queue read error, cancellation,
 // or failure to report a result stops the whole scan.
@@ -72,17 +78,33 @@ func (flow CollectionFlow[Clients, Entry, Resolved, Case]) Inspect(
 	ctx context.Context,
 	clients Clients,
 	entry Entry,
+	limit time.Duration,
 ) Result[Case] {
-	resolved, err := flow.Resolve(clients, ctx, entry)
+	if err := ctx.Err(); err != nil {
+		return Result[Case]{Err: err}
+	}
+	if limit <= 0 {
+		return Result[Case]{Err: fmt.Errorf("collection timeout must be positive")}
+	}
+	collectionCtx, cancel := context.WithTimeoutCause(ctx, limit, ErrCollectionTimeout)
+	defer cancel()
+
+	resolved, err := flow.Resolve(clients, collectionCtx, entry)
 	if err != nil {
 		return Result[Case]{Err: fmt.Errorf("resolve queue entry: %w", err)}
+	}
+	if err := collectionCtx.Err(); err != nil {
+		return Result[Case]{Err: err}
 	}
 
 	if findings := flow.Validators.findings(resolved); len(findings) > 0 {
 		return Result[Case]{Findings: findings}
 	}
 
-	collected, err := flow.Collect(clients, ctx, resolved)
+	collected, err := flow.Collect(clients, collectionCtx, resolved)
+	if err := ctx.Err(); err != nil {
+		return Result[Case]{Err: err}
+	}
 	if err != nil {
 		return Result[Case]{Err: fmt.Errorf("collect facts: %w", err)}
 	}
