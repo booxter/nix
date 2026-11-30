@@ -303,7 +303,7 @@ func readyJobFixture(t *testing.T, service jobs.Service) (*Engine, *fakeAdapter,
 	})
 	ctx := context.Background()
 	job, err := store.Observe(ctx, jobs.Job{
-		Service: service, QueueID: 42, SourceFingerprint: "source",
+		Service: service, QueueID: 42, DownloadID: "download", SourceFingerprint: "source",
 		Evidence: json.RawMessage(`{"files":"source"}`), UpdatedAt: time.Now().UTC(),
 	})
 	if err != nil {

@@ -176,6 +176,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(409, "fixture rejected removal")
             return
         (FIXTURE / "removed").touch()
+        if (FIXTURE / "drop-removal-reply").exists():
+            self.close_connection = True
+            return
+        if (FIXTURE / "fail-removal-confirmation").exists():
+            (FIXTURE / "queue-unavailable").touch()
         self.send_json({})
 
     def do_GET(self) -> None:

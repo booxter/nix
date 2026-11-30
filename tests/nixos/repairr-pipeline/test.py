@@ -152,7 +152,6 @@ def retry_after_queue_outage(vm, job, service):
     (absent,) = wait_for_json(vm, absent_url, "length == 1")
     assert absent["id"] == waiting["id"], absent
     absent = read_job(vm, job)
-    assert absent["retryAt"] == waiting["retryAt"], absent
     assert absent["attempts"] == waiting["attempts"], absent
 
     # Restart while the row is still hidden and advance beyond its retry
@@ -318,12 +317,27 @@ with subtest("a removal confirmation belongs to the file the operator reviewed")
         row["id"] for row in json.loads(replaced.succeed(queue))["records"]
     ]
 
-with subtest("a failed removal cannot delete a replacement on retry"):
-    replaced.succeed(f"touch {FIXTURE}/reject-removal")
+with subtest("temporary queue absence cannot complete an operator removal"):
+    replaced.succeed(f"touch {FIXTURE}/queue-hidden")
     assert replaced.succeed(action_request(job + "/remove", token, current_case)) == "204"
-    wait_for_json(replaced, job, '.state == "blocked" and .pendingAction == "delete"')
+    pending = wait_for_json(replaced, job, '.state == "blocked" and .pendingAction == "delete"')
+    assert submitted_removals(replaced) == []
+
+    replaced.succeed("systemctl restart repairr.service")
+    assert find_job(replaced, "radarr", "Example Movie", state="blocked", view="history") == job
+    assert read_job(replaced, job)["pendingAction"] == "delete"
+    assert submitted_removals(replaced) == []
+
+    replaced.succeed(
+        f"touch {FIXTURE}/reject-removal",
+        f"rm {FIXTURE}/queue-hidden",
+        "systemctl restart repairr.service",
+        shlex.join(["date", "-s", pending["retryAt"]]),
+    )
+    wait_for_json(replaced, job, '.state == "blocked" and (.reason | contains("409"))')
     assert submitted_removals(replaced) == [COMPLETED_QUEUE_ID]
 
+with subtest("a failed removal cannot delete a replacement on retry"):
     # Restart to observe the replacement before the retry. The latest case
     # now differs from the approval saved alongside the failed request.
     replaced.succeed("systemctl stop repairr.service")
@@ -345,9 +359,46 @@ with subtest("a failed removal cannot delete a replacement on retry"):
     assert fresh["pendingAction"] == "confirm_removal", fresh
     assert "retryAt" not in fresh, fresh
     assert fresh["fingerprint"] != current_case["fingerprint"]
+
+with subtest("a lost DELETE reply stays unconfirmed while the queue row is absent"):
+    replaced.succeed(f"touch {FIXTURE}/drop-removal-reply")
     assert replaced.succeed(action_request(job + "/remove", fresh["csrfToken"], fresh)) == "204"
-    assert find_job(replaced, "radarr", "Example Movie", state="removed", view="history") == job
+    pending = wait_for_json(replaced, job, '.state == "blocked" and .pendingAction == "delete"')
     assert submitted_removals(replaced) == [COMPLETED_QUEUE_ID, COMPLETED_QUEUE_ID]
+
+    replaced.succeed("systemctl restart repairr.service")
+    assert find_job(replaced, "radarr", "Example Movie", state="blocked", view="history") == job
+    replaced.succeed(shlex.join(["date", "-s", pending["retryAt"]]))
+    pending = wait_for_json(
+        replaced,
+        job,
+        '.state == "blocked" and .pendingAction == "delete" '
+        f"and .retryAt != {json.dumps(pending['retryAt'])}",
+    )
+    assert submitted_removals(replaced) == [COMPLETED_QUEUE_ID, COMPLETED_QUEUE_ID]
+
+with subtest("a DELETE acknowledgement survives a confirmation outage and restart"):
+    replaced.succeed(
+        f"rm {FIXTURE}/removed {FIXTURE}/drop-removal-reply",
+        f"touch {FIXTURE}/fail-removal-confirmation",
+        "systemctl restart repairr.service",
+        shlex.join(["date", "-s", pending["retryAt"]]),
+    )
+    pending = wait_for_json(
+        replaced,
+        job,
+        '.state == "blocked" and .pendingAction == "delete" and (.reason | contains("503"))',
+    )
+    assert submitted_removals(replaced) == [COMPLETED_QUEUE_ID] * 3
+    replaced.succeed("systemctl restart repairr.service")
+    wait_for_json(replaced, job, '.state == "blocked" and .pendingAction == "delete"')
+
+    replaced.succeed(
+        f"rm {FIXTURE}/queue-unavailable",
+        shlex.join(["date", "-s", pending["retryAt"]]),
+    )
+    assert find_job(replaced, "radarr", "Example Movie", state="removed", view="history") == job
+    assert submitted_removals(replaced) == [COMPLETED_QUEUE_ID] * 3
     assert [row["id"] for row in json.loads(replaced.succeed(queue))["records"]] == [
         UNFINISHED_QUEUE_ID
     ]

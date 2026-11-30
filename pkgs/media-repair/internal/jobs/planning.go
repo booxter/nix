@@ -47,6 +47,7 @@ func (store *Store) requestAction(ctx context.Context, expected Job, action stri
 		job.PendingAction = action
 		job.AttemptQuestion = nil
 		job.RemovalFingerprint = removalFingerprint
+		job.RemovalAccepted = false
 		job.Reason = ""
 		job.Outcome = ""
 		job.RetryAt = time.Time{}
