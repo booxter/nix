@@ -269,19 +269,21 @@ func (executor *Executor) readCuePlan(
 		plan, inspectErr := executor.cue.Inspect(ctx, input)
 		verifyErr := executor.files.Verify(input, cueFile.snapshot.StrictFingerprint())
 		closeErr := input.Close()
-		if inspectErr != nil {
-			if verifyErr == nil && closeErr == nil &&
-				strings.HasSuffix(strings.ToLower(cueFile.relative), ".cue.txt") {
-				continue
-			}
+		if verifyErr != nil || closeErr != nil {
 			return nil, fmt.Errorf(
 				"%w: %v", errDirectoryCue, errors.Join(inspectErr, verifyErr, closeErr),
 			)
 		}
-		if verifyErr != nil || closeErr != nil {
-			return nil, fmt.Errorf(
-				"%w: %v", errDirectoryCue, errors.Join(verifyErr, closeErr),
-			)
+		if inspectErr != nil {
+			if strings.HasSuffix(strings.ToLower(cueFile.relative), ".cue.txt") {
+				continue
+			}
+			// Existing audio files can be assessed individually when their only
+			// sidecar fails to parse. No cue tags or boundaries enter that case.
+			if len(cueFiles) == 1 && len(audioFiles) > 1 && errors.Is(inspectErr, cuesheet.ErrParserRejected) {
+				return nil, nil
+			}
+			return nil, fmt.Errorf("%w: %v", errDirectoryCue, inspectErr)
 		}
 		sheets = append(sheets, imageSheet{cueFile.relative, plan})
 	}
