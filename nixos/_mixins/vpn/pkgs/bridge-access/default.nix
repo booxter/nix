@@ -7,7 +7,7 @@ buildGoModule {
   version = "0.1.0";
 
   src = ./.;
-  vendorHash = "sha256-n/S9knZuLgr4Lgv/+o5w1/Rd8E8Qfc5uymfBl7rfYJ0=";
+  vendorHash = "sha256-X/SFBy6+QtvycBvBqolcU0wr0utFRwzKYft7XLG7VyQ=";
 
   subPackages = [ "cmd/wg-bridge-access" ];
 
