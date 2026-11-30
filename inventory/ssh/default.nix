@@ -8,6 +8,7 @@ let
     mairSecretive = ./public-keys/mair-secretive.pub;
     mminiBuilder = ./public-keys/mmini-builder.pub;
     workLaptop = ./public-keys/jgwxhwdl4x.pub;
+    workLaptopSecretive = ./public-keys/work-laptop-secretive.pub;
     workBuilder = ./public-keys/jgwxhwdl4x-nix-builder.pub;
     yubikey = yubikeys.home.main.sshPublicKey;
     workYubikeyMain = yubikeys.work.main.sshPublicKey;

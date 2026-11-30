@@ -36,6 +36,7 @@
       model = "YubiKey 5C Nano";
       serial = "32147445";
       sshPublicKey = ./ssh/public-keys/yubikey-work-main.pub;
+      signingPublicKey = ./ssh/public-keys/yubikey-work-main-signing.pub;
       ageIdentity = ./age/work-main.txt;
     };
 
