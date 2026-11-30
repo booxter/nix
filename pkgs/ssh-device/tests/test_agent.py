@@ -43,12 +43,13 @@ def test_switching_keeps_only_preferred_handle_and_unrelated_keys(
     laptop = make_key(tmp_path / "laptop", "200")
     unrelated = make_key(tmp_path / "other", "300")
     handles = [tmp_path / "dock", tmp_path / "laptop"]
+    signing = make_key(tmp_path / "signing", dock.serial)
     discovery = Connected([Device("100", "dock"), Device("200", "laptop")])
 
     assert agent.fingerprints() == set()
     agent.add(tmp_path / "other")
     agent.add(tmp_path / "laptop")
-    assert load_identity([dock, laptop], handles, discovery, agent) == dock
+    assert load_identity([signing, dock, laptop], handles, discovery, agent) == dock
     assert agent.fingerprints() == {dock.fingerprint, unrelated.fingerprint}
 
     discovery.connected = [Device("200", "laptop")]

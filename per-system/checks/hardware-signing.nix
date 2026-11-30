@@ -19,6 +19,34 @@ let
       ''
     );
   };
+  dedicated = selectKey.override {
+    localSigners = [
+      {
+        kind = "yubikey";
+        public_key = "${fixtures}/local.pub";
+        serial = "100";
+        handle = "local-key";
+      }
+      {
+        kind = "secretive";
+        public_key = "${fixtures}/forwarded.pub";
+        socket = "secretive.sock";
+      }
+    ];
+    ssh-device = pkgs.writeShellScriptBin "ssh-device" ''
+      set -eu
+      case "$1" in
+        present) exit "$DEVICE_STATUS" ;;
+        load)
+          ${openssh}/bin/ssh-add -q "$2"
+          cat "${fixtures}/local.pub"
+          ;;
+      esac
+    '';
+  };
+  routedKeygen = pkgs.writeShellScript "git-ssh-keygen" ''
+    exec ${dedicated}/bin/git-hardware-signing-key --ssh-keygen "$@"
+  '';
 in
 pkgs.runCommand "hardware-signing"
   {
@@ -56,6 +84,30 @@ pkgs.runCommand "hardware-signing"
     git verify-commit HEAD
     printf 'operator@example.test %s\n' "$(cat ${fixtures}/local.pub)" > local-signers
     git -c gpg.ssh.allowedSignersFile="$PWD/local-signers" verify-commit HEAD
+
+    # Each signature must verify against its own key. The roaming key lives
+    # exclusively in a second agent, standing in for Secretive.
+    ordinary_pid=$SSH_AGENT_PID
+    ordinary_socket=$SSH_AUTH_SOCK
+    eval "$(ssh-agent -a "$PWD/secretive.sock")"
+    ssh-add forwarded-key
+    secretive_pid=$SSH_AGENT_PID
+    export SSH_AUTH_SOCK=$ordinary_socket
+    trap 'kill "$secretive_pid" "$ordinary_pid"' EXIT
+    ssh-add -d ${fixtures}/forwarded.pub
+    git config gpg.ssh.defaultKeyCommand ${dedicated}/bin/git-hardware-signing-key
+    git config gpg.ssh.program ${routedKeygen}
+    export DEVICE_STATUS=0
+    git commit --allow-empty -m docked
+    git -c gpg.ssh.allowedSignersFile="$PWD/local-signers" verify-commit HEAD
+    export DEVICE_STATUS=3
+    git tag -s roaming -m roaming
+    printf 'operator@example.test %s\n' "$(cat ${fixtures}/forwarded.pub)" > roaming-signers
+    git -c gpg.ssh.allowedSignersFile="$PWD/roaming-signers" verify-tag roaming
+    export DEVICE_STATUS=1
+    if git commit --allow-empty -m unreadable-device; then
+      exit 1
+    fi
 
     # Remote signing uses the originating key, even with other agent identities.
     ssh-add -D

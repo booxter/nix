@@ -1,6 +1,6 @@
 {
   config,
-  fleetInventory,
+  sshKeys,
   lib,
   osConfig,
   pkgs,
@@ -15,16 +15,10 @@ let
   };
   useOpenSshAgent = !sshBackend.useSecretive;
   agentLogPath = "${config.home.homeDirectory}/Library/Logs/nix-darwin-private/ssh-agent.log";
-  namedYubikeys = lib.concatLists (
-    lib.mapAttrsToList (
-      realm: keys:
-      lib.mapAttrsToList (name: key: {
-        inherit name;
-        label = "${realm}.${name} (serial ${key.serial})";
-        publicKey = builtins.readFile key.sshPublicKey;
-      }) (lib.filterAttrs (_: key: key ? sshPublicKey) keys)
-    ) fleetInventory.yubikeys
-  );
+  namedYubikeys = map (key: {
+    inherit (key) name publicKey;
+    label = "${key.realm}.${key.name} (serial ${key.serial})";
+  }) sshKeys.yubikeyIdentities;
   sshAskpass =
     if isDarwin then
       pkgs.callPackage ./pkgs/ssh-askpass-macos {

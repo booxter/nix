@@ -8,6 +8,7 @@
 }:
 let
   username = config.host.username;
+  workMain = fleetInventory.yubikeys.work.main;
   maasServer = name: {
     instructions = ''
       Only use the NVInfo MaaS MCP when the user explicitly requests NVIDIA
@@ -63,6 +64,8 @@ in
   host.ssh = {
     credentials = {
       backend = "yubikey";
+      # Allow enrollment of a Secure Enclave signing key on the work laptop.
+      secretive.enable = true;
       yubikey.identityFiles = [
         "id_ed25519_sk_work_main"
         "id_ed25519_sk_work_laptop"
@@ -70,6 +73,17 @@ in
     };
     operator.authorizedKeys = sshKeys.operators.JGWXHWDL4X;
   };
+  # Each credential joins the preference list once its public key is enrolled.
+  host.git.signing.keys =
+    lib.optional (workMain ? signingPublicKey) {
+      yubikey = {
+        device = "main";
+        identityFile = "id_ed25519_sk_work_main_signing";
+      };
+    }
+    ++ lib.optional (sshKeys.keys ? workLaptopSecretive) {
+      secretive.publicKey = sshKeys.keys.workLaptopSecretive;
+    };
   home-manager.users.${username}.host.hm = {
     dev.agents.mcp.httpServers = {
       maas_artifactory = maasServer "maas_artifactory";

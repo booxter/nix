@@ -1,16 +1,13 @@
 {
   config,
-  fleetInventory,
   lib,
+  sshKeys,
   ...
 }:
 let
-  sshKeys = builtins.filter (key: key ? sshPublicKey) (
-    lib.concatMap builtins.attrValues (builtins.attrValues fleetInventory.yubikeys)
-  );
   identityFor = key: {
     inherit (key) serial;
-    public_key = builtins.readFile key.sshPublicKey;
+    public_key = key.publicKey;
     # Biometric models may need a touch before they need a PIN.
     pin_first = builtins.elem key.model [
       "YubiKey 5C Nano"
@@ -21,6 +18,7 @@ in
 {
   imports = [
     ./access.nix
+    ./git-signing.nix
     ./known-hosts.nix
     ./pre-boot.nix
     ./ticket-server.nix
@@ -28,7 +26,7 @@ in
   ];
 
   environment.etc = lib.mkIf (config.host.ssh.credentials.backend == "yubikey") {
-    "ssh/ssh-device-identities.json".text = builtins.toJSON (map identityFor sshKeys);
+    "ssh/ssh-device-identities.json".text = builtins.toJSON (map identityFor sshKeys.yubikeyIdentities);
   };
 
   services.openssh.enable = true;

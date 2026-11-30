@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "git-hardware-signing-key"
 version = "0.1.0"
 requires-python = ">=3.13"
+dependencies = ["pydantic"]
 
 [project.scripts]
 git-hardware-signing-key = "git_hardware_signing_key:main"
