@@ -62,6 +62,17 @@ def test_no_preferred_device() -> None:
         preferred_identity([DOCK], ["100"], Connected([Device("300", "home")]))
 
 
+def test_presence_distinguishes_absence_from_discovery_failure() -> None:
+    class Unreadable:
+        def devices(self) -> Sequence[Device]:
+            raise PermissionError("cannot open FIDO device")
+
+    args = ["present", DOCK.serial]
+    assert run(args, Connected([Device(DOCK.serial, "dock")])) == 0
+    assert run(args, Connected([Device(LAPTOP.serial, "laptop")])) == 3
+    assert run(args, Unreadable()) == 1
+
+
 def test_pin_prompt_follows_current_manifest_without_connected_devices(tmp_path: Path) -> None:
     manifest = tmp_path / "identities.json"
     command = ["--identities", str(manifest), "pin-first"]

@@ -77,11 +77,16 @@ def libfido_path(path: str, platform: str) -> str:
 
 class YubikeyDiscovery:
     def devices(self) -> Sequence[Device]:
-        from ykman.device import list_all_devices
+        from ykman.hid import list_ctap_devices
         from yubikit.core.fido import FidoConnection
+        from yubikit.support import read_info
 
         devices = []
-        for device, info in list_all_devices([FidoConnection]):
+        # Open each FIDO interface explicitly: list_all_devices silently skips
+        # unreadable tokens, which would turn an access failure into "absent".
+        for device in list_ctap_devices():
+            with device.open_connection(FidoConnection) as connection:  # type: ignore[no-untyped-call]
+                info = read_info(connection, device.pid)
             if info.serial is None:
                 continue
 
@@ -132,7 +137,8 @@ def load_identity(
             raise ValueError(f"No YubiKey inventory entry for {path}")
         handles.append((path, by_fingerprint[fingerprint]))
 
-    selected = preferred_identity(identities, [key.serial for _, key in handles], discovery)
+    candidates = [key for _, key in handles]
+    selected = preferred_identity(candidates, [key.serial for key in candidates], discovery)
     loaded = agent.fingerprints()
     selected_path = next(path for path, key in handles if key == selected)
     if selected.fingerprint not in loaded:
@@ -154,6 +160,8 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
         default=pathlib.Path("/etc/ssh/ssh-device-identities.json"),
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    present = commands.add_parser("present", help="Exit 0 if connected, 3 if absent")
+    present.add_argument("serial")
     device = commands.add_parser("device")
     device.add_argument("fingerprint")
     pin_first = commands.add_parser(
@@ -167,6 +175,9 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "present":
+            return 0 if any(device.serial == args.serial for device in discovery.devices()) else 3
+
         identities = TypeAdapter(list[Identity]).validate_json(args.identities.read_text())
         if args.command == "pin-first":
             return (
