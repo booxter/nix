@@ -18,7 +18,7 @@ func (adapter *Adapter) FinalizeQueue(ctx context.Context, id int64, removeFromC
 }
 
 func (adapter *Adapter) InspectRemoval(ctx context.Context, key jobs.QueueKey) (jobs.InspectedCase, error) {
-	assembly, err := adapter.readQueuedCase(ctx, key)
+	_, assembly, err := adapter.recheckSteps().Read(ctx, key, nil)
 	if err != nil {
 		return jobs.InspectedCase{}, err
 	}

@@ -3,10 +3,12 @@ package repair
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
+	"github.com/booxter/nix-config/media-repair/internal/pipeline"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
@@ -17,19 +19,29 @@ type ImportRequest[Command any] struct {
 
 // Keep repeatable reads separate from media preparation. Temporary read
 // failures can retry the saved plan; a failed media operation must stop.
-type ImportSteps[Approved, Command any] struct {
-	Authorize     func(context.Context, jobs.Job, json.RawMessage) (Approved, error)
+type ImportSteps[Entry, Case, Approved, Command any] struct {
+	Recheck       RecheckSteps[Entry, Case]
+	Authorize     func(context.Context, jobs.Job, json.RawMessage, Case) (Approved, error)
 	PrepareImport func(context.Context, jobs.Attempt, Approved) (ImportRequest[Command], error)
 	ReadHistory   func(context.Context, Command) ([]servarr.ImportedFile, error)
 }
 
 // The engine can run either service's steps without knowing its media types.
 type ImportFlow interface {
-	prepare(context.Context, jobs.Job, jobs.Attempt) (PreparedImport, error)
+	prepare(context.Context, jobs.Job, jobs.Attempt, ImportGracePeriod) (PreparedImport, error)
 }
 
-func (steps ImportSteps[Approved, Command]) prepare(ctx context.Context, job jobs.Job, attempt jobs.Attempt) (PreparedImport, error) {
-	approved, err := steps.Authorize(ctx, job, attempt.Plan)
+func (steps ImportSteps[Entry, Case, Approved, Command]) prepare(ctx context.Context, job jobs.Job, attempt jobs.Attempt, grace ImportGracePeriod) (PreparedImport, error) {
+	entry, fresh, err := steps.Recheck.Read(ctx, job.QueueKey(), job.Evidence)
+	if err != nil {
+		return PreparedImport{}, retryableRead(err)
+	}
+	// Let the service finish its own import before evaluating a saved selection.
+	if err := grace.CheckImportState(steps.Recheck.ImportState(entry), job.StableSince); err != nil {
+		return PreparedImport{}, err
+	}
+
+	approved, err := steps.Authorize(ctx, job, attempt.Plan, fresh)
 	if err != nil {
 		return PreparedImport{}, retryableRead(err)
 	}
@@ -52,6 +64,37 @@ func (steps ImportSteps[Approved, Command]) prepare(ctx context.Context, job job
 		OutputPath: request.OutputPath, Request: data,
 		HistoryIDBefore: servarr.HighestHistoryID(history),
 	}, nil
+}
+
+// RecheckSteps is shared by import authorization and removal confirmation.
+// Inspection may reuse saved file evidence, but must read current library state.
+type RecheckSteps[Entry, Case any] struct {
+	ReadQueue   func(context.Context) ([]Entry, error)
+	Key         func(Entry) jobs.QueueKey
+	ImportState func(Entry) string
+	Inspect     func(context.Context, Entry, json.RawMessage) pipeline.Result[Case]
+}
+
+func (steps RecheckSteps[Entry, Case]) Read(ctx context.Context, key jobs.QueueKey, saved json.RawMessage) (Entry, Case, error) {
+	var zero Case
+	entry, err := ReadQueueEntry(ctx, key, steps.ReadQueue, steps.Key)
+	if err != nil {
+		return entry, zero, err
+	}
+	result := steps.Inspect(ctx, entry, saved)
+	if err := ctx.Err(); err != nil {
+		return entry, zero, err
+	}
+	if result.Err != nil {
+		return entry, zero, result.Err
+	}
+	if err := CheckEligibility(result.Findings); err != nil {
+		return entry, zero, err
+	}
+	if result.Case == nil {
+		return entry, zero, fmt.Errorf("inspection returned no case")
+	}
+	return entry, *result.Case, nil
 }
 
 // Recheck the queue before acting on a saved job. An absent download waits

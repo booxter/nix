@@ -39,7 +39,6 @@ func (evidence Evidence) Assembly() casebuilder.Assembly {
 }
 
 type Adapter struct {
-	repair.ImportGracePeriod
 	Inspector *Inspector
 	Client    Client
 	Media     Media
@@ -47,7 +46,8 @@ type Adapter struct {
 }
 
 func (adapter *Adapter) ImportSteps() repair.ImportFlow {
-	return repair.ImportSteps[authorizedRepair, controller.RadarrManualImportCommand]{
+	return repair.ImportSteps[controller.RadarrQueueRecord, casebuilder.Assembly, authorizedRepair, controller.RadarrManualImportCommand]{
+		Recheck:       adapter.recheckSteps(),
 		Authorize:     adapter.authorize,
 		PrepareImport: adapter.prepareImport,
 		ReadHistory:   adapter.readImportHistory,

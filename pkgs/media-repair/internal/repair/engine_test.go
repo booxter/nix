@@ -10,12 +10,72 @@ import (
 	"time"
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
+	"github.com/booxter/nix-config/media-repair/internal/pipeline"
 	"github.com/booxter/nix-config/media-repair/internal/planning"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
+
+func TestRecheckStopsBeforePreparingMedia(t *testing.T) {
+	for _, service := range []jobs.Service{jobs.Radarr, jobs.Lidarr} {
+		for _, test := range []struct {
+			name     string
+			findings []string
+			err      error
+			state    jobs.State
+			outcome  jobs.Outcome
+		}{
+			{name: "incomplete download", findings: []string{"incomplete_download"}, state: jobs.Blocked, outcome: jobs.OutcomeIncompleteDownload},
+			{name: "import already started", findings: []string{"unsupported_queue_state"}, state: jobs.Blocked, outcome: jobs.OutcomeQueueNotReady},
+			{name: "inspection failed", err: errors.New("cannot inspect files"), state: jobs.Failed, outcome: jobs.OutcomeOther},
+		} {
+			t.Run(string(service)+"/"+test.name, func(t *testing.T) {
+				engine, adapter, job := readyJobFixture(t, service)
+				adapter.findings, adapter.inspectionError = test.findings, test.err
+				if err := engine.Run(t.Context(), job.ID); err == nil {
+					t.Fatal("expected recheck to stop the repair")
+				}
+				current, err := engine.Store.Get(t.Context(), job.ID)
+				if err != nil || current.State != test.state || current.Outcome != test.outcome {
+					t.Fatalf("job = %+v, error = %v", current, err)
+				}
+				if adapter.repairs != 0 || adapter.submissions != 0 {
+					t.Fatal("recheck failure allowed media preparation or import")
+				}
+			})
+		}
+	}
+}
+
+func TestImportGracePrecedesSavedSelectionChecks(t *testing.T) {
+	engine, adapter, job := fixture(t)
+	now := job.StableSince.Add(time.Minute)
+	engine.Now = func() time.Time { return now }
+	engine.ImportGrace = 15 * time.Minute
+	adapter.queueState = "importPending"
+	adapter.authorizeError = &BlockedError{Reason: "source changed", Code: jobs.OutcomeEvidenceChanged}
+	if err := engine.Run(t.Context(), job.ID); err == nil {
+		t.Fatal("expected pending import to delay the repair")
+	}
+	current, err := engine.Store.Get(t.Context(), job.ID)
+	if err != nil || current.State != jobs.Ready || current.Outcome != jobs.OutcomeImportPending {
+		t.Fatalf("job = %+v, error = %v", current, err)
+	}
+
+	now = job.StableSince.Add(engine.ImportGrace)
+	if err := engine.Run(t.Context(), job.ID); err == nil {
+		t.Fatal("expected changed evidence to block the repair after grace")
+	}
+	current, err = engine.Store.Get(t.Context(), job.ID)
+	if err != nil || current.State != jobs.Blocked || current.Outcome != jobs.OutcomeEvidenceChanged {
+		t.Fatalf("job = %+v, error = %v", current, err)
+	}
+	if adapter.repairs != 0 || adapter.submissions != 0 {
+		t.Fatal("changed evidence allowed media preparation or import")
+	}
+}
 
 func TestFailedAttemptRecordsItsErrorInTrace(t *testing.T) {
 	engine, adapter, job := fixture(t)
@@ -213,13 +273,16 @@ func TestHistoryOutageDoesNotMakeImportRetryable(t *testing.T) {
 }
 
 type fakeAdapter struct {
-	store       *jobs.Store
-	jobID       int64
-	repairs     int
-	submissions int
-	imported    []servarr.ImportedFile
-	command     servarr.Command
-	queue       []jobs.QueueKey
+	store           *jobs.Store
+	jobID           int64
+	repairs         int
+	submissions     int
+	imported        []servarr.ImportedFile
+	command         servarr.Command
+	queue           []jobs.QueueKey
+	queueState      string
+	findings        []string
+	inspectionError error
 
 	authorizeError          error
 	prepareError            error
@@ -229,21 +292,26 @@ type fakeAdapter struct {
 }
 
 func (adapter *fakeAdapter) ImportSteps() ImportFlow {
-	return ImportSteps[string, json.RawMessage]{
+	return ImportSteps[jobs.QueueKey, string, string, json.RawMessage]{
+		Recheck: RecheckSteps[jobs.QueueKey, string]{
+			ReadQueue:   func(context.Context) ([]jobs.QueueKey, error) { return adapter.queue, nil },
+			Key:         func(key jobs.QueueKey) jobs.QueueKey { return key },
+			ImportState: func(jobs.QueueKey) string { return adapter.queueState },
+			Inspect: func(context.Context, jobs.QueueKey, json.RawMessage) pipeline.Result[string] {
+				if adapter.inspectionError != nil || len(adapter.findings) != 0 {
+					return pipeline.Result[string]{Err: adapter.inspectionError, Findings: adapter.findings}
+				}
+				path := "/repaired/movie.mkv"
+				return pipeline.Result[string]{Case: &path}
+			},
+		},
 		Authorize: adapter.authorize, PrepareImport: adapter.prepareImport,
 		ReadHistory: adapter.readImportHistory,
 	}
 }
 
-func (adapter *fakeAdapter) authorize(ctx context.Context, job jobs.Job, _ json.RawMessage) (string, error) {
-	_, err := ReadQueueEntry(ctx, job.QueueKey(), func(context.Context) ([]jobs.QueueKey, error) {
-		return adapter.queue, nil
-	}, func(key jobs.QueueKey) jobs.QueueKey { return key })
-	if err != nil {
-		return "", err
-	}
-
-	return "/repaired/movie.mkv", adapter.authorizeError
+func (adapter *fakeAdapter) authorize(_ context.Context, _ jobs.Job, _ json.RawMessage, fresh string) (string, error) {
+	return fresh, adapter.authorizeError
 }
 
 func (adapter *fakeAdapter) prepareImport(_ context.Context, _ jobs.Attempt, path string) (ImportRequest[json.RawMessage], error) {

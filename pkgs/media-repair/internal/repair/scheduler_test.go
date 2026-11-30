@@ -204,7 +204,7 @@ func checkAuthorizationRetry(t *testing.T, interval time.Duration, nextState str
 	}
 
 	// The saved plan was ready, but the fresh queue read found a pending import.
-	service.authorizeError = grace.CheckImportState("importPending", start)
+	service.queueState = "importPending"
 	if err := scheduler.advance(ctx); err == nil {
 		t.Fatal("expected preparation to wait for the media service")
 	}
@@ -220,7 +220,7 @@ func checkAuthorizationRetry(t *testing.T, interval time.Duration, nextState str
 	if err := scheduler.observe(ctx); err != nil {
 		t.Fatal(err)
 	}
-	service.authorizeError = grace.CheckImportState(nextState, start)
+	service.queueState = nextState
 	if err := scheduler.advance(ctx); err != nil || service.submissions != 1 {
 		t.Fatalf("retry after observing %s: %v, submissions: %d", nextState, err, service.submissions)
 	}

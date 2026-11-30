@@ -39,10 +39,11 @@ type BlockedError struct {
 func (failure *BlockedError) Error() string { return failure.Reason }
 
 type Engine struct {
-	Store   *jobs.Store
-	Adapter Adapter
-	Now     func() time.Time
-	Tracer  trace.Tracer
+	Store       *jobs.Store
+	Adapter     Adapter
+	Now         func() time.Time
+	Tracer      trace.Tracer
+	ImportGrace time.Duration
 }
 
 // The service scheduler runs one job at a time. An active attempt seen here
@@ -110,7 +111,8 @@ func (engine *Engine) execute(ctx context.Context, job jobs.Job, attempt jobs.At
 }
 
 func (engine *Engine) repairAndSubmit(ctx context.Context, job jobs.Job, attempt jobs.Attempt) error {
-	prepared, err := engine.Adapter.ImportSteps().prepare(ctx, job, attempt)
+	grace := ImportGracePeriod{Duration: engine.ImportGrace, Now: engine.Now}
+	prepared, err := engine.Adapter.ImportSteps().prepare(ctx, job, attempt, grace)
 	if err != nil {
 		var retryable *preparationRetry
 		if errors.As(err, &retryable) {

@@ -24,16 +24,9 @@ func (adapter *Adapter) RemovalQueue(ctx context.Context) ([]queuefinalize.Entry
 // Inspect the download itself. The saved workspace used for import can
 // still exist after the original download disappears.
 func (adapter *Adapter) InspectRemoval(ctx context.Context, key jobs.QueueKey) (jobs.InspectedCase, error) {
-	entry, err := adapter.findQueue(ctx, key)
+	_, fresh, err := adapter.recheckSteps().Read(ctx, key, nil)
 	if err != nil {
 		return jobs.InspectedCase{}, err
 	}
-	result := adapter.Inspector.Inspect(ctx, entry, nil)
-	if result.Err != nil {
-		return jobs.InspectedCase{}, result.Err
-	}
-	if err := repair.CheckEligibility(result.Findings); err != nil {
-		return jobs.InspectedCase{}, err
-	}
-	return encodeEvidence(*result.Case)
+	return encodeEvidence(fresh)
 }
