@@ -7,18 +7,27 @@
 let
   credentials = config.host.ssh.credentials;
   useSecretive = credentials.backend == "secretive";
+  installSecretive =
+    useSecretive
+    || credentials.secretive.enable
+    || lib.any (key: key ? secretive) config.host.git.signing.keys;
 in
 {
+  options.host.ssh.credentials.secretive.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = "Install Secretive to enroll and use Secure Enclave keys.";
+  };
   options.host.ssh.credentials.secretive.publicKey = lib.mkOption {
     type = lib.types.nullOr lib.types.nonEmptyStr;
     default = null;
     description = "Public signing key managed by Secretive.";
   };
 
-  config = lib.mkIf useSecretive {
+  config = lib.mkIf installSecretive {
     assertions = [
       {
-        assertion = credentials.secretive.publicKey != null;
+        assertion = !useSecretive || credentials.secretive.publicKey != null;
         message = "Secretive SSH credentials require host.ssh.credentials.secretive.publicKey.";
       }
     ];

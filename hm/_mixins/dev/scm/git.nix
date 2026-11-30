@@ -30,9 +30,9 @@ lib.mkIf config.host.hm.env.roles.developer {
       user = {
         inherit email;
         name = fullName;
-        signingKey = lib.mkIf (osConfig.host.ssh.credentials.backend == "files") (
-          lib.mkDefault sshSigningKeyPath
-        );
+        signingKey = lib.mkIf (
+          osConfig.host.ssh.credentials.backend == "files" && osConfig.host.git.signing.keys == [ ]
+        ) (lib.mkDefault sshSigningKeyPath);
       };
 
       gpg.format = "ssh";
