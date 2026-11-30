@@ -5,17 +5,40 @@ import json
 import os
 import shutil
 import sys
+import threading
 import time
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 from uuid import NAMESPACE_URL, uuid5
 
+PERIODIC_MOVIES = {"Late": 9597, "Partial": 9598, "Unavailable": 9599}
+
+
+def available_artwork(title, available):
+    if title == "Unavailable":
+        return False, False
+    if title == "Late":
+        return available, available
+    if title == "Partial":
+        return True, available
+    return True, True
+
 
 def serve(fixtures):
+    available = threading.Event()
+
     class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            if self.path != "/available":
+                self.send_error(404)
+                return
+
+            available.set()
+            self.send_body(b"{}", "application/json")
+
         def do_GET(self):
             path = urlsplit(self.path).path
             if path.startswith("/images/"):
@@ -35,16 +58,22 @@ def serve(fixtures):
                         "still_sizes": ["original"],
                     }
                 }
-            elif path == "/3/movie/9595":
+            elif path.startswith("/3/movie/"):
+                movie_id = int(path.rsplit("/", 1)[1])
+                title = next(
+                    (title for title, tmdb_id in PERIODIC_MOVIES.items() if tmdb_id == movie_id),
+                    "Replacement",
+                )
+                primary, secondary = available_artwork(title, available.is_set())
                 result = {
-                    "id": 9595,
+                    "id": movie_id,
                     "title": "Artwork Fixture",
                     "original_title": "Artwork Fixture",
                     "release_date": "1991-07-31",
                     "adult": False,
                     "images": {
-                        "posters": [image_info("poster.png", 64, 96)],
-                        "backdrops": [image_info("backdrop.png", 96, 64)],
+                        "posters": [image_info("poster.png", 64, 96)] if primary else [],
+                        "backdrops": [image_info("backdrop.png", 96, 64)] if secondary else [],
                         "logos": [],
                     },
                     "credits": {"cast": [], "crew": []},
@@ -60,14 +89,22 @@ def serve(fixtures):
                     "images": {"stills": [image_info("poster.png", 64, 96)]},
                 }
             elif path.endswith("/album-mb.php"):
-                result = {
-                    "album": [
-                        {
-                            "strAlbumThumb": "http://127.0.0.1:18080/images/poster.png",
-                            "strAlbumCDart": "http://127.0.0.1:18080/images/backdrop.png",
-                        }
-                    ]
-                }
+                group_id = parse_qs(urlsplit(self.path).query)["i"][0]
+                title = next(
+                    (
+                        title
+                        for title in PERIODIC_MOVIES
+                        if str(uuid5(NAMESPACE_URL, title)) == group_id
+                    ),
+                    "Replacement",
+                )
+                primary, secondary = available_artwork(title, available.is_set())
+                album = {}
+                if primary:
+                    album["strAlbumThumb"] = "http://127.0.0.1:18080/images/poster.png"
+                if secondary:
+                    album["strAlbumCDart"] = "http://127.0.0.1:18080/images/backdrop.png"
+                result = {"album": [album]}
             else:
                 self.send_error(404)
                 return
@@ -154,6 +191,7 @@ class Api:
                     "EnableRealtimeMonitor": False,
                     "SaveLocalMetadata": True,
                     "MetadataSavers": [],
+                    "AutomaticRefreshIntervalDays": 14,
                     "TypeOptions": type_options,
                 }
             },
@@ -195,7 +233,9 @@ def add_media(fixtures, item_type, title):
         directory.mkdir()
         media = directory / f"{title}.mkv"
         source = fixtures / "movie.mkv"
-        write_nfo(directory / "movie.nfo", "movie", title, "tmdb", "9595")
+        write_nfo(
+            directory / "movie.nfo", "movie", title, "tmdb", str(PERIODIC_MOVIES.get(title, 9595))
+        )
     elif item_type == "Episode":
         series = Path("/srv/shows") / title
         directory = series / "Season 01"
@@ -228,13 +268,17 @@ def image_hash(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def check_replacements(api, fixtures, item_type, media, required_images):
+def item_ids(api, item_type, media):
     items = api.request(f"Items?Recursive=true&IncludeItemTypes={item_type}&Fields=Path")["Items"]
     ids_by_path = {Path(item["Path"]): item["Id"] for item in items}
-    ids = {
+    return {
         title: ids_by_path[path.parent if item_type == "MusicAlbum" else path]
         for title, path in media.items()
     }
+
+
+def check_replacements(api, fixtures, item_type, media, required_images):
+    ids = item_ids(api, item_type, media)
     images = {
         title: {image["ImageType"]: Path(image["Path"]) for image in api.images(ids[title])}
         for title in media
@@ -257,10 +301,7 @@ def check_replacements(api, fixtures, item_type, media, required_images):
         replacement.replace(media[title])
 
     api.scan()
-    refreshed_items = api.request(f"Items?Recursive=true&IncludeItemTypes={item_type}&Fields=Path")[
-        "Items"
-    ]
-    assert {Path(item["Path"]): item["Id"] for item in refreshed_items} == ids_by_path
+    assert item_ids(api, item_type, media) == ids
     for title in ["Missing", "Custom"]:
         current = {image["ImageType"] for image in api.images(ids[title])}
         assert required_images <= current, (item_type, title, current)
@@ -268,6 +309,51 @@ def check_replacements(api, fixtures, item_type, media, required_images):
     assert image_hash(images["Unchanged"]["Primary"]) == unchanged_hash
     assert images["Unchanged"]["Primary"].stat().st_mtime_ns == unchanged_mtime
     print(f"Ordinary scan recovered {item_type} replacement artwork", flush=True)
+
+
+def check_periodic_refresh(api, fixtures, required):
+    media = {
+        item_type: {title: add_media(fixtures, item_type, title) for title in PERIODIC_MOVIES}
+        for item_type in ["Movie", "MusicAlbum"]
+    }
+    api.scan()
+    ids = {item_type: item_ids(api, item_type, items) for item_type, items in media.items()}
+    preserved = []
+    for item_type, items in ids.items():
+        for title, item_id in items.items():
+            images = api.images(item_id)
+            expected = {"Primary"} if title == "Partial" else set()
+            assert {image["ImageType"] for image in images} == expected, (item_type, title, images)
+            if title == "Partial":
+                image = Path(images[0]["Path"])
+                shutil.copyfile(fixtures / "custom.png", image)
+                preserved.append((image, image_hash(image), image.stat().st_mtime_ns))
+
+    with urlopen(Request("http://127.0.0.1:18080/available", method="POST"), timeout=30):
+        pass
+
+    # Provider caches expire before the library's 14-day refresh is due.
+    time.clock_settime(time.CLOCK_REALTIME, time.time() + 13 * 86400)
+    api.scan()
+    for item_type, items in ids.items():
+        for title, item_id in items.items():
+            expected = {"Primary"} if title == "Partial" else set()
+            current = {image["ImageType"] for image in api.images(item_id)}
+            assert current == expected, ("before expiry", item_type, title, current)
+
+    time.clock_settime(time.CLOCK_REALTIME, time.time() + 2 * 86400)
+    api.scan()
+    for item_type, items in ids.items():
+        assert item_ids(api, item_type, media[item_type]) == items
+        for title, item_id in items.items():
+            expected = set() if title == "Unavailable" else required[item_type]
+            current = {image["ImageType"] for image in api.images(item_id)}
+            assert current == expected, ("after expiry", item_type, title, current)
+
+    for path, original_hash, original_mtime in preserved:
+        assert image_hash(path) == original_hash
+        assert path.stat().st_mtime_ns == original_mtime
+    print("Periodic refresh recovered late artwork and preserved existing images", flush=True)
 
 
 def check(fixtures):
@@ -307,6 +393,7 @@ def check(fixtures):
     api.scan()
     for item_type, items in media.items():
         check_replacements(api, fixtures, item_type, items, required[item_type])
+    check_periodic_refresh(api, fixtures, required)
 
 
 if __name__ == "__main__":

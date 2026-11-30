@@ -1,0 +1,19 @@
+diff --git a/MediaBrowser.Providers/Manager/MetadataService.cs b/MediaBrowser.Providers/Manager/MetadataService.cs
+--- a/MediaBrowser.Providers/Manager/MetadataService.cs
++++ b/MediaBrowser.Providers/Manager/MetadataService.cs
+@@ -727,9 +727,13 @@ namespace MediaBrowser.Providers.Manager
+             }
+ 
+             var dateLastImageRefresh = item.DateLastRefreshed;
++            var intervalDays = LibraryManager.GetLibraryOptions(item).AutomaticRefreshIntervalDays;
++            var automaticRefreshDue = intervalDays > 0 && (DateTime.UtcNow - dateLastImageRefresh).TotalDays >= intervalDays;
+ 
+-            // Run all if either of these flags are true
+-            var runAllProviders = options.ImageRefreshMode == MetadataRefreshMode.FullRefresh || dateLastImageRefresh.Date == DateTime.MinValue.Date;
++            // Periodic refreshes retry missing artwork; the download stage preserves existing images.
++            var runAllProviders = options.ImageRefreshMode == MetadataRefreshMode.FullRefresh
++                || dateLastImageRefresh.Date == DateTime.MinValue.Date
++                || automaticRefreshDue;
+ 
+             if (!runAllProviders)
+             {

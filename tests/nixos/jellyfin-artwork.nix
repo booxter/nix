@@ -16,7 +16,7 @@ let
         ffmpeg -v error -f lavfi -i color=c=red:s=64x96 -frames:v 1 -threads 1 "$out/poster.png"
         ffmpeg -v error -f lavfi -i color=c=green:s=96x64 -frames:v 1 -threads 1 "$out/backdrop.png"
         ffmpeg -v error -f lavfi -i color=c=yellow:s=64x96 -frames:v 1 -threads 1 "$out/custom.png"
-        for title in Missing Custom Unchanged; do
+        for title in Missing Custom Unchanged Late Partial Unavailable; do
           ffmpeg -v error -f lavfi -i sine=frequency=440 -t 2 -c:a flac \
             -metadata title=Track -metadata artist='Fixture Artist' \
             -metadata album_artist='Fixture Artist' -metadata album="$title" \
@@ -35,6 +35,8 @@ pkgs.testers.runNixOSTest {
     };
     networking.hosts."127.0.0.1" = serverNames;
     security.pki.certificateFiles = map (name: "${certificates.${name}}/ca.crt") serverNames;
+    # The probe advances the VM clock to exercise the real refresh interval.
+    services.timesyncd.enable = false;
     environment.systemPackages = [
       pkgs.curl
       pkgs.python3
@@ -73,7 +75,7 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_open_port(8096)
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8096/health | grep -qx Healthy")
 
-    with subtest("replacement movies, episodes and albums recover missing artwork"):
+    with subtest("replacement and periodic refresh recover missing artwork"):
         try:
             print(machine.succeed("python3 /etc/jellyfin-artwork-probe.py check ${fixtures}", timeout=360))
         except Exception:
