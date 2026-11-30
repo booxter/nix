@@ -34,7 +34,7 @@ class SubmittedImport:
 
 
 IMPORTS: list[SubmittedImport] = []
-REMOVALS: list[int] = []
+REMOVALS: list[dict] = []
 QUEUED = {"id": 1, "name": "ManualImport", "status": "queued"}
 
 
@@ -198,7 +198,8 @@ class Handler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path != "/api/v3/queue/101":
             self.send_error(404)
             return
-        REMOVALS.append(101)
+        query = parse_qs(urlsplit(self.path).query)
+        REMOVALS.append({"id": 101, "blocklist": query["blocklist"] == ["true"]})
         if (FIXTURE / "reject-removal").exists():
             self.send_error(409, "fixture rejected removal")
             return

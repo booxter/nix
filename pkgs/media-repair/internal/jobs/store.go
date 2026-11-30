@@ -84,6 +84,7 @@ type Job struct {
 	// A queued deletion pins the fingerprint approved by the operator. An
 	// empty value means queue-only removal. Older requests have no value.
 	RemovalFingerprint *string
+	RemovalBlocklist   bool `gorm:"not null;default:false"`
 	// Retain a successful DELETE acknowledgement while queue confirmation retries.
 	RemovalAccepted bool
 	Revision        int64

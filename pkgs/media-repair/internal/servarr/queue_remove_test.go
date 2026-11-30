@@ -11,7 +11,7 @@ func TestRemoveQueueTrackingPreservesDownloadAndAvoidsBlocklist(t *testing.T) {
 	t.Parallel()
 	called := false
 	err := RemoveQueueTracking(
-		context.Background(), "Lidarr", 42, false,
+		context.Background(), "Lidarr", 42, QueueRemovalOptions{},
 		func(_ context.Context, queueID int64, options *starr.QueueDeleteOpts) error {
 			called = true
 			if queueID != 42 || options == nil || options.RemoveFromClient == nil ||

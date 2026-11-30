@@ -50,10 +50,13 @@ function reconsiderForm(job) {
 }
 
 function confirmRemoval(job) {
+  const blocklist = element("input", { type: "checkbox", name: "blocklist" });
+  blocklist.checked = job.blocklist;
   return element("section", { class: "remove-confirmation" },
     element("h3", {}, "Remove from " + job.service + " queue?"),
-    element("p", {}, "This removes the queue entry. SABnzbd downloads and their remaining files are deleted. Torrents and library files are kept. The release is not blocklisted."),
-    actionForm(job, "remove", element("button", { class: "danger-button", type: "submit" }, "Remove from queue"),
+    element("p", {}, "This removes the queue entry. SABnzbd downloads and their remaining files are deleted. Torrents and library files are kept."),
+    actionForm(job, "remove", element("label", { class: "check" }, blocklist, " Blocklist this release"),
+      element("button", { class: "danger-button", type: "submit" }, "Remove from queue"),
       element("a", { class: "button secondary-button", href: "/jobs/" + job.id }, "Cancel")));
 }
 

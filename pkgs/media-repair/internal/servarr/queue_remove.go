@@ -7,21 +7,26 @@ import (
 	"golift.io/starr"
 )
 
+type QueueRemovalOptions struct {
+	RemoveFromClient bool
+	Blocklist        bool
+}
+
 type QueueDeleteFunc func(context.Context, int64, *starr.QueueDeleteOpts) error
 
 func RemoveQueueTracking(
 	ctx context.Context,
 	service string,
 	queueID int64,
-	removeFromClient bool,
+	options QueueRemovalOptions,
 	remove QueueDeleteFunc,
 ) error {
 	if service == "" || queueID <= 0 || remove == nil {
 		return fmt.Errorf("Servarr queue removal is invalid")
 	}
 	err := remove(ctx, queueID, &starr.QueueDeleteOpts{
-		RemoveFromClient: &removeFromClient,
-		BlockList:        false,
+		RemoveFromClient: &options.RemoveFromClient,
+		BlockList:        options.Blocklist,
 		SkipRedownload:   true,
 		ChangeCategory:   false,
 	})

@@ -134,7 +134,7 @@ func TestQueueIDChangePreservesJobAndPendingDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RequestRemoval(ctx, job, time.Now()); err != nil {
+	if err := store.RequestRemoval(ctx, job, false, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	present := []QueueKey{{QueueID: 20, DownloadID: "download"}}
@@ -160,7 +160,7 @@ func TestQueueIDChangePreservesJobAndPendingDelete(t *testing.T) {
 	if err != nil || !reappeared.InQueue || reappeared.State != Blocked {
 		t.Fatalf("present download stayed removed: %+v, %v", reappeared, err)
 	}
-	if err := store.RequestRemoval(ctx, reappeared, time.Now()); err != nil {
+	if err := store.RequestRemoval(ctx, reappeared, false, time.Now()); err != nil {
 		t.Fatalf("cannot retry deletion: %v", err)
 	}
 }
@@ -173,7 +173,7 @@ func TestMissingQueueEntryStillCompletesPendingRemoval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RequestRemoval(ctx, job, now); err != nil {
+	if err := store.RequestRemoval(ctx, job, false, now); err != nil {
 		t.Fatal(err)
 	}
 	requested, err := store.StartRemoval(ctx, job.ID, now)

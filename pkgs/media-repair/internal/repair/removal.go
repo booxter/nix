@@ -6,12 +6,13 @@ import (
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/queuefinalize"
+	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
 type QueueRemover interface {
 	RemovalQueue(context.Context) ([]queuefinalize.Entry, error)
 	InspectRemoval(context.Context, jobs.QueueKey) (jobs.InspectedCase, error)
-	FinalizeQueue(context.Context, int64, bool) error
+	FinalizeQueue(context.Context, int64, servarr.QueueRemovalOptions) error
 }
 
 func RemoveTracking(ctx context.Context, client QueueRemover, job jobs.Job) error {
@@ -45,8 +46,11 @@ func RemoveTracking(ctx context.Context, client QueueRemover, job jobs.Job) erro
 	}
 
 	// Preserve torrents for seeding; only SABnzbd owns disposable download output.
-	removeFromClient := selected.Protocol == "usenet" && selected.DownloadClient == "SABnzbd"
-	if err := client.FinalizeQueue(ctx, selected.QueueID, removeFromClient); err != nil {
+	options := servarr.QueueRemovalOptions{
+		RemoveFromClient: selected.Protocol == "usenet" && selected.DownloadClient == "SABnzbd",
+		Blocklist:        job.RemovalBlocklist,
+	}
+	if err := client.FinalizeQueue(ctx, selected.QueueID, options); err != nil {
 		return err
 	}
 	remaining, err := client.RemovalQueue(ctx)

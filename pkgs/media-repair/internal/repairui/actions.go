@@ -19,6 +19,7 @@ import (
 type availableActions map[string]bool
 
 type jobResponse struct {
+	Blocklist   bool               `json:"blocklist"`
 	Actions     availableActions   `json:"actions"`
 	Question    *planning.Question `json:"question,omitempty"`
 	Revision    int64              `json:"revision"`
@@ -28,6 +29,7 @@ type jobResponse struct {
 }
 
 type actionRequest struct {
+	Blocklist      *bool   `json:"blocklist,omitempty"`
 	Revision       *int64  `json:"revision"`
 	Fingerprint    *string `json:"fingerprint"`
 	Choice         string  `json:"choice,omitempty"`
@@ -51,8 +53,13 @@ func (app *Handler) question(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *Handler) jobActions(job jobs.Job, review review) jobResponse {
+	blocklist := true
+	if job.PendingAction == jobs.Delete || job.PendingAction == jobs.ConfirmRemoval {
+		blocklist = job.RemovalBlocklist
+	}
 	return jobResponse{
-		Actions: review.Actions, Question: review.Attention,
+		Blocklist: blocklist,
+		Actions:   review.Actions, Question: review.Attention,
 		Revision: job.Revision, Fingerprint: job.SourceFingerprint, CSRFToken: app.csrf, Guidance: job.Guidance,
 	}
 }
@@ -90,7 +97,8 @@ func (app *Handler) action(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if action == "remove" {
-		err = app.config.Store.RequestRemoval(r.Context(), job, time.Now().UTC())
+		blocklist := input.Blocklist != nil && *input.Blocklist
+		err = app.config.Store.RequestRemoval(r.Context(), job, blocklist, time.Now().UTC())
 	} else {
 		err = app.config.Store.RequestReconsideration(r.Context(), job, answer, time.Now().UTC())
 	}
@@ -122,6 +130,9 @@ func (app *Handler) readActionJob(w http.ResponseWriter, r *http.Request) (jobs.
 }
 
 func (input actionRequest) forAction(action string, job jobs.Job, question *planning.Question) (planning.Answer, error) {
+	if input.Blocklist != nil && action != "remove" {
+		return planning.Answer{}, fmt.Errorf("blocklisting requires a removal request")
+	}
 	switch action {
 	case "answer":
 		return input.forQuestion(job, *question)
@@ -133,7 +144,7 @@ func (input actionRequest) forAction(action string, job jobs.Job, question *plan
 		return planning.Answer{Guidance: guidance, RuntimeToleranceMS: limit}, err
 	case "remove":
 		if input.Choice != "" || input.Guidance != "" || input.RuntimeMinutes != nil {
-			return planning.Answer{}, fmt.Errorf("removal takes only a revision and fingerprint")
+			return planning.Answer{}, fmt.Errorf("removal does not accept planning instructions")
 		}
 		return planning.Answer{}, nil
 	default:

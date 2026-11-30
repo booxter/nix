@@ -273,7 +273,7 @@ func TestRemovalDoesNotWaitForPlanner(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("planner did not start")
 	}
-	if err := store.RequestRemoval(ctx, second, time.Now()); err != nil {
+	if err := store.RequestRemoval(ctx, second, false, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	wake <- struct{}{}
