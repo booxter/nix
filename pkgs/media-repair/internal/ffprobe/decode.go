@@ -99,6 +99,7 @@ type Chapter struct {
 type Tags struct {
 	Artist          *string `json:"artist"`
 	Track           *string `json:"track"`
+	Disc            *string `json:"disc"`
 	Language        *string `json:"language"`
 	Title           *string `json:"title"`
 	HandlerName     *string `json:"handler_name"`

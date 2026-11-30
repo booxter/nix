@@ -344,6 +344,7 @@ func normalizeTags(tags *Tags) []controller.ProbeTag {
 		{name: "title", value: tags.Title},
 		{name: "artist", value: tags.Artist},
 		{name: "track", value: tags.Track},
+		{name: "disc", value: tags.Disc},
 	}
 	normalized := make([]controller.ProbeTag, 0, len(values))
 	for _, item := range values {

@@ -176,7 +176,7 @@ func requestedEntries() string {
 			"bit_rate",
 			"probe_score",
 		),
-		sectionEntries("format_tags", "title", "artist", "track", "encoder", "creation_time"),
+		sectionEntries("format_tags", "title", "artist", "track", "disc", "encoder", "creation_time"),
 		sectionEntries(
 			"stream",
 			"index",
@@ -213,6 +213,7 @@ func requestedEntries() string {
 			"stream_tags",
 			"artist",
 			"track",
+			"disc",
 			"language",
 			"title",
 			"handler_name",

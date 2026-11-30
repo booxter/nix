@@ -418,6 +418,7 @@
           "enum": [
             "artist",
             "creation_time",
+            "disc",
             "encoder",
             "handler_name",
             "language",
@@ -441,7 +442,7 @@
       "items": {
         "$ref": "#/$defs/tag"
       },
-      "maxItems": 9,
+      "maxItems": 10,
       "type": "array",
       "uniqueItems": true
     }

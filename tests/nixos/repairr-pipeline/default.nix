@@ -74,6 +74,7 @@ let
           inherit pkgs album;
           singleTrack = scenario == "lidarr-single-track";
           splitImage = scenario == "lidarr-cue-tags";
+          multiDisc = scenario == "lidarr-multidisc";
           port = 7878;
         }
       ))
@@ -101,6 +102,10 @@ let
     };
     lidarr-lost-response = albumNode;
     lidarr-single-track = albumNode;
+    lidarr-multidisc = {
+      imports = [ albumNode ];
+      environment.systemPackages = [ pkgs.ffmpeg-headless ];
+    };
     lidarr-cue-tags = {
       imports = [ albumNode ];
       environment.systemPackages = [ pkgs.ffmpeg-headless ];

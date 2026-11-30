@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 DOWNLOAD = Path(sys.argv[1])
 SINGLE_TRACK = bool(os.environ.get("SINGLE_TRACK"))
+MULTI_DISC = bool(os.environ.get("MULTI_DISC"))
 if os.environ.get("ARCHIVED_DOWNLOAD"):
     (DOWNLOAD / "Album.cue").write_text(
         'PERFORMER "Example Artist"\n'
@@ -23,7 +24,7 @@ if os.environ.get("ARCHIVED_DOWNLOAD"):
         for path in sorted([*DOWNLOAD.glob("*.flac"), DOWNLOAD / "Album.cue"]):
             archive.add(path, arcname=path.name)
             path.unlink()
-DOWNLOAD_SIZE = sum(path.stat().st_size for path in DOWNLOAD.iterdir() if path.is_file())
+DOWNLOAD_SIZE = sum(path.stat().st_size for path in DOWNLOAD.rglob("*") if path.is_file())
 ARTIST = {"id": 7, "artistName": "Example Artist"}
 RELEASE = {
     "id": 81,
@@ -81,6 +82,17 @@ TRACKS = [
     if number <= RELEASE["trackCount"]
 ]
 TRACKS_BY_RELEASE = {81: TRACKS}
+if MULTI_DISC:
+    RELEASE.update(trackCount=4, mediumCount=2)
+    TRACKS.extend(
+        {
+            **track,
+            "id": track["id"] + 20,
+            "mediumNumber": 2,
+            "absoluteTrackNumber": track["absoluteTrackNumber"] + 2,
+        }
+        for track in TRACKS[:2]
+    )
 if os.environ.get("OFFER_REISSUE"):
     ALBUM["releases"].append(
         {
@@ -146,6 +158,8 @@ class AlbumImport:
                 if SINGLE_TRACK
                 else f"{track['absoluteTrackNumber']:02}.flac"
             )
+            if MULTI_DISC:
+                name = f"disc {track['mediumNumber']}/{int(track['trackNumber']):02}.flac"
             (path,) = workspace.rglob(name)
             files.append(
                 {
@@ -167,7 +181,11 @@ class AlbumImport:
         library.mkdir(exist_ok=True)
         for entry in command["files"]:
             source = Path(entry["path"])
-            shutil.copyfile(source, library / source.name)
+            target = (
+                library / source.parent.name / source.name if MULTI_DISC else library / source.name
+            )
+            target.parent.mkdir(exist_ok=True)
+            shutil.copyfile(source, target)
         self.commands.append(command)
         self.imported_at = datetime.now(UTC).isoformat()
 
@@ -187,6 +205,8 @@ class AlbumImport:
         for track in visible:
             number = track["absoluteTrackNumber"]
             name = Path(submitted_paths[track["id"]]).name
+            if MULTI_DISC:
+                name = f"disc {track['mediumNumber']}/{name}"
             records.append(
                 {
                     "id": 90 + number,

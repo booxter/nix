@@ -9,7 +9,7 @@ import (
 )
 
 type TrackFile struct {
-	Name, Title, Performer, Number string
+	Name, Title, Performer, Number, Disc string
 }
 
 func (track TrackFile) Tags() []controller.ProbeTag {
@@ -18,6 +18,7 @@ func (track TrackFile) Tags() []controller.ProbeTag {
 		{Name: "title", Value: track.Title},
 		{Name: "artist", Value: track.Performer},
 		{Name: "track", Value: track.Number},
+		{Name: "disc", Value: track.Disc},
 	} {
 		if strings.TrimSpace(tag.Value) != "" && ffprobe.ValidateTagValue(tag.Value) == nil {
 			tags = append(tags, tag)
