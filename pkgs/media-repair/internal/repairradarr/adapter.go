@@ -47,9 +47,10 @@ type Adapter struct {
 }
 
 func (adapter *Adapter) ImportSteps() repair.ImportFlow {
-	return repair.ImportSteps[authorizedRepair]{
+	return repair.ImportSteps[authorizedRepair, controller.RadarrManualImportCommand]{
 		Authorize:     adapter.authorize,
 		PrepareImport: adapter.prepareImport,
+		ReadHistory:   adapter.readImportHistory,
 	}
 }
 
@@ -57,23 +58,19 @@ func (adapter *Adapter) prepareImport(
 	ctx context.Context,
 	attempt jobs.Attempt,
 	authorized authorizedRepair,
-) (repair.PreparedImport, error) {
+) (repair.ImportRequest[controller.RadarrManualImportCommand], error) {
 	command, err := adapter.importCommand(ctx, attempt, authorized)
 	if err != nil {
-		return repair.PreparedImport{}, err
+		return repair.ImportRequest[controller.RadarrManualImportCommand]{}, err
 	}
 
-	history, err := adapter.Client.ReadImportedFiles(ctx, command.File.MovieID, command.File.DownloadID)
-	if err != nil {
-		return repair.PreparedImport{}, err
-	}
+	return repair.ImportRequest[controller.RadarrManualImportCommand]{
+		OutputPath: command.File.Path, Command: command,
+	}, nil
+}
 
-	request, err := json.Marshal(command)
-	return repair.PreparedImport{
-		OutputPath:      command.File.Path,
-		Request:         request,
-		HistoryIDBefore: servarr.HighestHistoryID(history),
-	}, err
+func (adapter *Adapter) readImportHistory(ctx context.Context, command controller.RadarrManualImportCommand) ([]servarr.ImportedFile, error) {
+	return adapter.Client.ReadImportedFiles(ctx, command.File.MovieID, command.File.DownloadID)
 }
 
 func (adapter *Adapter) importCommand(

@@ -79,10 +79,10 @@ func (adapter *Adapter) readQueuedCase(ctx context.Context, key jobs.QueueKey) (
 	defer cancel()
 	result := adapter.Inspector.Inspect(recheckCtx, entry)
 	if err := ctx.Err(); err != nil {
-		return casebuilder.Assembly{}, repair.RetryableRead(err)
+		return casebuilder.Assembly{}, err
 	}
 	if result.Err != nil {
-		return casebuilder.Assembly{}, repair.RetryableRead(result.Err)
+		return casebuilder.Assembly{}, result.Err
 	}
 	if err := repair.CheckEligibility(result.Findings); err != nil {
 		return casebuilder.Assembly{}, err

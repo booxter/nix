@@ -7,14 +7,20 @@ import (
 	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
+	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
-// Each service supplies two steps. The type returned by Authorize is the
-// input to PrepareImport, so a movie can carry a remux plan and an album
-// can carry the selected tracks.
-type ImportSteps[Approved any] struct {
+type ImportRequest[Command any] struct {
+	OutputPath string
+	Command    Command
+}
+
+// Keep repeatable reads separate from media preparation. Temporary read
+// failures can retry the saved plan; a failed media operation must stop.
+type ImportSteps[Approved, Command any] struct {
 	Authorize     func(context.Context, jobs.Job, json.RawMessage) (Approved, error)
-	PrepareImport func(context.Context, jobs.Attempt, Approved) (PreparedImport, error)
+	PrepareImport func(context.Context, jobs.Attempt, Approved) (ImportRequest[Command], error)
+	ReadHistory   func(context.Context, Command) ([]servarr.ImportedFile, error)
 }
 
 // The engine can run either service's steps without knowing its media types.
@@ -22,12 +28,30 @@ type ImportFlow interface {
 	prepare(context.Context, jobs.Job, jobs.Attempt) (PreparedImport, error)
 }
 
-func (steps ImportSteps[Approved]) prepare(ctx context.Context, job jobs.Job, attempt jobs.Attempt) (PreparedImport, error) {
+func (steps ImportSteps[Approved, Command]) prepare(ctx context.Context, job jobs.Job, attempt jobs.Attempt) (PreparedImport, error) {
 	approved, err := steps.Authorize(ctx, job, attempt.Plan)
+	if err != nil {
+		return PreparedImport{}, retryableRead(err)
+	}
+
+	request, err := steps.PrepareImport(ctx, attempt, approved)
 	if err != nil {
 		return PreparedImport{}, err
 	}
-	return steps.PrepareImport(ctx, attempt, approved)
+
+	history, err := steps.ReadHistory(ctx, request.Command)
+	if err != nil {
+		return PreparedImport{}, retryableRead(err)
+	}
+
+	data, err := json.Marshal(request.Command)
+	if err != nil {
+		return PreparedImport{}, err
+	}
+	return PreparedImport{
+		OutputPath: request.OutputPath, Request: data,
+		HistoryIDBefore: servarr.HighestHistoryID(history),
+	}, nil
 }
 
 // Recheck the queue before acting on a saved job. A temporary read failure
@@ -41,7 +65,7 @@ func ReadQueueEntry[Entry any](
 	var zero Entry
 	entries, err := readQueue(ctx)
 	if err != nil {
-		return zero, RetryableRead(err)
+		return zero, err
 	}
 
 	keys := make([]jobs.QueueKey, len(entries))

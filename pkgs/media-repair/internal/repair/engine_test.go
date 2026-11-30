@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"path/filepath"
 	"testing"
 	"time"
@@ -73,7 +74,7 @@ func TestRepairImportsAndKeepsUIStateCurrent(t *testing.T) {
 func TestUncertainSubmissionIsReconciledAfterRestartWithoutResubmission(t *testing.T) {
 	engine, adapter, job := fixture(t)
 	ctx := context.Background()
-	adapter.submitError = errors.New("connection lost after POST")
+	adapter.submitError = context.DeadlineExceeded
 	if err := engine.Run(ctx, job.ID); err == nil {
 		t.Fatal("lost submission error")
 	}
@@ -141,18 +142,25 @@ func TestReplacingTheSourceClosesTheResumeQuestion(t *testing.T) {
 
 func TestRepairRejectionAndFailureNeverSubmitImports(t *testing.T) {
 	for _, test := range []struct {
-		name           string
-		authorizeError error
-		prepareError   error
-		state          jobs.State
+		name                    string
+		authorizeError          error
+		prepareError            error
+		preparationHistoryError error
+		state                   jobs.State
 	}{
 		{name: "incompatible sources", authorizeError: &BlockedError{Reason: "mixed time bases"}, state: jobs.Blocked},
 		{name: "media command failed", prepareError: errors.New("ffmpeg failed"), state: jobs.Failed},
+		{name: "media command timed out", prepareError: context.DeadlineExceeded, state: jobs.Failed},
+		{name: "authorization canceled", authorizeError: context.Canceled, state: jobs.Failed},
+		{name: "authorization rejected", authorizeError: &servarr.HTTPError{StatusCode: http.StatusBadRequest}, state: jobs.Failed},
+		{name: "history canceled", preparationHistoryError: context.Canceled, state: jobs.Failed},
+		{name: "history rejected", preparationHistoryError: &servarr.HTTPError{StatusCode: http.StatusBadRequest}, state: jobs.Failed},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			engine, adapter, job := fixture(t)
 			adapter.authorizeError = test.authorizeError
 			adapter.prepareError = test.prepareError
+			adapter.preparationHistoryError = test.preparationHistoryError
 			if err := engine.Run(context.Background(), job.ID); err == nil {
 				t.Fatal("expected the attempt to stop")
 			}
@@ -174,7 +182,7 @@ func TestHistoryOutageDoesNotMakeImportRetryable(t *testing.T) {
 	engine.Now = func() time.Time { return now }
 	adapter.command.Status = servarr.CommandCompleted
 	adapter.command.Result = servarr.CommandResultSuccessful
-	adapter.historyError = errors.New("history unavailable")
+	adapter.historyError = context.DeadlineExceeded
 	if err := engine.Run(ctx, job.ID); err == nil {
 		t.Fatal("lost history error")
 	}
@@ -212,23 +220,31 @@ type fakeAdapter struct {
 	imported    []servarr.ImportedFile
 	command     servarr.Command
 
-	authorizeError error
-	prepareError   error
-	submitError    error
-	historyError   error
+	authorizeError          error
+	prepareError            error
+	preparationHistoryError error
+	submitError             error
+	historyError            error
 }
 
 func (adapter *fakeAdapter) ImportSteps() ImportFlow {
-	return ImportSteps[string]{Authorize: adapter.authorize, PrepareImport: adapter.prepareImport}
+	return ImportSteps[string, json.RawMessage]{
+		Authorize: adapter.authorize, PrepareImport: adapter.prepareImport,
+		ReadHistory: adapter.readImportHistory,
+	}
 }
 
 func (adapter *fakeAdapter) authorize(context.Context, jobs.Job, json.RawMessage) (string, error) {
 	return "/repaired/movie.mkv", adapter.authorizeError
 }
 
-func (adapter *fakeAdapter) prepareImport(_ context.Context, _ jobs.Attempt, path string) (PreparedImport, error) {
+func (adapter *fakeAdapter) prepareImport(_ context.Context, _ jobs.Attempt, path string) (ImportRequest[json.RawMessage], error) {
 	adapter.repairs++
-	return PreparedImport{OutputPath: path, Request: json.RawMessage(`{"path":"/repaired/movie.mkv"}`), HistoryIDBefore: 7}, adapter.prepareError
+	return ImportRequest[json.RawMessage]{OutputPath: path, Command: json.RawMessage(`{"path":"/repaired/movie.mkv"}`)}, adapter.prepareError
+}
+
+func (adapter *fakeAdapter) readImportHistory(context.Context, json.RawMessage) ([]servarr.ImportedFile, error) {
+	return []servarr.ImportedFile{{HistoryID: 7}}, adapter.preparationHistoryError
 }
 
 func (adapter *fakeAdapter) Submit(ctx context.Context, request json.RawMessage) (int64, error) {

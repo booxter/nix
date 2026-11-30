@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
@@ -17,20 +19,45 @@ import (
 )
 
 func TestTemporaryPreparationReadIsRetriedWithExistingPlan(t *testing.T) {
-	engine, adapter, job := fixture(t)
+	for _, app := range []jobs.Service{jobs.Radarr, jobs.Lidarr} {
+		for _, stage := range []string{"authorization", "history"} {
+			for _, failure := range []struct {
+				name string
+				err  error
+			}{
+				{"timeout", fmt.Errorf("read download: %w", context.DeadlineExceeded)},
+				{"connection refused", syscall.ECONNREFUSED},
+				{"connection reset", syscall.ECONNRESET},
+				{"service unavailable", &servarr.HTTPError{StatusCode: http.StatusServiceUnavailable}},
+			} {
+				t.Run(string(app)+"/"+stage+"/"+failure.name, func(t *testing.T) {
+					checkPreparationReadRetry(t, app, stage, failure.err)
+				})
+			}
+		}
+	}
+}
+
+func checkPreparationReadRetry(t *testing.T, app jobs.Service, stage string, failure error) {
+	t.Helper()
+	engine, adapter, job := readyJobFixture(t, app)
 	ctx := context.Background()
 	now := engine.Now().UTC()
 	service := &waitingService{fakeAdapter: *adapter}
 	scheduler := Scheduler{
-		Store: engine.Store, Service: service, Name: jobs.Radarr,
+		Store: engine.Store, Service: service, Name: app,
 		Now: func() time.Time { return now }, Disabled: func() (bool, error) { return false, nil },
 	}
-	service.authorizeError = RetryableRead(fmt.Errorf("read download: %w", context.DeadlineExceeded))
-	if err := scheduler.advance(ctx); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("expected Transmission timeout, got %v", err)
+	if stage == "authorization" {
+		service.authorizeError = failure
+	} else {
+		service.preparationHistoryError = failure
+	}
+	if err := scheduler.advance(ctx); !errors.Is(err, failure) {
+		t.Fatalf("expected read failure %v, got %v", failure, err)
 	}
 	waiting, err := engine.Store.Get(ctx, job.ID)
-	if err != nil || waiting.State != jobs.Ready || !waiting.RetryAt.After(now) {
+	if err != nil || waiting.State != jobs.Ready || !waiting.RetryAt.Equal(now.Add(time.Minute)) {
 		t.Fatalf("repair was not scheduled to retry: %+v, %v", waiting, err)
 	}
 	if service.submissions != 0 {
@@ -38,6 +65,7 @@ func TestTemporaryPreparationReadIsRetriedWithExistingPlan(t *testing.T) {
 	}
 
 	service.authorizeError = nil
+	service.preparationHistoryError = nil
 	service.imported = []servarr.ImportedFile{{MovieFileID: 42}}
 	job.TrackedDownloadState = "importBlocked"
 	service.observed = Observation{Jobs: []jobs.Job{job}}
