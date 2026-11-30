@@ -13,15 +13,17 @@ from urllib.parse import parse_qs, urlsplit
 DOWNLOAD = Path(sys.argv[1])
 SINGLE_TRACK = bool(os.environ.get("SINGLE_TRACK"))
 MULTI_DISC = bool(os.environ.get("MULTI_DISC"))
-if os.environ.get("ARCHIVED_DOWNLOAD"):
+ARCHIVED = bool(os.environ.get("ARCHIVED_DOWNLOAD"))
+if ARCHIVED:
     (DOWNLOAD / "Album.cue").write_text(
         'PERFORMER "Example Artist"\n'
-        'FILE "01.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "First track"\n    INDEX 01 00:00:00\n'
+        'FILE "01.oga" WAVE\n  TRACK 01 AUDIO\n    TITLE "First track"\n    INDEX 01 00:00:00\n'
         'FILE "02.flac" WAVE\n  TRACK 02 AUDIO\n    TITLE "Alternate title"\n'
         '    PERFORMER "Guest Artist"\n    INDEX 01 00:00:00\n'
     )
-    with tarfile.open(DOWNLOAD / "release.tar", "w") as archive:
-        for path in sorted([*DOWNLOAD.glob("*.flac"), DOWNLOAD / "Album.cue"]):
+    with tarfile.open(DOWNLOAD / "release.tar.gz", "w:gz") as archive:
+        for name in ("01.oga", "02.flac", "Album.cue"):
+            path = DOWNLOAD / name
             archive.add(path, arcname=path.name)
             path.unlink()
 DOWNLOAD_SIZE = sum(path.stat().st_size for path in DOWNLOAD.rglob("*") if path.is_file())
@@ -160,6 +162,8 @@ class AlbumImport:
             )
             if MULTI_DISC:
                 name = f"disc {track['mediumNumber']}/{int(track['trackNumber']):02}.flac"
+            if ARCHIVED and name == "01.flac":
+                name = "01.oga"
             (path,) = workspace.rglob(name)
             files.append(
                 {

@@ -21,7 +21,7 @@ var errWorkspace = errors.New("materialization workspace error")
 
 var audioExtensions = map[string]struct{}{
 	".flac": {}, ".wav": {}, ".ape": {}, ".wv": {}, ".wvp": {}, ".m4a": {},
-	".mp3": {}, ".ogg": {}, ".opus": {},
+	".mp3": {}, ".oga": {}, ".ogg": {}, ".opus": {},
 }
 
 type Files interface {

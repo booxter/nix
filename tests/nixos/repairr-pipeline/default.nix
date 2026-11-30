@@ -75,6 +75,7 @@ let
           singleTrack = scenario == "lidarr-single-track";
           splitImage = scenario == "lidarr-cue-tags";
           multiDisc = scenario == "lidarr-multidisc";
+          archived = scenario == "lidarr-import";
           port = 7878;
         }
       ))
@@ -96,10 +97,7 @@ let
         cp ${video} ${release}/theatrical.mkv
       '';
     };
-    lidarr-import = {
-      imports = [ albumNode ];
-      systemd.services.repairr-fixture.environment.ARCHIVED_DOWNLOAD = "1";
-    };
+    lidarr-import = albumNode;
     lidarr-lost-response = albumNode;
     lidarr-single-track = albumNode;
     lidarr-multidisc = {
