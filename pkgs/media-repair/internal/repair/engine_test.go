@@ -219,6 +219,7 @@ type fakeAdapter struct {
 	submissions int
 	imported    []servarr.ImportedFile
 	command     servarr.Command
+	queue       []jobs.QueueKey
 
 	authorizeError          error
 	prepareError            error
@@ -234,7 +235,14 @@ func (adapter *fakeAdapter) ImportSteps() ImportFlow {
 	}
 }
 
-func (adapter *fakeAdapter) authorize(context.Context, jobs.Job, json.RawMessage) (string, error) {
+func (adapter *fakeAdapter) authorize(ctx context.Context, job jobs.Job, _ json.RawMessage) (string, error) {
+	_, err := ReadQueueEntry(ctx, job.QueueKey(), func(context.Context) ([]jobs.QueueKey, error) {
+		return adapter.queue, nil
+	}, func(key jobs.QueueKey) jobs.QueueKey { return key })
+	if err != nil {
+		return "", err
+	}
+
 	return "/repaired/movie.mkv", adapter.authorizeError
 }
 
@@ -310,6 +318,7 @@ func readyJobFixture(t *testing.T, service jobs.Service) (*Engine, *fakeAdapter,
 	adapter := &fakeAdapter{
 		store: store, jobID: job.ID,
 		command: servarr.Command{ID: 12, Status: servarr.CommandQueued},
+		queue:   []jobs.QueueKey{job.QueueKey()},
 	}
 	return &Engine{Store: store, Adapter: adapter, Now: time.Now}, adapter, job
 }

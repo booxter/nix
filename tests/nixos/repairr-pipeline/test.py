@@ -130,13 +130,22 @@ def retry_after_queue_outage(vm, job, service):
     assert "503" in failed["reason"] and "commandId" not in failed, failed
     assert submitted_imports(vm) == []
 
+    # The cached observation still contains the row. A successful queue
+    # recheck that omits it must postpone authorization just like the 503.
+    vm.succeed(
+        "systemctl stop scripted-planner.service",
+        f"rm {outage}",
+        f"touch {hidden}",
+        shlex.join(["date", "-s", waiting["retryAt"]]),
+    )
+    waiting = wait_for_json(vm, job, '.state == "ready" and (.attempts | length) == 2')
+    assert waiting["attempts"][-1]["state"] == "failed", waiting
+    assert submitted_imports(vm) == []
+
     # The media service can return a successful queue response that omits
     # the download while its client is unavailable. Preserve the saved retry.
     vm.succeed(
         "systemctl stop repairr.service",
-        "systemctl stop scripted-planner.service",
-        f"rm {outage}",
-        f"touch {hidden}",
         "systemctl start repairr.service",
     )
     absent_url = f"{REPAIRR}/api/jobs?service={service}&view=history&state=ready"
@@ -159,8 +168,15 @@ def retry_after_queue_outage(vm, job, service):
     assert submitted_imports(vm) == []
 
     vm.succeed(f"rm {hidden}", "systemctl restart repairr.service")
-    importing = wait_for_json(vm, job, '.state == "importing" and .attempts[1].commandId == 1')
+    attempt_number = len(waiting["attempts"]) + 1
+    importing = wait_for_json(
+        vm,
+        job,
+        '.state == "importing" and .attempts[-1].commandId == 1 '
+        f"and (.attempts | length) == {attempt_number}",
+    )
     assert "retryAt" not in importing, importing
+    return attempt_number
 
 
 def submitted_removals(vm):
@@ -243,7 +259,7 @@ with subtest("the unfinished download reports problems from both Radarr and SABn
     assert unfinished_job["fingerprint"] == "" and unfinished_job["attempts"] == [], unfinished_job
 
 with subtest("Radarr preserves its retry while the queue item disappears across restart"):
-    retry_after_queue_outage(machine, job, "radarr")
+    import_attempt = retry_after_queue_outage(machine, job, "radarr")
 
 with subtest("the selected file is confirmed only when Radarr reports a new import"):
     # The command received by Radarr shows exactly what passed authorization.
@@ -270,7 +286,7 @@ with subtest("a fresh poll finds a new movie while the first waits for import hi
     assert detail["attempts"][-1]["state"] == "importing" and "inspectionError" not in detail, (
         detail
     )
-    confirm_from_history(machine, job, attempt_number=2)
+    confirm_from_history(machine, job, attempt_number=import_attempt)
     machine.shutdown()
 
 with subtest("a same-size replacement blocks the saved plan before Radarr receives a command"):
@@ -423,7 +439,7 @@ with subtest("an interrupted preparation waits for the operator before it tries 
 with subtest("Lidarr preserves its retry while the queue item disappears across restart"):
     albumImport.start()
     job = plan_with_repairs_paused(albumImport, "lidarr", "Example Album")
-    retry_after_queue_outage(albumImport, job, "lidarr")
+    import_attempt = retry_after_queue_outage(albumImport, job, "lidarr")
 
 with subtest("Lidarr confirms the album only after both selected tracks appear in history"):
     # The fixture returns a completed command and history for just 01.flac.
@@ -434,7 +450,7 @@ with subtest("Lidarr confirms the album only after both selected tracks appear i
         detail["attempts"][-1]["state"] == "importing" and "receipt" not in detail["attempts"][-1]
     )
     albumImport.succeed("touch /run/lidarr-fixture/publish-second-track")
-    files = confirmed_files(albumImport, job, attempt_number=2)
+    files = confirmed_files(albumImport, job, attempt_number=import_attempt)
 
     (command,) = submitted_imports(albumImport)
     assert command["name"] == "ManualImport" and command["importMode"] == "copy", command

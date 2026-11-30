@@ -54,8 +54,8 @@ func (steps ImportSteps[Approved, Command]) prepare(ctx context.Context, job job
 	}, nil
 }
 
-// Recheck the queue before acting on a saved job. A temporary read failure
-// can be retried. A missing or ambiguous download must stop the repair.
+// Recheck the queue before acting on a saved job. An absent download waits
+// for another observation; an ambiguous identity stops the repair.
 func ReadQueueEntry[Entry any](
 	ctx context.Context,
 	key jobs.QueueKey,
@@ -77,7 +77,7 @@ func ReadQueueEntry[Entry any](
 		return zero, &BlockedError{Reason: err.Error()}
 	}
 	if index < 0 {
-		return zero, &BlockedError{Reason: "download is no longer queued"}
+		return zero, errQueueItemAbsent
 	}
 	return entries[index], nil
 }
