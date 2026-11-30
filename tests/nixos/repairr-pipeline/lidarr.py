@@ -4,20 +4,40 @@ import json
 import os
 import shutil
 import sys
+import tarfile
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 DOWNLOAD = Path(sys.argv[1])
-DOWNLOAD_SIZE = sum(path.stat().st_size for path in DOWNLOAD.iterdir() if path.is_file())
+SINGLE_TRACK = bool(os.environ.get("SINGLE_TRACK"))
+MULTI_DISC = bool(os.environ.get("MULTI_DISC"))
+ARCHIVED = bool(os.environ.get("ARCHIVED_DOWNLOAD"))
+if ARCHIVED:
+    (DOWNLOAD / "Album.cue").write_text(
+        'PERFORMER "Example Artist"\n'
+        'FILE "01.oga" WAVE\n  TRACK 01 AUDIO\n    TITLE "First track"\n    INDEX 01 00:00:00\n'
+        'FILE "02.flac" WAVE\n  TRACK 02 AUDIO\n    TITLE "Alternate title"\n'
+        '    PERFORMER "Guest Artist"\n    INDEX 01 00:00:00\n'
+    )
+    with tarfile.open(DOWNLOAD / "release.tar.gz", "w:gz") as archive:
+        for name in ("01.oga", "02.flac", "Album.cue"):
+            path = DOWNLOAD / name
+            archive.add(path, arcname=path.name)
+            path.unlink()
+DOWNLOAD_SIZE = (
+    DOWNLOAD.stat().st_size
+    if DOWNLOAD.is_file()
+    else sum(path.stat().st_size for path in DOWNLOAD.rglob("*") if path.is_file())
+)
 ARTIST = {"id": 7, "artistName": "Example Artist"}
 RELEASE = {
     "id": 81,
     "albumId": 3,
     "title": "Example Album",
     "foreignReleaseId": "example-release",
-    "trackCount": 2,
+    "trackCount": 1 if SINGLE_TRACK else 2,
     "mediumCount": 1,
     "format": "CD",
     "monitored": True,
@@ -37,7 +57,7 @@ QUEUE_ENTRY = {
     "title": ALBUM["title"],
     "downloadId": "SABnzbd_nzo_album",
     "downloadClient": "SABnzbd",
-    "protocol": "usenet",
+    "protocol": "UsenetDownloadProtocol",
     "status": "completed",
     "trackedDownloadStatus": "warning",
     "trackedDownloadState": os.environ.get("TRACKED_DOWNLOAD_STATE", "importFailed"),
@@ -47,7 +67,7 @@ UNFINISHED = {
     "id": 43,
     "title": "Unfinished album download",
     "downloadId": "SABnzbd_nzo_unfinished_album",
-    "protocol": "usenet",
+    "protocol": "UsenetDownloadProtocol",
     "downloadClient": "SABnzbd",
     "status": "downloading",
     "size": 200,
@@ -65,8 +85,20 @@ TRACKS = [
         "duration": 1000,
     }
     for number, track_id, title in [(1, 12, "First track"), (2, 11, "Second track")]
+    if number <= RELEASE["trackCount"]
 ]
 TRACKS_BY_RELEASE = {81: TRACKS}
+if MULTI_DISC:
+    RELEASE.update(trackCount=4, mediumCount=2)
+    TRACKS.extend(
+        {
+            **track,
+            "id": track["id"] + 20,
+            "mediumNumber": 2,
+            "absoluteTrackNumber": track["absoluteTrackNumber"] + 2,
+        }
+        for track in TRACKS[:2]
+    )
 if os.environ.get("OFFER_REISSUE"):
     ALBUM["releases"].append(
         {
@@ -114,7 +146,6 @@ def download_history(query):
 class AlbumImport:
     def __init__(self):
         self.commands = []
-        self.workspace = None
         self.imported_at = None
 
     def queue(self):
@@ -125,10 +156,19 @@ class AlbumImport:
         return page([QUEUE_ENTRY, UNFINISHED])
 
     def manual_imports(self, folder):
-        self.workspace = Path(folder)
+        workspace = Path(folder)
         files = []
         for track in TRACKS:
-            path = self.workspace / f"{track['absoluteTrackNumber']:02}.flac"
+            name = (
+                "Complete performance.flac"
+                if SINGLE_TRACK
+                else f"{track['absoluteTrackNumber']:02}.flac"
+            )
+            if MULTI_DISC:
+                name = f"disc {track['mediumNumber']}/{int(track['trackNumber']):02}.flac"
+            if ARCHIVED and name == "01.flac":
+                name = "01.oga"
+            (path,) = workspace.rglob(name)
             files.append(
                 {
                     "path": str(path),
@@ -149,7 +189,11 @@ class AlbumImport:
         library.mkdir(exist_ok=True)
         for entry in command["files"]:
             source = Path(entry["path"])
-            shutil.copyfile(source, library / source.name)
+            target = (
+                library / source.parent.name / source.name if MULTI_DISC else library / source.name
+            )
+            target.parent.mkdir(exist_ok=True)
+            shutil.copyfile(source, target)
         self.commands.append(command)
         self.imported_at = datetime.now(UTC).isoformat()
 
@@ -158,12 +202,19 @@ class AlbumImport:
             return page([])
         Path("/run/lidarr-fixture/history-checked").touch()
         release_id = self.commands[-1]["files"][0]["albumReleaseId"]
+        submitted_paths = {
+            track_id: item["path"]
+            for item in self.commands[-1]["files"]
+            for track_id in item["trackIds"]
+        }
         tracks = TRACKS_BY_RELEASE[release_id]
         visible = tracks if PUBLISH_SECOND.exists() else tracks[:1]
         records = []
         for track in visible:
             number = track["absoluteTrackNumber"]
-            name = f"{number:02}.flac"
+            name = Path(submitted_paths[track["id"]]).name
+            if MULTI_DISC:
+                name = f"disc {track['mediumNumber']}/{name}"
             records.append(
                 {
                     "id": 90 + number,
@@ -173,7 +224,7 @@ class AlbumImport:
                     "artistId": ARTIST["id"],
                     "trackId": track["id"],
                     "data": {
-                        "droppedPath": str(self.workspace / name),
+                        "droppedPath": submitted_paths[track["id"]],
                         "importedPath": f"/music/Example Album/{name}",
                     },
                 }

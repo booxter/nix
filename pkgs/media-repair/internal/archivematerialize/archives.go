@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
@@ -17,17 +19,19 @@ import (
 )
 
 type Worker interface {
-	MaterializeTarVideo(
-		context.Context, string, fileidentity.Snapshot, string,
-	) (materialize.Success, error)
-	MaterializeRARVideo(
-		context.Context, string, fileidentity.Snapshot, string,
+	MaterializeArchives(
+		context.Context, []workerclient.ArchiveInput, string,
 	) (materialize.Success, error)
 	ResolvePublishedPath(string, []string) (string, error)
 }
 
 type Materializer struct {
 	worker Worker
+}
+
+type Source struct {
+	Workspace workspaces.Snapshot
+	Inventory controller.FileInventory
 }
 
 func New(worker Worker) (*Materializer, error) {
@@ -37,46 +41,36 @@ func New(worker Worker) (*Materializer, error) {
 	return &Materializer{worker: worker}, nil
 }
 
-type Archive struct {
-	Path      string
-	Snapshot  fileidentity.Snapshot
-	Extension string
-}
-
-func (instance *Materializer) MaterializeVideo(
+func (instance *Materializer) Materialize(
 	ctx context.Context,
+	owner string,
 	queueID int64,
 	inventory controller.FileInventory,
-) (controller.VideoSource, bool, error) {
+) (Source, bool, error) {
 	if instance == nil || instance.worker == nil {
-		return controller.VideoSource{}, false, fmt.Errorf("archive materializer is not configured")
+		return Source{}, false, fmt.Errorf("archive materializer is not configured")
 	}
 	if queueID <= 0 {
-		return controller.VideoSource{}, false, fmt.Errorf("queue ID must be positive")
+		return Source{}, false, fmt.Errorf("queue ID must be positive")
 	}
-	candidate, err := FindArchive(inventory)
+	archives, err := findArchives(inventory)
 	if err != nil {
-		return controller.VideoSource{}, false, err
+		return Source{}, false, err
 	}
-	if candidate == nil {
-		return controller.VideoSource{}, false, nil
+	if len(archives) == 0 {
+		return Source{}, false, nil
 	}
-	workspaceID := videoWorkspaceID(queueID, candidate.Snapshot.StableFingerprint())
-	var result materialize.Success
-	if candidate.Extension == ".tar" {
-		result, err = instance.worker.MaterializeTarVideo(ctx, candidate.Path, candidate.Snapshot, workspaceID)
-	} else {
-		result, err = instance.worker.MaterializeRARVideo(ctx, candidate.Path, candidate.Snapshot, workspaceID)
-	}
+	workspaceID := archiveWorkspaceID(owner, queueID, archives)
+	result, err := instance.worker.MaterializeArchives(ctx, archives, workspaceID)
 	if err != nil {
-		return controller.VideoSource{}, true, err
+		return Source{}, true, err
 	}
 	return instance.sourceFromResult(result)
 }
 
-// FindArchive considers only complete files owned and selected by this download.
+// findArchives considers only complete files owned and selected by this download.
 // A neighboring or deselected archive must not enter the repair workspace.
-func FindArchive(inventory controller.FileInventory) (*Archive, error) {
+func findArchives(inventory controller.FileInventory) ([]workerclient.ArchiveInput, error) {
 	paths := make(map[controller.FileID]string, len(inventory.Paths))
 	for _, mapping := range inventory.Paths {
 		if _, duplicate := paths[mapping.FileID]; duplicate {
@@ -84,7 +78,7 @@ func FindArchive(inventory controller.FileInventory) (*Archive, error) {
 		}
 		paths[mapping.FileID] = mapping.AbsolutePath
 	}
-	var candidate *Archive
+	var archives []workerclient.ArchiveInput
 	for _, file := range inventory.Files {
 		if file.DownloadFile == nil || !file.DownloadFile.Selected ||
 			file.DownloadFile.BytesCompleted != file.DownloadFile.LengthBytes {
@@ -93,50 +87,52 @@ func FindArchive(inventory controller.FileInventory) (*Archive, error) {
 		if len(file.PathComponents) == 0 {
 			continue
 		}
-		extension := strings.ToLower(filepath.Ext(file.PathComponents[len(file.PathComponents)-1]))
-		if extension != ".tar" && extension != ".rar" {
+		if !file.IsISO9660 && materialize.ArchiveFormat(file.PathComponents[len(file.PathComponents)-1]) == "" {
 			continue
 		}
 		path, found := paths[file.ID]
 		if !found {
 			return nil, fmt.Errorf("archive candidate has no local path")
 		}
-		if candidate != nil {
-			return nil, fmt.Errorf("download contains multiple supported archives")
+		if len(archives) == materialize.MaxArchives {
+			return nil, fmt.Errorf("download contains too many archives")
 		}
-		candidate = &Archive{Path: path, Snapshot: file.Fingerprint, Extension: extension}
+		archives = append(archives, workerclient.ArchiveInput{Path: path, Snapshot: file.Fingerprint})
 	}
-	return candidate, nil
+	sort.Slice(archives, func(left, right int) bool { return archives[left].Path < archives[right].Path })
+	return archives, nil
 }
 
 func (instance *Materializer) sourceFromResult(
 	result materialize.Success,
-) (controller.VideoSource, bool, error) {
+) (Source, bool, error) {
 	root, err := instance.worker.ResolvePublishedPath(result.RootID, result.WorkspaceComponents)
 	if err != nil {
-		return controller.VideoSource{}, true, fmt.Errorf("resolve materialized video workspace: %w", err)
+		return Source{}, true, fmt.Errorf("resolve materialized workspace: %w", err)
 	}
-	source := controller.VideoSource{
-		Root:      root,
-		Workspace: &workspaces.Snapshot{Root: root},
+	source := Source{
+		Workspace: workspaces.Snapshot{Root: root},
 		Inventory: controller.FileInventory{
 			Files: make([]controller.InventoryFile, 0, len(result.Artifacts)),
 			Paths: make([]controller.FilePathMapping, 0, len(result.Artifacts)),
 		},
-		ExistingProbes: make([]controller.FileProbe, 0, len(result.Artifacts)),
 	}
 	for _, artifact := range result.Artifacts {
 		absolute, err := instance.worker.ResolvePublishedPath(result.RootID, artifact.PathComponents)
 		if err != nil {
-			return controller.VideoSource{}, true, fmt.Errorf("resolve materialized video artifact: %w", err)
+			return Source{}, true, fmt.Errorf("resolve materialized artifact: %w", err)
+		}
+		relative, err := filepath.Rel(root, absolute)
+		if err != nil || !filepath.IsLocal(relative) || relative == "." || filepath.ToSlash(relative) != artifact.RelativePath {
+			return Source{}, true, fmt.Errorf("published file does not match workspace path %q", artifact.RelativePath)
 		}
 		info, err := os.Lstat(absolute)
 		if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
-			return controller.VideoSource{}, true, fmt.Errorf("materialized video artifact is unavailable")
+			return Source{}, true, fmt.Errorf("materialized artifact is unavailable")
 		}
 		snapshot, err := fileidentity.FromFileInfo(info)
 		if err != nil || snapshot.SizeBytes != artifact.SizeBytes {
-			return controller.VideoSource{}, true, fmt.Errorf("materialized video artifact changed")
+			return Source{}, true, fmt.Errorf("materialized artifact changed")
 		}
 		fileID := controller.FileID(artifact.ArtifactID)
 		source.Workspace.Files = append(source.Workspace.Files, workspaces.File{
@@ -154,18 +150,28 @@ func (instance *Materializer) sourceFromResult(
 		source.Inventory.Paths = append(source.Inventory.Paths, controller.FilePathMapping{
 			FileID: fileID, AbsolutePath: absolute,
 		})
-		source.ExistingProbes = append(source.ExistingProbes, controller.FileProbe{
-			FileID:  fileID,
-			Outcome: controller.SuccessfulMediaProbe(workerclient.EvidenceFromWorker(artifact.Evidence)),
-		})
 	}
 	if len(source.Inventory.Files) == 0 {
-		return controller.VideoSource{}, true, fmt.Errorf("materialized video workspace is empty")
+		return Source{}, true, fmt.Errorf("materialized workspace is empty")
 	}
 	return source, true, nil
 }
 
-func videoWorkspaceID(queueID int64, fingerprint string) string {
-	digest := sha256.Sum256([]byte(fmt.Sprintf("radarr-video\x00%d\x00%s", queueID, fingerprint)))
-	return "radarr:" + hex.EncodeToString(digest[:])
+func archiveWorkspaceID(owner string, queueID int64, archives []workerclient.ArchiveInput) string {
+	type source struct {
+		Path        string
+		Fingerprint string
+	}
+	identity := struct {
+		Owner   string
+		QueueID int64
+		Sources []source
+	}{Owner: owner, QueueID: queueID}
+	for _, archive := range archives {
+		identity.Sources = append(identity.Sources, source{archive.Path, archive.Snapshot.StableFingerprint()})
+	}
+	sort.Slice(identity.Sources, func(left, right int) bool { return identity.Sources[left].Path < identity.Sources[right].Path })
+	data, _ := json.Marshal(identity)
+	digest := sha256.Sum256(data)
+	return "archive:" + hex.EncodeToString(digest[:])
 }

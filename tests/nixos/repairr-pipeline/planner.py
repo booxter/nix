@@ -35,6 +35,9 @@ def movie_plan(request):
 
 def album_plan(request):
     case = request["repair_case"]
+    capture = Path("/run/capture-album-artifacts.json")
+    if capture.exists():
+        capture.write_text(json.dumps(case["artifacts"]))
     offers = case["capabilities"]
     if not offers:
         return {

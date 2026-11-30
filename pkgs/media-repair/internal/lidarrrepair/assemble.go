@@ -173,7 +173,7 @@ func buildImportCapabilities(
 }
 
 func contractArtifact(artifact materialize.Artifact, artifactID string) lidarrcontracts.Artifact {
-	evidence := artifact.Evidence
+	evidence := *artifact.Evidence
 	tags := append(contractTags(evidence.Format.Tags), streamTags(evidence.Streams)...)
 	return lidarrcontracts.Artifact{
 		ArtifactID: artifactID, RelativePath: artifact.RelativePath,
@@ -343,10 +343,6 @@ func normalizedPositiveIntList(values []int, maximum int) []int {
 
 func opaqueDownloadRef(downloadID string) string {
 	return stableID("download", downloadID)
-}
-
-func workspaceID(queueID int64, fingerprint string) string {
-	return stableID("workspace", fmt.Sprintf("v2\x00tar\x00%d\x00%s", queueID, fingerprint))
 }
 
 func directoryWorkspaceID(queueID int64, sourcePath string) string {

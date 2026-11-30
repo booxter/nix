@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
-
-	workercontracts "github.com/booxter/nix-config/media-repair/worker/contracts"
 )
 
 func TestUnsupportedSourceRejections(t *testing.T) {
@@ -37,10 +35,10 @@ func TestRequestAndResponseRoundTrip(t *testing.T) {
 	t.Parallel()
 	request := Request{
 		SchemaVersion: SchemaVersion, RequestID: "request:one",
-		Operation: OperationMaterializeTar, RootID: "usenet",
-		SourceComponents:    []string{"Album", "audio.tar"},
-		ExpectedFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		WorkspaceID:         "workspace:one",
+		Operation: OperationMaterializeArchives, RootID: "usenet",
+		Archives: []ArchiveSource{{PathComponents: []string{"Album", "audio.tar"},
+			Fingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+		WorkspaceID: "workspace:one",
 	}
 	data, err := EncodeRequest(request)
 	if err != nil {
@@ -53,8 +51,8 @@ func TestRequestAndResponseRoundTrip(t *testing.T) {
 
 	response := Response{Status: "ok", Success: &Success{
 		SchemaVersion: SchemaVersion, RequestID: request.RequestID,
-		Operation: OperationMaterializeTar, RootID: request.RootID,
-		SourceFingerprint:   request.ExpectedFingerprint,
+		Operation: OperationMaterializeArchives, RootID: request.RootID,
+		SourceFingerprint:   request.Archives[0].Fingerprint,
 		WorkspaceComponents: []string{".media-repair", "workspaces", request.WorkspaceID},
 		Artifacts: []Artifact{{
 			ArtifactID: "artifact:one", PathComponents: []string{
@@ -62,7 +60,6 @@ func TestRequestAndResponseRoundTrip(t *testing.T) {
 			},
 			RelativePath: "01.flac", SizeBytes: 100,
 			Fingerprint: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-			Evidence:    workercontracts.Evidence{},
 		}},
 	}}
 	data, err = EncodeResponse(response)
@@ -91,20 +88,23 @@ func TestDirectoryRequestRoundTrip(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(decoded, request) {
 		t.Fatalf("request = %#v, error = %v", decoded, err)
 	}
-	request.ExpectedFingerprint = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	request.Archives = []ArchiveSource{{PathComponents: []string{"audio.tar"},
+		Fingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
 	if _, err := EncodeRequest(request); err == nil {
-		t.Fatal("directory request with caller fingerprint was accepted")
+		t.Fatal("directory request with archive sources was accepted")
 	}
 }
 
-func TestVideoArchiveRequestRoundTrip(t *testing.T) {
+func TestMultipleArchiveRequestRoundTrip(t *testing.T) {
 	t.Parallel()
 	request := Request{
 		SchemaVersion: SchemaVersion, RequestID: "request:video",
-		Operation: OperationMaterializeTarVideo, RootID: "downloads",
-		SourceComponents:    []string{"Movie", "video.tar"},
-		ExpectedFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		WorkspaceID:         "workspace:video",
+		Operation: OperationMaterializeArchives, RootID: "downloads",
+		Archives: []ArchiveSource{
+			{PathComponents: []string{"Movie", "one.iso"}, Fingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+			{PathComponents: []string{"Movie", "two.iso"}, Fingerprint: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+		},
+		WorkspaceID: "workspace:video",
 	}
 	data, err := EncodeRequest(request)
 	if err != nil {

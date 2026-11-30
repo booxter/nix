@@ -72,10 +72,22 @@ let
       (node (
         import ./album-fixture.nix {
           inherit pkgs album;
+          singleTrack = scenario == "lidarr-single-track";
+          splitImage = builtins.elem scenario [
+            "lidarr-cue-tags"
+            "lidarr-disguised-iso"
+          ];
+          isoImage = scenario == "lidarr-disguised-iso";
+          multiDisc = scenario == "lidarr-multidisc";
+          archived = scenario == "lidarr-import";
           port = 7878;
         }
       ))
     ];
+  };
+  cueTagsNode = {
+    imports = [ albumNode ];
+    environment.systemPackages = [ pkgs.ffmpeg-headless ];
   };
   scenarios = {
     radarr-import = movieNode;
@@ -95,6 +107,13 @@ let
     };
     lidarr-import = albumNode;
     lidarr-lost-response = albumNode;
+    lidarr-single-track = albumNode;
+    lidarr-multidisc = {
+      imports = [ albumNode ];
+      environment.systemPackages = [ pkgs.ffmpeg-headless ];
+    };
+    lidarr-cue-tags = cueTagsNode;
+    lidarr-disguised-iso = cueTagsNode;
     lidarr-release-choice = {
       imports = [ albumNode ];
       systemd.services.repairr-fixture.environment.OFFER_REISSUE = "1";
@@ -119,5 +138,10 @@ in
 pkgs.testers.runNixOSTest {
   name = "repairr-pipeline-${scenario}";
   nodes.machine = scenarios.${scenario};
-  testScript = builtins.readFile ./helpers.py + "\n" + builtins.readFile (./. + "/${scenario}.py");
+  testScript =
+    builtins.readFile ./helpers.py
+    + "\n"
+    + builtins.readFile (
+      if scenario == "lidarr-disguised-iso" then ./lidarr-cue-tags.py else ./. + "/${scenario}.py"
+    );
 }

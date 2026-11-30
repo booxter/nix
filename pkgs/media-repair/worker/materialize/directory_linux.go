@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -41,8 +42,14 @@ type directorySource struct {
 }
 
 type cuePlan struct {
-	plan  cuesheet.Plan
-	image directoryFile
+	images []imageSplit
+	tracks map[string]cuesheet.TrackFile
+}
+
+type imageSplit struct {
+	plan      cuesheet.Plan
+	image     directoryFile
+	directory string
 }
 
 type directoryFile struct {
@@ -66,7 +73,7 @@ func (executor *Executor) ExecuteDirectory(ctx context.Context, request Request)
 	if err != nil {
 		return request.fail(reasonForDirectoryError(err))
 	}
-	w, cached, err := openWorkspace(rootPath, request, source.fingerprint)
+	w, cached, err := openWorkspace(ctx, rootPath, request, source.fingerprint)
 	if err != nil {
 		return request.fail("workspace_error")
 	}
@@ -223,6 +230,11 @@ func (executor *Executor) scanDirectory(
 	result.fingerprint = directoryFingerprint(
 		append(append([]directoryFile(nil), result.files...), result.cueFiles...),
 	)
+	if plan != nil && len(plan.images) > 0 {
+		// Older splits omitted the cue tags even for the same source files.
+		sum := sha256.Sum256([]byte("tagged-cue-split/v1\x00" + result.fingerprint))
+		result.fingerprint = "sha256:" + hex.EncodeToString(sum[:])
+	}
 	return result, nil
 }
 
@@ -243,7 +255,7 @@ func (executor *Executor) readCuePlan(
 	if executor.cue == nil {
 		return nil, fmt.Errorf("%w: cue handling is unavailable", errDirectoryCue)
 	}
-	var selected *cuePlan
+	var sheets []imageSheet
 	for _, cueFile := range cueFiles {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -271,12 +283,47 @@ func (executor *Executor) readCuePlan(
 				"%w: %v", errDirectoryCue, errors.Join(verifyErr, closeErr),
 			)
 		}
-		if selected != nil || len(audioFiles) != 1 {
-			return nil, fmt.Errorf("%w: ambiguous cue sources", errDirectoryCue)
-		}
-		selected = &cuePlan{plan: plan, image: audioFiles[0]}
+		sheets = append(sheets, imageSheet{cueFile.relative, plan})
 	}
-	return selected, nil
+	switch len(sheets) {
+	case 0:
+		return nil, nil
+	case 1:
+		return matchCue(sheets[0].plan, sheets[0].path, audioFiles)
+	default:
+		return matchDiscs(sheets, audioFiles)
+	}
+}
+
+func matchCue(plan cuesheet.Plan, sheet string, audio []directoryFile) (*cuePlan, error) {
+	if len(plan.Files) == 0 {
+		if len(audio) != 1 {
+			return nil, fmt.Errorf("%w: ambiguous image source", errDirectoryCue)
+		}
+		return &cuePlan{images: []imageSplit{{plan: plan, image: audio[0]}}}, nil
+	}
+
+	tracks := make(map[string]cuesheet.TrackFile, len(plan.Files))
+	for _, track := range plan.Files {
+		name := strings.ReplaceAll(track.Name, "\\", "/")
+		if !filepath.IsLocal(name) || path.Clean(name) != name {
+			return nil, fmt.Errorf("%w: invalid file reference", errDirectoryCue)
+		}
+		name = path.Join(path.Dir(sheet), name)
+		if _, exists := tracks[name]; exists {
+			return nil, fmt.Errorf("%w: repeated file reference", errDirectoryCue)
+		}
+		tracks[name] = track
+	}
+	if len(tracks) != len(audio) {
+		return nil, fmt.Errorf("%w: file count mismatch", errDirectoryCue)
+	}
+	for _, file := range audio {
+		if _, ok := tracks[file.relative]; !ok {
+			return nil, fmt.Errorf("%w: unmatched audio file", errDirectoryCue)
+		}
+	}
+	return &cuePlan{tracks: tracks}, nil
 }
 
 func (executor *Executor) readEmbeddedCuePlan(
@@ -310,7 +357,12 @@ func (executor *Executor) readEmbeddedCuePlan(
 	if !found {
 		return nil, nil
 	}
-	return &cuePlan{plan: plan, image: image}, nil
+	if len(plan.Files) == 1 {
+		// An embedded cue describes its containing WavPack recording, even
+		// when its FILE directive names the original WAV.
+		return &cuePlan{tracks: map[string]cuesheet.TrackFile{image.relative: plan.Files[0]}}, nil
+	}
+	return &cuePlan{images: []imageSplit{{plan: plan, image: image}}}, nil
 }
 
 func directoryFingerprint(files []directoryFile) string {
@@ -332,10 +384,20 @@ func (executor *Executor) copyAndProbeDirectory(
 	workspaceComponents []string,
 	groupID int,
 ) ([]Artifact, error) {
-	if source.cue != nil {
-		return executor.splitAndProbeDirectory(
-			ctx, request, *source.cue, workspacePath, workspaceComponents, groupID,
-		)
+	if source.cue != nil && len(source.cue.images) > 0 {
+		var artifacts []Artifact
+		remaining := int64(maximumTotalBytes)
+		for _, image := range source.cue.images {
+			tracks, err := executor.splitAndProbeDirectory(ctx, request, image, workspacePath, workspaceComponents, groupID, remaining)
+			if err != nil {
+				return nil, err
+			}
+			for _, track := range tracks {
+				remaining -= track.SizeBytes
+			}
+			artifacts = append(artifacts, tracks...)
+		}
+		return artifacts, nil
 	}
 	artifacts := make([]Artifact, 0, len(source.files))
 	for _, sourceFile := range source.files {
@@ -364,7 +426,10 @@ func (executor *Executor) copyAndProbeDirectory(
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", errDirectoryProbe, err)
 		}
-		artifact.Evidence = mediaevidence.FromProbe(evidence)
+		if source.cue != nil {
+			addCueTags(&evidence, source.cue.tracks[sourceFile.relative])
+		}
+		artifact.Evidence = new(mediaevidence.FromProbe(evidence))
 		artifacts = append(artifacts, artifact)
 	}
 	return artifacts, nil
@@ -373,10 +438,11 @@ func (executor *Executor) copyAndProbeDirectory(
 func (executor *Executor) splitAndProbeDirectory(
 	ctx context.Context,
 	request Request,
-	plan cuePlan,
+	plan imageSplit,
 	workspacePath string,
 	workspaceComponents []string,
 	groupID int,
+	remaining int64,
 ) ([]Artifact, error) {
 	image, err := executor.files.Open(
 		request.RootID, plan.image.components, plan.image.snapshot.StrictFingerprint(),
@@ -385,7 +451,13 @@ func (executor *Executor) splitAndProbeDirectory(
 		return nil, fmt.Errorf("%w: %v", errDirectoryCopy, err)
 	}
 	defer image.Close()
-	outputs, splitErr := executor.cue.Split(ctx, image, plan.plan, workspacePath)
+	destination := filepath.Join(workspacePath, plan.directory)
+	if plan.directory != "" {
+		if err := ensureWorkspaceDirectory(destination, groupID); err != nil {
+			return nil, err
+		}
+	}
+	outputs, splitErr := executor.cue.Split(ctx, image, plan.plan, destination)
 	verifyErr := executor.files.Verify(image, plan.image.snapshot.StrictFingerprint())
 	if splitErr != nil || verifyErr != nil {
 		return nil, fmt.Errorf("%w: %v", errDirectoryCue, errors.Join(splitErr, verifyErr))
@@ -396,11 +468,11 @@ func (executor *Executor) splitAndProbeDirectory(
 		if _, err := safeArchiveName(name, false); err != nil || strings.Contains(name, "/") {
 			return nil, fmt.Errorf("%w: unsafe split output", errDirectoryCue)
 		}
-		output := filepath.Join(workspacePath, name)
+		output := filepath.Join(destination, name)
 		info, err := os.Lstat(output)
 		if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 ||
 			info.Size() <= 0 || info.Size() > maximumFileBytes ||
-			total > maximumTotalBytes-info.Size() {
+			total > remaining-info.Size() {
 			return nil, fmt.Errorf("%w: invalid split output", errDirectoryCue)
 		}
 		total += info.Size()
@@ -410,7 +482,7 @@ func (executor *Executor) splitAndProbeDirectory(
 		if err := os.Chown(output, -1, groupID); err != nil {
 			return nil, fmt.Errorf("%w: %v", errDirectoryCopy, err)
 		}
-		artifact, err := generatedArtifact(output, name, workspaceComponents, info.Size())
+		artifact, err := generatedArtifact(output, path.Join(plan.directory, name), workspaceComponents, info.Size())
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", errDirectoryCopy, err)
 		}
@@ -418,10 +490,10 @@ func (executor *Executor) splitAndProbeDirectory(
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", errDirectoryProbe, err)
 		}
-		artifact.Evidence = mediaevidence.FromProbe(evidence)
+		artifact.Evidence = new(mediaevidence.FromProbe(evidence))
 		artifacts = append(artifacts, artifact)
 	}
-	if len(artifacts) != len(plan.plan.Starts) {
+	if len(artifacts) != len(plan.plan.Segments) {
 		return nil, fmt.Errorf("%w: split output count changed", errDirectoryCue)
 	}
 	return artifacts, nil
@@ -446,7 +518,7 @@ func generatedArtifact(
 	fingerprint := "sha256:" + hex.EncodeToString(hash.Sum(nil))
 	return Artifact{
 		ArtifactID:     ArtifactID(relative, fingerprint),
-		PathComponents: appendCopy(workspaceComponents, relative),
+		PathComponents: appendCopy(workspaceComponents, strings.Split(relative, "/")...),
 		RelativePath:   relative, SizeBytes: size, Fingerprint: fingerprint,
 	}, nil
 }

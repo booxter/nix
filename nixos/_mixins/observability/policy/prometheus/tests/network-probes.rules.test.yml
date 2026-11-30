@@ -96,19 +96,26 @@ tests:
 
   - interval: 30s
     input_series:
-      - series: 'probe_success{job="blackbox-network-dns",instance="srvarr:vpn-dns",source="srvarr",probe="vpn-dns",probe_title="VPN DNS 10.128.0.1:53",target="10.128.0.1:53"}'
-        values: "0x5"
-      - series: 'probe_success{job="blackbox-http",instance="srvarr:ihar-http",source="srvarr",probe="ihar-http",probe_title="ihar.dev HTTPS",target="https://ihar.dev/"}'
-        values: "0x5"
+      - series: 'probe_success{job="blackbox-network-dns",instance="srvarr:vpn-dns",source="srvarr",network_scope="vpn",probe="vpn-dns",probe_title="VPN DNS 10.128.0.1:53",target="10.128.0.1:53"}'
+        values: "0x30 1x2"
+      - series: 'probe_success{job="blackbox-http",instance="srvarr:ihar-http",source="srvarr",network_scope="vpn",probe="ihar-http",probe_title="ihar.dev HTTPS",target="https://ihar.dev/"}'
+        values: "0x30 1x2"
     alert_rule_test:
       - eval_time: 2m
         alertname: NetworkProbeDown
+      - eval_time: 2m
+        alertname: VPNNetworkProbeDown
+      - eval_time: 14m30s
+        alertname: VPNNetworkProbeDown
+      - eval_time: 15m
+        alertname: VPNNetworkProbeDown
         exp_alerts:
           - exp_labels:
-              alertname: NetworkProbeDown
+              alertname: VPNNetworkProbeDown
               category: network
               instance: srvarr:vpn-dns
               job: blackbox-network-dns
+              network_scope: vpn
               probe: vpn-dns
               probe_title: "VPN DNS 10.128.0.1:53"
               severity: warning
@@ -116,12 +123,13 @@ tests:
               target: "10.128.0.1:53"
             exp_annotations:
               summary: "Network probe down: srvarr -> vpn-dns"
-              description: "The blackbox-network-dns probe from srvarr to VPN DNS 10.128.0.1:53 (10.128.0.1:53) has been failing for 2 minutes."
+              description: "The blackbox-network-dns probe from srvarr to VPN DNS 10.128.0.1:53 (10.128.0.1:53) has been failing for 15 minutes."
           - exp_labels:
-              alertname: NetworkProbeDown
+              alertname: VPNNetworkProbeDown
               category: network
               instance: srvarr:ihar-http
               job: blackbox-http
+              network_scope: vpn
               probe: ihar-http
               probe_title: "ihar.dev HTTPS"
               severity: warning
@@ -129,4 +137,31 @@ tests:
               target: "https://ihar.dev/"
             exp_annotations:
               summary: "Network probe down: srvarr -> ihar-http"
-              description: "The blackbox-http probe from srvarr to ihar.dev HTTPS (https://ihar.dev/) has been failing for 2 minutes."
+              description: "The blackbox-http probe from srvarr to ihar.dev HTTPS (https://ihar.dev/) has been failing for 15 minutes."
+      - eval_time: 15m30s
+        alertname: VPNNetworkProbeDown
+
+  - interval: 30s
+    input_series:
+      - series: 'probe_success{job="blackbox-http",instance="srvarr-direct:ihar-http",source="srvarr-direct",network_scope="lan",probe="ihar-http",probe_title="ihar.dev HTTPS",target="https://ihar.dev/"}'
+        values: "0x5"
+    alert_rule_test:
+      - eval_time: 1m30s
+        alertname: NetworkProbeDown
+      - eval_time: 2m
+        alertname: NetworkProbeDown
+        exp_alerts:
+          - exp_labels:
+              alertname: NetworkProbeDown
+              category: network
+              instance: srvarr-direct:ihar-http
+              job: blackbox-http
+              network_scope: lan
+              probe: ihar-http
+              probe_title: "ihar.dev HTTPS"
+              severity: warning
+              source: srvarr-direct
+              target: "https://ihar.dev/"
+            exp_annotations:
+              summary: "Network probe down: srvarr-direct -> ihar-http"
+              description: "The blackbox-http probe from srvarr-direct to ihar.dev HTTPS (https://ihar.dev/) has been failing for 2 minutes."

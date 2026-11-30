@@ -13,7 +13,7 @@ type FileProbe struct {
 	Outcome MediaProbeOutcome
 }
 
-// ProbeFiles reuses results from extraction when available. Otherwise it probes
+// ProbeFiles reuses facts from a recovered workspace when available. Otherwise it probes
 // the candidate files and records which ones the collection deadline cut short.
 func (source VideoSource) ProbeFiles(
 	ctx context.Context,

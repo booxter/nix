@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/booxter/nix-config/media-repair/contracts"
+	"github.com/booxter/nix-config/media-repair/internal/archivematerialize"
 	"github.com/booxter/nix-config/media-repair/internal/casebuilder"
 	"github.com/booxter/nix-config/media-repair/internal/controller"
+	"github.com/booxter/nix-config/media-repair/internal/workspaces"
 )
 
 const testDownloadHash = "abcdef0123456789abcdef0123456789abcdef01"
@@ -126,8 +128,8 @@ func TestInspectUsesMaterializedArchiveVideo(t *testing.T) {
 	}
 	fixture.archives = &fakeArchiveMaterializer{
 		found: true,
-		source: controller.VideoSource{
-			Root: "/downloads/.media-repair/workspaces/archive",
+		source: archivematerialize.Source{
+			Workspace: workspaces.Snapshot{Root: "/downloads/.media-repair/workspaces/archive"},
 			Inventory: controller.FileInventory{
 				Files: []controller.InventoryFile{materializedFile},
 				Paths: []controller.FilePathMapping{{
@@ -135,11 +137,10 @@ func TestInspectUsesMaterializedArchiveVideo(t *testing.T) {
 					AbsolutePath: "/downloads/.media-repair/workspaces/archive/Movie/movie.mkv",
 				}},
 			},
-			ExistingProbes: []controller.FileProbe{{
-				FileID:  materializedFile.ID,
-				Outcome: controller.SuccessfulMediaProbe(testProbeEvidence(100)),
-			}},
 		},
+	}
+	fixture.probes.files = map[string]controller.FileFingerprint{
+		"/downloads/.media-repair/workspaces/archive/Movie/movie.mkv": materializedFile.Fingerprint,
 	}
 	inspector := newTestInspector(t, fixture.dependencies())
 
@@ -148,8 +149,8 @@ func TestInspectUsesMaterializedArchiveVideo(t *testing.T) {
 		assembly.Request.Files[0].Probe.Status != contracts.Ok {
 		t.Fatalf("archive source was not used: %#v", assembly.Request.Files)
 	}
-	if fixture.radarr.manualImportQuery.Folder != fixture.archives.source.Root {
-		t.Fatalf("manual import folder = %q, want %q", fixture.radarr.manualImportQuery.Folder, fixture.archives.source.Root)
+	if fixture.radarr.manualImportQuery.Folder != fixture.archives.source.Workspace.Root {
+		t.Fatalf("manual import folder = %q, want %q", fixture.radarr.manualImportQuery.Folder, fixture.archives.source.Workspace.Root)
 	}
 }
 
@@ -412,16 +413,17 @@ func (fixture inspectionTestFixture) dependencies() InspectorConfig {
 }
 
 type fakeArchiveMaterializer struct {
-	source controller.VideoSource
+	source archivematerialize.Source
 	found  bool
 	err    error
 }
 
-func (materializer *fakeArchiveMaterializer) MaterializeVideo(
+func (materializer *fakeArchiveMaterializer) Materialize(
 	context.Context,
+	string,
 	int64,
 	controller.FileInventory,
-) (controller.VideoSource, bool, error) {
+) (archivematerialize.Source, bool, error) {
 	return materializer.source, materializer.found, materializer.err
 }
 

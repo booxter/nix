@@ -9,8 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/booxter/nix-config/media-repair/internal/archivematerialize"
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/dvdvideo"
+	"github.com/booxter/nix-config/media-repair/internal/workspaces"
 )
 
 func TestSourceSelectionPrefersDiscAndMediaFilesToArchives(t *testing.T) {
@@ -48,7 +50,7 @@ func TestSourceSelectionContinuesPastUnrecognizedDiscInputs(t *testing.T) {
 		t.Run(strings.Join(paths, ","), func(t *testing.T) {
 			fixture := inspectionFixture()
 			fixture.files.inventory = sourceInventory(paths...)
-			fixture.archives = &fakeArchiveMaterializer{found: true, source: controller.VideoSource{Root: "/extracted"}}
+			fixture.archives = &fakeArchiveMaterializer{found: true, source: archivematerialize.Source{Workspace: workspaces.Snapshot{Root: "/extracted"}}}
 			inspector := newTestInspector(t, fixture.dependencies())
 			source, err := inspector.prepareSource(context.Background(), fixture.record.ID, controller.DownloadCorrelation{Subject: fixture.record.DownloadSubject()})
 			if err != nil || source.Root != "/extracted" {
@@ -81,7 +83,7 @@ func TestDiscInspectionFailureDoesNotFallBackToArchive(t *testing.T) {
 	fixture := inspectionFixture()
 	fixture.files.inventory = sourceInventory("VIDEO_TS.IFO", "VTS_01_0.IFO", "VTS_01_1.VOB", "cover.rar")
 	fixture.radarr.imports = nil
-	fixture.archives = &fakeArchiveMaterializer{found: true, source: controller.VideoSource{Root: "/extracted"}}
+	fixture.archives = &fakeArchiveMaterializer{found: true, source: archivematerialize.Source{Workspace: workspaces.Snapshot{Root: "/extracted"}}}
 	discError := errors.New("DVD navigation is damaged")
 	dependencies := fixture.dependencies()
 	dependencies.DVDs = failingDVDIdentifier{err: discError}

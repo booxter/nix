@@ -24,7 +24,13 @@ const (
 var ErrInvalid = errors.New("invalid cue sheet")
 
 type Plan struct {
-	Starts []time.Duration
+	Segments []Segment
+	Files    []TrackFile
+}
+
+type Segment struct {
+	Start time.Duration
+	Track TrackFile
 }
 
 type Handler struct {
@@ -85,6 +91,9 @@ func (handler *Handler) InspectEmbedded(ctx context.Context, input *os.File) (Pl
 	if inspectErr != nil || closeErr != nil {
 		return Plan{}, false, errors.Join(inspectErr, closeErr)
 	}
+	if len(plan.Files) > 1 {
+		return Plan{}, false, fmt.Errorf("%w: embedded sheet references multiple files", ErrInvalid)
+	}
 	return plan, true, nil
 }
 
@@ -92,15 +101,13 @@ func (handler *Handler) Inspect(ctx context.Context, input *os.File) (Plan, erro
 	if handler == nil || input == nil {
 		return Plan{}, ErrInvalid
 	}
-	toc, err := runCueTool(
-		ctx, handler.cueconvert, input, "-i", "cue", "-o", "toc",
-	)
+	normalized, err := runCueTool(ctx, handler.cueconvert, input, "-i", "cue", "-o", "cue")
 	if err != nil {
 		return Plan{}, fmt.Errorf("%w: cueconvert: %v", ErrInvalid, err)
 	}
-	tracks, err := audioTrackCount(toc)
-	if err != nil {
-		return Plan{}, err
+	plan, err := parseLayout(normalized)
+	if err != nil || len(plan.Segments) == 0 {
+		return plan, err
 	}
 	output, err := runCueTool(
 		ctx, handler.cuebreakpoints, input, "-i", "cue", "--append-gaps",
@@ -109,32 +116,13 @@ func (handler *Handler) Inspect(ctx context.Context, input *os.File) (Plan, erro
 		return Plan{}, fmt.Errorf("%w: cuebreakpoints: %v", ErrInvalid, err)
 	}
 	starts, err := parseBreakpoints(output)
-	if err != nil || len(starts) != tracks-1 {
+	if err != nil || len(starts) != len(plan.Segments)-1 {
 		return Plan{}, fmt.Errorf("%w: breakpoints do not match audio tracks", ErrInvalid)
 	}
-	return Plan{Starts: append([]time.Duration{0}, starts...)}, nil
-}
-
-func audioTrackCount(toc []byte) (int, error) {
-	tracks := 0
-	scanner := bufio.NewScanner(bytes.NewReader(toc))
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if !strings.HasPrefix(line, "TRACK ") {
-			continue
-		}
-		if line != "TRACK AUDIO" {
-			return 0, fmt.Errorf("%w: sheet contains a non-audio track", ErrInvalid)
-		}
-		tracks++
+	for i, start := range starts {
+		plan.Segments[i+1].Start = start
 	}
-	if err := scanner.Err(); err != nil {
-		return 0, fmt.Errorf("%w: read normalized sheet: %v", ErrInvalid, err)
-	}
-	if tracks < 2 || tracks > maximumTracks {
-		return 0, fmt.Errorf("%w: sheet must contain 2 to %d tracks", ErrInvalid, maximumTracks)
-	}
-	return tracks, nil
+	return plan, nil
 }
 
 func parseBreakpoints(data []byte) ([]time.Duration, error) {
@@ -178,12 +166,12 @@ func (handler *Handler) Split(
 	plan Plan,
 	destination string,
 ) ([]string, error) {
-	if handler == nil || input == nil || len(plan.Starts) < 2 ||
-		len(plan.Starts) > maximumTracks || !filepath.IsAbs(destination) {
+	if handler == nil || input == nil || len(plan.Segments) < 2 ||
+		len(plan.Segments) > maximumTracks || !filepath.IsAbs(destination) {
 		return nil, ErrInvalid
 	}
-	outputs := make([]string, 0, len(plan.Starts))
-	for index, start := range plan.Starts {
+	outputs := make([]string, 0, len(plan.Segments))
+	for index, segment := range plan.Segments {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -192,10 +180,13 @@ func (handler *Handler) Split(
 		arguments := []string{
 			"-nostdin", "-v", "error", "-n", "-i", "/proc/self/fd/3",
 			"-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1",
-			"-map_chapters", "-1", "-ss", cueTime(start),
+			"-map_chapters", "-1", "-ss", cueTime(segment.Start),
 		}
-		if index+1 < len(plan.Starts) {
-			arguments = append(arguments, "-t", cueTime(plan.Starts[index+1]-start))
+		if index+1 < len(plan.Segments) {
+			arguments = append(arguments, "-t", cueTime(plan.Segments[index+1].Start-segment.Start))
+		}
+		for _, tag := range segment.Track.Tags() {
+			arguments = append(arguments, "-metadata", tag.Name+"="+tag.Value)
 		}
 		arguments = append(arguments, "-c:a", "flac", "-compression_level", "8", output)
 		if err := runFFmpeg(ctx, handler.ffmpeg, input, arguments...); err != nil {

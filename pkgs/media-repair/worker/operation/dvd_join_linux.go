@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
+	"github.com/booxter/nix-config/media-repair/internal/dvdvideo"
 	"github.com/booxter/nix-config/media-repair/internal/mediaoperation"
 	"github.com/booxter/nix-config/media-repair/internal/remuxverification"
 	workercontracts "github.com/booxter/nix-config/media-repair/worker/contracts"
@@ -140,7 +141,7 @@ func dvdJoinMetadata(parts []dvdstage.Result) ([]mediajoin.PartMetadata, control
 		metadata = append(metadata, mediajoin.PartMetadata{DurationMS: duration, Chapters: chapters})
 	}
 
-	compatibility := controller.AssessStreamCompatibility(probes)
+	compatibility := controller.PlanJoinStreams(probes).Streams
 	if compatibility.Layout == nil {
 		return nil, controller.StreamLayout{}, fmt.Errorf("DVD title streams cannot be joined: %+v", compatibility.Issue)
 	}
@@ -230,7 +231,11 @@ func validateJoinedDVD(
 		}
 		offset += part.DurationMS
 	}
-	return remuxverification.ValidateDVDOutput(offset, chapterIndex, first.ExpectedTracks, output)
+	tracks := append([]dvdvideo.Track(nil), first.ExpectedTracks...)
+	for index, stream := range layout.Streams {
+		tracks[index].Codec = stream.CodecName
+	}
+	return remuxverification.ValidateDVDOutput(offset, chapterIndex, tracks, output)
 }
 
 func dvdChapterTimeMatches(actual, expected int64) bool {

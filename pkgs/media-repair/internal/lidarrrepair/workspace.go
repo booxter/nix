@@ -9,16 +9,15 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/archivematerialize"
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/downloadsource"
-	"github.com/booxter/nix-config/media-repair/internal/fileidentity"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
+	"github.com/booxter/nix-config/media-repair/internal/workerclient"
 	"github.com/booxter/nix-config/media-repair/lidarrcontracts"
 	"github.com/booxter/nix-config/media-repair/worker/materialize"
 )
 
 type Worker interface {
 	ResolvePublishedPath(string, []string) (string, error)
-	MaterializeTarAudio(context.Context, string, fileidentity.Snapshot, string) (materialize.Success, error)
-	MaterializeRARAudio(context.Context, string, fileidentity.Snapshot, string) (materialize.Success, error)
+	MaterializeArchives(context.Context, []workerclient.ArchiveInput, string) (materialize.Success, error)
 	MaterializeDirectoryAudio(context.Context, string, string, []string) (materialize.Success, error)
 }
 
@@ -40,12 +39,16 @@ func (inspection albumInspection) prepareWorkspace(ctx context.Context, queue li
 	if err != nil {
 		return albumWorkspace{}, fmt.Errorf("inventory download files: %w", err)
 	}
-	archive, err := archivematerialize.FindArchive(inventory)
+	archives, err := archivematerialize.New(inspection.worker)
 	if err != nil {
 		return albumWorkspace{}, err
 	}
-	if archive != nil {
-		return inspection.prepareArchive(ctx, queue.ID, *archive)
+	extracted, found, err := archives.Materialize(ctx, "lidarr", queue.ID, inventory)
+	if err != nil {
+		return albumWorkspace{}, fmt.Errorf("materialize archive: %w", err)
+	}
+	if found {
+		return inspection.prepareArchiveAudio(ctx, queue, extracted)
 	}
 	var selected []string
 	if source.Correlation.Download.ContentOwnership == controller.DownloadContentManifest {
@@ -65,33 +68,21 @@ func (inspection albumInspection) prepareWorkspace(ctx context.Context, queue li
 	return inspection.workerWorkspace(SourceDirectoryAudio, queue.OutputPath, materialized)
 }
 
-func (collector *EvidenceCollector) prepareArchive(ctx context.Context, queueID int64, archive archivematerialize.Archive) (albumWorkspace, error) {
-	workspace := workspaceID(queueID, archive.Snapshot.StableFingerprint())
-	var materialized materialize.Success
-	var err error
-	kind := SourceTarAudio
-	if archive.Extension == ".tar" {
-		materialized, err = collector.worker.MaterializeTarAudio(ctx, archive.Path, archive.Snapshot, workspace)
-	} else {
-		kind = SourceRARAudio
-		materialized, err = collector.worker.MaterializeRARAudio(ctx, archive.Path, archive.Snapshot, workspace)
-	}
+func (collector *EvidenceCollector) prepareArchiveAudio(ctx context.Context, queue lidarr.QueueRecord, source archivematerialize.Source) (albumWorkspace, error) {
+	// Archive extraction preserves the tree. The same audio preparation used for
+	// directory downloads selects tracks and handles external or embedded CUEs.
+	root := source.Workspace.Root
+	materialized, err := collector.worker.MaterializeDirectoryAudio(ctx, root, directoryWorkspaceID(queue.ID, root), nil)
 	if err != nil {
 		return albumWorkspace{}, fmt.Errorf("materialize archive evidence: %w", err)
 	}
-	return collector.workerWorkspace(kind, archive.Path, materialized)
+	return collector.workerWorkspace(SourceArchiveAudio, queue.OutputPath, materialized)
 }
 
 // Lidarr uses full paths while the planner sees relative names. Check that
 // both refer to the same files published by the worker.
 func (collector *EvidenceCollector) workerWorkspace(kind SourceKind, sourcePath string, materialized materialize.Success) (albumWorkspace, error) {
-	expected := materialize.OperationMaterializeTar
-	if kind == SourceDirectoryAudio {
-		expected = materialize.OperationMaterializeDirectory
-	} else if kind == SourceRARAudio {
-		expected = materialize.OperationMaterializeRAR
-	}
-	if materialized.Operation != expected {
+	if materialized.Operation != materialize.OperationMaterializeDirectory {
 		return albumWorkspace{}, fmt.Errorf("worker returned the wrong materialization operation")
 	}
 	root, err := collector.worker.ResolvePublishedPath(materialized.RootID, materialized.WorkspaceComponents)

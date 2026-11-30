@@ -26,6 +26,7 @@ type DownloadFileReference struct {
 // InventoryFile contains relative identity and local metadata. Absolute paths
 // remain in FileInventory.Paths for controller-local use.
 type InventoryFile struct {
+	IsISO9660      bool
 	ID             FileID
 	PathComponents []string
 	Fingerprint    FileFingerprint

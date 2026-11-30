@@ -21,7 +21,7 @@ groups:
           summary: "TCP probe scrape down"
           description: "Prometheus has been unable to scrape any blackbox-tcp probe targets for 5 minutes."
       - alert: NetworkProbeDown
-        expr: probe_success{job=~"blackbox-icmp|blackbox-tcp|blackbox-network-dns|blackbox-http"} < 1
+        expr: probe_success{job=~"blackbox-icmp|blackbox-tcp|blackbox-network-dns|blackbox-http",network_scope!="vpn"} < 1
         for: 2m
         labels:
           severity: warning
@@ -29,3 +29,13 @@ groups:
         annotations:
           summary: "Network probe down: {{ $labels.source }} -> {{ $labels.probe }}"
           description: "The {{ $labels.job }} probe from {{ $labels.source }} to {{ $labels.probe_title }} ({{ $labels.target }}) has been failing for 2 minutes."
+      # Allow brief failures on the QoS-limited VPN path.
+      - alert: VPNNetworkProbeDown
+        expr: probe_success{job=~"blackbox-icmp|blackbox-tcp|blackbox-network-dns|blackbox-http",network_scope="vpn"} < 1
+        for: 15m
+        labels:
+          severity: warning
+          category: network
+        annotations:
+          summary: "Network probe down: {{ $labels.source }} -> {{ $labels.probe }}"
+          description: "The {{ $labels.job }} probe from {{ $labels.source }} to {{ $labels.probe_title }} ({{ $labels.target }}) has been failing for 15 minutes."

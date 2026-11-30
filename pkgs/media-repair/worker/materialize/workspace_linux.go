@@ -1,6 +1,7 @@
 package materialize
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+
+	"github.com/booxter/nix-config/media-repair/internal/workspaces"
 )
 
 const (
@@ -33,7 +36,7 @@ type workspace struct {
 
 // A matching manifest can be reused. New artifacts stay private until all
 // source checks succeed and the manifest and files can be published together.
-func openWorkspace(root string, request Request, fingerprint string) (workspace, *Success, error) {
+func openWorkspace(ctx context.Context, root string, request Request, fingerprint string) (workspace, *Success, error) {
 	components := []string{workspaceDirectory, "workspaces", request.WorkspaceID}
 	path := filepath.Join(append([]string{root}, components...)...)
 	group, err := workspaceGroup(root)
@@ -41,7 +44,10 @@ func openWorkspace(root string, request Request, fingerprint string) (workspace,
 		return workspace{}, nil, err
 	}
 	w := workspace{components: components, path: path, partial: path + ".partial", group: group}
-	cached, err := loadWorkspace(path, request, components, fingerprint)
+	cached, err := loadWorkspace(ctx, path, request, components, fingerprint)
+	if ctx.Err() != nil {
+		return w, nil, ctx.Err()
+	}
 	if err != nil {
 		if err := clearWorkspace(path); err != nil {
 			return w, nil, err
@@ -70,6 +76,7 @@ func (w workspace) publish(request Request, fingerprint string, artifacts []Arti
 }
 
 func loadWorkspace(
+	ctx context.Context,
 	workspacePath string,
 	request Request,
 	workspaceComponents []string,
@@ -101,6 +108,7 @@ func loadWorkspace(
 		!slices.Equal(stored.Success.WorkspaceComponents, workspaceComponents) {
 		return nil, fmt.Errorf("workspace manifest identity does not match request")
 	}
+	snapshot := workspaces.Snapshot{Root: workspacePath}
 	for _, artifact := range stored.Success.Artifacts {
 		name, err := safeArchiveName(artifact.RelativePath, false)
 		if err != nil || !slices.Equal(
@@ -114,6 +122,13 @@ func loadWorkspace(
 			info.Size() != artifact.SizeBytes {
 			return nil, fmt.Errorf("workspace artifact is unavailable")
 		}
+		snapshot.Files = append(snapshot.Files, workspaces.File{
+			ID: artifact.ArtifactID, RelativePath: artifact.RelativePath,
+			SizeBytes: artifact.SizeBytes, Fingerprint: artifact.Fingerprint,
+		})
+	}
+	if err := snapshot.Verify(ctx); err != nil {
+		return nil, fmt.Errorf("verify cached workspace: %w", err)
 	}
 	stored.Success.RequestID = request.RequestID
 	if _, err := EncodeResponse(Response{Status: "ok", Success: &stored.Success}); err != nil {
@@ -192,8 +207,21 @@ func prepareWorkspace(rootPath, partialPath, completedPath string, groupID int) 
 }
 
 func ensureWorkspaceDirectory(directory string, groupID int) error {
-	if err := os.MkdirAll(directory, 0o750); err != nil {
+	err := os.Mkdir(directory, 0o750)
+	if errors.Is(err, os.ErrNotExist) {
+		// Implicit archive parents need the same access as explicitly listed
+		// directories, including the group used by the unprivileged controller.
+		if err := ensureWorkspaceDirectory(filepath.Dir(directory), groupID); err != nil {
+			return err
+		}
+		err = os.Mkdir(directory, 0o750)
+	}
+	if err != nil && !errors.Is(err, os.ErrExist) {
 		return err
+	}
+	info, err := os.Lstat(directory)
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("workspace directory is unsafe: %s", directory)
 	}
 	if err := os.Chown(directory, -1, groupID); err != nil {
 		return err

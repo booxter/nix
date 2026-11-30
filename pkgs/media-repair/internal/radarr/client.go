@@ -151,7 +151,7 @@ func mapQueueRecord(record *starrRadarr.QueueRecord) (controller.RadarrQueueReco
 		StatusMessages:                messages,
 		ErrorMessage:                  record.ErrorMessage,
 		DownloadID:                    record.DownloadID,
-		Protocol:                      controller.DownloadProtocol(record.Protocol),
+		Protocol:                      controller.DownloadProtocol(servarr.NormalizeDownloadProtocol(record.Protocol)),
 		DownloadClient:                record.DownloadClient,
 		Indexer:                       record.Indexer,
 		OutputPath:                    normalizeQueueOutputPath(record.OutputPath),

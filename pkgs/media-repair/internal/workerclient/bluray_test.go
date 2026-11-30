@@ -35,7 +35,7 @@ func TestClientIdentifiesBluRayPlaylistThroughWorker(t *testing.T) {
 				RequestID:     identified.RequestID, Status: workercontracts.Ok,
 				DurationMS: 5_629_498, ChapterCount: 5,
 				ClipNames: []string{"00000.m2ts"},
-				Tracks:    []workercontracts.Track{{Kind: "video", Codec: "AVC", Language: nil}},
+				Tracks:    []workercontracts.BlurayTrackV1{{Kind: "video", Codec: "AVC", Language: nil}},
 			},
 		}
 		data, err := workercontracts.EncodeBlurayIdentifyResponse(response)

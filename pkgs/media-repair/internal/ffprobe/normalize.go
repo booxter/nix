@@ -342,13 +342,16 @@ func normalizeTags(tags *Tags) []controller.ProbeTag {
 		{name: "service_name", value: tags.ServiceName},
 		{name: "service_provider", value: tags.ServiceProvider},
 		{name: "title", value: tags.Title},
+		{name: "artist", value: tags.Artist},
+		{name: "track", value: tags.Track},
+		{name: "disc", value: tags.Disc},
 	}
 	normalized := make([]controller.ProbeTag, 0, len(values))
 	for _, item := range values {
 		if item.value == nil {
 			continue
 		}
-		if err := validateTagValue(*item.value); err != nil {
+		if err := ValidateTagValue(*item.value); err != nil {
 			// Optional metadata must not invalidate otherwise usable media evidence.
 			continue
 		}
@@ -363,7 +366,7 @@ func normalizeTags(tags *Tags) []controller.ProbeTag {
 	return normalized
 }
 
-func validateTagValue(value string) error {
+func ValidateTagValue(value string) error {
 	if !utf8.ValidString(value) {
 		return fmt.Errorf("invalid UTF-8")
 	}

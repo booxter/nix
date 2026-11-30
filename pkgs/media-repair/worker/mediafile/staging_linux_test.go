@@ -349,11 +349,56 @@ func TestPublishCompletedAtPlacesBluRayOutputBesideBDMV(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(recovered, location) {
 		t.Fatalf("recovered Blu-ray location = %#v, error = %v", recovered, err)
 	}
-	if _, err := rootSet.PublishCompletedAt(
-		"downloads", "artifact:bluray", workercontracts.OutputContainerMKV,
-		fingerprint, []string{".media-repair", "staged"},
-	); err == nil {
-		t.Fatal("accepted private worker directory as a publish destination")
+	for _, directory := range [][]string{
+		{".media-repair", "staged"},
+		{".media-repair", "workspaces"},
+		{".media-repair", "workspaces", "archive:movie.partial"},
+	} {
+		if _, err := rootSet.PublishCompletedAt(
+			"downloads", "artifact:bluray", workercontracts.OutputContainerMKV, fingerprint, directory,
+		); err == nil {
+			t.Fatalf("accepted private worker directory as a publish destination: %v", directory)
+		}
+	}
+}
+
+func TestPublishCompletedInMaterializedWorkspace(t *testing.T) {
+	t.Parallel()
+	for _, explicit := range []bool{false, true} {
+		name := "derived directory"
+		if explicit {
+			name = "explicit directory"
+		}
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			files := testRootSet(t, root)
+			fingerprint := retainTestArtifact(t, files, "artifact:archive", workercontracts.OutputContainerMKV, "repaired media")
+			directory := []string{".media-repair", "workspaces", "archive:movie", "disc.iso"}
+			if err := os.MkdirAll(filepath.Join(root, filepath.Join(directory...)), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			var location []string
+			var err error
+			if explicit {
+				location, err = files.PublishCompletedAt("downloads", "artifact:archive", workercontracts.OutputContainerMKV, fingerprint, directory)
+			} else {
+				inputs := [][]string{
+					append(append([]string(nil), directory...), "first.mkv"),
+					append(append([]string(nil), directory...), "second.mkv"),
+				}
+				location, err = files.PublishCompleted("downloads", "artifact:archive", workercontracts.OutputContainerMKV, fingerprint, inputs)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(location[:len(location)-1], directory) {
+				t.Fatalf("output left the source workspace: %v", location)
+			}
+			data, err := os.ReadFile(filepath.Join(root, filepath.Join(location...)))
+			if err != nil || string(data) != "repaired media" {
+				t.Fatalf("published media = %q, error = %v", data, err)
+			}
+		})
 	}
 }
 
@@ -531,6 +576,9 @@ func TestPublishCompletedRejectsUnsafeDestination(t *testing.T) {
 		{{"linked", "first.mkv"}, {"linked", "second.mkv"}},
 		{{"..", "first.mkv"}, {"..", "second.mkv"}},
 		{{workspaceDirectoryName, "first.mkv"}, {workspaceDirectoryName, "second.mkv"}},
+		{{workspaceDirectoryName, "staged", "first.mkv"}, {workspaceDirectoryName, "staged", "second.mkv"}},
+		{{workspaceDirectoryName, "workspaces", "archive:movie.partial", "first.mkv"}, {workspaceDirectoryName, "workspaces", "archive:movie.partial", "second.mkv"}},
+		{{workspaceDirectoryName, "workspaces", "archive:one", "first.mkv"}, {workspaceDirectoryName, "workspaces", "archive:two", "second.mkv"}},
 	} {
 		if _, err := rootSet.PublishCompleted(
 			"downloads",

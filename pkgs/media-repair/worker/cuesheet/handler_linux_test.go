@@ -11,13 +11,9 @@ import (
 	"time"
 )
 
-func TestAudioTrackCountUsesNormalizedCuetoolsOutput(t *testing.T) {
+func TestRejectsNonAudioTrack(t *testing.T) {
 	t.Parallel()
-	toc := []byte("CD_DA\n\nTRACK AUDIO\nFILE \"Album.flac\" 0 03:00:00\n\nTRACK AUDIO\n")
-	if got, err := audioTrackCount(toc); err != nil || got != 2 {
-		t.Fatalf("audioTrackCount() = %d, %v", got, err)
-	}
-	if _, err := audioTrackCount([]byte("CD_ROM\nTRACK MODE1_RAW\n")); !errors.Is(err, ErrInvalid) {
+	if _, err := parseLayout([]byte("FILE \"Album.bin\" BINARY\nTRACK 01 MODE1/2352\n")); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("non-audio track error = %v", err)
 	}
 }
@@ -76,8 +72,8 @@ func TestHandlerInspectsAndSplitsWithPackagedTools(t *testing.T) {
 	if closeErr := input.Close(); err != nil || closeErr != nil {
 		t.Fatalf("inspect = %v, close = %v", err, closeErr)
 	}
-	if want := []time.Duration{0, time.Second}; !reflect.DeepEqual(plan.Starts, want) {
-		t.Fatalf("starts = %v, want %v", plan.Starts, want)
+	if len(plan.Segments) != 2 || plan.Segments[0].Start != 0 || plan.Segments[1].Start != time.Second {
+		t.Fatalf("unexpected split boundaries: %+v", plan.Segments)
 	}
 	image, err := os.Open(imagePath)
 	if err != nil {
@@ -148,8 +144,8 @@ func TestHandlerExtractsEmbeddedWavPackCue(t *testing.T) {
 	if inspectErr != nil || closeErr != nil || !found {
 		t.Fatalf("inspect embedded = %#v, %t, %v, close = %v", plan, found, inspectErr, closeErr)
 	}
-	if want := []time.Duration{0, time.Second}; !reflect.DeepEqual(plan.Starts, want) {
-		t.Fatalf("starts = %v, want %v", plan.Starts, want)
+	if len(plan.Segments) != 2 || plan.Segments[0].Start != 0 || plan.Segments[1].Start != time.Second {
+		t.Fatalf("unexpected split boundaries: %+v", plan.Segments)
 	}
 	image, err := os.Open(wavpackPath)
 	if err != nil {

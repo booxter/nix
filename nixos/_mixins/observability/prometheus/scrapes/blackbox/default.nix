@@ -184,6 +184,7 @@ let
           probe_family = "network";
           probe_role = "reachability";
           scrape_profile = "probe";
+          network_scope = source.networkScope;
           prober_address = source.exporter;
           prober_scheme = source.scheme;
           prober_path = source.path;

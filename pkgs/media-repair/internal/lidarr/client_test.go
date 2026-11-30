@@ -45,7 +45,7 @@ func TestReadQueueUsesSharedBoundedPagination(t *testing.T) {
 			"statusMessages": []map[string]any{{
 				"title": "Import failed", "messages": []string{"No files found"},
 			}},
-			"downloadId": "download", "protocol": "usenet",
+			"downloadId": "download", "protocol": "UsenetDownloadProtocol",
 			"downloadClient": "SABnzbd", "indexer": "Indexer",
 			"outputPath":                          "/downloads/Album/",
 			"downloadClientHasPostImportCategory": true,
@@ -72,7 +72,8 @@ func TestReadQueueUsesSharedBoundedPagination(t *testing.T) {
 	first := records[0]
 	if first.ID != 1 || first.ArtistID == nil || *first.ArtistID != 20 ||
 		first.AlbumID == nil || *first.AlbumID != 30 || first.OutputPath != "/downloads/Album" ||
-		len(first.StatusMessages) != 1 || first.EstimatedCompletionTime != nil {
+		len(first.StatusMessages) != 1 || first.EstimatedCompletionTime != nil ||
+		first.DownloadSubject().Protocol != "usenet" {
 		t.Fatalf("first record = %#v", first)
 	}
 }

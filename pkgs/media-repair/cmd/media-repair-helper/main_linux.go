@@ -124,8 +124,7 @@ func (config configuration) execute(
 		return invoke(ctx, data, stdout,
 			workercontracts.DecodeDVDIdentifyRequest, executor.Execute, workercontracts.EncodeDVDIdentifyResponse)
 
-	case "/v1/materialize/tar-audio", "/v1/materialize/tar-video",
-		"/v1/materialize/rar-audio", "/v1/materialize/rar-video", "/v1/materialize/directory-audio":
+	case "/v1/materialize/archives", "/v1/materialize/directory-audio":
 		return config.materialize(ctx, data, stdout, files, prober)
 
 	default:
@@ -140,7 +139,7 @@ func (config configuration) materialize(
 	files *mediafile.RootSet,
 	prober *ffprobe.Runner,
 ) error {
-	rar, err := materialize.NewRARExtractor(config.lsar, config.unar)
+	archives, err := materialize.NewArchiveExtractor(config.lsar, config.unar)
 	if err != nil {
 		return err
 	}
@@ -148,15 +147,13 @@ func (config configuration) materialize(
 	if err != nil {
 		return err
 	}
-	executor, err := materialize.NewExecutor(files, prober, rar, cue)
+	executor, err := materialize.NewExecutor(files, prober, archives, cue)
 	if err != nil {
 		return err
 	}
 
 	execute := executor.Execute
 	switch config.operation {
-	case "/v1/materialize/rar-audio", "/v1/materialize/rar-video":
-		execute = executor.ExecuteRAR
 	case "/v1/materialize/directory-audio":
 		execute = executor.ExecuteDirectory
 	}

@@ -416,13 +416,16 @@
       "properties": {
         "name": {
           "enum": [
+            "artist",
             "creation_time",
+            "disc",
             "encoder",
             "handler_name",
             "language",
             "service_name",
             "service_provider",
-            "title"
+            "title",
+            "track"
           ]
         },
         "value": {
@@ -439,7 +442,7 @@
       "items": {
         "$ref": "#/$defs/tag"
       },
-      "maxItems": 7,
+      "maxItems": 10,
       "type": "array",
       "uniqueItems": true
     }

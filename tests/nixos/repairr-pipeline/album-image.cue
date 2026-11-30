@@ -1,0 +1,10 @@
+PERFORMER "Example Artist"
+TITLE "Example Album"
+FILE "@imageName@" WAVE
+  TRACK 01 AUDIO
+    TITLE "First track"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Second track"
+    PERFORMER "Guest Artist"
+    INDEX 01 00:01:00
