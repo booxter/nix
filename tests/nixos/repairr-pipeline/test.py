@@ -51,7 +51,11 @@ def plan_with_repairs_paused(vm, service="radarr", title="Example Movie"):
     vm.wait_until_succeeds("test -S /run/repairr-planner/planner.sock")
     vm.succeed(f"touch /run/pause-{service}-repairs", "systemctl start repairr.service")
     # Follow the same job across restarts and after it leaves the queue.
-    return find_job(vm, service, title, state="ready")
+    try:
+        return find_job(vm, service, title, state="ready")
+    except Exception:
+        print(vm.succeed(f"curl -fsS '{REPAIRR}/api/jobs?service={service}'"))
+        raise
 
 
 def read_job(vm, url):
@@ -288,6 +292,26 @@ with subtest("a fresh poll finds a new movie while the first waits for import hi
     confirm_from_history(machine, job, attempt_number=import_attempt)
     machine.shutdown()
 
+with subtest(
+    "Radarr imports its verified workspace after source cleanup and expired client history"
+):
+    archiveRecovery.start()
+    job = plan_with_repairs_paused(archiveRecovery)
+    archiveRecovery.succeed(
+        "systemctl stop repairr.service",
+        f"rm -r {PurePosixPath(VIDEO).parent}",
+        f"touch {FIXTURE}/download-expired",
+        "systemctl start repairr.service",
+        f"rm {PAUSE}",
+    )
+    wait_for_json(archiveRecovery, job, '.state == "importing"')
+    (command,) = submitted_imports(archiveRecovery)
+    (selected,) = command["files"]
+    staged = PurePosixPath(selected["path"])
+    assert staged.is_relative_to("/var/lib/repairr-pipeline/.media-repair/workspaces"), staged
+    confirm_from_history(archiveRecovery, job, expected_path=str(staged))
+    archiveRecovery.shutdown()
+
 with subtest("a same-size replacement blocks the saved plan before Radarr receives a command"):
     replaced.start()
     job = plan_with_repairs_paused(replaced)
@@ -487,9 +511,13 @@ with subtest("an interrupted preparation waits for the operator before it tries 
     confirm_from_history(interrupted, job, attempt_number=2)
     interrupted.shutdown()
 
-with subtest("Lidarr preserves its retry while the queue item disappears across restart"):
+with subtest("Lidarr recovers staged tracks after source cleanup and queue outages"):
     albumImport.start()
     job = plan_with_repairs_paused(albumImport, "lidarr", "Example Album")
+    albumImport.succeed(
+        "rm -r /var/lib/repairr-pipeline/Example.Album",
+        "touch /run/lidarr-fixture/download-expired",
+    )
     import_attempt = retry_after_queue_outage(albumImport, job, "lidarr")
 
 with subtest("Lidarr confirms the album only after both selected tracks appear in history"):
@@ -582,7 +610,7 @@ with subtest("an album that resumes downloading blocks the saved plan before imp
 with subtest("a completed library album is declined without an operator question"):
     # A fresh poll records what is currently preventing inspection.
     unfinishedAlbum.succeed("systemctl restart repairr.service")
-    wait_for_json(unfinishedAlbum, job, '.findings == ["incomplete_download"]')
+    wait_for_json(unfinishedAlbum, job, '.findings == ["incomplete_download", "unstable_download"]')
 
     # Pause automatic cleanup so the declined job stays visible in activity.
     unfinishedAlbum.succeed(

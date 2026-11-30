@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 DOWNLOAD = Path(sys.argv[1])
+DOWNLOAD_SIZE = sum(path.stat().st_size for path in DOWNLOAD.iterdir() if path.is_file())
 ARTIST = {"id": 7, "artistName": "Example Artist"}
 RELEASE = {
     "id": 81,
@@ -85,6 +86,29 @@ PUBLISH_SECOND = Path("/run/lidarr-fixture/publish-second-track")
 
 def page(records):
     return {"page": 1, "pageSize": 250, "totalRecords": len(records), "records": records}
+
+
+def download_history(query):
+    slots = []
+    if (
+        query.get("nzo_ids") == [QUEUE_ENTRY["downloadId"]]
+        and not Path("/run/lidarr-fixture/download-expired").exists()
+    ):
+        downloading = Path("/run/lidarr-fixture/downloading").exists()
+        slots.append(
+            {
+                "nzo_id": QUEUE_ENTRY["downloadId"],
+                "name": DOWNLOAD.name,
+                "status": "Downloading" if downloading else "Completed",
+                "storage": str(DOWNLOAD),
+                "loaded": False,
+                "time_added": 1788549636,
+                "completed": 1788552041,
+                "bytes": DOWNLOAD_SIZE,
+                "category": "music",
+            }
+        )
+    return {"history": {"slots": slots}}
 
 
 class AlbumImport:
@@ -165,6 +189,8 @@ class Lidarr(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         query = parse_qs(url.query)
         match url.path:
+            case "/api":
+                payload = download_history(query)
             case "/api/v3/queue":
                 payload = page([])  # Radarr has no jobs in this VM.
             case "/api/v1/queue" if Path("/run/lidarr-fixture/queue-unavailable").exists():

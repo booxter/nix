@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import tarfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -13,6 +14,13 @@ VIDEO = Path(sys.argv[1])
 # Radarr and SABnzbd retain their download metadata if the source disappears.
 VIDEO_SIZES = {path: path.stat().st_size for path in sorted(VIDEO.parent.glob("*.mkv"))}
 DOWNLOAD_SIZE = sum(VIDEO_SIZES.values())
+ARCHIVED_DOWNLOAD = os.environ.get("ARCHIVED_DOWNLOAD") == "1"
+if ARCHIVED_DOWNLOAD:
+    archive = VIDEO.parent / "release.tar"
+    with tarfile.open(archive, "w") as output:
+        output.add(VIDEO, arcname=VIDEO.name)
+    VIDEO.unlink()
+    DOWNLOAD_SIZE = archive.stat().st_size
 FIXTURE = Path("/run/radarr-fixture")
 COMPLETED_ID = "SABnzbd_nzo_complete"
 UNFINISHED_ID = "SABnzbd_nzo_incomplete"
@@ -169,9 +177,16 @@ def response_for(path: str, query: dict[str, list[str]]) -> object | None:
     ):
         return import_history()
     if path == "/api/v3/manualimport" and query.get("movieId") == ["42"]:
+        if ARCHIVED_DOWNLOAD:
+            folder = Path(query["folder"][0])
+            return [
+                manual_import(path, path.stat().st_size) for path in sorted(folder.glob("*.mkv"))
+            ]
         return [manual_import(path, size) for path, size in VIDEO_SIZES.items()]
 
     if path == "/api" and query.get("nzo_ids") == [COMPLETED_ID]:
+        if (FIXTURE / "download-expired").exists():
+            return {"history": {"slots": []}}
         return {"history": {"slots": [completed_download()]}}
     if path == "/api" and query.get("nzo_ids") == [UNFINISHED_ID]:
         return {"history": {"slots": []}}

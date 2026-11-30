@@ -42,6 +42,7 @@ let
     };
   };
   node = fixture: {
+    systemd.tmpfiles.rules = [ "d ${downloads}/.media-repair 0750 root root -" ];
     environment.systemPackages = [
       pkgs.curl
       pkgs.jq
@@ -75,13 +76,16 @@ let
         }
       ))
     ];
-    systemd.tmpfiles.rules = [ "d ${downloads}/.media-repair 0750 root root -" ];
   };
 in
 pkgs.testers.runNixOSTest {
   name = "repairr-pipeline";
   nodes = {
     machine = movieNode;
+    archiveRecovery = {
+      imports = [ movieNode ];
+      systemd.services.repairr-fixture.environment.ARCHIVED_DOWNLOAD = "1";
+    };
     replaced = movieNode;
     missingMovie = movieNode;
     lostResponse = movieNode;

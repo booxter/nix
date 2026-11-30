@@ -115,6 +115,13 @@ pkgs.testers.runNixOSTest {
         lib.mkForce "${lib.getExe pkgs.python3} ${./repairr-pipeline/planner.py}";
       services.nginx = {
         enable = true;
+        commonHttpConfig = ''
+          map $arg_nzo_ids $repairr_fixture_download_backend {
+            default 127.0.0.1:7878;
+            SABnzbd_nzo_album 127.0.0.1:8687;
+            SABnzbd_nzo_unfinished_album 127.0.0.1:8687;
+          }
+        '';
         virtualHosts.lidarr = {
           listen = loopback 8686;
           locations."/api/v1/" = {
@@ -132,7 +139,7 @@ pkgs.testers.runNixOSTest {
         virtualHosts.sabnzbd = {
           listen = loopback 8080;
           locations."= /api" = {
-            proxyPass = radarrURL;
+            proxyPass = "http://$repairr_fixture_download_backend";
             extraConfig = ''if ($arg_apikey != "test-sabnzbd-key") { return 403; }'';
           };
         };
