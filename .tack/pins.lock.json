@@ -225,23 +225,23 @@
     "type": "github",
     "owner": "SaumonNet",
     "repo": "proxmox-nixos",
-    "rev": "1eb2b3032bdb249a950c034e3d2bcc26fcfd1151",
-    "narHash": "sha256-1A/NflE4M2lKL3JSGjOL0dZzNGzyf0hgYjB2WHPAuBk=",
-    "lastModified": 1795735118,
+    "rev": "7bc998d7f3c731ce890fc6dffb75931fed2c10bb",
+    "narHash": "sha256-ITCy/ru+pYL6MPV1y6HONT6olasvPVPiFVRsB7IFnMk=",
+    "lastModified": 1796024238,
     "patched": {
       "path": "/nix/store/in45pm17jj1q1cmq17ryfhsfj38d0k3h-source",
       "narHash": "sha256-hWDkJlMxLPXIwKudvWtGF7bNee+0wti2dOzs+s0TcDA=",
-      "lastModified": 1795735118,
+      "lastModified": 1796024238,
       "patches": [
         {
           "source": "https://github.com/SaumonNet/proxmox-nixos/pull/284",
           "url": "https://github.com/SaumonNet/proxmox-nixos/pull/284",
           "file": "patches/proxmox-nixos/pr-284.patch",
-          "sha256": "2ca7cc602a192d8936fa69d200ef9f900b87965f562f3d85233c5bf824e7c22f",
-          "head": "14c59d47422b818d1e35851a63fcfa2fa38f8813"
+          "sha256": "b921ddcd1e327b0424bb7d5666a27e45fefd07533cc316c9534de29215b5726c",
+          "head": "444fd2ebba9001c055460fab7e7f28a30aa970b7"
         }
       ],
-      "diff": "8b4a1c2fa50b7bf2b17b9b2e35070f468b17a612c7f3fa2fe4ebc33a2befad55"
+      "diff": "eeba7a08947e37a99b954b6ce3f1cfe8dd3ff7854400ad5c33fd4d2b2c12db9b"
     }
   },
   "sops-nix": {
