@@ -3,7 +3,7 @@
   fetchFromGitHub,
   lib,
   makeWrapper,
-  nodejs_24,
+  nodejs_26,
 }:
 
 buildNpmPackage rec {
@@ -17,7 +17,7 @@ buildNpmPackage rec {
     hash = "sha256-dLsP4vhKUekZnTAqQnNIEbO5TrBowi6tojVgaFsvnxY=";
   };
 
-  nodejs = nodejs_24;
+  nodejs = nodejs_26;
   npmDepsHash = "sha256-Ybdu4pbppy85BpDOuv2WtPMHF16qlE8R09fXby6NwqU=";
 
   nativeBuildInputs = [
@@ -33,7 +33,7 @@ buildNpmPackage rec {
     cp package.json "$out/lib/${pname}/"
     cp -r dist node_modules "$out/lib/${pname}/"
 
-    makeWrapper ${lib.getExe nodejs_24} "$out/bin/${pname}" \
+    makeWrapper ${lib.getExe nodejs_26} "$out/bin/${pname}" \
       --add-flags "$out/lib/${pname}/dist/index.js"
 
     runHook postInstall
