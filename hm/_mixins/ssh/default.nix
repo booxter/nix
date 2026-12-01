@@ -86,6 +86,18 @@ in
       StandardErrorPath = agentLogPath;
     };
 
+    launchd.agents.ssh-device = lib.mkIf (isDarwin && sshBackend.useYubikey) {
+      enable = true;
+      config = {
+        ProgramArguments = [ (lib.getExe' pkgs.ssh-device "ssh-device-service") ];
+        RunAtLoad = true;
+        Sockets.discovery = {
+          SockPathName = "${config.home.homeDirectory}/.ssh/ssh-device.sock";
+          SockPathMode = 384; # 0600
+        };
+      };
+    };
+
     programs.ssh = {
       enable = true;
       enableDefaultConfig = false;

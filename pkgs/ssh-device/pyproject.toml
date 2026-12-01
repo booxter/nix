@@ -6,10 +6,11 @@ build-backend = "setuptools.build_meta"
 name = "ssh-device"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = ["pydantic", "yubikey-manager"]
+dependencies = ["msgspec", "yubikey-manager"]
 
 [project.scripts]
 ssh-device = "ssh_device:main"
+ssh-device-service = "ssh_device.service:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -24,3 +25,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 addopts = "-q --cov=ssh_device --cov-report=term-missing --cov-fail-under=85"
 testpaths = ["tests"]
+
+[tool.coverage.run]
+concurrency = ["multiprocessing", "thread"]
+source = ["ssh_device"]

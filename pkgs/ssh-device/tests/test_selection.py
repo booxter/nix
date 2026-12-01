@@ -1,6 +1,6 @@
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -79,8 +79,8 @@ def test_pin_prompt_requires_current_policy_and_a_connected_key(tmp_path: Path) 
     connected = Connected([Device(DOCK.serial, "dock")])
 
     def set_policy(pin_first: bool) -> None:
-        identity = DOCK.model_copy(update={"pin_first": pin_first})
-        manifest.write_text(json.dumps([identity.model_dump(), LAPTOP.model_dump()]))
+        identity = replace(DOCK, pin_first=pin_first)
+        manifest.write_text(json.dumps([asdict(identity), asdict(LAPTOP)]))
 
     set_policy(True)
     assert run([*command, DOCK.fingerprint], connected) == 0
@@ -94,7 +94,7 @@ def test_pin_prompt_requires_current_policy_and_a_connected_key(tmp_path: Path) 
 
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     manifest = tmp_path / "identities.json"
-    manifest.write_text(json.dumps([DOCK.model_dump(), LAPTOP.model_dump()]))
+    manifest.write_text(json.dumps([asdict(DOCK), asdict(LAPTOP)]))
     prefix = ["--identities", str(manifest)]
     discovery = Connected([Device("100", "dock")])
     assert run([*prefix, "device", DOCK.fingerprint], discovery) == 0

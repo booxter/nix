@@ -1,6 +1,6 @@
 { pkgs }:
 let
-  python = pkgs.python3.withPackages (ps: [ ps.pydantic ]);
+  python = pkgs.python3.withPackages (ps: [ ps.msgspec ]);
   resolver = pkgs.writeShellScriptBin "ssh-device" ''
     export PYTHONPATH=${pkgs.ssh-device}/${pkgs.python3.sitePackages}
     exec ${python}/bin/python ${./resolver.py} "$@"

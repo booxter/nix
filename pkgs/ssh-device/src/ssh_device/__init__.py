@@ -9,10 +9,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from pydantic import BaseModel, TypeAdapter
+import msgspec
 
 
-class Identity(BaseModel):
+@dataclass(frozen=True)
+class Identity:
     serial: str
     public_key: str
     pin_first: bool = False
@@ -77,23 +78,10 @@ def libfido_path(path: str, platform: str) -> str:
 
 class YubikeyDiscovery:
     def devices(self) -> Sequence[Device]:
-        from ykman.hid import list_ctap_devices
-        from yubikit.core.fido import FidoConnection
-        from yubikit.support import read_info
+        # Most clients use the service, and unknown keys need no scan at all.
+        from .hardware import connected_devices
 
-        devices = []
-        # Open each FIDO interface explicitly: list_all_devices silently skips
-        # unreadable tokens, which would turn an access failure into "absent".
-        for device in list_ctap_devices():
-            with device.open_connection(FidoConnection) as connection:  # type: ignore[no-untyped-call]
-                info = read_info(connection, device.pid)
-            if info.serial is None:
-                continue
-
-            path = libfido_path(str(device.fingerprint), sys.platform)
-            devices.append(Device(str(info.serial), path))
-
-        return devices
+        return connected_devices()
 
 
 def device_path(identities: Sequence[Identity], fingerprint: str, discovery: Discovery) -> str:
@@ -178,7 +166,7 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
         if args.command == "present":
             return 0 if any(device.serial == args.serial for device in discovery.devices()) else 3
 
-        identities = TypeAdapter(list[Identity]).validate_json(args.identities.read_text())
+        identities = msgspec.json.decode(args.identities.read_bytes(), type=list[Identity])
         if args.command == "pin-first":
             marked = [key for key in identities if key.pin_first]
             return 0 if device_path(marked, args.fingerprint, discovery) else 3
@@ -193,7 +181,7 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
                 raise ValueError("Refusing to change a forwarded agent")
             selected = load_identity(identities, args.paths, discovery, agent or OpenSSHAgent())
             print(selected.public_key.strip())
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, msgspec.DecodeError, subprocess.CalledProcessError) as error:
         print(f"ssh-device: {error}", file=sys.stderr)
         return 1
 
@@ -201,4 +189,8 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
 
 
 def main() -> int:
+    if sys.platform == "darwin":
+        from .service import SocketDiscovery, socket_path
+
+        return run(sys.argv[1:], SocketDiscovery(socket_path(), YubikeyDiscovery().devices))
     return run(sys.argv[1:], YubikeyDiscovery())

@@ -12,7 +12,7 @@ python3.pkgs.buildPythonApplication {
   src = ./.;
   build-system = [ python3.pkgs.setuptools ];
   dependencies = [
-    python3.pkgs.pydantic
+    python3.pkgs.msgspec
     yubikey-manager
   ];
   nativeCheckInputs = with python3.pkgs; [
