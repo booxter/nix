@@ -6,18 +6,18 @@
 
 buildGoModule rec {
   pname = "nico-cli";
-  version = "2.4.0-rc.8";
+  version = "2.5.0-rc.1";
 
   src = fetchFromGitHub {
     owner = "NVIDIA";
     repo = "infra-controller";
     rev = "v${version}";
-    hash = "sha256-ROh8yQLRtuS+BNg8bboeDHSBwJRleC+oo3lt1RlthGg=";
+    hash = "sha256-FT7IquGUNrtTyTPPC8blm+C1648LdWuVi5DxXiGowTY=";
   };
 
   modRoot = "./rest-api";
   subPackages = [ "cli/cmd/cli" ];
-  vendorHash = "sha256-tge70gKC9tai253zmSptKSOwYBG1cHG/mtXhfKN8XTY=";
+  vendorHash = "sha256-U6PWDRF0IEILl9IOLPc38a5mINQK00GpjB9CiP0tSGE=";
 
   env.CGO_ENABLED = 0;
 
