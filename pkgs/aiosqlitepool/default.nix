@@ -1,9 +1,9 @@
 {
   fetchPypi,
   lib,
-  python313Packages,
+  python3Packages,
 }:
-python313Packages.buildPythonPackage rec {
+python3Packages.buildPythonPackage rec {
   pname = "aiosqlitepool";
   version = "1.0.0";
   pyproject = true;
@@ -13,8 +13,8 @@ python313Packages.buildPythonPackage rec {
     hash = "sha256-OX95mT1/NKV0CTn7blL/KVY/rVxADvi3CZDmQzGVdAk=";
   };
 
-  build-system = [ python313Packages.setuptools ];
-  dependencies = [ python313Packages.aiosqlite ];
+  build-system = [ python3Packages.setuptools ];
+  dependencies = [ python3Packages.aiosqlite ];
 
   pythonImportsCheck = [ "aiosqlitepool" ];
 

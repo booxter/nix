@@ -3,13 +3,16 @@
   fetchFromGitHub,
   fetchPnpmDeps,
   lib,
-  nodejs_22,
-  pnpm,
+  nodejs_26,
+  pnpm_12,
   pnpmConfigHook,
-  python313Packages,
+  python3Packages,
   tzdata,
 }:
-python313Packages.buildPythonApplication (finalAttrs: {
+let
+  pnpm = pnpm_12.override { nodejs-slim = nodejs_26; };
+in
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "houndarr";
   version = "1.13.4";
   pyproject = true;
@@ -26,19 +29,20 @@ python313Packages.buildPythonApplication (finalAttrs: {
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname src version;
-    fetcherVersion = 4;
-    hash = "sha256-qQe2FYQExc7SAcUJ8J3QdhjiuTMORpUS5vGX1vbKFPY=";
+    inherit pnpm;
+    fetcherVersion = 5;
+    hash = "sha256-JpHOcTsCjc6nzwTyMMDgQJOpN5Bp+ObjwNEjbgkAbRA=";
   };
 
   nativeBuildInputs = [
-    nodejs_22
+    nodejs_26
     pnpm
     pnpmConfigHook
   ];
 
-  build-system = [ python313Packages.hatchling ];
+  build-system = [ python3Packages.hatchling ];
 
-  dependencies = with python313Packages; [
+  dependencies = with python3Packages; [
     aiosqlite
     aiosqlitepool
     async-lru
@@ -76,10 +80,10 @@ python313Packages.buildPythonApplication (finalAttrs: {
     # Houndarr resolves VERSION three parents above houndarr/__init__.py. The
     # container layout keeps it there naturally; reproduce that wheel runtime
     # layout under the Python prefix.
-    install -Dm644 VERSION "$out/lib/python3.13/VERSION"
+    install -Dm644 VERSION "$out/${builtins.dirOf python3Packages.python.sitePackages}/VERSION"
   '';
 
-  nativeCheckInputs = with python313Packages; [
+  nativeCheckInputs = with python3Packages; [
     pytest-asyncio
     pytestCheckHook
     respx

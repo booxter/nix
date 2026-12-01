@@ -4,6 +4,10 @@
   src,
   ...
 }:
+let
+  nodejs = pkgs.nodejs_26;
+  pnpm = pkgs.pnpm_12.override { nodejs-slim = nodejs; };
+in
 pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
   buildPhase = ''
     runHook preBuild
@@ -24,7 +28,7 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
     install -Dm644 -t $out/share bundle.cjs
-    makeWrapper ${lib.getExe pkgs.nodejs_24} $out/bin/jellarr \
+    makeWrapper ${lib.getExe nodejs} $out/bin/jellarr \
       --add-flags "$out/share/bundle.cjs"
     runHook postInstall
   '';
@@ -39,16 +43,17 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [
     pkgs.makeBinaryWrapper
-    pkgs.nodejs_24
-    pkgs.pnpm
+    nodejs
+    pnpm
     pkgs.pnpmConfigHook
   ];
 
   pname = "jellarr";
 
   pnpmDeps = pkgs.fetchPnpmDeps {
-    fetcherVersion = 4;
-    hash = "sha256-jo1BjRAjjfNKF0xb5cLCuELSveHeJ98iLPhMDKP1QbI=";
+    inherit pnpm;
+    fetcherVersion = 5;
+    hash = "sha256-J9eUPNYt40XQUlsEjtMWmWYN2jO8g7IEsHc9k9ntSbY=";
     inherit (finalAttrs) pname src version;
   };
 

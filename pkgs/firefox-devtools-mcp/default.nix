@@ -4,7 +4,7 @@
   geckodriver,
   lib,
   makeWrapper,
-  nodejs_24,
+  nodejs_26,
   versionCheckHook,
 }:
 
@@ -19,7 +19,7 @@ buildNpmPackage rec {
     hash = "sha256-l+PPTG80Gk85Eoul6EXP5PjKXiinM9TUNXy1BmRoV84=";
   };
 
-  nodejs = nodejs_24;
+  nodejs = nodejs_26;
   npmDepsHash = "sha256-wgvE5p1wSrPhZ5BL+Ez2T1zAn2vb55yHcWozqgNtTEw=";
 
   nativeBuildInputs = [

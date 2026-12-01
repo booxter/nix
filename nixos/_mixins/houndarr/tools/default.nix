@@ -1,28 +1,27 @@
 {
   houndarr,
   lib,
-  python313Packages,
+  python3Packages,
   pythonRuffCheckHook,
 }:
-# The helpers import Houndarr's modules from its Python 3.13 installation.
-python313Packages.buildPythonApplication {
+python3Packages.buildPythonApplication {
   pname = "houndarr-tools";
   version = "0.1.0";
   pyproject = true;
 
   src = ./.;
 
-  build-system = [ python313Packages.setuptools ];
+  build-system = [ python3Packages.setuptools ];
   dependencies = [
     houndarr
   ]
-  ++ (with python313Packages; [
+  ++ (with python3Packages; [
     httpx
     prometheus-client
     pydantic
   ]);
 
-  nativeCheckInputs = with python313Packages; [
+  nativeCheckInputs = with python3Packages; [
     mypy
     pytestCheckHook
     pytest-cov

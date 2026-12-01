@@ -2,10 +2,10 @@
   fetchFromGitHub,
   lib,
   nix-update-script,
-  python313Packages,
+  python3Packages,
 }:
 
-python313Packages.buildPythonApplication {
+python3Packages.buildPythonApplication {
   pname = "ebook-converter";
   version = "0-unstable-2026-05-13";
   pyproject = true;
@@ -19,10 +19,10 @@ python313Packages.buildPythonApplication {
     hash = "sha256-8Ud8ZBl7sJwSkNgO9SJPd9V0n202pdDVAHskSZjqm/Y=";
   };
 
-  build-system = [ python313Packages.setuptools ];
+  build-system = [ python3Packages.setuptools ];
   pythonRelaxDeps = [ "html5-parser" ];
 
-  dependencies = with python313Packages; [
+  dependencies = with python3Packages; [
     beautifulsoup4
     css-parser
     filelock
