@@ -14,7 +14,9 @@ let
     backend = osConfig.host.ssh.credentials.backend;
   };
   useOpenSshAgent = !sshBackend.useSecretive;
-  agentLogPath = "${config.home.homeDirectory}/Library/Logs/nix-darwin-private/ssh-agent.log";
+  privateLogDir = "${config.home.homeDirectory}/Library/Logs/nix-darwin-private";
+  agentLogPath = "${privateLogDir}/ssh-agent.log";
+  deviceLogPath = "${privateLogDir}/ssh-device.log";
   namedYubikeys = map (key: {
     inherit (key) name publicKey;
     label = "${key.realm}.${key.name} (serial ${key.serial})";
@@ -90,7 +92,9 @@ in
       enable = true;
       config = {
         ProgramArguments = [ (lib.getExe' pkgs.ssh-device "ssh-device-service") ];
-        RunAtLoad = true;
+        KeepAlive = true;
+        StandardOutPath = deviceLogPath;
+        StandardErrorPath = deviceLogPath;
         Sockets.discovery = {
           SockPathName = "${config.home.homeDirectory}/.ssh/ssh-device.sock";
           SockPathMode = 384; # 0600
