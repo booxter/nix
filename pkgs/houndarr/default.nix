@@ -27,7 +27,7 @@ python313Packages.buildPythonApplication (finalAttrs: {
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname src version;
     fetcherVersion = 4;
-    hash = "sha256-qQe2FYQExc7SAcUJ8J3QdhjiuTMORpUS5vGX1vbKFPY=";
+    hash = "sha256-0Crowl4nRdNxEhfKETbJGbqN7rJkqkpNOtxP1OWNW+Y=";
   };
 
   nativeBuildInputs = [
