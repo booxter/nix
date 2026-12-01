@@ -2,7 +2,7 @@ diff --git a/ssh-device-query.h b/ssh-device-query.h
 new file mode 100644
 --- /dev/null
 +++ b/ssh-device-query.h
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,93 @@
 +/* Query the per-user discovery service. Only an absent listener permits a
 + * retry through the CLI. A device error or a broken reply must stop signing. */
 +enum ssh_device_result {
@@ -12,7 +12,6 @@ new file mode 100644
 +	SSH_DEVICE_OFFLINE
 +};
 +
-+#if defined(__APPLE__) || defined(SSH_DEVICE_SOCKET_DIR)
 +#include <sys/socket.h>
 +#include <sys/stat.h>
 +#include <sys/un.h>
@@ -97,11 +96,3 @@ new file mode 100644
 +	free(dir);
 +	return result;
 +}
-+#else
-+/* Linux has no discovery service. */
-+static enum ssh_device_result
-+ssh_device_query(const char *command, const char *fingerprint, char **pathp)
-+{
-+	return SSH_DEVICE_OFFLINE;
-+}
-+#endif

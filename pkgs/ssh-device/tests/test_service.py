@@ -1,8 +1,11 @@
 import multiprocessing
 import os
+import shutil
 import signal
 import socket
 import stat
+import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -108,3 +111,28 @@ def test_foreground_service_lifecycle(tmp_path_factory: pytest.TempPathFactory) 
             server.kill()
             server.join(5)
     assert not path.exists()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="requires systemd socket activation")
+def test_systemd_activates_service_on_first_query(tmp_path_factory: pytest.TempPathFactory) -> None:
+    path = tmp_path_factory.mktemp("activation") / "sock"
+    service = shutil.which("ssh-device-service")
+    assert service is not None
+    with subprocess.Popen(["systemd-socket-activate", "-l", str(path), service]) as unit:
+        try:
+            deadline = time.monotonic() + 5
+            while not path.exists():
+                assert unit.poll() is None
+                assert time.monotonic() < deadline
+                time.sleep(0.01)
+
+            client = SocketDiscovery(path, lambda: pytest.fail("service was unreachable"))
+            try:
+                expected = YubikeyDiscovery().devices()
+            except OSError:
+                with pytest.raises(OSError):
+                    client.devices()
+            else:
+                assert set(client.devices()) == set(expected)
+        finally:
+            unit.terminate()

@@ -14,6 +14,8 @@ let
     backend = osConfig.host.ssh.credentials.backend;
   };
   useOpenSshAgent = !sshBackend.useSecretive;
+  deviceService = lib.getExe' pkgs.ssh-device "ssh-device-service";
+  deviceSocket = "${config.home.homeDirectory}/.ssh/ssh-device-query.sock";
   privateLogDir = "${config.home.homeDirectory}/Library/Logs/nix-darwin-private";
   agentLogPath = "${privateLogDir}/ssh-agent.log";
   deviceLogPath = "${privateLogDir}/ssh-device.log";
@@ -77,6 +79,30 @@ in
       SuccessExitStatus = 2;
     };
 
+    systemd.user.sockets.ssh-device = lib.mkIf (isLinux && sshBackend.useYubikey) {
+      Unit.Description = "SSH YubiKey discovery socket";
+      Socket = {
+        ListenStream = deviceSocket;
+        DirectoryMode = "0700";
+        SocketMode = "0600";
+        RemoveOnStop = true;
+      };
+      Install.WantedBy = [ "sockets.target" ];
+    };
+
+    systemd.user.services.ssh-device = lib.mkIf (isLinux && sshBackend.useYubikey) {
+      Unit = {
+        Description = "SSH YubiKey discovery";
+        Requires = [ "ssh-device.socket" ];
+        After = [ "ssh-device.socket" ];
+      };
+      Service = {
+        ExecStart = deviceService;
+        Restart = "on-failure";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
     launchd.agents.ssh-agent.config = lib.mkIf (isDarwin && useOpenSshAgent) {
       EnvironmentVariables = {
         SSH_ASKPASS = lib.getExe sshAskpass;
@@ -91,12 +117,12 @@ in
     launchd.agents.ssh-device = lib.mkIf (isDarwin && sshBackend.useYubikey) {
       enable = true;
       config = {
-        ProgramArguments = [ (lib.getExe' pkgs.ssh-device "ssh-device-service") ];
+        ProgramArguments = [ deviceService ];
         KeepAlive = true;
         StandardOutPath = deviceLogPath;
         StandardErrorPath = deviceLogPath;
         Sockets.discovery = {
-          SockPathName = "${config.home.homeDirectory}/.ssh/ssh-device-query.sock";
+          SockPathName = deviceSocket;
           SockPathMode = 384; # 0600
         };
       };

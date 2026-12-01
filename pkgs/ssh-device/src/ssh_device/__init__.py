@@ -201,8 +201,6 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
 
 
 def main() -> int:
-    if sys.platform == "darwin":
-        from .service import SocketDiscovery, socket_path
+    from .service import SocketDiscovery, socket_path
 
-        return run(sys.argv[1:], SocketDiscovery(socket_path(), YubikeyDiscovery().devices))
-    return run(sys.argv[1:], YubikeyDiscovery())
+    return run(sys.argv[1:], SocketDiscovery(socket_path(), YubikeyDiscovery().devices))

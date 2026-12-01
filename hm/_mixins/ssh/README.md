@@ -33,7 +33,8 @@ Keep the corresponding `.pub` files beside the handles. The OpenSSH
 On YubiKey hosts, the resolver reads device mappings and PIN-prompt policy
 from `/etc/ssh/ssh-device-identities.json` for each request.
 
-On macOS a per-user LaunchAgent keeps the YubiKey discovery libraries loaded.
+A per-user service keeps YubiKey discovery warm at login. Launchd manages it
+on macOS and systemd manages it on Linux.
 OpenSSH asks it directly whether to prompt for a PIN and looks up the device
 again after PIN entry, so unplugging a key takes effect before signing.
 If the service is offline, OpenSSH uses the local resolver. Identity loading

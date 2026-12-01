@@ -3,6 +3,7 @@ import contextlib
 import os
 import re
 import socket
+import sys
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -109,13 +110,23 @@ def standalone_listener(path: Path) -> Iterator[socket.socket]:
             path.unlink(missing_ok=True)
 
 
+def activation_listener() -> socket.socket:
+    if sys.platform == "darwin":
+        return launchd_listener()
+
+    if os.environ.get("LISTEN_PID") != str(os.getpid()) or os.environ.get("LISTEN_FDS") != "1":
+        raise ValueError("Expected one listening socket from systemd")
+    # systemd passes its listening descriptors consecutively, starting at 3.
+    return socket.socket(fileno=3)
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     from . import hardware
 
     parser = argparse.ArgumentParser(description="Serve current SSH YubiKey device mappings")
-    parser.add_argument("--socket", type=Path, help="Listen directly instead of using launchd")
+    parser.add_argument("--socket", type=Path, help="Listen directly on this socket")
     args = parser.parse_args(argv)
-    listener = standalone_listener(args.socket) if args.socket else launchd_listener()
+    listener = standalone_listener(args.socket) if args.socket else activation_listener()
     with listener as server, contextlib.suppress(KeyboardInterrupt):
         while True:
             serve_request(server, hardware)
