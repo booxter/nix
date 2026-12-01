@@ -6,10 +6,10 @@
   nodejs_22,
   pnpm,
   pnpmConfigHook,
-  python313Packages,
+  python3Packages,
   tzdata,
 }:
-python313Packages.buildPythonApplication (finalAttrs: {
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "houndarr";
   version = "1.13.4";
   pyproject = true;
@@ -36,9 +36,9 @@ python313Packages.buildPythonApplication (finalAttrs: {
     pnpmConfigHook
   ];
 
-  build-system = [ python313Packages.hatchling ];
+  build-system = [ python3Packages.hatchling ];
 
-  dependencies = with python313Packages; [
+  dependencies = with python3Packages; [
     aiosqlite
     aiosqlitepool
     async-lru
@@ -76,10 +76,10 @@ python313Packages.buildPythonApplication (finalAttrs: {
     # Houndarr resolves VERSION three parents above houndarr/__init__.py. The
     # container layout keeps it there naturally; reproduce that wheel runtime
     # layout under the Python prefix.
-    install -Dm644 VERSION "$out/lib/python3.13/VERSION"
+    install -Dm644 VERSION "$out/${builtins.dirOf python3Packages.python.sitePackages}/VERSION"
   '';
 
-  nativeCheckInputs = with python313Packages; [
+  nativeCheckInputs = with python3Packages; [
     pytest-asyncio
     pytestCheckHook
     respx
