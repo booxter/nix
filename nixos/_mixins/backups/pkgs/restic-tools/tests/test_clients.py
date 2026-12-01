@@ -98,6 +98,9 @@ def test_restic_client_parses_stats() -> None:
                 {
                     "total_size": 10,
                     "total_uncompressed_size": 20,
+                    "compression_ratio": 2.0,
+                    "compression_progress": 100,
+                    "compression_space_saving": 50.0,
                     "total_blob_count": 3,
                     "snapshots_count": 4,
                 }
