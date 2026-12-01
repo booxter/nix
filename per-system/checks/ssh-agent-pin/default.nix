@@ -19,6 +19,10 @@ let
     case "$1" in
       "Enter PIN "*)
         echo pin >> prompts
+        if test -e cancel; then
+          exit 1
+        fi
+        rm -f touched
         echo 123456
         ;;
       "Confirm user presence "*)
@@ -56,13 +60,30 @@ pkgs.runCommand "ssh-agent-pin"
       exit 1
     fi
     diff -u <(printf 'pin\ntouch\n') prompts
+    diff -u <(echo 'with PIN') device-events
 
-    rm connected touched prompts device-events
+    rm touched prompts device-events
+    touch cancel
+    if ssh-add -T key.pub; then
+      echo "Signed after PIN cancellation" >&2
+      exit 1
+    fi
+    diff -u <(echo pin) prompts
+    test ! -e device-events
+
+    rm connected cancel prompts
     if ssh-add -T key.pub; then
       echo "Signed with the requested key unplugged" >&2
       exit 1
     fi
     test ! -e prompts
     test ! -e device-events
+
+    # An unmarked key can still request a PIN during ordinary OpenSSH signing.
+    touch connected
+    jq '.[0].pin_first = false' identities.json > ordinary.json
+    mv ordinary.json identities.json
+    timeout 10 ssh-add -T key.pub
+    diff -u <(printf 'pin\ntouch\n') <(tail -n 2 prompts)
     touch "$out"
   ''

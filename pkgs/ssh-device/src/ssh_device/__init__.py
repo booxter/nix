@@ -165,7 +165,7 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
     device = commands.add_parser("device")
     device.add_argument("fingerprint")
     pin_first = commands.add_parser(
-        "pin-first", help="Test whether to prompt for a PIN before touch"
+        "pin-first", help="Exit 0 for a connected PIN-first key, 3 for ordinary prompting"
     )
     pin_first.add_argument("fingerprint")
     preferred = commands.add_parser("preferred")
@@ -180,11 +180,8 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
 
         identities = TypeAdapter(list[Identity]).validate_json(args.identities.read_text())
         if args.command == "pin-first":
-            return (
-                0
-                if any(key.fingerprint == args.fingerprint and key.pin_first for key in identities)
-                else 1
-            )
+            marked = [key for key in identities if key.pin_first]
+            return 0 if device_path(marked, args.fingerprint, discovery) else 3
         if args.command == "device":
             path = device_path(identities, args.fingerprint, discovery)
             if path:

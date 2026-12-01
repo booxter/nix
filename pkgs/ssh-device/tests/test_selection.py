@@ -73,22 +73,23 @@ def test_presence_distinguishes_absence_from_discovery_failure() -> None:
     assert run(args, Unreadable()) == 1
 
 
-def test_pin_prompt_follows_current_manifest_without_connected_devices(tmp_path: Path) -> None:
+def test_pin_prompt_requires_current_policy_and_a_connected_key(tmp_path: Path) -> None:
     manifest = tmp_path / "identities.json"
     command = ["--identities", str(manifest), "pin-first"]
-    disconnected = Connected([])
+    connected = Connected([Device(DOCK.serial, "dock")])
 
     def set_policy(pin_first: bool) -> None:
         identity = DOCK.model_copy(update={"pin_first": pin_first})
         manifest.write_text(json.dumps([identity.model_dump(), LAPTOP.model_dump()]))
 
     set_policy(True)
-    assert run([*command, DOCK.fingerprint], disconnected) == 0
-    assert run([*command, LAPTOP.fingerprint], disconnected) == 1
-    assert run([*command, "unknown"], disconnected) == 1
+    assert run([*command, DOCK.fingerprint], connected) == 0
+    assert run([*command, DOCK.fingerprint], Connected([])) == 1
+    assert run([*command, LAPTOP.fingerprint], connected) == 3
+    assert run([*command, "unknown"], connected) == 3
 
     set_policy(False)
-    assert run([*command, DOCK.fingerprint], disconnected) == 1
+    assert run([*command, DOCK.fingerprint], connected) == 3
 
 
 def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

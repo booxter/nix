@@ -102,7 +102,6 @@
       openssh-yubikey = prev.openssh.overrideAttrs (old: {
         pname = "openssh-yubikey";
         patches = (old.patches or [ ]) ++ [
-          ../patches/openssh-restore-touch-prompt-after-pin.patch
           (prev.replaceVars ../patches/openssh-resolve-signing-device.patch { resolver = final.ssh-device; })
           (prev.replaceVars ../patches/openssh-prompt-for-pin-before-touch.patch {
             resolver = final.ssh-device;
