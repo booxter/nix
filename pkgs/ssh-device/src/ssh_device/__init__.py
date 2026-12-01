@@ -11,6 +11,8 @@ from typing import Protocol
 
 import msgspec
 
+DEFAULT_IDENTITIES = pathlib.Path("/etc/ssh/ssh-device-identities.json")
+
 
 @dataclass(frozen=True)
 class Identity:
@@ -79,13 +81,24 @@ def libfido_path(path: str, platform: str) -> str:
 class YubikeyDiscovery:
     def devices(self) -> Sequence[Device]:
         # Most clients use the service, and unknown keys need no scan at all.
-        from .hardware import connected_devices
+        from . import hardware
 
-        return connected_devices()
+        return hardware.devices()
 
 
-def device_path(identities: Sequence[Identity], fingerprint: str, discovery: Discovery) -> str:
-    identity = next((key for key in identities if key.fingerprint == fingerprint), None)
+def read_identities(path: pathlib.Path) -> list[Identity]:
+    return msgspec.json.decode(path.read_bytes(), type=list[Identity])
+
+
+def device_path(
+    identities: Sequence[Identity],
+    fingerprint: str,
+    discovery: Discovery,
+    *,
+    pin_first: bool = False,
+) -> str:
+    candidates = (key for key in identities if not pin_first or key.pin_first)
+    identity = next((key for key in candidates if key.fingerprint == fingerprint), None)
     if identity is None:
         # Unknown identities retain OpenSSH's normal discovery behavior.
         return ""
@@ -145,7 +158,7 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
     parser.add_argument(
         "--identities",
         type=pathlib.Path,
-        default=pathlib.Path("/etc/ssh/ssh-device-identities.json"),
+        default=DEFAULT_IDENTITIES,
     )
     commands = parser.add_subparsers(dest="command", required=True)
     present = commands.add_parser("present", help="Exit 0 if connected, 3 if absent")
@@ -166,10 +179,9 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
         if args.command == "present":
             return 0 if any(device.serial == args.serial for device in discovery.devices()) else 3
 
-        identities = msgspec.json.decode(args.identities.read_bytes(), type=list[Identity])
+        identities = read_identities(args.identities)
         if args.command == "pin-first":
-            marked = [key for key in identities if key.pin_first]
-            return 0 if device_path(marked, args.fingerprint, discovery) else 3
+            return 0 if device_path(identities, args.fingerprint, discovery, pin_first=True) else 3
         if args.command == "device":
             path = device_path(identities, args.fingerprint, discovery)
             if path:

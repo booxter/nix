@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import os
+import re
 import socket
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
@@ -8,11 +9,11 @@ from pathlib import Path
 
 import msgspec
 
-from . import Device
+from . import DEFAULT_IDENTITIES, Device, Discovery, device_path, read_identities
 
 
 def socket_path() -> Path:
-    return Path.home() / ".ssh" / "ssh-device.sock"
+    return Path.home() / ".ssh" / "ssh-device-query.sock"
 
 
 @dataclass
@@ -35,25 +36,46 @@ class SocketDiscovery:
             except (FileNotFoundError, ConnectionRefusedError):
                 return self.fallback()
 
+            client.sendall(b"devices\n")
             with client.makefile("rb") as stream:
-                reply = msgspec.json.decode(stream.read(), type=list[Device] | str)
-        if isinstance(reply, str):
-            raise OSError(reply)
-        return reply
+                reply = stream.read()
+        if reply.startswith(b"-"):
+            raise OSError(msgspec.json.decode(reply[1:], type=str))
+        if not reply.startswith(b"+") or not reply.endswith(b"\n"):
+            raise ValueError("Invalid discovery reply")
+        return msgspec.json.decode(reply[1:], type=list[Device])
 
 
-def serve_request(listener: socket.socket, discover: Callable[[], Sequence[Device]]) -> None:
+def query(request: bytes, discovery: Discovery, manifest: Path) -> bytes:
+    if request == b"devices\n":
+        return msgspec.json.encode(discovery.devices())
+
+    match = re.fullmatch(rb"(pin-first|device) (SHA256:[A-Za-z0-9+/]{43})\n", request)
+    if match is None:
+        raise ValueError("Invalid device query")
+    path = device_path(
+        read_identities(manifest),
+        match[2].decode("ascii"),
+        discovery,
+        pin_first=match[1] == b"pin-first",
+    )
+    return path.encode()
+
+
+def serve_request(
+    listener: socket.socket, discovery: Discovery, manifest: Path = DEFAULT_IDENTITIES
+) -> None:
     client, _ = listener.accept()
     with client:
-        # Connecting is the entire request. No agent socket, PIN or key handle
-        # crosses this boundary, and each reply describes a fresh USB scan.
-        try:
-            reply = msgspec.json.encode(discover())
-        except Exception as error:  # noqa: BLE001 -- USB backends have distinct error types.
-            reply = msgspec.json.encode(str(error))
         client.settimeout(5)
+        try:
+            with client.makefile("rb") as stream:
+                request = stream.readline(80)
+            reply = b"+" + query(request, discovery, manifest)
+        except Exception as error:  # noqa: BLE001 -- USB backends have distinct error types.
+            reply = b"-" + msgspec.json.encode(str(error))
         with contextlib.suppress(OSError):
-            client.sendall(reply)
+            client.sendall(reply + b"\n")
 
 
 def launchd_listener() -> socket.socket:
@@ -88,7 +110,7 @@ def standalone_listener(path: Path) -> Iterator[socket.socket]:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    from .hardware import connected_devices
+    from . import hardware
 
     parser = argparse.ArgumentParser(description="Serve current SSH YubiKey device mappings")
     parser.add_argument("--socket", type=Path, help="Listen directly instead of using launchd")
@@ -96,4 +118,4 @@ def main(argv: Sequence[str] | None = None) -> None:
     listener = standalone_listener(args.socket) if args.socket else launchd_listener()
     with listener as server, contextlib.suppress(KeyboardInterrupt):
         while True:
-            serve_request(server, connected_devices)
+            serve_request(server, hardware)

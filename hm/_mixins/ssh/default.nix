@@ -96,7 +96,7 @@ in
         StandardOutPath = deviceLogPath;
         StandardErrorPath = deviceLogPath;
         Sockets.discovery = {
-          SockPathName = "${config.home.homeDirectory}/.ssh/ssh-device.sock";
+          SockPathName = "${config.home.homeDirectory}/.ssh/ssh-device-query.sock";
           SockPathMode = 384; # 0600
         };
       };

@@ -7,7 +7,7 @@ from yubikit.support import read_info
 from . import Device, libfido_path
 
 
-def connected_devices() -> list[Device]:
+def devices() -> list[Device]:
     devices = []
     # Open each FIDO interface explicitly: list_all_devices silently skips
     # unreadable tokens, which would turn an access failure into "absent".
