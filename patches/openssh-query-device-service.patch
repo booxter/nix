@@ -1,0 +1,107 @@
+diff --git a/ssh-device-query.h b/ssh-device-query.h
+new file mode 100644
+--- /dev/null
++++ b/ssh-device-query.h
+@@ -0,0 +1,102 @@
++/* Query the per-user discovery service. Only an absent listener permits a
++ * retry through the CLI. A device error or a broken reply must stop signing. */
++enum ssh_device_result {
++	SSH_DEVICE_ERROR = -1,
++	SSH_DEVICE_DEFAULT,
++	SSH_DEVICE_FOUND,
++	SSH_DEVICE_OFFLINE
++};
++
++#if defined(__APPLE__) || defined(SSH_DEVICE_SOCKET_DIR)
++#include <sys/socket.h>
++#include <sys/stat.h>
++#include <sys/un.h>
++#include <unistd.h>
++
++#ifndef SSH_DEVICE_SOCKET_DIR
++#define SSH_DEVICE_SOCKET_DIR "~/.ssh"
++#endif
++
++static enum ssh_device_result
++ssh_device_read_reply(int fd, int *timeout, char **pathp)
++{
++	char buf[PATH_MAX + 2];
++	size_t used = 0;
++	ssize_t n;
++
++	while (used < sizeof(buf)) {
++		if (waitrfd(fd, timeout, NULL) != 0)
++			return SSH_DEVICE_ERROR;
++		n = read(fd, buf + used, sizeof(buf) - used);
++		if (n == -1 && errno == EINTR)
++			continue;
++		if (n == -1)
++			return SSH_DEVICE_ERROR;
++		if (n == 0)
++			break;
++		used += (size_t)n;
++	}
++	/* A successful reply is '+' followed by an optional path and newline.
++	 * Require EOF too, so a truncated or multi-line path is never selected. */
++	if (used == sizeof(buf) || used < 2 || buf[0] != '+' ||
++	    buf[used - 1] != '\n' || memchr(buf, '\0', used) != NULL ||
++	    memchr(buf, '\n', used - 1) != NULL)
++		return SSH_DEVICE_ERROR;
++	if (used == 2)
++		return SSH_DEVICE_DEFAULT;
++	buf[used - 1] = '\0';
++	if (pathp != NULL && (*pathp = strdup(buf + 1)) == NULL)
++		return SSH_DEVICE_ERROR;
++	return SSH_DEVICE_FOUND;
++}
++
++static enum ssh_device_result
++ssh_device_query(const char *command, const char *fingerprint, char **pathp)
++{
++	struct sockaddr_un address = { 0 };
++	struct stat st;
++	char *dir = NULL, request[80];
++	int fd = -1, len, timeout = 5000;
++	enum ssh_device_result result = SSH_DEVICE_ERROR;
++
++	if (tilde_expand(SSH_DEVICE_SOCKET_DIR, getuid(), &dir) != 0)
++		return SSH_DEVICE_ERROR;
++	if (stat(dir, &st) != 0) {
++		if (errno == ENOENT)
++			result = SSH_DEVICE_OFFLINE;
++		goto out;
++	}
++	if (!S_ISDIR(st.st_mode) || st.st_uid != getuid() || (st.st_mode & 022))
++		goto out;
++	address.sun_family = AF_UNIX;
++	len = snprintf(address.sun_path, sizeof(address.sun_path),
++	    "%s/ssh-device-query.sock", dir);
++	if (len < 0 || (size_t)len >= sizeof(address.sun_path))
++		goto out;
++	if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) == -1)
++		goto out;
++	if (timeout_connect(fd, (struct sockaddr *)&address, sizeof(address),
++	    &timeout) != 0) {
++		if (errno == ENOENT || errno == ECONNREFUSED)
++			result = SSH_DEVICE_OFFLINE;
++		goto out;
++	}
++	len = snprintf(request, sizeof(request), "%s %s\n", command, fingerprint);
++	if (len < 0 || (size_t)len >= sizeof(request) ||
++	    send(fd, request, len, MSG_NOSIGNAL | MSG_DONTWAIT) != len)
++		goto out;
++	result = ssh_device_read_reply(fd, &timeout, pathp);
++ out:
++	if (fd != -1)
++		close(fd);
++	free(dir);
++	return result;
++}
++#else
++/* Linux has no discovery service. */
++static enum ssh_device_result
++ssh_device_query(const char *command, const char *fingerprint, char **pathp)
++{
++	return SSH_DEVICE_OFFLINE;
++}
++#endif

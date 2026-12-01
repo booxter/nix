@@ -1,11 +1,13 @@
 diff --git a/ssh-agent.c b/ssh-agent.c
 --- a/ssh-agent.c
 +++ b/ssh-agent.c
-@@ -836,16 +836,51 @@
+@@ -836,16 +836,65 @@
  		return SSH_ERR_INVALID_FORMAT;
  	return 0;
  }
  
++#include "ssh-device-query.h"
++
 +/* A marked key must be connected before we prompt. The signing helper
 + * resolves it again after PIN entry in case the USB devices changed. */
 +static int
@@ -18,6 +20,18 @@ diff --git a/ssh-agent.c b/ssh-agent.c
 +	if (provider == NULL || strcmp(provider, "internal") != 0 ||
 +	    sshkey_is_cert(key) || !(key->sk_flags & SSH_SK_USER_VERIFICATION_REQD))
 +		return 0;
++
++	switch (ssh_device_query("pin-first", fp, NULL)) {
++	case SSH_DEVICE_FOUND:
++		return 1;
++	case SSH_DEVICE_DEFAULT:
++		return 0;
++	case SSH_DEVICE_ERROR:
++		error("Cannot confirm availability of security key %s", fp);
++		return -1;
++	case SSH_DEVICE_OFFLINE:
++		break;
++	}
 +
 +	/* argv[0] is the immutable Nix store path of the configured helper. */
 +	pid = subprocess("SSH PIN policy", argv[0], 3, argv, NULL,
@@ -54,7 +68,7 @@ diff --git a/ssh-agent.c b/ssh-agent.c
  	char *user = NULL, *sig_dest = NULL;
  	const char *fwd_host = NULL, *dest_host = NULL;
  	struct sshbuf *msg = NULL, *data = NULL, *sid = NULL;
-@@ -934,32 +969,40 @@
+@@ -934,32 +983,40 @@
  		    !check_websafe_message_contents(key, data)) {
  			/* error already logged */
  			goto send;

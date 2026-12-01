@@ -26,7 +26,9 @@ diff --git a/ssh-device.h b/ssh-device.h
 new file mode 100644
 --- /dev/null
 +++ b/ssh-device.h
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,72 @@
++#include "ssh-device-query.h"
++
 +/* Resolve on every signing attempt: USB paths may change after undocking.
 + * The helper receives only a public-key fingerprint, never a PIN or key handle.
 + * An unknown key produces empty output and retains upstream discovery. A known
@@ -46,6 +48,19 @@ new file mode 100644
 +	fingerprint = sshkey_fingerprint(key, SSH_DIGEST_SHA256, SSH_FP_DEFAULT);
 +	if (fingerprint == NULL)
 +		return SSH_ERR_ALLOC_FAIL;
++
++	switch (ssh_device_query("device", fingerprint, &line)) {
++	case SSH_DEVICE_FOUND:
++		result = make_options(line, NULL, opts);
++		goto out;
++	case SSH_DEVICE_DEFAULT:
++		result = 0;
++		goto out;
++	case SSH_DEVICE_ERROR:
++		goto out;
++	case SSH_DEVICE_OFFLINE:
++		break;
++	}
 +
 +	argv[0] = "@resolver@/bin/ssh-device";
 +	argv[1] = "device";

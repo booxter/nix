@@ -34,9 +34,10 @@ On YubiKey hosts, the resolver reads device mappings and PIN-prompt policy
 from `/etc/ssh/ssh-device-identities.json` for each request.
 
 On macOS a per-user LaunchAgent keeps the YubiKey discovery libraries loaded.
-Each connection to `~/.ssh/ssh-device.sock` requests a fresh USB scan. The
-client still chooses the identity and updates its own SSH agent. If the
-service is offline, the client scans directly.
+OpenSSH asks it directly whether to prompt for a PIN and looks up the device
+again after PIN entry, so unplugging a key takes effect before signing.
+If the service is offline, OpenSSH uses the local resolver. Identity loading
+and PIN entry stay with the client.
 
 PIN and touch prompts identify known keys by inventory name. macOS uses native
 dialogs and a SketchyBar indicator; Linux graphical sessions use Zenity.

@@ -8,8 +8,14 @@ let
   # Exercise the internal provider path, where the agent applies PIN policy.
   # External SK providers deliberately bypass both the policy and the resolver.
   testPkgs = pkgs.extend (_: _: { ssh-device = resolver; });
+  testSocket = pkgs.writeText "test-device-socket.h" ''
+    #define SSH_DEVICE_SOCKET_DIR "test-ssh"
+  '';
   openssh = testPkgs.openssh-yubikey.overrideAttrs (old: {
     pname = "openssh-test-security-key";
+    env = (old.env or { }) // {
+      NIX_CFLAGS_COMPILE = (old.env.NIX_CFLAGS_COMPILE or "") + " -include ${testSocket}";
+    };
     postPatch = (old.postPatch or "") + ''
       cp ${./security-key.c} sk-usbhid.c
     '';
@@ -23,7 +29,7 @@ let
           exit 1
         fi
         if test -e unplug; then
-          rm -f connected
+          rm -f connected service-connected
         fi
         rm -f touched
         echo 123456
@@ -56,6 +62,15 @@ pkgs.runCommand "ssh-agent-pin"
     timeout 10 sh -c 'until test -S "$SSH_AUTH_SOCK"; do sleep 0.05; done'
     ssh-add key
 
+    expect_signing_failure() {
+      local status=0
+      timeout 10 ssh-add -T key.pub || status=$?
+      if [[ "$status" != 1 ]]; then
+        echo "$1: expected signing failure, got exit status $status" >&2
+        exit 1
+      fi
+    }
+
     touch connected
     # -T requests a signature through the agent and verifies it with key.pub.
     if ! timeout 10 ssh-add -T key.pub; then
@@ -67,27 +82,18 @@ pkgs.runCommand "ssh-agent-pin"
 
     rm touched prompts device-events
     touch cancel
-    if ssh-add -T key.pub; then
-      echo "Signed after PIN cancellation" >&2
-      exit 1
-    fi
+    expect_signing_failure "PIN canceled"
     diff -u <(echo pin) prompts
     test ! -e device-events
 
     rm connected cancel prompts
-    if ssh-add -T key.pub; then
-      echo "Signed with the requested key unplugged" >&2
-      exit 1
-    fi
+    expect_signing_failure "Token unplugged"
     test ! -e prompts
     test ! -e device-events
 
     # Removing the key during PIN entry must stop the signing operation.
     touch connected unplug
-    if timeout 10 ssh-add -T key.pub; then
-      echo "Signed after the requested key was removed during PIN entry" >&2
-      exit 1
-    fi
+    expect_signing_failure "Token removed during PIN entry"
     grep -qx pin prompts
     test ! -e device-events
     rm unplug prompts
@@ -98,5 +104,44 @@ pkgs.runCommand "ssh-agent-pin"
     mv ordinary.json identities.json
     timeout 10 ssh-add -T key.pub
     diff -u <(printf 'pin\ntouch\n') <(tail -n 2 prompts)
+
+    # Only the service can see this token. Both the PIN check and the
+    # signing lookup must reach it for the signature to verify.
+    mkdir -m 700 test-ssh
+    jq '.[0].pin_first = true' identities.json > marked.json
+    mv marked.json identities.json
+    rm connected prompts device-events
+    touch service-connected
+    ${resolver}/bin/ssh-device serve &
+    service=$!
+    trap 'kill "$service" "$agent"' EXIT
+    timeout 10 sh -c 'until test -S test-ssh/ssh-device-query.sock; do sleep 0.05; done'
+    timeout 10 ssh-add -T key.pub
+    diff -u <(printf 'pin\ntouch\n') prompts
+    diff -u <(echo 'with PIN') device-events
+
+    rm prompts device-events
+    touch unplug
+    expect_signing_failure "Token removed during PIN entry with service online"
+    grep -qx pin prompts
+    test ! -e device-events
+
+    # The CLI sees a token, but the service reports it absent.
+    touch connected
+    rm unplug prompts
+    expect_signing_failure "Service reports missing token"
+    test ! -e prompts
+    test ! -e device-events
+
+    touch stop-service
+    expect_signing_failure "Service exited during lookup"
+    test ! -e prompts
+    test ! -e device-events
+    wait "$service"
+    trap 'kill "$agent"' EXIT
+
+    # The next independent signature can use the CLI once the socket is gone.
+    timeout 10 ssh-add -T key.pub
+    diff -u <(printf 'pin\ntouch\n') prompts
     touch "$out"
   ''
