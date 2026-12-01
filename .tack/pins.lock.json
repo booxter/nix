@@ -4,13 +4,13 @@
     "cldr": "github:unicode-org/cldr/release-48",
     "cocoa-way-homebrew-tap": "github:J-x-Z/homebrew-tap",
     "disko": "github:nix-community/disko/latest",
-    "home-manager": "github:nix-community/home-manager/master",
+    "home-manager": "github:nix-community/home-manager/release-26.11",
     "homebrew-cask": "github:homebrew/homebrew-cask",
     "homebrew-core": "github:homebrew/homebrew-core",
     "jellarr": "github:booxter/jellarr/my-fork-plus-fix-plugin-404",
     "lolek": "github:dziaineka/lolek",
     "motion-captcha-bot": "github:FrostBy/motion-captcha-bot",
-    "nix-darwin": "github:nix-darwin/nix-darwin/master",
+    "nix-darwin": "github:nix-darwin/nix-darwin/nix-darwin-26.11",
     "nix-darwin-launchd": "github:booxter/nix-darwin/56814e3905de59744e112a2a8ecc7958a2d1edb5",
     "nix-darwin-vm": "github:booxter/nix-darwin-vm",
     "nix-homebrew": "github:zhaofengli/nix-homebrew",
@@ -70,9 +70,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "home-manager",
-    "rev": "8d462790271a71de925cbdb6fb8c1313a38cdd52",
-    "narHash": "sha256-kyGTMa3BzOEx/xIDhv5bn4WZ5/Wx7W4plmIcs8RcnD0=",
-    "lastModified": 1796052465,
+    "rev": "475da2fb56cd614867ca5609822d0423463df245",
+    "narHash": "sha256-GMsuhRbsixRg99kZt8tELXirgzTHQw5YYjYPiJDjjvE=",
+    "lastModified": 1796067365,
     "public": true
   },
   "homebrew-cask": {
@@ -129,9 +129,10 @@
     "type": "github",
     "owner": "nix-darwin",
     "repo": "nix-darwin",
-    "rev": "594c680c429be020d7130cc2b17d43c4760d17c7",
-    "narHash": "sha256-VTPsIOYem/zQCO1QF3cpa4pLg2EoexjX5R1u3fs3L4k=",
-    "lastModified": 1795747999
+    "rev": "79e0e2699ae38a02a723a8e845582281af79ba36",
+    "narHash": "sha256-rL+LM0aPvpwlayCez0zAubzyTWYMXF7yGZdAS7H6qOk=",
+    "lastModified": 1796092271,
+    "public": true
   },
   "nix-darwin-launchd": {
     "type": "github",

@@ -18,7 +18,7 @@ url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
 url = "gh:NixOS/nixos-hardware/master"
 
 [inputs.nix-darwin]
-url = "gh:nix-darwin/nix-darwin/master"
+url = "gh:nix-darwin/nix-darwin/nix-darwin-26.11"
 
 # TODO(26.11): Drop the fork module once upstream reconciles GUI agents.
 [inputs.nix-darwin-launchd]
@@ -57,7 +57,7 @@ url = "gh:J-x-Z/homebrew-tap"
 type = "fetch"
 
 [inputs.home-manager]
-url = "gh:nix-community/home-manager/master"
+url = "gh:nix-community/home-manager/release-26.11"
 
 [inputs.stylix]
 url = "gh:nix-community/stylix/master"
