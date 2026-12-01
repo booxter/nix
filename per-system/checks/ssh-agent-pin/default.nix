@@ -22,6 +22,9 @@ let
         if test -e cancel; then
           exit 1
         fi
+        if test -e unplug; then
+          rm -f connected
+        fi
         rm -f touched
         echo 123456
         ;;
@@ -78,6 +81,16 @@ pkgs.runCommand "ssh-agent-pin"
     fi
     test ! -e prompts
     test ! -e device-events
+
+    # Removing the key during PIN entry must stop the signing operation.
+    touch connected unplug
+    if timeout 10 ssh-add -T key.pub; then
+      echo "Signed after the requested key was removed during PIN entry" >&2
+      exit 1
+    fi
+    grep -qx pin prompts
+    test ! -e device-events
+    rm unplug prompts
 
     # An unmarked key can still request a PIN during ordinary OpenSSH signing.
     touch connected
