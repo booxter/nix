@@ -26,76 +26,33 @@ diff --git a/ssh-device.h b/ssh-device.h
 new file mode 100644
 --- /dev/null
 +++ b/ssh-device.h
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,29 @@
 +#include "ssh-device-query.h"
 +
-+/* Resolve on every signing attempt: USB paths may change after undocking.
-+ * The helper receives only a public-key fingerprint, never a PIN or key handle.
-+ * An unknown key produces empty output and retains upstream discovery. A known
-+ * but absent key fails instead of asking for its PIN on an unrelated device.
-+ */
++/* USB paths may change during PIN entry. Resolve again for each signature. */
 +static int
 +ssh_device_options(struct sshkey *key, struct sk_option ***opts)
 +{
-+	char *fingerprint = NULL, *line = NULL;
-+	char *argv[4];
-+	size_t capacity = 0;
-+	ssize_t length;
-+	FILE *output = NULL;
-+	pid_t pid;
-+	int extra, failed, result = SSH_ERR_DEVICE_NOT_FOUND;
++	char *fingerprint, *path = NULL;
++	int result = SSH_ERR_DEVICE_NOT_FOUND;
 +
 +	fingerprint = sshkey_fingerprint(key, SSH_DIGEST_SHA256, SSH_FP_DEFAULT);
 +	if (fingerprint == NULL)
 +		return SSH_ERR_ALLOC_FAIL;
 +
-+	switch (ssh_device_query("device", fingerprint, &line)) {
++	switch (ssh_device_query("device", fingerprint, &path)) {
 +	case SSH_DEVICE_FOUND:
-+		result = make_options(line, NULL, opts);
-+		goto out;
++		debug_f("selected device %s for %s", path, fingerprint);
++		result = make_options(path, NULL, opts);
++		break;
 +	case SSH_DEVICE_DEFAULT:
++		/* An unknown key uses the provider's own discovery. */
 +		result = 0;
-+		goto out;
++		break;
 +	case SSH_DEVICE_ERROR:
-+		goto out;
-+	case SSH_DEVICE_OFFLINE:
 +		break;
 +	}
-+
-+	argv[0] = "@resolver@/bin/ssh-device";
-+	argv[1] = "device";
-+	argv[2] = fingerprint;
-+	argv[3] = NULL;
-+	/* This compiled-in, immutable store path is trusted by Nix. Its sticky,
-+	 * group-writable /nix/store parent fails OpenSSH's generic safe_path check.
-+	 */
-+	pid = subprocess("SSH device resolver", argv[0], 3, argv, &output,
-+	    SSH_SUBPROCESS_STDOUT_CAPTURE | SSH_SUBPROCESS_UNSAFE_PATH,
-+	    NULL, NULL, NULL);
-+	if (pid == 0)
-+		goto out;
-+
-+	length = getline(&line, &capacity, output);
-+	extra = fgetc(output);
-+	failed = ferror(output);
-+	fclose(output);
-+	if (exited_cleanly(pid, "SSH device resolver", argv[0], 0) != 0 ||
-+	    failed || extra != EOF)
-+		goto out;
-+
-+	if (length == -1) {
-+		result = 0;
-+		goto out;
-+	}
-+	if (length < 2 || line[length - 1] != '\n' ||
-+	    memchr(line, '\0', length) != NULL)
-+		goto out;
-+
-+	line[length - 1] = '\0';
-+	debug_f("selected device %s for %s", line, fingerprint);
-+	result = make_options(line, NULL, opts);
-+ out:
-+	free(line);
++	free(path);
 +	free(fingerprint);
 +	return result;
 +}

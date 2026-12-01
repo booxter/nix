@@ -1,17 +1,11 @@
 { pkgs }:
 let
   python = pkgs.python3.withPackages (ps: [ ps.msgspec ]);
-  resolver = pkgs.writeShellScriptBin "ssh-device" ''
-    export PYTHONPATH=${pkgs.ssh-device}/${pkgs.python3.sitePackages}
-    exec ${python}/bin/python ${./resolver.py} "$@"
-  '';
   # Exercise the internal provider path, where the agent applies PIN policy.
-  # External SK providers deliberately bypass both the policy and the resolver.
-  testPkgs = pkgs.extend (_: _: { ssh-device = resolver; });
   testSocket = pkgs.writeText "test-device-socket.h" ''
     #define SSH_DEVICE_SOCKET_DIR "test-ssh"
   '';
-  openssh = testPkgs.openssh-yubikey.overrideAttrs (old: {
+  openssh = pkgs.openssh-yubikey.overrideAttrs (old: {
     pname = "openssh-test-security-key";
     env = (old.env or { }) // {
       NIX_CFLAGS_COMPILE = (old.env.NIX_CFLAGS_COMPILE or "") + " -include ${testSocket}";
@@ -29,7 +23,7 @@ let
           exit 1
         fi
         if test -e unplug; then
-          rm -f connected service-connected
+          rm -f connected
         fi
         rm -f touched
         echo 123456
@@ -71,7 +65,21 @@ pkgs.runCommand "ssh-agent-pin"
       fi
     }
 
+    start_service() {
+      PYTHONPATH=${pkgs.ssh-device}/${pkgs.python3.sitePackages} \
+        ${python}/bin/python ${./resolver.py} &
+      service=$!
+      trap 'kill "$service" "$agent"' EXIT
+      timeout 10 sh -c 'until test -S test-ssh/ssh-device-query.sock; do sleep 0.05; done'
+    }
+
+    mkdir -m 700 test-ssh
     touch connected
+    expect_signing_failure "Service offline with token connected"
+    test ! -e prompts
+    test ! -e device-events
+
+    start_service
     # -T requests a signature through the agent and verifies it with key.pub.
     if ! timeout 10 ssh-add -T key.pub; then
       cat agent.log >&2
@@ -100,39 +108,21 @@ pkgs.runCommand "ssh-agent-pin"
 
     # An unmarked key can still request a PIN during ordinary OpenSSH signing.
     touch connected
-    jq '.[0].pin_first = false' identities.json > ordinary.json
-    mv ordinary.json identities.json
+    mv identities.json marked.json
+    jq '.[0].pin_first = false' marked.json > identities.json
     timeout 10 ssh-add -T key.pub
     diff -u <(printf 'pin\ntouch\n') <(tail -n 2 prompts)
+    diff -u <(printf 'without PIN\nwith PIN\n') device-events
 
-    # Only the service can see this token. Both the PIN check and the
-    # signing lookup must reach it for the signature to verify.
-    mkdir -m 700 test-ssh
-    jq '.[0].pin_first = true' identities.json > marked.json
-    mv marked.json identities.json
-    rm connected prompts device-events
-    touch service-connected
-    ${resolver}/bin/ssh-device serve &
-    service=$!
-    trap 'kill "$service" "$agent"' EXIT
-    timeout 10 sh -c 'until test -S test-ssh/ssh-device-query.sock; do sleep 0.05; done'
-    timeout 10 ssh-add -T key.pub
-    diff -u <(printf 'pin\ntouch\n') prompts
-    diff -u <(echo 'with PIN') device-events
-
+    # An unknown key uses the provider's default device and PIN retry.
     rm prompts device-events
-    touch unplug
-    expect_signing_failure "Token removed during PIN entry with service online"
-    grep -qx pin prompts
-    test ! -e device-events
+    echo '[]' > identities.json
+    touch default-device
+    timeout 10 ssh-add -T key.pub
+    diff -u <(printf 'without PIN\nwith PIN\n') device-events
 
-    # The CLI sees a token, but the service reports it absent.
-    touch connected
-    rm unplug prompts
-    expect_signing_failure "Service reports missing token"
-    test ! -e prompts
-    test ! -e device-events
-
+    mv marked.json identities.json
+    rm default-device prompts device-events
     touch stop-service
     expect_signing_failure "Service exited during lookup"
     test ! -e prompts
@@ -140,8 +130,14 @@ pkgs.runCommand "ssh-agent-pin"
     wait "$service"
     trap 'kill "$agent"' EXIT
 
-    # The next independent signature can use the CLI once the socket is gone.
+    expect_signing_failure "Service offline after exit"
+    test ! -e prompts
+    test ! -e device-events
+
+    rm stop-service
+    start_service
     timeout 10 ssh-add -T key.pub
     diff -u <(printf 'pin\ntouch\n') prompts
+    diff -u <(echo 'with PIN') device-events
     touch "$out"
   ''

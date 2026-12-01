@@ -103,10 +103,8 @@
         pname = "openssh-yubikey";
         patches = (old.patches or [ ]) ++ [
           ../patches/openssh-query-device-service.patch
-          (prev.replaceVars ../patches/openssh-resolve-signing-device.patch { resolver = final.ssh-device; })
-          (prev.replaceVars ../patches/openssh-prompt-for-pin-before-touch.patch {
-            resolver = final.ssh-device;
-          })
+          ../patches/openssh-resolve-signing-device.patch
+          ../patches/openssh-prompt-for-pin-before-touch.patch
         ];
       });
 

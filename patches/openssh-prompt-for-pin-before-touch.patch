@@ -1,7 +1,7 @@
 diff --git a/ssh-agent.c b/ssh-agent.c
 --- a/ssh-agent.c
 +++ b/ssh-agent.c
-@@ -836,16 +836,65 @@
+@@ -836,16 +836,35 @@
  		return SSH_ERR_INVALID_FORMAT;
  	return 0;
  }
@@ -10,49 +10,19 @@ diff --git a/ssh-agent.c b/ssh-agent.c
 +
 +/* A marked key must be connected before we prompt. The signing helper
 + * resolves it again after PIN entry in case the USB devices changed. */
-+static int
-+ssh_device_pin_first(struct sshkey *key, const char *provider, char *fp)
++static enum ssh_device_result
++ssh_device_pin_first(struct sshkey *key, const char *provider, const char *fp)
 +{
-+	char *argv[] = { "@resolver@/bin/ssh-device", "pin-first", fp, NULL };
-+	int status;
-+	pid_t pid;
++	enum ssh_device_result result;
 +
 +	if (provider == NULL || strcmp(provider, "internal") != 0 ||
 +	    sshkey_is_cert(key) || !(key->sk_flags & SSH_SK_USER_VERIFICATION_REQD))
-+		return 0;
++		return SSH_DEVICE_DEFAULT;
 +
-+	switch (ssh_device_query("pin-first", fp, NULL)) {
-+	case SSH_DEVICE_FOUND:
-+		return 1;
-+	case SSH_DEVICE_DEFAULT:
-+		return 0;
-+	case SSH_DEVICE_ERROR:
++	result = ssh_device_query("pin-first", fp, NULL);
++	if (result == SSH_DEVICE_ERROR)
 +		error("Cannot confirm availability of security key %s", fp);
-+		return -1;
-+	case SSH_DEVICE_OFFLINE:
-+		break;
-+	}
-+
-+	/* argv[0] is the immutable Nix store path of the configured helper. */
-+	pid = subprocess("SSH PIN policy", argv[0], 3, argv, NULL,
-+	    SSH_SUBPROCESS_STDOUT_DISCARD | SSH_SUBPROCESS_UNSAFE_PATH,
-+	    NULL, NULL, NULL);
-+	if (pid == 0)
-+		return -1;
-+	while (waitpid(pid, &status, 0) == -1) {
-+		if (errno != EINTR)
-+			return -1;
-+	}
-+	if (WIFEXITED(status)) {
-+		switch (WEXITSTATUS(status)) {
-+		case 0:
-+			return 1; /* Connected PIN-first key. */
-+		case 3:
-+			return 0; /* Use ordinary OpenSSH prompting. */
-+		}
-+	}
-+	error("Cannot confirm availability of security key %s", fp);
-+	return -1;
++	return result;
 +}
 +
  /* ssh2 only */
@@ -68,7 +38,7 @@ diff --git a/ssh-agent.c b/ssh-agent.c
  	char *user = NULL, *sig_dest = NULL;
  	const char *fwd_host = NULL, *dest_host = NULL;
  	struct sshbuf *msg = NULL, *data = NULL, *sid = NULL;
-@@ -934,32 +983,40 @@
+@@ -934,32 +953,40 @@
  		    !check_websafe_message_contents(key, data)) {
  			/* error already logged */
  			goto send;

@@ -37,8 +37,8 @@ A per-user service keeps YubiKey discovery warm at login. Launchd manages it
 on macOS and systemd manages it on Linux.
 OpenSSH asks it directly whether to prompt for a PIN and looks up the device
 again after PIN entry, so unplugging a key takes effect before signing.
-If the service is offline, OpenSSH uses the local resolver. Identity loading
-and PIN entry stay with the client.
+If the service is unavailable, the lookup fails and OpenSSH stops signing.
+Identity loading and PIN entry stay with the client.
 
 PIN and touch prompts identify known keys by inventory name. macOS uses native
 dialogs and a SketchyBar indicator; Linux graphical sessions use Zenity.

@@ -18,10 +18,14 @@ ssh_sk_sign(uint32_t alg, const uint8_t *data, size_t datalen,
 	fputs(pin == NULL ? "without PIN\n" : "with PIN\n", events);
 	fclose(events);
 
-	if (options == NULL || options[0] == NULL ||
+	if (access("default-device", F_OK) == 0) {
+		if (options != NULL && options[0] != NULL)
+			return SSH_SK_ERR_DEVICE_NOT_FOUND;
+	} else if (options == NULL || options[0] == NULL ||
 	    strcmp(options[0]->name, "device") != 0 ||
-	    strcmp(options[0]->value, "dock") != 0)
+	    strcmp(options[0]->value, "dock") != 0) {
 		return SSH_SK_ERR_DEVICE_NOT_FOUND;
+	}
 	if (pin == NULL || strcmp(pin, "123456") != 0)
 		return SSH_SK_ERR_PIN_REQUIRED;
 

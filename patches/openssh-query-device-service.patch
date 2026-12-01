@@ -2,14 +2,11 @@ diff --git a/ssh-device-query.h b/ssh-device-query.h
 new file mode 100644
 --- /dev/null
 +++ b/ssh-device-query.h
-@@ -0,0 +1,93 @@
-+/* Query the per-user discovery service. Only an absent listener permits a
-+ * retry through the CLI. A device error or a broken reply must stop signing. */
+@@ -0,0 +1,83 @@
 +enum ssh_device_result {
 +	SSH_DEVICE_ERROR = -1,
 +	SSH_DEVICE_DEFAULT,
-+	SSH_DEVICE_FOUND,
-+	SSH_DEVICE_OFFLINE
++	SSH_DEVICE_FOUND
 +};
 +
 +#include <sys/socket.h>
@@ -65,12 +62,8 @@ new file mode 100644
 +
 +	if (tilde_expand(SSH_DEVICE_SOCKET_DIR, getuid(), &dir) != 0)
 +		return SSH_DEVICE_ERROR;
-+	if (stat(dir, &st) != 0) {
-+		if (errno == ENOENT)
-+			result = SSH_DEVICE_OFFLINE;
-+		goto out;
-+	}
-+	if (!S_ISDIR(st.st_mode) || st.st_uid != getuid() || (st.st_mode & 022))
++	if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode) ||
++	    st.st_uid != getuid() || (st.st_mode & 022))
 +		goto out;
 +	address.sun_family = AF_UNIX;
 +	len = snprintf(address.sun_path, sizeof(address.sun_path),
@@ -80,11 +73,8 @@ new file mode 100644
 +	if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) == -1)
 +		goto out;
 +	if (timeout_connect(fd, (struct sockaddr *)&address, sizeof(address),
-+	    &timeout) != 0) {
-+		if (errno == ENOENT || errno == ECONNREFUSED)
-+			result = SSH_DEVICE_OFFLINE;
++	    &timeout) != 0)
 +		goto out;
-+	}
 +	len = snprintf(request, sizeof(request), "%s %s\n", command, fingerprint);
 +	if (len < 0 || (size_t)len >= sizeof(request) ||
 +	    send(fd, request, len, MSG_NOSIGNAL | MSG_DONTWAIT) != len)
