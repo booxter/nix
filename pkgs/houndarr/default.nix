@@ -3,12 +3,15 @@
   fetchFromGitHub,
   fetchPnpmDeps,
   lib,
-  nodejs_22,
-  pnpm,
+  nodejs_26,
+  pnpm_12,
   pnpmConfigHook,
   python3Packages,
   tzdata,
 }:
+let
+  pnpm = pnpm_12.override { nodejs-slim = nodejs_26; };
+in
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "houndarr";
   version = "1.13.4";
@@ -26,12 +29,13 @@ python3Packages.buildPythonApplication (finalAttrs: {
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname src version;
-    fetcherVersion = 4;
-    hash = "sha256-0Crowl4nRdNxEhfKETbJGbqN7rJkqkpNOtxP1OWNW+Y=";
+    inherit pnpm;
+    fetcherVersion = 5;
+    hash = "sha256-JpHOcTsCjc6nzwTyMMDgQJOpN5Bp+ObjwNEjbgkAbRA=";
   };
 
   nativeBuildInputs = [
-    nodejs_22
+    nodejs_26
     pnpm
     pnpmConfigHook
   ];
