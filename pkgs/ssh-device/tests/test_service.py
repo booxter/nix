@@ -13,7 +13,7 @@ from pathlib import Path
 
 import msgspec
 import pytest
-from ssh_device import Device, hardware
+from ssh_device import Device, hardware, run
 from ssh_device.service import SocketDiscovery, main, serve_request, standalone_listener
 from test_selection import DOCK, LAPTOP, Connected
 
@@ -54,6 +54,7 @@ def test_signing_queries_see_current_policy_and_devices(
 
 def test_present_distinguishes_missing_devices_from_discovery_failures(
     tmp_path_factory: pytest.TempPathFactory,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     class Unreadable:
         def devices(self) -> list[Device]:
@@ -64,42 +65,35 @@ def test_present_distinguishes_missing_devices_from_discovery_failures(
     directory.mkdir(mode=0o700)
     path = directory / "ssh-device-query.sock"
     usb = Connected([Device("100", "dock")])
-    # Nix's wrapped CLI needs the test interpreter's coverage hook on its import path.
-    (home / "sitecustomize.py").write_text("import coverage\ncoverage.process_startup()\n")
-    environment = os.environ | {
-        "HOME": str(home),
-        "PYTHONPATH": os.pathsep.join([str(home), *sys.path]),
-    }
-
-    def present() -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            ["ssh-device", "present", "100"],
-            env=environment,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
-        )
+    command = ["present", "100"]
+    client = SocketDiscovery(path)
 
     with standalone_listener(path) as listener, ThreadPoolExecutor(max_workers=1) as worker:
         listener.settimeout(5)
-        for devices, status in [
-            ([Device("100", "dock")], 0),
-            ([], 3),
-            ([Device("200", "laptop")], 3),
-        ]:
+        # The installed command must find the service in the user's home.
+        request = worker.submit(serve_request, listener, usb)
+        subprocess.run(
+            ["ssh-device", *command], env=os.environ | {"HOME": str(home)}, check=True, timeout=5
+        )
+        request.result()
+
+        for devices in ([], [Device("200", "laptop")]):
             usb.connected = devices
             request = worker.submit(serve_request, listener, usb)
-            assert present().returncode == status
+            assert run(command, client) == 3
             request.result()
 
         request = worker.submit(serve_request, listener, Unreadable())
-        failed = present()
-        assert failed.returncode == 1
-        assert "token is busy" in failed.stderr
+        assert run(command, client) == 1
+        assert "token is busy" in capsys.readouterr().err
         request.result()
 
-    assert present().returncode == 1
+        directory.chmod(0o770)
+        assert run(command, client) == 1
+        assert "Insecure discovery socket directory" in capsys.readouterr().err
+        directory.chmod(0o700)
+
+    assert run(command, client) == 1
 
 
 def assert_service_matches_hardware(path: Path) -> None:
