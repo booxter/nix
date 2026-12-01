@@ -38,6 +38,27 @@ groups:
         annotations:
           summary: "Backup job critically stale on {{ $labels.instance }}: {{ $labels.backup_title }}"
           description: "The {{ $labels.phase }} backup job {{ $labels.backup_title }} on {{ $labels.instance }} has not completed a successful run for more than 60 hours."
+      - alert: ResticCloudRepositoryStatsStale
+        # Only B2-backed offloads have a usage collector. Its four-hour timer
+        # gets two more intervals to recover once a repository's data is stale.
+        expr: |
+          (
+            host_observability_backup_job_configured{scrape_profile="node",phase="cloud"}
+            and on(instance, job)
+            nixos_systemd_unit_expected_active{scrape_profile="node",name="restic-cloud-usage-export.timer"}
+          )
+          unless on(instance, job, backup_job)
+          (
+            host_observability_restic_cloud_repository_stats_last_success_timestamp_seconds{scrape_profile="node"}
+            > time() - 4 * 60 * 60
+          )
+        for: 8h
+        labels:
+          severity: warning
+          category: backup
+        annotations:
+          summary: "Cloud repository statistics stale on {{ $labels.instance }} for {{ $labels.backup_title }}"
+          description: "Restic repository statistics for {{ $labels.backup_job }} are missing or out of date. Check restic-cloud-usage-export.service and its timer on {{ $labels.instance }}."
       - alert: B2BackupStorageHigh
         expr: host_observability_b2_bucket_total_size_bytes{job="node-mtls"} > 100000000000
         for: 30m
