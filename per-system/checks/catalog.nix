@@ -49,6 +49,7 @@ let
       letterboxd-sync = pkgs.letterboxd-sync;
       pass-idle = pkgs.pass-idle;
       ssh-device = pkgs.ssh-device;
+      ssh-agent-pin = import ./ssh-agent-pin { inherit pkgs; };
       ssh-ticket = pkgs.ssh-ticket;
       ssh-ticket-yubikey = pkgs.ssh-ticket-yubikey;
       pass-indicator = import ./pass-indicator.nix { inherit pkgs; };

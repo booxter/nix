@@ -1,46 +1,96 @@
 diff --git a/ssh-agent.c b/ssh-agent.c
 --- a/ssh-agent.c
 +++ b/ssh-agent.c
-@@ -91,6 +91,8 @@
- #include "myproposal.h"
- #include "version.h"
+@@ -836,16 +836,35 @@
+ 		return SSH_ERR_INVALID_FORMAT;
+ 	return 0;
+ }
  
-+#include "ssh-device-pin.h"
++#include "ssh-device-query.h"
 +
- #ifndef DEFAULT_ALLOWED_PROVIDERS
- # define DEFAULT_ALLOWED_PROVIDERS "/usr/lib*/*,/usr/local/lib*/*"
- #endif
-@@ -940,7 +942,8 @@ process_sign_request2(SocketEntry *e)
-  retry_pin:
- 	/* The PIN prompt closes the notifier; restart it for the retry. */
- 	if (sshkey_is_sk(id->key) &&
--	    (id->key->sk_flags & SSH_SK_USER_PRESENCE_REQD)) {
-+	    (id->key->sk_flags & SSH_SK_USER_PRESENCE_REQD) &&
-+	    (pin != NULL || !ssh_device_pin_first(id->key, id->sk_provider, fp))) {
- 		notifier = notify_start(0,
- 		    "Confirm user presence for key %s %s%s%s",
- 		    sshkey_type(id->key), fp,
-diff --git a/ssh-device-pin.h b/ssh-device-pin.h
-new file mode 100644
---- /dev/null
-+++ b/ssh-device-pin.h
-@@ -0,0 +1,19 @@
-+/* The resolver reads PIN policy from the same manifest used for device
-+ * selection. If it cannot confirm the policy, keep the touch notification.
-+ */
-+static int
-+ssh_device_pin_first(struct sshkey *key, const char *provider, char *fp)
++/* A marked key must be connected before we prompt. The signing helper
++ * resolves it again after PIN entry in case the USB devices changed. */
++static enum ssh_device_result
++ssh_device_pin_first(struct sshkey *key, const char *provider, const char *fp)
 +{
-+	char *argv[] = { "@resolver@/bin/ssh-device", "pin-first", fp, NULL };
-+	pid_t pid;
++	enum ssh_device_result result;
 +
 +	if (provider == NULL || strcmp(provider, "internal") != 0 ||
 +	    sshkey_is_cert(key) || !(key->sk_flags & SSH_SK_USER_VERIFICATION_REQD))
-+		return 0;
++		return SSH_DEVICE_DEFAULT;
 +
-+	/* argv[0] is the immutable Nix store path of the configured helper. */
-+	pid = subprocess("SSH PIN policy", argv[0], 3, argv, NULL,
-+	    SSH_SUBPROCESS_STDOUT_DISCARD | SSH_SUBPROCESS_UNSAFE_PATH,
-+	    NULL, NULL, NULL);
-+	return pid > 0 && exited_cleanly(pid, "SSH PIN policy", argv[0], 1) == 0;
++	result = ssh_device_query("pin-first", fp, NULL);
++	if (result == SSH_DEVICE_ERROR)
++		error("Cannot confirm availability of security key %s", fp);
++	return result;
 +}
++
+ /* ssh2 only */
+ static void
+ process_sign_request2(SocketEntry *e)
+ {
+ 	u_char *signature = NULL;
+ 	size_t slen = 0;
+ 	u_int compat = 0, flags;
+-	int r, ok = -1, retried = 0;
++	int r, ok = -1, need_pin = 0;
+ 	char *fp = NULL, *pin = NULL, *prompt = NULL;
+ 	char *user = NULL, *sig_dest = NULL;
+ 	const char *fwd_host = NULL, *dest_host = NULL;
+ 	struct sshbuf *msg = NULL, *data = NULL, *sid = NULL;
+@@ -934,32 +953,40 @@
+ 		    !check_websafe_message_contents(key, data)) {
+ 			/* error already logged */
+ 			goto send;
+ 		}
+-		if (id->key->sk_flags & SSH_SK_USER_PRESENCE_REQD) {
+-			notifier = notify_start(0,
+-			    "Confirm user presence for key %s %s%s%s",
+-			    sshkey_type(id->key), fp,
+-			    sig_dest == NULL ? "" : "\n",
+-			    sig_dest == NULL ? "" : sig_dest);
+-		}
++		if ((need_pin = ssh_device_pin_first(id->key, id->sk_provider,
++		    fp)) < 0)
++			goto send;
+ 	}
+  retry_pin:
++	if (need_pin) {
++		/* XXX include sig_dest */
++		xasprintf(&prompt, "Enter PIN%sfor %s key %s: ",
++		    (id->key->sk_flags & SSH_SK_USER_PRESENCE_REQD) ?
++		    " and confirm user presence " : " ",
++		    sshkey_type(id->key), fp);
++		pin = read_passphrase(prompt, RP_USE_ASKPASS | RP_ALLOW_EOF);
++		if (pin == NULL || *pin == '\0')
++			goto send;
++	}
++	if (sshkey_is_sk(id->key) &&
++	    (id->key->sk_flags & SSH_SK_USER_PRESENCE_REQD)) {
++		notifier = notify_start(0,
++		    "Confirm user presence for key %s %s%s%s",
++		    sshkey_type(id->key), fp,
++		    sig_dest == NULL ? "" : "\n",
++		    sig_dest == NULL ? "" : sig_dest);
++	}
+ 	if ((r = sshkey_sign(id->key, &signature, &slen,
+ 	    sshbuf_ptr(data), sshbuf_len(data), agent_decode_alg(key, flags),
+ 	    id->sk_provider, pin, compat)) != 0) {
+ 		debug_fr(r, "sshkey_sign");
+-		if (pin == NULL && !retried && sshkey_is_sk(id->key) &&
++		if (!need_pin && sshkey_is_sk(id->key) &&
+ 		    r == SSH_ERR_KEY_WRONG_PASSPHRASE) {
+ 			notify_complete(notifier, NULL);
+ 			notifier = NULL;
+-			/* XXX include sig_dest */
+-			xasprintf(&prompt, "Enter PIN%sfor %s key %s: ",
+-			    (id->key->sk_flags & SSH_SK_USER_PRESENCE_REQD) ?
+-			    " and confirm user presence " : " ",
+-			    sshkey_type(id->key), fp);
+-			pin = read_passphrase(prompt, RP_USE_ASKPASS);
+-			retried = 1;
++			need_pin = 1;
+ 			goto retry_pin;
+ 		}
+ 		error_fr(r, "sshkey_sign");
+ 		goto send;

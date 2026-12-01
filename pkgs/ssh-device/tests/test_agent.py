@@ -4,6 +4,7 @@ import pathlib
 import subprocess
 import time
 from collections.abc import Iterator
+from dataclasses import asdict
 
 import pytest
 from ssh_device import Device, Identity, OpenSSHAgent, load_identity, run
@@ -79,10 +80,14 @@ def test_load_cli(
 ) -> None:
     dock = make_key(tmp_path / "dock", "100")
     manifest = tmp_path / "identities.json"
-    manifest.write_text(json.dumps([dock.model_dump()]))
+    manifest.write_text(json.dumps([asdict(dock)]))
     args = ["--identities", str(manifest), "load", str(tmp_path / "dock")]
     assert run(args, Connected([Device("100", "dock")]), agent) == 0
     assert capsys.readouterr().out == dock.public_key.strip() + "\n"
+    assert agent.fingerprints() == {dock.fingerprint}
+
+    manifest.write_text("invalid")
+    assert run(args, Connected([]), agent) == 1
     assert agent.fingerprints() == {dock.fingerprint}
 
 

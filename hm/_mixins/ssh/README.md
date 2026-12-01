@@ -33,6 +33,13 @@ Keep the corresponding `.pub` files beside the handles. The OpenSSH
 On YubiKey hosts, the resolver reads device mappings and PIN-prompt policy
 from `/etc/ssh/ssh-device-identities.json` for each request.
 
+A per-user service keeps YubiKey discovery warm at login. Launchd manages it
+on macOS and systemd manages it on Linux.
+OpenSSH asks it directly whether to prompt for a PIN and looks up the device
+again after PIN entry, so unplugging a key takes effect before signing.
+If the service is unavailable, the lookup fails and OpenSSH stops signing.
+Identity loading and PIN entry stay with the client.
+
 PIN and touch prompts identify known keys by inventory name. macOS uses native
 dialogs and a SketchyBar indicator; Linux graphical sessions use Zenity.
 Touch only the intended flashing token. The SSH FIDO2 PIN is separate from
