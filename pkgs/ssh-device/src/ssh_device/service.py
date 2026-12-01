@@ -4,7 +4,7 @@ import os
 import re
 import socket
 import sys
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,23 +20,15 @@ def socket_path() -> Path:
 @dataclass
 class SocketDiscovery:
     path: Path
-    fallback: Callable[[], Sequence[Device]]
 
     def devices(self) -> Sequence[Device]:
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(5)
-            try:
-                # The service can influence which device receives a PIN.
-                # Only trust a socket in the user's own protected directory.
-                directory = self.path.parent.stat()
-                if directory.st_uid != os.getuid() or directory.st_mode & 0o022:
-                    raise PermissionError(
-                        f"Insecure discovery socket directory: {self.path.parent}"
-                    )
-                client.connect(str(self.path))
-            except (FileNotFoundError, ConnectionRefusedError):
-                return self.fallback()
-
+            # Only trust a socket in the user's own protected directory.
+            directory = self.path.parent.stat()
+            if directory.st_uid != os.getuid() or directory.st_mode & 0o022:
+                raise PermissionError(f"Insecure discovery socket directory: {self.path.parent}")
+            client.connect(str(self.path))
             client.sendall(b"devices\n")
             with client.makefile("rb") as stream:
                 reply = stream.read()

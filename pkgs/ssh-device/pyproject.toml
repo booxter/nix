@@ -28,4 +28,5 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 concurrency = ["multiprocessing", "thread"]
+patch = ["subprocess"]
 source = ["ssh_device"]

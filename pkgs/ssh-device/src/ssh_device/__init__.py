@@ -78,14 +78,6 @@ def libfido_path(path: str, platform: str) -> str:
     return path
 
 
-class YubikeyDiscovery:
-    def devices(self) -> Sequence[Device]:
-        # Most clients use the service, and unknown keys need no scan at all.
-        from . import hardware
-
-        return hardware.devices()
-
-
 def read_identities(path: pathlib.Path) -> list[Identity]:
     return msgspec.json.decode(path.read_bytes(), type=list[Identity])
 
@@ -110,19 +102,6 @@ def device_path(
     return matches[0].path
 
 
-def preferred_identity(
-    identities: Sequence[Identity], serials: Sequence[str], discovery: Discovery
-) -> Identity:
-    present = {device.serial for device in discovery.devices()}
-    for serial in serials:
-        if serial in present:
-            for identity in identities:
-                if identity.serial == serial:
-                    return identity
-
-    raise ValueError("No preferred YubiKey is connected")
-
-
 def load_identity(
     identities: Sequence[Identity],
     paths: Sequence[pathlib.Path],
@@ -138,10 +117,14 @@ def load_identity(
             raise ValueError(f"No YubiKey inventory entry for {path}")
         handles.append((path, by_fingerprint[fingerprint]))
 
-    candidates = [key for _, key in handles]
-    selected = preferred_identity(candidates, [key.serial for key in candidates], discovery)
+    present = {device.serial for device in discovery.devices()}
+    connected = ((path, key) for path, key in handles if key.serial in present)
+    first = next(connected, None)
+    if first is None:
+        raise ValueError("No preferred YubiKey is connected")
+
+    selected_path, selected = first
     loaded = agent.fingerprints()
-    selected_path = next(path for path, key in handles if key == selected)
     if selected.fingerprint not in loaded:
         agent.add(selected_path)
 
@@ -163,15 +146,7 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
     commands = parser.add_subparsers(dest="command", required=True)
     present = commands.add_parser("present", help="Exit 0 if connected, 3 if absent")
     present.add_argument("serial")
-    device = commands.add_parser("device")
-    device.add_argument("fingerprint")
-    pin_first = commands.add_parser(
-        "pin-first", help="Exit 0 for a connected PIN-first key, 3 for ordinary prompting"
-    )
-    pin_first.add_argument("fingerprint")
-    preferred = commands.add_parser("preferred")
-    preferred.add_argument("serials", nargs="+")
-    load = commands.add_parser("load")
+    load = commands.add_parser("load", help="Load the first connected identity into the agent")
     load.add_argument("paths", nargs="+", type=pathlib.Path)
     args = parser.parse_args(argv)
 
@@ -179,20 +154,12 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
         if args.command == "present":
             return 0 if any(device.serial == args.serial for device in discovery.devices()) else 3
 
-        identities = read_identities(args.identities)
-        if args.command == "pin-first":
-            return 0 if device_path(identities, args.fingerprint, discovery, pin_first=True) else 3
-        if args.command == "device":
-            path = device_path(identities, args.fingerprint, discovery)
-            if path:
-                print(path)
-        elif args.command == "preferred":
-            print(preferred_identity(identities, args.serials, discovery).public_key.strip())
-        else:
-            if os.environ.get("SSH_CONNECTION"):
-                raise ValueError("Refusing to change a forwarded agent")
-            selected = load_identity(identities, args.paths, discovery, agent or OpenSSHAgent())
-            print(selected.public_key.strip())
+        if os.environ.get("SSH_CONNECTION"):
+            raise ValueError("Refusing to change a forwarded agent")
+        selected = load_identity(
+            read_identities(args.identities), args.paths, discovery, agent or OpenSSHAgent()
+        )
+        print(selected.public_key.strip())
     except (OSError, ValueError, msgspec.DecodeError, subprocess.CalledProcessError) as error:
         print(f"ssh-device: {error}", file=sys.stderr)
         return 1
@@ -203,4 +170,4 @@ def run(argv: Sequence[str], discovery: Discovery, agent: Agent | None = None) -
 def main() -> int:
     from .service import SocketDiscovery, socket_path
 
-    return run(sys.argv[1:], SocketDiscovery(socket_path(), YubikeyDiscovery().devices))
+    return run(sys.argv[1:], SocketDiscovery(socket_path()))

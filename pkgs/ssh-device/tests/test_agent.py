@@ -86,6 +86,10 @@ def test_load_cli(
     assert capsys.readouterr().out == dock.public_key.strip() + "\n"
     assert agent.fingerprints() == {dock.fingerprint}
 
+    manifest.write_text("invalid")
+    assert run(args, Connected([]), agent) == 1
+    assert agent.fingerprints() == {dock.fingerprint}
+
 
 def test_unavailable_agent_reports_failure(tmp_path: pathlib.Path) -> None:
     agent = OpenSSHAgent(os.environ | {"SSH_AUTH_SOCK": str(tmp_path / "missing")})

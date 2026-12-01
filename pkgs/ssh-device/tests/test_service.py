@@ -9,10 +9,11 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from pathlib import Path
 
 import msgspec
 import pytest
-from ssh_device import Device, YubikeyDiscovery
+from ssh_device import Device, hardware
 from ssh_device.service import SocketDiscovery, main, serve_request, standalone_listener
 from test_selection import DOCK, LAPTOP, Connected
 
@@ -47,33 +48,71 @@ def test_signing_queries_see_current_policy_and_devices(
         assert ask(f"device {DOCK.fingerprint}") == b"+reconnected\n"
         manifest.write_bytes(msgspec.json.encode([DOCK]))
         assert ask(f"pin-first {DOCK.fingerprint}") == b"+\n"
+        assert ask(f"device {LAPTOP.fingerprint}") == b"+\n"
         assert ask("bad request").startswith(b"-")
 
 
-def test_each_client_gets_current_devices_and_errors(
+def test_present_distinguishes_missing_devices_from_discovery_failures(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     class Unreadable:
         def devices(self) -> list[Device]:
             raise PermissionError("token is busy")
 
-    path = tmp_path_factory.mktemp("usb") / "sock"
+    home = tmp_path_factory.mktemp("client")
+    directory = home / ".ssh"
+    directory.mkdir(mode=0o700)
+    path = directory / "ssh-device-query.sock"
     usb = Connected([Device("100", "dock")])
-    client = SocketDiscovery(path, lambda: [Device("300", "fallback")])
+    # Nix's wrapped CLI needs the test interpreter's coverage hook on its import path.
+    (home / "sitecustomize.py").write_text("import coverage\ncoverage.process_startup()\n")
+    environment = os.environ | {
+        "HOME": str(home),
+        "PYTHONPATH": os.pathsep.join([str(home), *sys.path]),
+    }
+
+    def present() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["ssh-device", "present", "100"],
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+
     with standalone_listener(path) as listener, ThreadPoolExecutor(max_workers=1) as worker:
         listener.settimeout(5)
-        for devices in ([Device("100", "dock")], [], [Device("200", "laptop")]):
+        for devices, status in [
+            ([Device("100", "dock")], 0),
+            ([], 3),
+            ([Device("200", "laptop")], 3),
+        ]:
             usb.connected = devices
             request = worker.submit(serve_request, listener, usb)
-            assert client.devices() == devices
+            assert present().returncode == status
             request.result()
 
         request = worker.submit(serve_request, listener, Unreadable())
-        with pytest.raises(OSError, match="token is busy"):
-            client.devices()
+        failed = present()
+        assert failed.returncode == 1
+        assert "token is busy" in failed.stderr
         request.result()
 
-    assert client.devices() == [Device("300", "fallback")]
+    assert present().returncode == 1
+
+
+def assert_service_matches_hardware(path: Path) -> None:
+    # A build sandbox can deny USB access or enumerate an empty list.
+    client = SocketDiscovery(path)
+    try:
+        expected = hardware.devices()
+    except OSError as error:
+        with pytest.raises(OSError) as reply:
+            client.devices()
+        assert str(reply.value) == str(error)
+    else:
+        assert set(client.devices()) == set(expected)
 
 
 def test_foreground_service_lifecycle(tmp_path_factory: pytest.TempPathFactory) -> None:
@@ -91,16 +130,7 @@ def test_foreground_service_lifecycle(tmp_path_factory: pytest.TempPathFactory) 
             assert server.is_alive()
             assert time.monotonic() < deadline
             time.sleep(0.01)
-        # In a build sandbox direct discovery can either find no USB devices
-        # or report a permission error. The service must preserve that outcome.
-        client = SocketDiscovery(path, lambda: pytest.fail("service was unreachable"))
-        try:
-            expected = YubikeyDiscovery().devices()
-        except OSError:
-            with pytest.raises(OSError):
-                client.devices()
-        else:
-            assert set(client.devices()) == set(expected)
+        assert_service_matches_hardware(path)
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
         assert server.pid is not None
         os.kill(server.pid, signal.SIGINT)
@@ -126,13 +156,6 @@ def test_systemd_activates_service_on_first_query(tmp_path_factory: pytest.TempP
                 assert time.monotonic() < deadline
                 time.sleep(0.01)
 
-            client = SocketDiscovery(path, lambda: pytest.fail("service was unreachable"))
-            try:
-                expected = YubikeyDiscovery().devices()
-            except OSError:
-                with pytest.raises(OSError):
-                    client.devices()
-            else:
-                assert set(client.devices()) == set(expected)
+            assert_service_matches_hardware(path)
         finally:
             unit.terminate()
