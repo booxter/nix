@@ -57,7 +57,7 @@ def test_present_distinguishes_missing_devices_from_discovery_failures(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     class Unreadable:
-        def devices(self) -> list[Device]:
+        def devices(self, *, verify_serial: str | None = None) -> list[Device]:
             raise PermissionError("token is busy")
 
     home = tmp_path_factory.mktemp("client")
@@ -100,7 +100,7 @@ def assert_service_matches_hardware(path: Path) -> None:
     # A build sandbox can deny USB access or enumerate an empty list.
     client = SocketDiscovery(path)
     try:
-        expected = hardware.devices()
+        expected = hardware.HardwareDiscovery().devices()
     except OSError as error:
         with pytest.raises(OSError) as reply:
             client.devices()

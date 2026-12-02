@@ -37,6 +37,10 @@ class Discovery(Protocol):
     def devices(self) -> Sequence[Device]: ...
 
 
+class SigningDiscovery(Protocol):
+    def devices(self, *, verify_serial: str | None = None) -> Sequence[Device]: ...
+
+
 class Agent(Protocol):
     def fingerprints(self) -> set[str]: ...
 
@@ -85,7 +89,7 @@ def read_identities(path: pathlib.Path) -> list[Identity]:
 def device_path(
     identities: Sequence[Identity],
     fingerprint: str,
-    discovery: Discovery,
+    discovery: SigningDiscovery,
     *,
     pin_first: bool = False,
 ) -> str:
@@ -95,7 +99,8 @@ def device_path(
         # Unknown identities retain OpenSSH's normal discovery behavior.
         return ""
 
-    matches = [device for device in discovery.devices() if device.serial == identity.serial]
+    devices = discovery.devices(verify_serial=None if pin_first else identity.serial)
+    matches = [device for device in devices if device.serial == identity.serial]
     if len(matches) != 1:
         raise ValueError(f"Expected one connected YubiKey with serial {identity.serial}")
 
