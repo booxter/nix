@@ -25,6 +25,9 @@ let
         if test -e unplug; then
           rm -f connected
         fi
+        if test -e swap; then
+          touch replacement
+        fi
         rm -f touched
         echo 123456
         ;;
@@ -105,6 +108,17 @@ pkgs.runCommand "ssh-agent-pin"
     grep -qx pin prompts
     test ! -e device-events
     rm unplug prompts
+
+    # The OS can reuse the same device path without an intervening lookup.
+    touch connected swap
+    expect_signing_failure "Another token took the same device path during PIN entry"
+    grep -qx pin prompts
+    test ! -e device-events
+    rm prompts swap
+    expect_signing_failure "Only the replacement token is connected"
+    test ! -e prompts
+    test ! -e device-events
+    rm replacement
 
     # An unmarked key can still request a PIN during ordinary OpenSSH signing.
     touch connected

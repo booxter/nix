@@ -11,7 +11,8 @@ class TestDevices:
             raise SystemExit(0)
         devices = [Device("200", "other")]
         if Path("connected").exists():
-            devices.append(Device("100", "dock"))
+            serial = "300" if Path("replacement").exists() else "100"
+            devices.append(Device(serial, "dock"))
         return devices
 
 
