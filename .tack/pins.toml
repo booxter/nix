@@ -66,7 +66,7 @@ url = "gh:nix-community/stylix/master"
 url = "gh:Gerg-L/spicetify-nix"
 
 [inputs.nixvim]
-url = "gh:nix-community/nixvim/main"
+url = "gh:nix-community/nixvim/nixos-26.11"
 
 [inputs.nur]
 url = "gh:nix-community/NUR"

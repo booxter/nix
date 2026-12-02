@@ -29,6 +29,10 @@
       nixpkgs.useGlobalPackages = true;
 
       extraFiles."after/queries/nix/injections.scm".source = ./nix-injections.scm;
+      extraFiles."after/ftplugin/go.vim".text = ''
+        setlocal tabstop=4
+        let b:undo_ftplugin .= ' | setlocal tabstop<'
+      '';
 
       env = lib.optionalAttrs osConfig.nixpkgs.hostPlatform.isDarwin {
         LLDB_DEBUGSERVER_PATH = "/Library/Developer/CommandLineTools/Library/PrivateFrameworks/LLDB.framework/Versions/A/Resources/debugserver";
