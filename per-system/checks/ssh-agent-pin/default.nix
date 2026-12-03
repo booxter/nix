@@ -1,6 +1,6 @@
 { pkgs }:
 let
-  python = pkgs.python3.withPackages (ps: [ ps.msgspec ]);
+  python = pkgs.python3.withPackages (_: pkgs.ssh-device.dependencies);
   # Exercise the internal provider path, where the agent applies PIN policy.
   testSocket = pkgs.writeText "test-device-socket.h" ''
     #define SSH_DEVICE_SOCKET_DIR "test-ssh"
@@ -23,7 +23,10 @@ let
           exit 1
         fi
         if test -e unplug; then
-          rm -f connected
+          rm usb/dock
+        fi
+        if test -e swap; then
+          ln -sfn replacement usb/dock
         fi
         rm -f touched
         echo 123456
@@ -74,7 +77,12 @@ pkgs.runCommand "ssh-agent-pin"
     }
 
     mkdir -m 700 test-ssh
-    touch connected
+    mkdir usb
+    printf %s 100 > usb/original
+    printf %s 300 > usb/replacement
+    printf %s 200 > usb/other-key
+    ln -s other-key usb/other
+    ln -s original usb/dock
     expect_signing_failure "Service offline with token connected"
     test ! -e prompts
     test ! -e device-events
@@ -94,20 +102,32 @@ pkgs.runCommand "ssh-agent-pin"
     diff -u <(echo pin) prompts
     test ! -e device-events
 
-    rm connected cancel prompts
+    rm usb/dock cancel prompts
     expect_signing_failure "Token unplugged"
     test ! -e prompts
     test ! -e device-events
 
     # Removing the key during PIN entry must stop the signing operation.
-    touch connected unplug
+    ln -s original usb/dock
+    touch unplug
     expect_signing_failure "Token removed during PIN entry"
     grep -qx pin prompts
     test ! -e device-events
     rm unplug prompts
 
+    # The OS can reuse the same device path without an intervening lookup.
+    ln -s original usb/dock
+    touch swap
+    expect_signing_failure "Another token took the same device path during PIN entry"
+    grep -qx pin prompts
+    test ! -e device-events
+    rm prompts swap
+    expect_signing_failure "Only the replacement token is connected"
+    test ! -e prompts
+    test ! -e device-events
+
     # An unmarked key can still request a PIN during ordinary OpenSSH signing.
-    touch connected
+    ln -sfn original usb/dock
     mv identities.json marked.json
     jq '.[0].pin_first = false' marked.json > identities.json
     timeout 10 ssh-add -T key.pub

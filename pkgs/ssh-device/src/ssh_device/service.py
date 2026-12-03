@@ -10,7 +10,7 @@ from pathlib import Path
 
 import msgspec
 
-from . import DEFAULT_IDENTITIES, Device, Discovery, device_path, read_identities
+from . import DEFAULT_IDENTITIES, Device, SigningDiscovery, device_path, read_identities
 
 
 def socket_path() -> Path:
@@ -39,7 +39,7 @@ class SocketDiscovery:
         return msgspec.json.decode(reply[1:], type=list[Device])
 
 
-def query(request: bytes, discovery: Discovery, manifest: Path) -> bytes:
+def query(request: bytes, discovery: SigningDiscovery, manifest: Path) -> bytes:
     if request == b"devices\n":
         return msgspec.json.encode(discovery.devices())
 
@@ -56,7 +56,7 @@ def query(request: bytes, discovery: Discovery, manifest: Path) -> bytes:
 
 
 def serve_request(
-    listener: socket.socket, discovery: Discovery, manifest: Path = DEFAULT_IDENTITIES
+    listener: socket.socket, discovery: SigningDiscovery, manifest: Path = DEFAULT_IDENTITIES
 ) -> None:
     client, _ = listener.accept()
     with client:
@@ -113,12 +113,13 @@ def activation_listener() -> socket.socket:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    from . import hardware
+    from .hardware import HardwareDiscovery
 
     parser = argparse.ArgumentParser(description="Serve current SSH YubiKey device mappings")
     parser.add_argument("--socket", type=Path, help="Listen directly on this socket")
     args = parser.parse_args(argv)
+    discovery = HardwareDiscovery()
     listener = standalone_listener(args.socket) if args.socket else activation_listener()
     with listener as server, contextlib.suppress(KeyboardInterrupt):
         while True:
-            serve_request(server, hardware)
+            serve_request(server, discovery)

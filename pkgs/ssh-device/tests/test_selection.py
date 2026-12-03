@@ -17,7 +17,7 @@ def test_device_paths_match_libfido2_format() -> None:
 class Connected:
     connected: Sequence[Device]
 
-    def devices(self) -> Sequence[Device]:
+    def devices(self, *, verify_serial: str | None = None) -> Sequence[Device]:
         return self.connected
 
 
