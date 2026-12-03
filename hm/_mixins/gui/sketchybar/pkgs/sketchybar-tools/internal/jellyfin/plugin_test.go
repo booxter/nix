@@ -72,9 +72,9 @@ func TestRunRendersSessionsBandwidthAndClickToggle(t *testing.T) {
 	}
 	calls := joinedCalls(bar)
 	for _, expected := range []string{
-		"--set jellyfin.bandwidth drawing=on label=WAN 10 Mbit · LAN 30 Mbit",
+		"--set jellyfin.bandwidth drawing=on label=WAN ≈10 Mbit · LAN 30 Mbit",
 		"label=LAN · One · Living Room · A Film — 34m left · direct · 30 Mbit",
-		"label=WAN · Two · Phone · A Song — playing · transcode · 10 Mbit",
+		"label=WAN · Two · Phone · A Song — playing · transcode · ≤10 Mbit (policy limit)",
 		"label=unknown · Three · Tablet · A Series S2E5 — The Episode — paused at 61% · direct stream · 5 Mbit",
 		"--set jellyfin drawing=on icon=󰼁 icon.color=0xffd3869b label=3 label.color=0xffd3869b popup.drawing=toggle",
 	} {
@@ -172,13 +172,13 @@ jellyfin_up 1
 `
 
 const activeMetrics = healthyMetrics + `jellyfin_user_active{client="Jellyfin Web",device="Living Room",ip_address="192.168.1.20",user_id="one",username="One"} 1
-jellyfin_user_active{client="Jellyfin Mobile",device="Phone",ip_address="8.8.8.8",user_id="two",username="Two"} 1
+jellyfin_user_active{client="Jellyfin Mobile",device="Phone",ip_address="10.0.0.3",user_id="two",username="Two"} 1
 jellyfin_now_playing_state{device="Living Room",method="DirectPlay",title="A Film",type="Movie",user_id="one",username="One"} 1
 jellyfin_now_playing_bitrate_bits_per_second{device="Living Room",method="DirectPlay",title="A Film",type="Movie",user_id="one",username="One"} 30000000
 jellyfin_now_playing_remaining{device="Living Room",method="DirectPlay",title="A Film",type="Movie",user_id="one",username="One"} 2040
 jellyfin_now_playing_progress{device="Living Room",method="DirectPlay",title="A Film",type="Movie",user_id="one",username="One"} 42
 jellyfin_now_playing_state{device="Phone",method="Transcode",title="A Song",type="Audio",user_id="two",username="Two"} 1
-jellyfin_now_playing_bitrate_bits_per_second{device="Phone",method="Transcode",title="A Song",type="Audio",user_id="two",username="Two"} 10000000
+jellyfin_now_playing_bitrate_bits_per_second{bitrate_source="policy_limit",device="Phone",method="Transcode",title="A Song",type="Audio",user_id="two",username="Two"} 10000000
 jellyfin_now_playing_state{device="Tablet",method="DirectStream",series_episode="5",series_season="2",series_title="A Series",title="The Episode",type="Episode",user_id="three",username="Three"} 0
 jellyfin_now_playing_bitrate_bits_per_second{device="Tablet",method="DirectStream",series_episode="5",series_season="2",series_title="A Series",title="The Episode",type="Episode",user_id="three",username="Three"} 5000000
 jellyfin_now_playing_progress{device="Tablet",method="DirectStream",series_episode="5",series_season="2",series_title="A Series",title="The Episode",type="Episode",user_id="three",username="Three"} 61
