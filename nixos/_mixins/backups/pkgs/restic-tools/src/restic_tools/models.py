@@ -76,6 +76,8 @@ class BucketUsage(StrictModel):
 
 
 class ResticStats(StrictModel):
+    model_config = ConfigDict(extra="ignore")
+
     total_size: int = Field(ge=0)
     total_uncompressed_size: int = Field(ge=0)
     total_blob_count: int = Field(ge=0)

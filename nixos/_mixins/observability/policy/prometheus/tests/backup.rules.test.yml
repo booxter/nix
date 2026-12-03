@@ -4,6 +4,56 @@ rule_files:
 evaluation_interval: 30s
 
 tests:
+  - name: A missing repository is detected even while another reports fresh statistics
+    interval: 1m
+    input_series:
+      - series: 'nixos_systemd_unit_expected_active{scrape_profile="node",job="node-mtls",instance="beast",name="restic-cloud-usage-export.timer"}'
+        values: "1x540"
+      - series: 'host_observability_backup_job_configured{scrape_profile="node",job="node-mtls",instance="beast",phase="cloud",backup_job="restic-org-cloud-offload",backup_title="org Cloud Offload"}'
+        values: "1x540"
+      - series: 'host_observability_backup_job_configured{scrape_profile="node",job="node-mtls",instance="beast",phase="cloud",backup_job="restic-pki-cloud-offload"}'
+        values: "1x540"
+      - series: 'host_observability_restic_cloud_repository_stats_last_success_timestamp_seconds{scrape_profile="node",job="node-mtls",instance="beast",backup_job="restic-pki-cloud-offload"}'
+        values: "0+60x540"
+      - series: 'host_observability_backup_job_configured{scrape_profile="node",job="node-mtls",instance="other",phase="cloud",backup_job="offload-without-usage-collector"}'
+        values: "1x540"
+    alert_rule_test:
+      - eval_time: 7h59m
+        alertname: ResticCloudRepositoryStatsStale
+      - eval_time: 8h
+        alertname: ResticCloudRepositoryStatsStale
+        exp_alerts: &staleRepository
+          - exp_labels:
+              backup_job: restic-org-cloud-offload
+              backup_title: org Cloud Offload
+              category: backup
+              instance: beast
+              job: node-mtls
+              phase: cloud
+              scrape_profile: node
+              severity: warning
+            exp_annotations:
+              summary: "Cloud repository statistics stale on beast for org Cloud Offload"
+              description: "Restic repository statistics for restic-org-cloud-offload are missing or out of date. Check restic-cloud-usage-export.service and its timer on beast."
+
+  - name: A frozen success timestamp alerts after twelve hours and clears on recovery
+    interval: 1m
+    input_series:
+      - series: 'nixos_systemd_unit_expected_active{scrape_profile="node",job="node-mtls",instance="beast",name="restic-cloud-usage-export.timer"}'
+        values: "1x840"
+      - series: 'host_observability_backup_job_configured{scrape_profile="node",job="node-mtls",instance="beast",phase="cloud",backup_job="restic-org-cloud-offload",backup_title="org Cloud Offload"}'
+        values: "1x840"
+      - series: 'host_observability_restic_cloud_repository_stats_last_success_timestamp_seconds{scrape_profile="node",job="node-mtls",instance="beast",backup_job="restic-org-cloud-offload"}'
+        values: "0+60x60 3600x778 50400"
+    alert_rule_test:
+      - eval_time: 12h59m
+        alertname: ResticCloudRepositoryStatsStale
+      - eval_time: 13h
+        alertname: ResticCloudRepositoryStatsStale
+        exp_alerts: *staleRepository
+      - eval_time: 14h
+        alertname: ResticCloudRepositoryStatsStale
+
   - interval: 30s
     input_series:
       - series: 'host_observability_backup_job_configured{job="node-mtls",instance="srvarr",backup_job="seerr-backup",backup_title="Create a consistent Seerr SQLite backup artifact",phase="prep",unit="seerr-backup.service"}'
