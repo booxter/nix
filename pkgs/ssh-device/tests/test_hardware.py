@@ -19,10 +19,10 @@ class Token:
         return self.serial
 
 
-def test_warm_queries_read_only_new_attachments_and_verify_the_signer(tmp_path: Path) -> None:
+def test_warm_queries_reuse_known_serials_and_verify_the_signer(tmp_path: Path) -> None:
     manifest = tmp_path / "identities.json"
     manifest.write_bytes(msgspec.json.encode([replace(DOCK, pin_first=True)]))
-    dock, laptop, anonymous = Token(DOCK.serial), Token(LAPTOP.serial), Token(None)
+    dock, laptop, newcomer = Token(DOCK.serial), Token(LAPTOP.serial), Token(None)
     interfaces = [
         HidInterface("DevSrvsID:11", dock.read_serial),
         HidInterface("DevSrvsID:22", laptop.read_serial),
@@ -35,18 +35,34 @@ def test_warm_queries_read_only_new_attachments_and_verify_the_signer(tmp_path: 
         Device(DOCK.serial, "DevSrvsID:11"),
         Device(LAPTOP.serial, "DevSrvsID:22"),
     ]
-    interfaces.append(HidInterface("DevSrvsID:33", anonymous.read_serial))
+    interfaces.append(HidInterface("DevSrvsID:33", newcomer.read_serial))
     assert query(pin_first, discovery, manifest) == b"DevSrvsID:11"
-    assert (dock.reads, laptop.reads, anonymous.reads) == (1, 1, 1)
+    assert (dock.reads, laptop.reads, newcomer.reads) == (1, 1, 1)
+    newcomer.serial = "300"
+    assert Device("300", "DevSrvsID:33") in discovery.devices()
     assert query(sign, discovery, manifest) == b"DevSrvsID:11"
-    assert (dock.reads, laptop.reads, anonymous.reads) == (2, 1, 1)
+    assert (dock.reads, laptop.reads, newcomer.reads) == (2, 1, 2)
 
-    # A previously valid attachment must still prove its serial before signing.
+
+def test_signer_recovers_after_an_unreadable_serial_without_replugging(tmp_path: Path) -> None:
+    manifest = tmp_path / "identities.json"
+    manifest.write_bytes(msgspec.json.encode([replace(DOCK, pin_first=True)]))
+    dock = Token(DOCK.serial)
+    interface = HidInterface("DevSrvsID:11", dock.read_serial)
+    discovery = HardwareDiscovery(lambda: [interface], hidraw_class=None)
+    pin_first = f"pin-first {DOCK.fingerprint}\n".encode()
+    sign = f"device {DOCK.fingerprint}\n".encode()
+
+    assert query(pin_first, discovery, manifest) == b"DevSrvsID:11"
     dock.serial = None
     with pytest.raises(ValueError, match="Expected one connected"):
         query(sign, discovery, manifest)
     with pytest.raises(ValueError, match="Expected one connected"):
         query(pin_first, discovery, manifest)
+
+    dock.serial = DOCK.serial
+    assert query(pin_first, discovery, manifest) == b"DevSrvsID:11"
+    assert query(sign, discovery, manifest) == b"DevSrvsID:11"
 
 
 def test_hidraw_replacement_between_queries(tmp_path: Path) -> None:
