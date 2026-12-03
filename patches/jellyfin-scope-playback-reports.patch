@@ -1,0 +1,298 @@
+From 35677dcb19383863bb2e18b7fc5dc30c4cf2c23b Mon Sep 17 00:00:00 2001
+From: Ihar Hrachyshka <ihar.hrachyshka@gmail.com>
+Date: Wed, 2 Dec 2026 21:53:12 -0500
+Subject: [PATCH 1/3] Scope playback reports to the current playback
+
+Serialize playback changes across the asynchronous media lookup.
+Check ownership before updating the player, user data, or timers.
+Clients without a playback ID can still identify their current item.
+---
+ .../Session/SessionManager.cs                 | 100 ++++++++++++++----
+ .../Session/SessionInfo.cs                    |   6 ++
+ .../SessionManager/SessionManagerTests.cs     |  45 +++++++-
+ 3 files changed, 127 insertions(+), 24 deletions(-)
+
+diff --git a/Emby.Server.Implementations/Session/SessionManager.cs b/Emby.Server.Implementations/Session/SessionManager.cs
+index dd71f84..7bd6535 100644
+--- a/Emby.Server.Implementations/Session/SessionManager.cs
++++ b/Emby.Server.Implementations/Session/SessionManager.cs
+@@ -7,6 +7,7 @@ using System.Globalization;
+ using System.Linq;
+ using System.Threading;
+ using System.Threading.Tasks;
++using AsyncKeyedLock;
+ using Jellyfin.Data;
+ using Jellyfin.Data.Enums;
+ using Jellyfin.Data.Events;
+@@ -61,6 +62,7 @@ namespace Emby.Server.Implementations.Session
+         private readonly IServerApplicationHost _appHost;
+         private readonly IDeviceManager _deviceManager;
+         private readonly CancellationTokenRegistration _shutdownCallback;
++        private readonly AsyncKeyedLocker<string> _playbackLocks = new();
+         private readonly ConcurrentDictionary<string, SessionInfo> _activeConnections
+             = new(StringComparer.OrdinalIgnoreCase);
+ 
+@@ -466,6 +468,7 @@ namespace Emby.Server.Implementations.Session
+         private void RemoveNowPlayingItem(SessionInfo session)
+         {
+             session.NowPlayingItem = null;
++            session.PlaySessionId = null;
+             session.FullNowPlayingItem = null;
+             session.PlayState = new PlayerStateInfo();
+ 
+@@ -657,6 +660,7 @@ namespace Emby.Server.Implementations.Session
+                             Item = session.NowPlayingItem,
+                             ItemId = session.NowPlayingItem is null ? Guid.Empty : session.NowPlayingItem.Id,
+                             SessionId = session.Id,
++                            PlaySessionId = session.PlaySessionId,
+                             MediaSourceId = session.PlayState?.MediaSourceId,
+                             PositionTicks = session.LastPlaybackCheckInPositionTicks
+                         }).ConfigureAwait(false);
+@@ -768,6 +772,19 @@ namespace Emby.Server.Implementations.Session
+ 
+             ArgumentNullException.ThrowIfNull(info);
+ 
++            PlaybackStartEventArgs eventArgs;
++            using (await _playbackLocks.LockAsync(info.SessionId).ConfigureAwait(false))
++            {
++                eventArgs = await StartPlayback(info).ConfigureAwait(false);
++            }
++
++            await _eventManager.PublishAsync(eventArgs).ConfigureAwait(false);
++            EventHelper.QueueEventIfNotNull(PlaybackStart, this, eventArgs, _logger);
++            StartCheckTimers();
++        }
++
++        private async Task<PlaybackStartEventArgs> StartPlayback(PlaybackStartInfo info)
++        {
+             var session = GetSession(info.SessionId);
+ 
+             var libraryItem = info.ItemId.IsEmpty()
+@@ -775,6 +792,7 @@ namespace Emby.Server.Implementations.Session
+                 : GetNowPlayingItem(session, info.ItemId);
+ 
+             await UpdateNowPlayingItem(session, info, libraryItem, true).ConfigureAwait(false);
++            session.PlaySessionId = info.PlaySessionId;
+ 
+             if (!string.IsNullOrEmpty(session.DeviceId) && info.PlayMethod != PlayMethod.Transcode)
+             {
+@@ -823,17 +841,7 @@ namespace Emby.Server.Implementations.Session
+                     session.ApplicationVersion);
+             }
+ 
+-            await _eventManager.PublishAsync(eventArgs).ConfigureAwait(false);
+-
+-            // Nothing to save here
+-            // Fire events to inform plugins
+-            EventHelper.QueueEventIfNotNull(
+-                PlaybackStart,
+-                this,
+-                eventArgs,
+-                _logger);
+-
+-            StartCheckTimers();
++            return eventArgs;
+         }
+ 
+         /// <summary>
+@@ -906,12 +914,45 @@ namespace Emby.Server.Implementations.Session
+ 
+             ArgumentNullException.ThrowIfNull(info);
+ 
+-            var session = GetSession(info.SessionId, false);
+-            if (session is null)
++            PlaybackProgressEventArgs eventArgs;
++            using (await _playbackLocks.LockAsync(info.SessionId).ConfigureAwait(false))
+             {
+-                return;
++                var session = GetSession(info.SessionId, false);
++                var itemId = info.ItemId.IsEmpty() ? info.Item?.Id ?? Guid.Empty : info.ItemId;
++                if (!IsCurrentPlayback(session, info.PlaySessionId, itemId))
++                {
++                    return;
++                }
++
++                info.ItemId = session.NowPlayingItem.Id;
++                eventArgs = await UpdatePlayback(session, info, isAutomated).ConfigureAwait(false);
+             }
+ 
++            await _eventManager.PublishAsync(eventArgs).ConfigureAwait(false);
++            PlaybackProgress?.Invoke(this, eventArgs);
++            StartCheckTimers();
++        }
++
++        private static bool IsCurrentPlayback(SessionInfo session, string playSessionId, Guid itemId)
++        {
++            if (session?.NowPlayingItem is null)
++            {
++                return false;
++            }
++
++            // Older clients can omit the playback id. Only accept their reports
++            // for the item that actually started on this session.
++            if (string.IsNullOrEmpty(playSessionId) || string.IsNullOrEmpty(session.PlaySessionId))
++            {
++                return itemId.Equals(session.NowPlayingItem.Id);
++            }
++
++            return string.Equals(session.PlaySessionId, playSessionId, StringComparison.OrdinalIgnoreCase)
++                && (itemId.IsEmpty() || itemId.Equals(session.NowPlayingItem.Id));
++        }
++
++        private async Task<PlaybackProgressEventArgs> UpdatePlayback(SessionInfo session, PlaybackProgressInfo info, bool isAutomated)
++        {
+             var libraryItem = info.ItemId.IsEmpty()
+                 ? null
+                 : GetNowPlayingItem(session, info.ItemId);
+@@ -956,16 +997,12 @@ namespace Emby.Server.Implementations.Session
+                 Session = session
+             };
+ 
+-            await _eventManager.PublishAsync(eventArgs).ConfigureAwait(false);
+-
+-            PlaybackProgress?.Invoke(this, eventArgs);
+-
+             if (!isAutomated)
+             {
+                 session.StartAutomaticProgress(info);
+             }
+ 
+-            StartCheckTimers();
++            return eventArgs;
+         }
+ 
+         private void OnPlaybackProgress(User user, BaseItem item, PlaybackProgressInfo info)
+@@ -1067,8 +1104,26 @@ namespace Emby.Server.Implementations.Session
+ 
+             ArgumentNullException.ThrowIfNull(info);
+ 
+-            var session = GetSession(info.SessionId);
++            PlaybackStopEventArgs eventArgs;
++            using (await _playbackLocks.LockAsync(info.SessionId).ConfigureAwait(false))
++            {
++                var session = GetSession(info.SessionId, false);
++                var itemId = info.ItemId.IsEmpty() ? info.Item?.Id ?? Guid.Empty : info.ItemId;
++                if (!IsCurrentPlayback(session, info.PlaySessionId, itemId))
++                {
++                    return;
++                }
+ 
++                info.ItemId = session.NowPlayingItem.Id;
++                eventArgs = await StopPlayback(session, info).ConfigureAwait(false);
++            }
++
++            await _eventManager.PublishAsync(eventArgs).ConfigureAwait(false);
++            EventHelper.QueueEventIfNotNull(PlaybackStopped, this, eventArgs, _logger);
++        }
++
++        private async Task<PlaybackStopEventArgs> StopPlayback(SessionInfo session, PlaybackStopInfo info)
++        {
+             session.StopAutomaticProgress();
+ 
+             if (info.PositionTicks.HasValue && info.PositionTicks.Value < 0)
+@@ -1168,9 +1223,7 @@ namespace Emby.Server.Implementations.Session
+                 PlaySessionId = info.PlaySessionId
+             };
+ 
+-            await _eventManager.PublishAsync(eventArgs).ConfigureAwait(false);
+-
+-            EventHelper.QueueEventIfNotNull(PlaybackStopped, this, eventArgs, _logger);
++            return eventArgs;
+         }
+ 
+         private bool OnPlaybackStopped(User user, BaseItem item, long? positionTicks, bool playbackFailed)
+@@ -2253,6 +2306,7 @@ namespace Emby.Server.Implementations.Session
+             }
+ 
+             await _shutdownCallback.DisposeAsync().ConfigureAwait(false);
++            _playbackLocks.Dispose();
+ 
+             _deviceManager.DeviceOptionsUpdated -= OnDeviceManagerDeviceOptionsUpdated;
+             _disposed = true;
+diff --git a/MediaBrowser.Controller/Session/SessionInfo.cs b/MediaBrowser.Controller/Session/SessionInfo.cs
+index d9bc79d..011fffa 100644
+--- a/MediaBrowser.Controller/Session/SessionInfo.cs
++++ b/MediaBrowser.Controller/Session/SessionInfo.cs
+@@ -54,6 +54,12 @@ namespace MediaBrowser.Controller.Session
+         /// <value>The play state.</value>
+         public PlayerStateInfo PlayState { get; set; }
+ 
++        /// <summary>
++        /// Gets or sets the identifier supplied by the client for the current playback.
++        /// </summary>
++        [JsonIgnore]
++        public string PlaySessionId { get; set; }
++
+         /// <summary>
+         /// Gets or sets the additional users.
+         /// </summary>
+diff --git a/tests/Jellyfin.Server.Implementations.Tests/SessionManager/SessionManagerTests.cs b/tests/Jellyfin.Server.Implementations.Tests/SessionManager/SessionManagerTests.cs
+index f803c69..f7815f2 100644
+--- a/tests/Jellyfin.Server.Implementations.Tests/SessionManager/SessionManagerTests.cs
++++ b/tests/Jellyfin.Server.Implementations.Tests/SessionManager/SessionManagerTests.cs
+@@ -13,6 +13,8 @@ using MediaBrowser.Controller.Events;
+ using MediaBrowser.Controller.Library;
+ using MediaBrowser.Controller.Net;
+ using MediaBrowser.Controller.Session;
++using MediaBrowser.Model.Configuration;
++using MediaBrowser.Model.Dto;
+ using MediaBrowser.Model.Session;
+ using Microsoft.Extensions.Hosting;
+ using Microsoft.Extensions.Logging.Abstractions;
+@@ -217,6 +219,47 @@ public class SessionManagerTests
+         Assert.Throws<SecurityException>(() => sessionManager.ReportCapabilities(attackerSession.Id, victimSession.Id, new ClientCapabilities()));
+     }
+ 
++    [Theory]
++    [InlineData(true)]
++    [InlineData(false)]
++    public async Task SupersededPlaybackCannotUpdateOrStopReplay(bool automated)
++    {
++        var user = new User("viewer", "default", "default");
++        await using var manager = CreateSessionManager(user);
++        var session = await LogSessionActivity(manager, user);
++        var item = new BaseItemDto { Id = Guid.NewGuid() };
++        var earlier = new PlaybackStartInfo
++        {
++            SessionId = session.Id,
++            PlaySessionId = "first",
++            Item = item,
++            ItemId = item.Id,
++            IsPaused = true,
++            PositionTicks = 10
++        };
++        await manager.OnPlaybackStart(earlier);
++        await manager.OnPlaybackStart(new PlaybackStartInfo
++        {
++            SessionId = session.Id,
++            PlaySessionId = "replay",
++            Item = item,
++            ItemId = item.Id,
++            IsPaused = true,
++            PositionTicks = 20
++        });
++
++        await manager.OnPlaybackProgress(earlier, automated);
++        Assert.Equal(20L, session.PlayState.PositionTicks);
++        await manager.OnPlaybackStopped(new PlaybackStopInfo
++        {
++            SessionId = session.Id,
++            PlaySessionId = earlier.PlaySessionId,
++            ItemId = item.Id
++        });
++        Assert.Equal(item.Id, session.NowPlayingItem.Id);
++        Assert.Equal(20L, session.PlayState.PositionTicks);
++    }
++
+     private static Emby.Server.Implementations.Session.SessionManager CreateSessionManager(params User[] users)
+     {
+         var userManager = new Mock<IUserManager>();
+@@ -229,7 +272,7 @@ public class SessionManagerTests
+             NullLogger<Emby.Server.Implementations.Session.SessionManager>.Instance,
+             Mock.Of<IEventManager>(),
+             Mock.Of<IUserDataManager>(),
+-            Mock.Of<IServerConfigurationManager>(),
++            Mock.Of<IServerConfigurationManager>(c => c.Configuration == new ServerConfiguration()),
+             Mock.Of<ILibraryManager>(),
+             userManager.Object,
+             Mock.Of<IMusicManager>(),
