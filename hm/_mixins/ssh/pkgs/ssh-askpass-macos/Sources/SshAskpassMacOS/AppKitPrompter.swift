@@ -40,6 +40,7 @@ final class AppKitPrompter: Prompting {
     alert.alertStyle = .informational
     alert.messageText = "OpenSSH authentication"
     alert.informativeText = prompt
+    alert.window.animationBehavior = .none
     return alert
   }
 }
