@@ -7,14 +7,14 @@ buildGoModule rec {
   pname = "jellyfin-exporter";
   # The fork carries playback metrics not yet released upstream; follow develop
   # until an upstream release includes them.
-  version = "1.5.0-unstable-2026-11-28";
-  rev = "240c73f23ac8dd976c08f9c0a9df2a5e295ba6db";
+  version = "1.5.0-unstable-2026-12-02";
+  rev = "86ea1b6eed196f3d4017ccca91d96e54bf8c1502";
 
   src = fetchFromGitHub {
     owner = "booxter";
     repo = "jellyfin_exporter";
     inherit rev;
-    sha256 = "0i27n38i52kvmhss79jaf2n97r8kvd6hs19x6x6dvz2gkfj0mj1c";
+    sha256 = "03imd1fwg8kp1w3z50qqfqvn133w3lkb6j8lw5k7qqbp21rswyqm";
   };
 
   vendorHash = "sha256-p/6wv5XExUg1B8G2RiXXGAwxWyoIXmB4Y63hNGFRZJs=";

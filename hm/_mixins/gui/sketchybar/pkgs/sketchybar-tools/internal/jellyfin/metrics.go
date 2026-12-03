@@ -28,6 +28,7 @@ type Session struct {
 	Progress      *int64
 	Remaining     *int64
 	Bitrate       *int64
+	BitrateSource string
 }
 
 type sessionKey struct {
@@ -138,13 +139,22 @@ func ParseMetrics(reader io.Reader) ([]Session, error) {
 
 	progress := metricValuesBySession(families["jellyfin_now_playing_progress"])
 	remaining := metricValuesBySession(families["jellyfin_now_playing_remaining"])
-	bitrates := make(map[userKey]int64)
 	for _, metric := range prometheusmetrics.Metrics(families["jellyfin_now_playing_bitrate_bits_per_second"]) {
 		value := prometheusmetrics.Value(metric)
 		if value < 0 {
 			return nil, fmt.Errorf("Jellyfin bitrate is negative")
 		}
-		bitrates[userKeyFromLabels(prometheusmetrics.Labels(metric))] = int64(math.Round(value))
+		labels := prometheusmetrics.Labels(metric)
+		key := sessionKeyFromLabels(labels)
+		if session, found := sessions[key]; found {
+			session.Bitrate = pointer(int64(math.Round(value)))
+			session.BitrateSource = labels["bitrate_source"]
+			if session.BitrateSource == "policy_limit" {
+				// The exporter checked the server's configured LAN subnets.
+				session.Scope = "WAN"
+			}
+			sessions[key] = session
+		}
 	}
 
 	result := make([]Session, 0, len(sessions))
@@ -154,9 +164,6 @@ func ParseMetrics(reader io.Reader) ([]Session, error) {
 		}
 		if value, found := remaining[key]; found {
 			session.Remaining = pointer(value)
-		}
-		if value, found := bitrates[userKey{key.UserID, key.Username, key.Device}]; found {
-			session.Bitrate = pointer(value)
 		}
 		result = append(result, session)
 	}

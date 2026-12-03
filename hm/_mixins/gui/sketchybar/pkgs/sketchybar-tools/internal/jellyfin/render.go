@@ -8,9 +8,14 @@ import (
 const maxPopupSessions = 8
 
 type ScopeAggregate struct {
-	Active  int
-	Bitrate int64
-	Missing int
+	Active    int
+	Bitrate   int64
+	Missing   int
+	Estimated bool
+}
+
+func (session Session) sourceEstimate() bool {
+	return session.BitrateSource == "source" && strings.EqualFold(session.Method, "Transcode")
 }
 
 func SessionLabel(session Session) string {
@@ -62,7 +67,14 @@ func SessionLabel(session Session) string {
 		label += " · " + method
 	}
 	if session.Bitrate != nil && *session.Bitrate != 0 {
-		label += " · " + formatBitrate(*session.Bitrate)
+		rate := formatBitrate(*session.Bitrate)
+		switch {
+		case session.BitrateSource == "policy_limit":
+			rate = "≤" + rate + " (policy limit)"
+		case session.sourceEstimate():
+			rate = "≈" + rate
+		}
+		label += " · " + rate
 	}
 	return label
 }
@@ -84,6 +96,7 @@ func AggregateBandwidth(sessions []Session) string {
 		aggregate.Active++
 		if session.Bitrate != nil && *session.Bitrate > 0 {
 			aggregate.Bitrate += *session.Bitrate
+			aggregate.Estimated = aggregate.Estimated || session.BitrateSource == "policy_limit" || session.sourceEstimate()
 		} else {
 			aggregate.Missing++
 		}
@@ -127,10 +140,13 @@ func formatScopeBitrate(scope string, aggregate ScopeAggregate) string {
 		return scope + " 0 Mbit"
 	}
 	if aggregate.Missing > 0 {
-		if aggregate.Bitrate > 0 {
+		if aggregate.Bitrate > 0 && !aggregate.Estimated {
 			return scope + " ≥" + formatBitrate(aggregate.Bitrate)
 		}
 		return scope + " ?"
+	}
+	if aggregate.Estimated {
+		return scope + " ≈" + formatBitrate(aggregate.Bitrate)
 	}
 	return scope + " " + formatBitrate(aggregate.Bitrate)
 }
