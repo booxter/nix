@@ -6,16 +6,16 @@
 }:
 buildGo127Module rec {
   pname = "ismc";
-  version = "0.18.8";
+  version = "0.19.0";
 
   src = fetchFromGitHub {
     owner = "dkorunic";
     repo = "iSMC";
     rev = "v${version}";
-    hash = "sha256-CtanFotIofOKNWxNPxNO7QPEalx0odZ997YC2qwMCug=";
+    hash = "sha256-N1IizCz6zelfEYdZXQoluPzyWJgTUxfZ06ejk6qtoVI=";
   };
 
-  vendorHash = "sha256-OLb9feO2zgFPOAcX3G+1Y81nO5criZS/Y2JvuyBY4tQ=";
+  vendorHash = "sha256-GG/HuBq04NHSzJDpBsrDP79KAEFblFgaPrEYRYXXsR4=";
 
   env.CGO_ENABLED = 1;
 
