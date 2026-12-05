@@ -70,21 +70,21 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "home-manager",
-    "rev": "475da2fb56cd614867ca5609822d0423463df245",
-    "narHash": "sha256-GMsuhRbsixRg99kZt8tELXirgzTHQw5YYjYPiJDjjvE=",
-    "lastModified": 1796067365,
+    "rev": "945015d13ccc171a2d58cc5dff9c0ed4331549e1",
+    "narHash": "sha256-vc76y0ChESUL4pTXJ+PNvgVJLDvauOrU27hgawpK3bQ=",
+    "lastModified": 1796442867,
     "public": true
   },
   "homebrew-cask": {
     "type": "github",
     "owner": "homebrew",
     "repo": "homebrew-cask",
-    "rev": "79dad28635b46701935125a1121cf9f1969447d4",
-    "narHash": "sha256-4Z7pK6iR+32/ZcJ0VAeCFCL3ceEdqDZdL9RBQLRCrCs=",
-    "lastModified": 1796381177,
+    "rev": "5d0c19bf8b6f31e3f47bae48d85bac51696011b6",
+    "narHash": "sha256-yobxdopcoNknvjBAEZKra5sK2wmRK7HMRRIuKJ3Me5o=",
+    "lastModified": 1796467718,
     "archive": {
-      "hash": "sha256-fy5oplAHnNMV4aEwqfblbqzb7dB3bXK4Qr+Cdz4q/+s=",
-      "outHash": "sha256-W/ZBSDsMgWK82f9Et01HMfI+22swlJVTzWjcQjmj4jI="
+      "hash": "sha256-o3wzqnoPUpjcqRWPXBf1H8UTIXPLGJsCfIQ17fsr3Lo=",
+      "outHash": "sha256-hKhLcAoZlV/nwabpTqNSWRoCDIZQrUwobPcid9WCFNY="
     },
     "public": true
   },
@@ -92,12 +92,12 @@
     "type": "github",
     "owner": "homebrew",
     "repo": "homebrew-core",
-    "rev": "755bb4ddc487db87b7029aadf5d04cd946cdf91e",
-    "narHash": "sha256-WMndKMAojYZ8EtYzoMNcpvgYyWcKOXxSYdbcJVd56XQ=",
-    "lastModified": 1796380247,
+    "rev": "00f1005adc5c8819518320c6180f753837fc10e7",
+    "narHash": "sha256-LZvRC0Ys/FY39269C9OzusStFZ6sc1udtkuk1Ex9J1M=",
+    "lastModified": 1796465864,
     "archive": {
-      "hash": "sha256-3GLG1j+sIzeiUxKr299BWmQwUiz7Cpk7HvJ1lmPtclE=",
-      "outHash": "sha256-uw5JcnY3cmxV6HmdOPykp6SE4xGueu6rVSuH/chpSOU="
+      "hash": "sha256-CrwWJWv/n5rZEuNw3nyvnl3MkHYuzvzXq3Eo5IBhy4s=",
+      "outHash": "sha256-IAlc/Nl+l6vFZxQw9tk6jL7yYv9wcO2aDwLattey8hU="
     },
     "public": true
   },
@@ -130,9 +130,9 @@
     "type": "github",
     "owner": "nix-darwin",
     "repo": "nix-darwin",
-    "rev": "79e0e2699ae38a02a723a8e845582281af79ba36",
-    "narHash": "sha256-rL+LM0aPvpwlayCez0zAubzyTWYMXF7yGZdAS7H6qOk=",
-    "lastModified": 1796092271,
+    "rev": "3e25052b70811deed83a9ac706827c04d653c9d0",
+    "narHash": "sha256-7LKTw3FoYA0U14TjZlLuYJ7/5+LLnn7IhmuuG05yooY=",
+    "lastModified": 1796430948,
     "public": true
   },
   "nix-darwin-launchd": {
@@ -205,9 +205,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "NUR",
-    "rev": "5a6fb14fc38083fd558783d271ac584d93b1fa60",
-    "narHash": "sha256-+KFXxjp09yCCGN7uNZi2jealdlD5h/3/PJQy4ezf9Gc=",
-    "lastModified": 1796381544,
+    "rev": "194083f672bd9d8e539ecff2c9bb5ea088194daa",
+    "narHash": "sha256-84tL3UyuRC5/XsqK4gjTONbXc9nWEDnQ+7kMsRMsa8c=",
+    "lastModified": 1796467778,
     "public": true
   },
   "proxmox-nixos": {
