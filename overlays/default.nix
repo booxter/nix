@@ -280,6 +280,12 @@
             url = "https://github.com/booxter/jellyfin/commit/c64abc489e.patch";
             hash = "sha256-/Y2QiBkeLY4Wi+RlgFcNuzLPuwOF1sRyf7hnBuUEzAM=";
           })
+          # Keep superseded plugins out of automatic updates until Jellyfin 13.
+          # Upstream: https://github.com/jellyfin/jellyfin/pull/18773
+          (prev.fetchpatch {
+            url = "https://github.com/jellyfin/jellyfin/commit/ce2884c0efbe3e973d757504a418900fc83671b5.patch";
+            hash = "sha256-ca+dJRISNxvgVj3oB7EB5tZauWr0XbDVPlkXm2qVFjk=";
+          })
         ];
       });
 
