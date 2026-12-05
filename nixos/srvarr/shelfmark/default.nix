@@ -1,5 +1,7 @@
 { config, ... }:
 {
+  imports = [ ./policy.nix ];
+
   host.downloads.routes = {
     shelfmark-torrent = {
       client = "transmission";
@@ -77,33 +79,7 @@
       HARDCOVER_AUTO_REMOVE_ON_DOWNLOAD = true;
     };
     openlibrary.OPENLIBRARY_ENABLED = false;
-    download_sources = {
-      DIRECT_DOWNLOAD_ENABLED = false;
-      SOURCE_PRIORITY =
-        map
-          (id: {
-            inherit id;
-            enabled = true;
-          })
-          [
-            "aa-slow-nowait"
-            "aa-slow-wait"
-            "welib"
-            "zlib"
-          ];
-    };
-    mirrors = {
-      AA_MIRROR_URLS = [
-        "https://annas-archive.gl"
-        "https://annas-archive.pk"
-        "https://annas-archive.vg"
-        "https://annas-archive.gd"
-      ];
-      ZLIB_MIRROR_URLS = [ "https://z-lib.fm" ];
-      WELIB_MIRROR_URLS = [ "https://welib.org" ];
-    };
     prowlarr_config = {
-      PROWLARR_ENABLED = true;
       PROWLARR_URL = "http://localhost:9696/";
       PROWLARR_INDEXERS = [
         "12"
@@ -121,23 +97,6 @@
       SABNZBD_CATEGORY_AUDIOBOOK = "audiobooks";
       PROWLARR_TORRENT_ACTION = "keep";
       PROWLARR_USENET_ACTION = "move";
-    };
-    users = {
-      REQUESTS_ENABLED = false;
-      REQUEST_POLICY_DEFAULT_AUDIOBOOK = "request_release";
-      REQUEST_POLICY_DEFAULT_EBOOK = "blocked";
-      REQUEST_POLICY_RULES = [
-        {
-          source = "audiobookbay";
-          content_type = "audiobook";
-          mode = "blocked";
-        }
-        {
-          source = "irc";
-          content_type = "audiobook";
-          mode = "blocked";
-        }
-      ];
     };
   };
 }

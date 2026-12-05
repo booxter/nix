@@ -6,7 +6,10 @@ pkgs.testers.runNixOSTest {
   name = "shelfmark-config";
 
   nodes.machine = {
-    imports = [ ../../nixos/_mixins/shelfmark/declarative.nix ];
+    imports = [
+      ../../nixos/_mixins/shelfmark/declarative.nix
+      ../../nixos/srvarr/shelfmark/policy.nix
+    ];
     environment.systemPackages = [
       pkgs.curl
       pkgs.jq
@@ -25,6 +28,7 @@ pkgs.testers.runNixOSTest {
         interval = "3s";
         secretFiles.prowlarr_config.PROWLARR_API_KEY = "/run/prowlarr-api-key";
         settings = {
+          prowlarr_config.PROWLARR_URL = "http://127.0.0.1:9";
           general.SEARCH_PAGE_TITLE = "Declarative library";
           downloads = {
             MAX_CONCURRENT_DOWNLOADS = 7;

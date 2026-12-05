@@ -9,32 +9,38 @@ machine.wait_for_unit("shelfmark.service")
 machine.wait_for_unit("shelfmark-config.timer")
 
 
-def request(tab, values=None, action=None):
+def api(path, values=None, *, method="POST", reader=False, check=True):
     command = [
         "curl",
         "--silent",
         "--show-error",
-        "-H",
-        "X-Api-Key: test-api-key",
     ]
-    if action is None:
+    if reader:
+        command.extend(["-b", "/run/reader.cookies", "-c", "/run/reader.cookies"])
+    else:
+        command.extend(["-H", "X-Api-Key: test-api-key"])
+    if check:
         command.append("--fail")
     if values is not None:
         command.extend(
             [
                 "-X",
-                "POST" if action else "PUT",
+                method,
                 "-H",
                 "Content-Type: application/json",
                 "-d",
                 json.dumps(values),
             ]
         )
+    command.append(f"http://127.0.0.1:8084{path}")
+    return json.loads(machine.succeed(shlex.join(command)))
+
+
+def request(tab, values=None, action=None):
     path = f"/api/settings/{tab}"
     if action:
         path += f"/action/{action}"
-    command.append(f"http://127.0.0.1:8084{path}")
-    return json.loads(machine.succeed(shlex.join(command)))
+    return api(path, values, method="POST" if action else "PUT", check=action is None)
 
 
 def settings(tab):
@@ -104,3 +110,58 @@ with subtest("settings persist across a Shelfmark restart"):
     machine.wait_for_open_port(8084)
     assert settings("general")["SEARCH_PAGE_TITLE"]["value"] == "Declarative library"
     assert settings("advanced")["MAIN_LOOP_SLEEP_TIME"]["value"] == 9
+
+with subtest("readers can download through Prowlarr and request a missing book"):
+    api("/api/admin/users", {"username": "admin", "password": "test-admin", "role": "admin"})
+    api("/api/admin/users", {"username": "reader", "password": "test-reader", "role": "user"})
+    api("/api/auth/login", {"username": "reader", "password": "test-reader"}, reader=True)
+
+    policy = api("/api/request-policy", reader=True)
+    assert policy["requests_enabled"] is True
+    assert policy["allow_book_request_with_download"] is True
+    assert policy["defaults"] == {"ebook": "download", "audiobook": "download"}
+    for source in policy["source_modes"]:
+        mode = "download" if source["source"] == "prowlarr" else "blocked"
+        assert set(source["modes"].values()) == {mode}
+
+    release = {
+        "source": "prowlarr",
+        "source_id": "policy-test",
+        "title": "Immediate download",
+        "author": "Test Author",
+        "format": "epub",
+        "content_type": "ebook",
+        "download_url": "http://127.0.0.1:9/unavailable",
+    }
+    assert api("/api/releases/download", release, reader=True)["status"] == "queued"
+
+    pending = api(
+        "/api/requests",
+        {
+            "context": {"source": "*", "content_type": "ebook", "request_level": "book"},
+            "book_data": {
+                "provider": "hardcover",
+                "provider_id": "missing-book",
+                "title": "A book not available yet",
+                "author": "Test Author",
+            },
+        },
+        reader=True,
+    )
+    assert pending["status"] == "pending"
+
+with subtest("other sources are unavailable and direct API downloads are denied"):
+    sources = api("/api/release-sources", reader=True)
+    assert {source["name"] for source in sources if source["enabled"]} == {"prowlarr"}
+    blocked = api(
+        "/api/releases/download",
+        {"source": "direct_download", "source_id": "policy-test", "content_type": "ebook"},
+        reader=True,
+        check=False,
+    )
+    assert blocked["code"] == "policy_blocked"
+    automatic = settings("hardcover_sync")
+    assert automatic["AUTO_DOWNLOAD_ENABLED"]["value"] is True
+    assert automatic["HARDCOVER_SYNC_ENABLED"]["value"] is False
+    for key in ("AUTO_DOWNLOAD_SOURCE_PRIORITY", "AUTO_DOWNLOAD_EBOOK_SOURCE_PRIORITY"):
+        assert automatic[key]["value"] == [{"id": "prowlarr", "enabled": True}]
