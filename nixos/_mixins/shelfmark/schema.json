@@ -1,0 +1,2328 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "advanced": {
+      "additionalProperties": false,
+      "properties": {
+        "COVERS_CACHE_ENABLED": {
+          "description": "Cache book covers on the server for faster loading.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "COVERS_CACHE_ENABLED"
+        },
+        "COVERS_CACHE_MAX_SIZE_MB": {
+          "description": "Maximum disk space for cached covers. Oldest images are removed when limit is reached.",
+          "maximum": 5000.0,
+          "minimum": 50.0,
+          "type": "number",
+          "x-shelfmark-env-var": "COVERS_CACHE_MAX_SIZE_MB"
+        },
+        "COVERS_CACHE_TTL": {
+          "description": "How long to keep cached covers. Set to 0 to keep forever (recommended for static artwork).",
+          "maximum": 365.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "COVERS_CACHE_TTL"
+        },
+        "CUSTOM_SCRIPT": {
+          "description": "Path to a script to run after each successful download. Must be executable.",
+          "type": "string",
+          "x-shelfmark-env-var": "CUSTOM_SCRIPT"
+        },
+        "CUSTOM_SCRIPT_JSON_PAYLOAD": {
+          "description": "Send a JSON payload to the script via stdin. Useful for multi-file imports (audiobooks) or richer metadata without relying on path parsing.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "CUSTOM_SCRIPT_JSON_PAYLOAD"
+        },
+        "CUSTOM_SCRIPT_PATH_MODE": {
+          "description": "Pass the path to the custom script as an absolute path or relative to the destination folder.",
+          "enum": [
+            "absolute",
+            "relative"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "CUSTOM_SCRIPT_PATH_MODE"
+        },
+        "DEBUG": {
+          "description": "Enable verbose logging to console and file. Not recommended for normal use.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "DEBUG",
+          "x-shelfmark-requires-restart": true
+        },
+        "DOWNLOAD_CLIENT_COMPLETED_PATH_TIMEOUT": {
+          "description": "How long to wait after a torrent or usenet client reports completion for the completed file path to become visible to Shelfmark. Increase this for seedbox or remote-sync workflows.",
+          "maximum": 3600.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "DOWNLOAD_CLIENT_COMPLETED_PATH_TIMEOUT"
+        },
+        "DOWNLOAD_PROGRESS_UPDATE_INTERVAL": {
+          "description": "How often download progress is broadcast to the UI.",
+          "maximum": 10.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "DOWNLOAD_PROGRESS_UPDATE_INTERVAL",
+          "x-shelfmark-requires-restart": true
+        },
+        "LOG_LEVEL": {
+          "description": "Lowest severity written to the console and log file. Ignored while Debug Mode is on, which forces Debug.",
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "CRITICAL"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "LOG_LEVEL",
+          "x-shelfmark-requires-restart": true
+        },
+        "MAIN_LOOP_SLEEP_TIME": {
+          "description": "How often the download queue is checked for new items.",
+          "maximum": 60.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "MAIN_LOOP_SLEEP_TIME",
+          "x-shelfmark-requires-restart": true
+        },
+        "METADATA_CACHE_BOOK_TTL": {
+          "description": "How long to cache individual book details. Default: 600 (10 minutes). Max: 604800 (7 days).",
+          "maximum": 604800.0,
+          "minimum": 60.0,
+          "type": "number",
+          "x-shelfmark-env-var": "METADATA_CACHE_BOOK_TTL"
+        },
+        "METADATA_CACHE_ENABLED": {
+          "description": "When disabled, all metadata searches hit the provider API directly.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "METADATA_CACHE_ENABLED"
+        },
+        "METADATA_CACHE_SEARCH_TTL": {
+          "description": "How long to cache search results. Default: 300 (5 minutes). Max: 604800 (7 days).",
+          "maximum": 604800.0,
+          "minimum": 60.0,
+          "type": "number",
+          "x-shelfmark-env-var": "METADATA_CACHE_SEARCH_TTL"
+        },
+        "PROWLARR_REMOTE_PATH_MAPPINGS": {
+          "description": "Path Mappings",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "host": {
+                "description": "Client",
+                "enum": [
+                  "qbittorrent",
+                  "transmission",
+                  "deluge",
+                  "rtorrent",
+                  "nzbget",
+                  "sabnzbd",
+                  "slskd"
+                ],
+                "type": "string"
+              },
+              "localPath": {
+                "description": "Local Path",
+                "type": "string"
+              },
+              "remotePath": {
+                "description": "Remote Path",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "URL_BASE": {
+          "description": "Optional URL path prefix. Use a path like /shelfmark (no hostname). Leave blank for root.",
+          "type": "string",
+          "x-shelfmark-env-var": "URL_BASE",
+          "x-shelfmark-requires-restart": true
+        }
+      },
+      "type": "object"
+    },
+    "audiobookbay_config": {
+      "additionalProperties": false,
+      "properties": {
+        "ABB_ENABLED": {
+          "description": "Enable AudiobookBay as a release source for audiobooks.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "ABB_ENABLED"
+        },
+        "ABB_EXACT_PHRASE": {
+          "description": "Wrap generated queries in quotes for stricter matching. If no results are found, Shelfmark retries without quotes.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "ABB_EXACT_PHRASE"
+        },
+        "ABB_HOSTNAME": {
+          "description": "AudiobookBay domain (e.g., audiobookbay.lu, audiobookbay.is). Required to enable searches.",
+          "type": "string",
+          "x-shelfmark-env-var": "ABB_HOSTNAME"
+        },
+        "ABB_PAGE_LIMIT": {
+          "description": "Maximum number of search result pages to fetch (1-10).",
+          "maximum": 10.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "ABB_PAGE_LIMIT"
+        },
+        "ABB_RATE_LIMIT_DELAY": {
+          "description": "Delay between requests in seconds to avoid rate limiting (0-10).",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "ABB_RATE_LIMIT_DELAY"
+        },
+        "ABB_SEED_RATIO": {
+          "description": "Share ratio an AudiobookBay torrent should reach before the client stops it. 0 uses the torrent client's own limit.",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "ABB_SEED_RATIO"
+        },
+        "ABB_SEED_TIME_MINUTES": {
+          "description": "How long a finished AudiobookBay torrent keeps seeding before the client stops it. 0 uses the torrent client's own limit.",
+          "maximum": 525600.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "ABB_SEED_TIME_MINUTES"
+        }
+      },
+      "type": "object"
+    },
+    "cloudflare_bypass": {
+      "additionalProperties": false,
+      "properties": {
+        "BYPASS_BROWSER_IDLE_TIMEOUT": {
+          "description": "How long the bypass helper process may sit unused before it is shut down. Higher keeps more searches fast, lower frees memory sooner.",
+          "maximum": 3600.0,
+          "minimum": 30.0,
+          "type": "number",
+          "x-shelfmark-env-var": "BYPASS_BROWSER_IDLE_TIMEOUT",
+          "x-shelfmark-requires-restart": true
+        },
+        "BYPASS_PAGE_SOURCE_TIMEOUT": {
+          "description": "How long to wait for a solved page to produce its content before the bypass is retried. Raise it if solves succeed but searches still fail.",
+          "maximum": 120.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "BYPASS_PAGE_SOURCE_TIMEOUT"
+        },
+        "EXT_BYPASSER_PATH": {
+          "description": "API path for the external bypasser.",
+          "type": "string",
+          "x-shelfmark-env-var": "EXT_BYPASSER_PATH",
+          "x-shelfmark-requires-restart": true
+        },
+        "EXT_BYPASSER_TIMEOUT": {
+          "description": "Timeout for external bypasser requests in milliseconds.",
+          "maximum": 300000.0,
+          "minimum": 10000.0,
+          "type": "number",
+          "x-shelfmark-env-var": "EXT_BYPASSER_TIMEOUT",
+          "x-shelfmark-requires-restart": true
+        },
+        "EXT_BYPASSER_URL": {
+          "description": "URL of the external bypasser service (e.g., FlareSolverr).",
+          "type": "string",
+          "x-shelfmark-env-var": "EXT_BYPASSER_URL",
+          "x-shelfmark-requires-restart": true
+        },
+        "USE_CF_BYPASS": {
+          "description": "Attempt to bypass Cloudflare protection on download sites.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "USE_CF_BYPASS",
+          "x-shelfmark-requires-restart": true
+        },
+        "USING_EXTERNAL_BYPASSER": {
+          "description": "Use FlareSolverr or similar external service instead of built-in bypasser. Caution: May have limitations with custom DNS, Tor and proxies. You may experience slower downloads and and poorer reliability compared to the internal bypasser.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "USING_EXTERNAL_BYPASSER",
+          "x-shelfmark-requires-restart": true
+        }
+      },
+      "type": "object"
+    },
+    "databazeknih": {
+      "additionalProperties": false,
+      "properties": {
+        "DATABAZEKNIH_ENABLED": {
+          "description": "Enable Databáze knih as a metadata provider for book searches",
+          "type": "boolean",
+          "x-shelfmark-env-var": "DATABAZEKNIH_ENABLED"
+        }
+      },
+      "type": "object"
+    },
+    "dnb": {
+      "additionalProperties": false,
+      "properties": {
+        "DNB_DEFAULT_SORT": {
+          "description": "Default sort order for DNB search results.",
+          "enum": [
+            "relevance",
+            "newest",
+            "oldest"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "DNB_DEFAULT_SORT"
+        },
+        "DNB_ENABLED": {
+          "description": "Enable DNB as a metadata provider for book searches",
+          "type": "boolean",
+          "x-shelfmark-env-var": "DNB_ENABLED"
+        },
+        "DNB_USE_BOOK_LANGUAGES": {
+          "description": "Filter DNB results by Default Book Languages: each user's own setting, else the system default. DNB also catalogs translations into many other languages.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "DNB_USE_BOOK_LANGUAGES"
+        }
+      },
+      "type": "object"
+    },
+    "download_sources": {
+      "additionalProperties": false,
+      "properties": {
+        "AA_CONTENT_TYPE_DIR_COMIC": {
+          "description": "Comic Books",
+          "type": "string",
+          "x-shelfmark-env-var": "AA_CONTENT_TYPE_DIR_COMIC"
+        },
+        "AA_CONTENT_TYPE_DIR_FICTION": {
+          "description": "Fiction Books",
+          "type": "string",
+          "x-shelfmark-env-var": "AA_CONTENT_TYPE_DIR_FICTION"
+        },
+        "AA_CONTENT_TYPE_DIR_MAGAZINE": {
+          "description": "Magazines",
+          "type": "string",
+          "x-shelfmark-env-var": "AA_CONTENT_TYPE_DIR_MAGAZINE"
+        },
+        "AA_CONTENT_TYPE_DIR_MUSICAL_SCORE": {
+          "description": "Musical Scores",
+          "type": "string",
+          "x-shelfmark-env-var": "AA_CONTENT_TYPE_DIR_MUSICAL_SCORE"
+        },
+        "AA_CONTENT_TYPE_DIR_NON_FICTION": {
+          "description": "Non-Fiction Books",
+          "type": "string",
+          "x-shelfmark-env-var": "AA_CONTENT_TYPE_DIR_NON_FICTION"
+        },
+        "AA_CONTENT_TYPE_DIR_OTHER": {
+          "description": "Other",
+          "type": "string",
+          "x-shelfmark-env-var": "AA_CONTENT_TYPE_DIR_OTHER"
+        },
+        "AA_CONTENT_TYPE_DIR_STANDARDS": {
+          "description": "Standards Documents",
+          "type": "string",
+          "x-shelfmark-env-var": "AA_CONTENT_TYPE_DIR_STANDARDS"
+        },
+        "AA_CONTENT_TYPE_DIR_UNKNOWN": {
+          "description": "Unknown Books",
+          "type": "string",
+          "x-shelfmark-env-var": "AA_CONTENT_TYPE_DIR_UNKNOWN"
+        },
+        "AA_CONTENT_TYPE_ROUTING": {
+          "description": "Override destination based on content type metadata.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "AA_CONTENT_TYPE_ROUTING"
+        },
+        "AA_DONATOR_KEY": {
+          "description": "Enables fast download access on AA. Get this from your donator account page.",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "AA_DONATOR_KEY",
+          "x-shelfmark-secret": true
+        },
+        "DEFAULT_SLEEP": {
+          "description": "Wait time between download retry attempts.",
+          "maximum": 60.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "DEFAULT_SLEEP"
+        },
+        "DIRECT_DOWNLOAD_ENABLED": {
+          "description": "Show Direct Download in release-source lists and allow Direct mode searches. Add your own mirror URLs in the Mirrors tab before using it.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "DIRECT_DOWNLOAD_ENABLED"
+        },
+        "DIRECT_DOWNLOAD_LANGUAGE_FROM_PATH": {
+          "description": "When language metadata is missing or unknown, parse the distant path (file path shown in search results) for language tags like [BD FR] or [En]. Also enables local language filtering so lgli files without AA language metadata are not excluded before the distant path can be checked.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "DIRECT_DOWNLOAD_LANGUAGE_FROM_PATH"
+        },
+        "FAST_SOURCES_DISPLAY": {
+          "description": "Always tried first, no waiting or bypass required.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "enabled"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "FAST_SOURCES_DISPLAY"
+        },
+        "MAX_RETRY": {
+          "description": "Maximum retry attempts for failed downloads.",
+          "maximum": 50.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "MAX_RETRY"
+        },
+        "RELEASE_SEARCH_TIMEOUT": {
+          "description": "How long one release search may run before it gives up and reports why. A first search on a cold start pays for a browser solve, so leave room for one. If you use a reverse proxy, its read timeout should be at least this high or it will cut the search off with a 504 first.",
+          "maximum": 1800.0,
+          "minimum": 30.0,
+          "type": "number",
+          "x-shelfmark-env-var": "RELEASE_SEARCH_TIMEOUT"
+        },
+        "SOURCE_PRIORITY": {
+          "description": "Fallback sources, may have waiting. Requires bypasser. Drag to reorder.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "enabled"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "SOURCE_PRIORITY"
+        }
+      },
+      "type": "object"
+    },
+    "downloads": {
+      "additionalProperties": false,
+      "properties": {
+        "AUTO_OPEN_DOWNLOADS_SIDEBAR": {
+          "description": "Automatically open the downloads sidebar when a new download is queued.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "AUTO_OPEN_DOWNLOADS_SIDEBAR"
+        },
+        "BOOKLORE_DESTINATION": {
+          "description": "Choose whether uploads go directly to a specific library path or to Bookdrop for review.",
+          "enum": [
+            "library",
+            "bookdrop"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "BOOKLORE_DESTINATION"
+        },
+        "BOOKLORE_HOST": {
+          "description": "Base URL of your Grimmory instance",
+          "type": "string",
+          "x-shelfmark-env-var": "BOOKLORE_HOST"
+        },
+        "BOOKLORE_LIBRARY_ID": {
+          "description": "Grimmory library to upload into.",
+          "type": "string",
+          "x-shelfmark-env-var": "BOOKLORE_LIBRARY_ID"
+        },
+        "BOOKLORE_PASSWORD": {
+          "description": "Grimmory account password",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "BOOKLORE_PASSWORD",
+          "x-shelfmark-secret": true
+        },
+        "BOOKLORE_PATH_ID": {
+          "description": "Grimmory library path for uploads.",
+          "type": "string",
+          "x-shelfmark-env-var": "BOOKLORE_PATH_ID"
+        },
+        "BOOKLORE_USERNAME": {
+          "description": "Grimmory account username",
+          "type": "string",
+          "x-shelfmark-env-var": "BOOKLORE_USERNAME"
+        },
+        "BOOKS_OUTPUT_MODE": {
+          "description": "Choose where completed book files are sent.",
+          "enum": [
+            "folder",
+            "email",
+            "booklore"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "BOOKS_OUTPUT_MODE"
+        },
+        "DESTINATION": {
+          "description": "Directory where downloaded files are saved. Use {User} for per-user folders (e.g. /books/{User}).",
+          "type": "string",
+          "x-shelfmark-env-var": "INGEST_DIR"
+        },
+        "DESTINATION_AUDIOBOOK": {
+          "description": "Directory where downloaded audiobook files are saved. Leave empty to use the Books destination.",
+          "type": "string",
+          "x-shelfmark-env-var": "DESTINATION_AUDIOBOOK"
+        },
+        "DOWNLOAD_TO_BROWSER_CONTENT_TYPES": {
+          "description": "Automatically download completed files to your browser for the selected content types.",
+          "items": {
+            "enum": [
+              "book",
+              "audiobook"
+            ],
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "DOWNLOAD_TO_BROWSER_CONTENT_TYPES"
+        },
+        "EMAIL_ALLOW_UNVERIFIED_TLS": {
+          "description": "Disable TLS certificate verification (not recommended).",
+          "type": "boolean",
+          "x-shelfmark-env-var": "EMAIL_ALLOW_UNVERIFIED_TLS"
+        },
+        "EMAIL_ATTACHMENT_SIZE_LIMIT_MB": {
+          "description": "Maximum total attachment size per email. Email encoding adds overhead; keep this below your provider's limit.",
+          "maximum": 600.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "EMAIL_ATTACHMENT_SIZE_LIMIT_MB"
+        },
+        "EMAIL_FROM": {
+          "description": "From address used for the email. You can include a display name (e.g., Shelfmark <mail@example.com>). Leave blank to default to the SMTP username (when it is an email address).",
+          "type": "string",
+          "x-shelfmark-env-var": "EMAIL_FROM"
+        },
+        "EMAIL_RECIPIENT": {
+          "description": "Optional fallback email address when no per-user email recipient override is configured.",
+          "type": "string",
+          "x-shelfmark-env-var": "EMAIL_RECIPIENT"
+        },
+        "EMAIL_SMTP_HOST": {
+          "description": "SMTP server hostname or IP (e.g., smtp.gmail.com).",
+          "type": "string",
+          "x-shelfmark-env-var": "EMAIL_SMTP_HOST"
+        },
+        "EMAIL_SMTP_PASSWORD": {
+          "description": "SMTP password (required if Username is set).",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "EMAIL_SMTP_PASSWORD",
+          "x-shelfmark-secret": true
+        },
+        "EMAIL_SMTP_PORT": {
+          "description": "SMTP server port (587 is typical for STARTTLS, 465 for SSL).",
+          "maximum": 65535.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "EMAIL_SMTP_PORT"
+        },
+        "EMAIL_SMTP_SECURITY": {
+          "description": "Transport security mode for SMTP.",
+          "enum": [
+            "none",
+            "starttls",
+            "ssl"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "EMAIL_SMTP_SECURITY"
+        },
+        "EMAIL_SMTP_TIMEOUT_SECONDS": {
+          "description": "How long to wait for SMTP operations before failing.",
+          "maximum": 600.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "EMAIL_SMTP_TIMEOUT_SECONDS"
+        },
+        "EMAIL_SMTP_USERNAME": {
+          "description": "SMTP username (leave empty for no authentication).",
+          "type": "string",
+          "x-shelfmark-env-var": "EMAIL_SMTP_USERNAME"
+        },
+        "EMAIL_SUBJECT_TEMPLATE": {
+          "description": "Email subject. Variables: {Author}, {Title}, {PrimaryTitle}, {Year}, {Series}, {SeriesPosition}, {Subtitle}, {Format}.",
+          "type": "string",
+          "x-shelfmark-env-var": "EMAIL_SUBJECT_TEMPLATE"
+        },
+        "FILE_ORGANIZATION": {
+          "description": "Choose how downloaded book files are named and organized.",
+          "enum": [
+            "none",
+            "rename",
+            "organize"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "FILE_ORGANIZATION"
+        },
+        "FILE_ORGANIZATION_AUDIOBOOK": {
+          "description": "Choose how downloaded audiobook files are named and organized.",
+          "enum": [
+            "none",
+            "rename",
+            "organize",
+            "rename_and_group"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "FILE_ORGANIZATION_AUDIOBOOK"
+        },
+        "HARDLINK_TORRENTS": {
+          "description": "Create hardlinks instead of copying. Preserves seeding but archives won't be extracted. Don't use if destination is a library ingest folder.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "HARDLINK_TORRENTS"
+        },
+        "HARDLINK_TORRENTS_AUDIOBOOK": {
+          "description": "Create hardlinks instead of copying. Preserves seeding but archives won't be extracted. Don't use if destination is a library ingest folder.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "HARDLINK_TORRENTS_AUDIOBOOK"
+        },
+        "MAX_CONCURRENT_DOWNLOADS": {
+          "description": "Maximum number of simultaneous downloads. Not used while Max Concurrent Downloads Per Source is above 0.",
+          "maximum": 10.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "MAX_CONCURRENT_DOWNLOADS",
+          "x-shelfmark-requires-restart": true
+        },
+        "MAX_CONCURRENT_DOWNLOADS_PER_SOURCE": {
+          "description": "Simultaneous downloads allowed from each source (Soulseek, AudiobookBay, Direct Download and so on). A source at its limit does not hold the others back, so a Soulseek download waiting in a peer's queue cannot stop a torrent from starting. Above 0 this replaces Max Concurrent Downloads: the total can be this number for every source that has downloads at once. 0 uses the single limit above for all sources together.",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "MAX_CONCURRENT_DOWNLOADS_PER_SOURCE",
+          "x-shelfmark-requires-restart": true
+        },
+        "NAMING_WORD_SEPARATOR": {
+          "description": "Replaces spaces inside naming template values (e.g. 'Conan Doyle' -> 'Conan.Doyle' with '.'). Applies to books and audiobooks, rename and organize templates alike. Literal characters typed into a template (like the '-' in '{Author} - {Title}') are left as-is. Leave empty to keep spaces as-is.",
+          "maxLength": 5,
+          "type": "string",
+          "x-shelfmark-env-var": "NAMING_WORD_SEPARATOR"
+        },
+        "STATUS_TIMEOUT": {
+          "description": "How long to keep completed/failed downloads in the queue display.",
+          "maximum": 86400.0,
+          "minimum": 60.0,
+          "type": "number",
+          "x-shelfmark-env-var": "STATUS_TIMEOUT"
+        },
+        "TEMPLATE_AUDIOBOOK_ORGANIZE": {
+          "description": "Use / to create folders. Variables: {Author}, {FirstAuthor} (first of several authors), {AuthorSort} (first author, surname first), {Title}, {Year}, {Language}, {User}, {OriginalName} (source filename without extension), {Series}, {SeriesPosition}, {Subtitle}, {PrimaryTitle}, {PartNumber}, {Narrator}. Use arbitrary prefix/suffix: {Vol. SeriesPosition - } outputs 'Vol. 2 - ' when set, nothing when empty. {Narrator} and a Series fallback come from MyAnonamouse results (needs a MAM session ID); {{Narrator}} writes Audiobookshelf's '{Name}' style and is left out entirely when there is no narrator.",
+          "type": "string",
+          "x-shelfmark-env-var": "TEMPLATE_AUDIOBOOK_ORGANIZE"
+        },
+        "TEMPLATE_AUDIOBOOK_RENAME": {
+          "description": "Variables: {Author}, {FirstAuthor} (first of several authors), {AuthorSort} (first author, surname first), {Title}, {Year}, {Language}, {User}, {OriginalName} (source filename without extension), {Series}, {SeriesPosition}, {Subtitle}, {PrimaryTitle}, {PartNumber}, {Narrator}. Use arbitrary prefix/suffix: {Vol. SeriesPosition - } outputs 'Vol. 2 - ' when set, nothing when empty. Rename templates are filename-only (no '/' or '\\'); use Organize for folders. Applies to single-file downloads.",
+          "type": "string",
+          "x-shelfmark-env-var": "TEMPLATE_AUDIOBOOK_RENAME"
+        },
+        "TEMPLATE_ORGANIZE": {
+          "description": "Use / to create folders. Variables: {Author}, {FirstAuthor} (first of several authors), {AuthorSort} (first author, surname first), {Title}, {Year}, {Language}, {User}, {OriginalName} (source filename without extension). Universal adds: {Series}, {SeriesPosition}, {Subtitle}, {PrimaryTitle}. Use arbitrary prefix/suffix: {Vol. SeriesPosition - } outputs 'Vol. 2 - ' when set, nothing when empty.",
+          "type": "string",
+          "x-shelfmark-env-var": "TEMPLATE_ORGANIZE"
+        },
+        "TEMPLATE_RENAME": {
+          "description": "Variables: {Author}, {FirstAuthor} (first of several authors), {AuthorSort} (first author, surname first), {Title}, {Year}, {Language}, {User}, {OriginalName} (source filename without extension). Universal adds: {Series}, {SeriesPosition}, {Subtitle}, {PrimaryTitle}. Use arbitrary prefix/suffix: {Vol. SeriesPosition - } outputs 'Vol. 2 - ' when set, nothing when empty. Rename templates are filename-only (no '/' or '\\'); use Organize for folders. Applies to single-file downloads.",
+          "type": "string",
+          "x-shelfmark-env-var": "TEMPLATE_RENAME"
+        }
+      },
+      "type": "object"
+    },
+    "general": {
+      "additionalProperties": false,
+      "properties": {
+        "AUDIOBOOKSHELF_LIBRARY_IDS": {
+          "description": "Comma-separated library IDs to check. Leave blank for all book libraries.",
+          "type": "string",
+          "x-shelfmark-env-var": "AUDIOBOOKSHELF_LIBRARY_IDS"
+        },
+        "AUDIOBOOKSHELF_TOKEN": {
+          "description": "API token from Audiobookshelf (Settings > Users > your user > API Token).",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "AUDIOBOOKSHELF_TOKEN",
+          "x-shelfmark-secret": true
+        },
+        "AUDIOBOOKSHELF_URL": {
+          "description": "Base URL reachable from the Shelfmark container (not the public URL). Often the host LAN IP, e.g. http://10.0.0.91:13378.",
+          "type": "string",
+          "x-shelfmark-env-var": "AUDIOBOOKSHELF_URL"
+        },
+        "AUDIOBOOK_LIBRARY_URL": {
+          "description": "Adds a separate navigation button for your audiobook library (Audiobookshelf, Plex, etc). When both URLs are set, icons are shown instead of text.",
+          "type": "string",
+          "x-shelfmark-env-var": "AUDIOBOOK_LIBRARY_URL"
+        },
+        "CALIBRE_LIBRARY_DB_PATH": {
+          "description": "Path to metadata.db as seen from inside the Shelfmark container. Mount the Calibre library folder read-only, e.g. /path/to/calibre-library:/calibre-library:ro.",
+          "type": "string",
+          "x-shelfmark-env-var": "CALIBRE_LIBRARY_DB_PATH"
+        },
+        "CALIBRE_WEB_URL": {
+          "description": "Adds a navigation button to your book library (Calibre-Web Automated, Grimmory, etc).",
+          "type": "string",
+          "x-shelfmark-env-var": "CALIBRE_WEB_URL"
+        },
+        "LIBRARY_CHECK_AUDIOBOOKSHELF_ENABLED": {
+          "description": "Ask your Audiobookshelf server which audiobooks you already own, so synced and automatic downloads skip them. Read only, nothing is written to Audiobookshelf.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "LIBRARY_CHECK_AUDIOBOOKSHELF_ENABLED"
+        },
+        "LIBRARY_CHECK_CALIBRE_ENABLED": {
+          "description": "Read the Calibre metadata.db and mark search results you already own, so you do not download a second copy. Read only, nothing is written to the library.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "LIBRARY_CHECK_CALIBRE_ENABLED"
+        },
+        "SEARCH_PAGE_TITLE": {
+          "description": "Title shown above the main search box on the homepage.",
+          "type": "string",
+          "x-shelfmark-env-var": "SEARCH_PAGE_TITLE"
+        },
+        "SUPPORTED_AUDIOBOOK_FORMATS": {
+          "description": "Audiobook formats to include in search results. ZIP/RAR archives are extracted automatically and audiobook files are used if found.",
+          "items": {
+            "enum": [
+              "m4b",
+              "mp3",
+              "m4a",
+              "mp4",
+              "flac",
+              "ogg",
+              "wma",
+              "aac",
+              "wav",
+              "opus",
+              "zip",
+              "rar"
+            ],
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "SUPPORTED_AUDIOBOOK_FORMATS"
+        },
+        "SUPPORTED_FORMATS": {
+          "description": "Book formats to include in search results. ZIP/RAR archives are extracted automatically and book files are used if found.",
+          "items": {
+            "enum": [
+              "epub",
+              "mobi",
+              "azw3",
+              "pdf",
+              "fb2",
+              "djvu",
+              "cbz",
+              "cbr",
+              "txt",
+              "rtf",
+              "doc",
+              "docx",
+              "zip",
+              "rar"
+            ],
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "SUPPORTED_FORMATS"
+        }
+      },
+      "type": "object"
+    },
+    "googlebooks": {
+      "additionalProperties": false,
+      "properties": {
+        "GOOGLEBOOKS_API_KEY": {
+          "description": "Get your API key from Google Cloud Console (APIs & Services > Credentials)",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "GOOGLEBOOKS_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "GOOGLEBOOKS_DEFAULT_SORT": {
+          "description": "Default sort order for Google Books search results.",
+          "enum": [
+            "relevance",
+            "newest"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "GOOGLEBOOKS_DEFAULT_SORT"
+        },
+        "GOOGLEBOOKS_ENABLED": {
+          "description": "Enable Google Books as a metadata provider for book searches",
+          "type": "boolean",
+          "x-shelfmark-env-var": "GOOGLEBOOKS_ENABLED"
+        }
+      },
+      "type": "object"
+    },
+    "hardcover": {
+      "additionalProperties": false,
+      "properties": {
+        "HARDCOVER_API_KEY": {
+          "description": "Get your API key from hardcover.app/account/api (starts with hc_pat_)",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "HARDCOVER_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "HARDCOVER_AUTO_REMOVE_ON_DOWNLOAD": {
+          "description": "Automatically remove a book from the active Hardcover list when you download it",
+          "type": "boolean",
+          "x-shelfmark-env-var": "HARDCOVER_AUTO_REMOVE_ON_DOWNLOAD"
+        },
+        "HARDCOVER_DEFAULT_SORT": {
+          "description": "Default sort order for Hardcover search results.",
+          "enum": [
+            "relevance",
+            "popularity",
+            "rating",
+            "newest",
+            "oldest"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "HARDCOVER_DEFAULT_SORT"
+        },
+        "HARDCOVER_ENABLED": {
+          "description": "Enable Hardcover as a metadata provider for book searches",
+          "type": "boolean",
+          "x-shelfmark-env-var": "HARDCOVER_ENABLED"
+        },
+        "HARDCOVER_EXCLUDE_COMPILATIONS": {
+          "description": "Filter out compilations, anthologies, and omnibus editions from search results",
+          "type": "boolean",
+          "x-shelfmark-env-var": "HARDCOVER_EXCLUDE_COMPILATIONS"
+        },
+        "HARDCOVER_EXCLUDE_UNRELEASED": {
+          "description": "Filter out books with a release year in the future",
+          "type": "boolean",
+          "x-shelfmark-env-var": "HARDCOVER_EXCLUDE_UNRELEASED"
+        }
+      },
+      "type": "object"
+    },
+    "hardcover_sync": {
+      "additionalProperties": false,
+      "properties": {
+        "AUTO_DOWNLOAD_AUDIOBOOK_MIN_SIZE_PERCENT": {
+          "description": "A copy of an audiobook smaller than this share of the largest copy found for the same book is probably a lower-bitrate copy. It is tried after the others, and a single m4b that small is not preferred over a fuller set of chapter files. 0 turns the check off.",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_AUDIOBOOK_MIN_SIZE_PERCENT"
+        },
+        "AUTO_DOWNLOAD_BACKOFF_MAX_DAYS": {
+          "description": "A request that no source has a match for is searched every cycle at first. After three passes in a row with no match it is searched once a day, then every two days, and at most this often apart. A match, or Sync now, starts it over. 0 searches every unmatched request every cycle.",
+          "maximum": 30.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_BACKOFF_MAX_DAYS"
+        },
+        "AUTO_DOWNLOAD_EBOOK_SOURCE_PRIORITY": {
+          "description": "Drag to set which release sources are tried first for ebook requests. The first source with a strict match wins. Disabled sources are skipped.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "enabled"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_EBOOK_SOURCE_PRIORITY"
+        },
+        "AUTO_DOWNLOAD_ENABLED": {
+          "description": "Auto-approve and auto-download matching releases for Hardcover requests. Another user's request is only approved this way where their request policy already lets them download directly; the rest wait for an admin.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_ENABLED"
+        },
+        "AUTO_DOWNLOAD_EXISTENCE_CHECK_AFTER_PASSES": {
+          "description": "How many consecutive passes with no strict match a request goes through before the store is asked. A pass that matched, or a reopen, starts the count over.",
+          "maximum": 100.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_EXISTENCE_CHECK_AFTER_PASSES"
+        },
+        "AUTO_DOWNLOAD_EXISTENCE_CHECK_ENABLED": {
+          "description": "An audiobook request that stays unmatched is looked up on Audible (US and UK) through your Audiobookshelf server. Either way it stays pending and its reason says what the store answered (with the ASIN when listed), for you to decline or keep; it is checked again after a week. A lookup that fails decides nothing. Needs the Audiobookshelf URL and token below.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_EXISTENCE_CHECK_ENABLED"
+        },
+        "AUTO_DOWNLOAD_FAILURE_RETRY_MINUTES": {
+          "description": "A download that failed, or that was given up on (stalled, no seeders), goes back to pending this many minutes later and another release is chosen, without waiting for the retry days above or the next sync cycle. The release that failed is not picked again, and a request is given up on after three failed attempts. 0 turns this off.",
+          "maximum": 1440.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_FAILURE_RETRY_MINUTES"
+        },
+        "AUTO_DOWNLOAD_MIN_SEEDERS": {
+          "description": "Skip torrent releases with fewer seeders than this.",
+          "maximum": 1000.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_MIN_SEEDERS"
+        },
+        "AUTO_DOWNLOAD_RETRY_DAYS": {
+          "description": "A synced request whose download failed, or was interrupted (a restart, say), goes back to pending after this many days and is tried again, a few per pass. A release that failed is not picked again, and a request is given up on after three failed retries. A download the stall timer cancelled counts as failed; one cancelled by a person, and rejected requests, are never retried. 0 turns retries off.",
+          "maximum": 365.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_RETRY_DAYS"
+        },
+        "AUTO_DOWNLOAD_RETRY_FAILED_RELEASE_DAYS": {
+          "description": "A release that failed or stalled is kept out of the search for this many days, then it may be picked again. A torrent that stalled can be revived by new seeds, so a failure should not shut a book out for good. A request is still given up on after three failed attempts.",
+          "maximum": 365.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_RETRY_FAILED_RELEASE_DAYS"
+        },
+        "AUTO_DOWNLOAD_SOURCE_PRIORITY": {
+          "description": "Drag to set which release sources are tried first for audiobook requests. The first source with a strict match wins. Disabled sources are skipped.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "enabled"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "AUTO_DOWNLOAD_SOURCE_PRIORITY"
+        },
+        "HARDCOVER_SYNC_CONTENT_TYPE": {
+          "description": "Content type for synced requests. \"Ebooks and audiobooks\" creates one request of each per shelf book; every request is checked against its own library and downloaded with its own format guard and source priority.",
+          "enum": [
+            "audiobook",
+            "ebook",
+            "both"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "HARDCOVER_SYNC_CONTENT_TYPE"
+        },
+        "HARDCOVER_SYNC_ENABLED": {
+          "description": "Periodically sync the selected Hardcover shelves into requests.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "HARDCOVER_SYNC_ENABLED"
+        },
+        "HARDCOVER_SYNC_INTERVAL": {
+          "description": "How often the scheduled sync runs (minimum 1 minute).",
+          "maximum": 10000.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "HARDCOVER_SYNC_INTERVAL"
+        },
+        "HARDCOVER_SYNC_INTERVAL_UNIT": {
+          "description": "Whether the sync interval is measured in minutes or hours.",
+          "enum": [
+            "minutes",
+            "hours"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "HARDCOVER_SYNC_INTERVAL_UNIT"
+        },
+        "HARDCOVER_SYNC_STATUSES": {
+          "description": "Which Hardcover reading shelf to pull from.",
+          "type": "string",
+          "x-shelfmark-env-var": "HARDCOVER_SYNC_STATUSES"
+        },
+        "HARDCOVER_SYNC_TOKEN": {
+          "description": "Bearer token for your Hardcover account. Leave blank to reuse the token from the Hardcover metadata provider.",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "HARDCOVER_SYNC_TOKEN",
+          "x-shelfmark-secret": true
+        }
+      },
+      "type": "object"
+    },
+    "irc": {
+      "additionalProperties": false,
+      "properties": {
+        "IRC_AUDIOBOOK_CHANNEL": {
+          "description": "Optional. Channel name (without the # prefix) for networks that index audiobooks separately, such as Undernet's bookz. Leave blank (the usual setting) to search the main channel above for audiobooks too.",
+          "type": "string",
+          "x-shelfmark-env-var": "IRC_AUDIOBOOK_CHANNEL"
+        },
+        "IRC_AUDIOBOOK_SEARCH_BOT": {
+          "description": "Optional. Search bot for the audiobook channel. Leave blank to reuse the main search bot above. Only used when an audiobook channel is set.",
+          "type": "string",
+          "x-shelfmark-env-var": "IRC_AUDIOBOOK_SEARCH_BOT"
+        },
+        "IRC_CACHE_TTL": {
+          "description": "How long to keep cached search results before they expire.",
+          "enum": [
+            "2592000",
+            "0"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "IRC_CACHE_TTL"
+        },
+        "IRC_CHANNEL": {
+          "description": "Channel name without the # prefix. Used for all searches unless a separate audiobook channel is configured below.",
+          "type": "string",
+          "x-shelfmark-env-var": "IRC_CHANNEL"
+        },
+        "IRC_NICK": {
+          "description": "Your IRC nickname (required). Must be unique on the IRC network.",
+          "type": "string",
+          "x-shelfmark-env-var": "IRC_NICK"
+        },
+        "IRC_PORT": {
+          "description": "IRC server port (usually 6697 for TLS, 6667 for plain)",
+          "type": "number",
+          "x-shelfmark-env-var": "IRC_PORT"
+        },
+        "IRC_SEARCH_BOT": {
+          "description": "The search bot to address queries to (required). Searches are sent as \"@<bot> <query>\".",
+          "type": "string",
+          "x-shelfmark-env-var": "IRC_SEARCH_BOT"
+        },
+        "IRC_SERVER": {
+          "description": "IRC server hostname",
+          "type": "string",
+          "x-shelfmark-env-var": "IRC_SERVER"
+        },
+        "IRC_USE_TLS": {
+          "description": "Enable TLS/SSL encryption for the IRC connection. Disable for servers that don't support TLS.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "IRC_USE_TLS"
+        }
+      },
+      "type": "object"
+    },
+    "jackett_config": {
+      "additionalProperties": false,
+      "properties": {
+        "JACKETT_API_KEY": {
+          "description": "Shown at the top right of the Jackett dashboard",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "JACKETT_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "JACKETT_AUTO_EXPAND": {
+          "description": "Automatically retry search without category filtering if no results are found",
+          "type": "boolean",
+          "x-shelfmark-env-var": "JACKETT_AUTO_EXPAND"
+        },
+        "JACKETT_EBOOK_MAX_SIZE_MB": {
+          "description": "Hide ebook results larger than this. 0 shows everything, and a result with no reported size is always shown. Audiobook searches are not limited.",
+          "maximum": 100000.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "JACKETT_EBOOK_MAX_SIZE_MB"
+        },
+        "JACKETT_ENABLED": {
+          "description": "Enable searching for books via Jackett indexers",
+          "type": "boolean",
+          "x-shelfmark-env-var": "JACKETT_ENABLED"
+        },
+        "JACKETT_HIDE_UNSUPPORTED_FORMATS": {
+          "description": "Hide a result whose title ends in a file extension that is not in Supported Book Formats, such as a .doc or .rtf file. Titles without an extension, archives and audiobook searches are never hidden.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "JACKETT_HIDE_UNSUPPORTED_FORMATS"
+        },
+        "JACKETT_INDEXERS": {
+          "description": "Select which indexers to search. Leave empty to search all configured indexers.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "JACKETT_INDEXERS"
+        },
+        "JACKETT_INDEXER_TIMEOUT": {
+          "description": "How long to wait for Jackett to answer a search. Searching all indexers waits for the slowest one, and indexers behind FlareSolverr can need 90 seconds or more on a cold Cloudflare challenge.",
+          "maximum": 300.0,
+          "minimum": 5.0,
+          "type": "number",
+          "x-shelfmark-env-var": "JACKETT_INDEXER_TIMEOUT"
+        },
+        "JACKETT_URL": {
+          "description": "Base URL of your Jackett instance",
+          "type": "string",
+          "x-shelfmark-env-var": "JACKETT_URL"
+        }
+      },
+      "type": "object"
+    },
+    "libgen_config": {
+      "additionalProperties": false,
+      "properties": {
+        "LIBGEN_SEARCH_ENABLED": {
+          "description": "Search the Libgen catalogue directly, including CBZ/CBR comics and manga that Anna's Archive does not index. Uses the Libgen mirrors configured under Mirrors for both search and download.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "LIBGEN_SEARCH_ENABLED"
+        },
+        "LIBGEN_SEARCH_MAX_RESULTS": {
+          "description": "Maximum number of results to request per search (1-100).",
+          "maximum": 100.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "LIBGEN_SEARCH_MAX_RESULTS"
+        }
+      },
+      "type": "object"
+    },
+    "mirrors": {
+      "additionalProperties": false,
+      "properties": {
+        "AA_BASE_URL": {
+          "description": "Select Auto to try mirrors from your list on startup and fail over on errors. Choosing a specific mirror pins Shelfmark to that URL.",
+          "type": "string",
+          "x-shelfmark-env-var": "AA_BASE_URL"
+        },
+        "AA_MIRROR_URLS": {
+          "description": "List the Anna's Archive mirror URLs you want Shelfmark to use. Type a URL and press Enter to add it. Order matters when Auto is selected.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "AA_MIRROR_URLS"
+        },
+        "LIBGEN_MIRROR_URLS": {
+          "description": "Mirrors are tried in the order you add them until one works.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "LIBGEN_MIRROR_URLS"
+        },
+        "OCEANOFPDF_MIRROR_URLS": {
+          "description": "Searches and downloads directly, without Anna's Archive. Only the first mirror in the list is used. The site is behind Cloudflare, so the bypass must be enabled.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "OCEANOFPDF_MIRROR_URLS"
+        },
+        "WELIB_MIRROR_URLS": {
+          "description": "Only the first mirror in the list is used.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "WELIB_MIRROR_URLS"
+        },
+        "ZLIB_MIRROR_URLS": {
+          "description": "Only the first mirror in the list is used.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "ZLIB_MIRROR_URLS"
+        }
+      },
+      "type": "object"
+    },
+    "moly": {
+      "additionalProperties": false,
+      "properties": {
+        "MOLY_ENABLED": {
+          "description": "Enable Moly.hu as a metadata provider for book searches",
+          "type": "boolean",
+          "x-shelfmark-env-var": "MOLY_ENABLED"
+        }
+      },
+      "type": "object"
+    },
+    "network": {
+      "additionalProperties": false,
+      "properties": {
+        "CERTIFICATE_VALIDATION": {
+          "description": "Controls SSL/TLS certificate verification for outbound connections. Disable for self-signed certificates on internal services (e.g. OIDC providers, Prowlarr).",
+          "enum": [
+            "enabled",
+            "disabled_local",
+            "disabled"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "CERTIFICATE_VALIDATION"
+        },
+        "CUSTOM_DNS": {
+          "description": "DNS provider for domain resolution. 'Auto' rotates through providers on failure.",
+          "enum": [
+            "auto",
+            "system",
+            "google",
+            "cloudflare",
+            "quad9",
+            "opendns",
+            "manual"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "CUSTOM_DNS"
+        },
+        "CUSTOM_DNS_MANUAL": {
+          "description": "Comma-separated list of DNS server IP addresses (e.g., 8.8.8.8, 1.1.1.1).",
+          "type": "string",
+          "x-shelfmark-env-var": "CUSTOM_DNS_MANUAL"
+        },
+        "HTTPS_PROXY": {
+          "description": "HTTPS proxy URL (leave empty to use HTTP proxy for HTTPS). Supports auth: http://user:pass@host:port",
+          "type": "string",
+          "x-shelfmark-env-var": "HTTPS_PROXY"
+        },
+        "HTTP_PROXY": {
+          "description": "HTTP proxy URL. Supports auth: http://user:pass@host:port",
+          "type": "string",
+          "x-shelfmark-env-var": "HTTP_PROXY"
+        },
+        "NO_PROXY": {
+          "description": "Comma-separated hosts to bypass proxy (e.g., localhost,127.0.0.1,10.*,*.local)",
+          "type": "string",
+          "x-shelfmark-env-var": "NO_PROXY"
+        },
+        "PROXY_MODE": {
+          "description": "Choose proxy type. SOCKS5 handles all traffic through a single proxy.",
+          "enum": [
+            "none",
+            "http",
+            "socks5"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "PROXY_MODE"
+        },
+        "SOCKS5_PROXY": {
+          "description": "SOCKS5 proxy URL. Supports auth: socks5://user:pass@host:port",
+          "type": "string",
+          "x-shelfmark-env-var": "SOCKS5_PROXY"
+        },
+        "USE_DOH": {
+          "description": "Use encrypted DNS queries for improved reliability and privacy.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "USE_DOH"
+        },
+        "USING_TOR": {
+          "description": "Route all traffic through Tor for enhanced privacy. Requires root startup.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "USING_TOR"
+        }
+      },
+      "type": "object"
+    },
+    "newznab_config": {
+      "additionalProperties": false,
+      "properties": {
+        "NEWZNAB_API_KEY": {
+          "description": "Used only with the legacy Newznab URL",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "NEWZNAB_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "NEWZNAB_AUDIOBOOK_CATEGORIES": {
+          "description": "Newznab category IDs searched for audiobooks. Most indexers use the standard 3030, but some use custom IDs. Leave empty to use 3030.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "NEWZNAB_AUDIOBOOK_CATEGORIES"
+        },
+        "NEWZNAB_AUTO_EXPAND": {
+          "description": "Automatically retry search without category filtering if no results are found",
+          "type": "boolean",
+          "x-shelfmark-env-var": "NEWZNAB_AUTO_EXPAND"
+        },
+        "NEWZNAB_EBOOK_CATEGORIES": {
+          "description": "Newznab category IDs searched for ebooks. Most indexers use the standard 7000, but some use custom IDs. Leave empty to use 7000.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "NEWZNAB_EBOOK_CATEGORIES"
+        },
+        "NEWZNAB_ENABLED": {
+          "description": "Enable searching for books via a Newznab-compatible indexer",
+          "type": "boolean",
+          "x-shelfmark-env-var": "NEWZNAB_ENABLED"
+        },
+        "NEWZNAB_INDEXERS": {
+          "description": "Add each Newznab-compatible indexer separately. The configured name is shown beside every result from that indexer.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "api_key": {
+                "description": "API Key",
+                "type": "string",
+                "x-shelfmark-secret": true
+              },
+              "name": {
+                "description": "Name",
+                "type": "string"
+              },
+              "url": {
+                "description": "URL",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "NEWZNAB_INDEXERS",
+          "x-shelfmark-secret": true
+        },
+        "NEWZNAB_URL": {
+          "description": "Used only when the named indexer list is empty",
+          "type": "string",
+          "x-shelfmark-env-var": "NEWZNAB_URL"
+        }
+      },
+      "type": "object"
+    },
+    "notifications": {
+      "additionalProperties": false,
+      "properties": {
+        "ADMIN_NOTIFICATION_ROUTES": {
+          "description": "Create one route per URL. Start with All, then add event-specific routes for targeted delivery. Need format examples? [View Apprise URL formats](https://appriseit.com/services/).",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "event": {
+                "items": {
+                  "enum": [
+                    "all",
+                    "request_created",
+                    "request_fulfilled",
+                    "request_rejected",
+                    "download_complete",
+                    "download_failed"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "url": {
+                "description": "Notification URL",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "ADMIN_NOTIFICATION_ROUTES"
+        },
+        "USER_NOTIFICATION_ROUTES": {
+          "description": "Create one route per URL. Start with All, then add event-specific routes for targeted delivery. Use {User} or {Email} in the path or query to fill in each user's account details, e.g. ntfys://ntfy.sh/shelfmark-{User}, or mailtos://...?to={Email} in the admin default. Need format examples? [View Apprise URL formats](https://appriseit.com/services/).",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "event": {
+                "items": {
+                  "enum": [
+                    "all",
+                    "request_created",
+                    "request_fulfilled",
+                    "request_rejected",
+                    "download_complete",
+                    "download_failed"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "url": {
+                "description": "Notification URL",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "USER_NOTIFICATION_ROUTES"
+        }
+      },
+      "type": "object"
+    },
+    "openlibrary": {
+      "additionalProperties": false,
+      "properties": {
+        "OPENLIBRARY_DEFAULT_SORT": {
+          "description": "Default sort order for Open Library search results.",
+          "enum": [
+            "relevance",
+            "newest",
+            "oldest"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "OPENLIBRARY_DEFAULT_SORT"
+        },
+        "OPENLIBRARY_ENABLED": {
+          "description": "Enable Open Library as a metadata provider for book searches",
+          "type": "boolean",
+          "x-shelfmark-env-var": "OPENLIBRARY_ENABLED"
+        }
+      },
+      "type": "object"
+    },
+    "prowlarr_clients": {
+      "additionalProperties": false,
+      "properties": {
+        "ALLDEBRID_API_KEY": {
+          "description": "AllDebrid API Key (apiv4) from your AllDebrid account settings",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "ALLDEBRID_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "BLACKHOLE_DIRECTORY": {
+          "description": "Directory where Shelfmark saves .torrent files for another downloader",
+          "type": "string",
+          "x-shelfmark-env-var": "BLACKHOLE_DIRECTORY"
+        },
+        "DEBRIDLINK_API_KEY": {
+          "description": "Debrid-Link API Key from your Debrid-Link account settings",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "DEBRIDLINK_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "DELUGE_CATEGORY": {
+          "description": "Label to assign to book downloads in Deluge",
+          "type": "string",
+          "x-shelfmark-env-var": "DELUGE_CATEGORY"
+        },
+        "DELUGE_CATEGORY_AUDIOBOOK": {
+          "description": "Label for audiobook downloads. Leave empty to use the book label.",
+          "type": "string",
+          "x-shelfmark-env-var": "DELUGE_CATEGORY_AUDIOBOOK"
+        },
+        "DELUGE_DOWNLOAD_DIR": {
+          "description": "Server-side directory where torrents are downloaded (optional, uses Deluge default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "DELUGE_DOWNLOAD_DIR"
+        },
+        "DELUGE_DOWNLOAD_DIR_AUDIOBOOK": {
+          "description": "Server-side directory where audiobook torrents are downloaded (optional, uses Deluge default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "DELUGE_DOWNLOAD_DIR_AUDIOBOOK"
+        },
+        "DELUGE_DOWNLOAD_DIR_BOOK": {
+          "description": "Server-side directory where book torrents are downloaded (optional, uses Deluge default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "DELUGE_DOWNLOAD_DIR_BOOK"
+        },
+        "DELUGE_HOST": {
+          "description": "Hostname/IP or full URL of your Deluge Web UI (deluge-web)",
+          "type": "string",
+          "x-shelfmark-env-var": "DELUGE_HOST"
+        },
+        "DELUGE_PASSWORD": {
+          "description": "Deluge Web UI password (default: deluge)",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "DELUGE_PASSWORD",
+          "x-shelfmark-secret": true
+        },
+        "DELUGE_PORT": {
+          "description": "Deluge Web UI port (default: 8112)",
+          "type": "string",
+          "x-shelfmark-env-var": "DELUGE_PORT"
+        },
+        "DELUGE_SEPARATE_DOWNLOAD_DIRS": {
+          "description": "Download books and audiobooks to different directories instead of one shared directory.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "DELUGE_SEPARATE_DOWNLOAD_DIRS"
+        },
+        "NZBGET_CATEGORY": {
+          "description": "Category to assign to book downloads in NZBGet",
+          "type": "string",
+          "x-shelfmark-env-var": "NZBGET_CATEGORY"
+        },
+        "NZBGET_CATEGORY_AUDIOBOOK": {
+          "description": "Category for audiobook downloads. Leave empty to use the book category.",
+          "type": "string",
+          "x-shelfmark-env-var": "NZBGET_CATEGORY_AUDIOBOOK"
+        },
+        "NZBGET_PASSWORD": {
+          "description": "NZBGet control password",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "NZBGET_PASSWORD",
+          "x-shelfmark-secret": true
+        },
+        "NZBGET_URL": {
+          "description": "URL of your NZBGet instance",
+          "type": "string",
+          "x-shelfmark-env-var": "NZBGET_URL"
+        },
+        "NZBGET_USERNAME": {
+          "description": "NZBGet control username",
+          "type": "string",
+          "x-shelfmark-env-var": "NZBGET_USERNAME"
+        },
+        "PROWLARR_TORRENT_ACTION": {
+          "description": "After a successful import, Remove keeps downloaded files in qBittorrent, Transmission, and Deluge; Remove & Delete Files also deletes them. rTorrent cannot delete download data, so this action leaves its torrent untouched. Blackhole does not support removal. Debrid clients delete temporary local files for either Remove action.",
+          "enum": [
+            "keep",
+            "remove",
+            "remove_and_delete",
+            "change_category"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "PROWLARR_TORRENT_ACTION"
+        },
+        "PROWLARR_TORRENT_CLIENT": {
+          "description": "Choose which torrent client to use",
+          "enum": [
+            "",
+            "alldebrid",
+            "blackhole",
+            "debridlink",
+            "qbittorrent",
+            "realdebrid",
+            "torbox",
+            "transmission",
+            "deluge",
+            "rtorrent"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "PROWLARR_TORRENT_CLIENT"
+        },
+        "PROWLARR_TORRENT_POST_IMPORT_CATEGORY": {
+          "description": "Category or label to assign after a successful import",
+          "type": "string",
+          "x-shelfmark-env-var": "PROWLARR_TORRENT_POST_IMPORT_CATEGORY"
+        },
+        "PROWLARR_USENET_ACTION": {
+          "description": "Move deletes the job from your usenet client after import; Copy keeps it in the client",
+          "enum": [
+            "move",
+            "copy"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "PROWLARR_USENET_ACTION"
+        },
+        "PROWLARR_USENET_CLIENT": {
+          "description": "Choose which usenet client to use",
+          "enum": [
+            "",
+            "nzbget",
+            "sabnzbd"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "PROWLARR_USENET_CLIENT"
+        },
+        "QBITTORRENT_API_KEY": {
+          "description": "Found in qBittorrent: Options > Web UI > API Key (qBittorrent 5.2.0+). Used instead of the username and password when set.",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "QBITTORRENT_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "QBITTORRENT_CATEGORY": {
+          "description": "Category to assign to book downloads in qBittorrent",
+          "type": "string",
+          "x-shelfmark-env-var": "QBITTORRENT_CATEGORY"
+        },
+        "QBITTORRENT_CATEGORY_AUDIOBOOK": {
+          "description": "Category for audiobook downloads. Leave empty to use the book category.",
+          "type": "string",
+          "x-shelfmark-env-var": "QBITTORRENT_CATEGORY_AUDIOBOOK"
+        },
+        "QBITTORRENT_DOWNLOAD_DIR": {
+          "description": "Server-side directory where torrents are downloaded (optional, uses qBittorrent default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "QBITTORRENT_DOWNLOAD_DIR"
+        },
+        "QBITTORRENT_DOWNLOAD_DIR_AUDIOBOOK": {
+          "description": "Server-side directory where audiobook torrents are downloaded (optional, uses qBittorrent default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "QBITTORRENT_DOWNLOAD_DIR_AUDIOBOOK"
+        },
+        "QBITTORRENT_DOWNLOAD_DIR_BOOK": {
+          "description": "Server-side directory where book torrents are downloaded (optional, uses qBittorrent default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "QBITTORRENT_DOWNLOAD_DIR_BOOK"
+        },
+        "QBITTORRENT_PASSWORD": {
+          "description": "qBittorrent Web UI password",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "QBITTORRENT_PASSWORD",
+          "x-shelfmark-secret": true
+        },
+        "QBITTORRENT_SEPARATE_DOWNLOAD_DIRS": {
+          "description": "Download books and audiobooks to different directories instead of one shared directory.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "QBITTORRENT_SEPARATE_DOWNLOAD_DIRS"
+        },
+        "QBITTORRENT_TAG": {
+          "description": "Tag(s) to assign to qBittorrent downloads. Leave empty for no tags.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "QBITTORRENT_TAG"
+        },
+        "QBITTORRENT_URL": {
+          "description": "Web UI URL of your qBittorrent instance",
+          "type": "string",
+          "x-shelfmark-env-var": "QBITTORRENT_URL"
+        },
+        "QBITTORRENT_USERNAME": {
+          "description": "qBittorrent Web UI username",
+          "type": "string",
+          "x-shelfmark-env-var": "QBITTORRENT_USERNAME"
+        },
+        "REALDEBRID_API_KEY": {
+          "description": "Real-Debrid API Key (Secret Token) from your Real-Debrid account settings",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "REALDEBRID_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "RTORRENT_AUDIOBOOK_LABEL": {
+          "description": "Label to assign to audiobook downloads in rTorrent (falls back to Book Label if not set)",
+          "type": "string",
+          "x-shelfmark-env-var": "RTORRENT_AUDIOBOOK_LABEL"
+        },
+        "RTORRENT_DOWNLOAD_DIR": {
+          "description": "Server-side directory where torrents are downloaded (optional, uses rTorrent default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "RTORRENT_DOWNLOAD_DIR"
+        },
+        "RTORRENT_DOWNLOAD_DIR_AUDIOBOOK": {
+          "description": "Server-side directory where audiobook torrents are downloaded (optional, uses rTorrent default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "RTORRENT_DOWNLOAD_DIR_AUDIOBOOK"
+        },
+        "RTORRENT_DOWNLOAD_DIR_BOOK": {
+          "description": "Server-side directory where book torrents are downloaded (optional, uses rTorrent default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "RTORRENT_DOWNLOAD_DIR_BOOK"
+        },
+        "RTORRENT_LABEL": {
+          "description": "Label to assign to ebook downloads in rTorrent",
+          "type": "string",
+          "x-shelfmark-env-var": "RTORRENT_LABEL"
+        },
+        "RTORRENT_PASSWORD": {
+          "description": "HTTP Basic auth password",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "RTORRENT_PASSWORD",
+          "x-shelfmark-secret": true
+        },
+        "RTORRENT_SEPARATE_DOWNLOAD_DIRS": {
+          "description": "Download books and audiobooks to different directories instead of one shared directory.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "RTORRENT_SEPARATE_DOWNLOAD_DIRS"
+        },
+        "RTORRENT_URL": {
+          "description": "XML-RPC URL of your rTorrent instance",
+          "type": "string",
+          "x-shelfmark-env-var": "RTORRENT_URL"
+        },
+        "RTORRENT_USERNAME": {
+          "description": "HTTP Basic auth username (if authentication enabled)",
+          "type": "string",
+          "x-shelfmark-env-var": "RTORRENT_USERNAME"
+        },
+        "SABNZBD_API_KEY": {
+          "description": "Found in SABnzbd: Config > General > API Key",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "SABNZBD_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "SABNZBD_CATEGORY": {
+          "description": "Category to assign to book downloads in SABnzbd",
+          "type": "string",
+          "x-shelfmark-env-var": "SABNZBD_CATEGORY"
+        },
+        "SABNZBD_CATEGORY_AUDIOBOOK": {
+          "description": "Category for audiobook downloads. Leave empty to use the book category.",
+          "type": "string",
+          "x-shelfmark-env-var": "SABNZBD_CATEGORY_AUDIOBOOK"
+        },
+        "SABNZBD_URL": {
+          "description": "URL of your SABnzbd instance",
+          "type": "string",
+          "x-shelfmark-env-var": "SABNZBD_URL"
+        },
+        "STALE_TORRENT_HOURS": {
+          "description": "Remove a torrent Shelfmark added when it is stalled or cannot fetch its metadata, has had no activity for this many hours, and no running download owns it. Its partial data goes with it. Only torrents Shelfmark itself added are ever considered, whatever category they are in; torrents still downloading, queued, or finished are never touched. 3 to 72 hours (a value outside that is held to it); 0 keeps them. Checked every 15 minutes, independent of the Hardcover sync; only qBittorrent is supported.",
+          "maximum": 72.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "STALE_TORRENT_HOURS"
+        },
+        "TORBOX_API_KEY": {
+          "description": "TorBox API Key from your TorBox account settings",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "TORBOX_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "TORRENT_MIN_SEEDERS": {
+          "description": "Seeds the client must see for a motionless torrent to keep waiting. 0 also turns the no-seed check off. Only qBittorrent reports seed counts.",
+          "maximum": 1000.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "TORRENT_MIN_SEEDERS"
+        },
+        "TORRENT_NO_SEEDERS_WAIT": {
+          "description": "Give up on a torrent when its client sees no seed at all for this long, even while it is still downloading, or fewer seeds than the minimum below while nothing is downloading. The torrent is removed and the download marked failed, so another release can be tried. The card shows the seed count and a countdown while it waits. 0 keeps the default behaviour (only the stall timer ends it). Only qBittorrent reports seed counts.",
+          "maximum": 240.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "TORRENT_NO_SEEDERS_WAIT"
+        },
+        "TORRENT_STALL_TIMEOUT_MINUTES": {
+          "description": "How long a torrent can go without any progress before Shelfmark cancels it. Applies from when the torrent starts and restarts each time it moves. Raise it for slow swarms or magnets that take a while to find peers, or lower it to give up on dead torrents sooner.",
+          "maximum": 60.0,
+          "minimum": 5.0,
+          "type": "number",
+          "x-shelfmark-env-var": "TORRENT_STALL_TIMEOUT_MINUTES"
+        },
+        "TRANSMISSION_CATEGORY": {
+          "description": "Label to assign to book downloads in Transmission",
+          "type": "string",
+          "x-shelfmark-env-var": "TRANSMISSION_CATEGORY"
+        },
+        "TRANSMISSION_CATEGORY_AUDIOBOOK": {
+          "description": "Label for audiobook downloads. Leave empty to use the book label.",
+          "type": "string",
+          "x-shelfmark-env-var": "TRANSMISSION_CATEGORY_AUDIOBOOK"
+        },
+        "TRANSMISSION_DOWNLOAD_DIR": {
+          "description": "Server-side directory where torrents are downloaded (optional, uses Transmission default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "TRANSMISSION_DOWNLOAD_DIR"
+        },
+        "TRANSMISSION_DOWNLOAD_DIR_AUDIOBOOK": {
+          "description": "Server-side directory where audiobook torrents are downloaded (optional, uses Transmission default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "TRANSMISSION_DOWNLOAD_DIR_AUDIOBOOK"
+        },
+        "TRANSMISSION_DOWNLOAD_DIR_BOOK": {
+          "description": "Server-side directory where book torrents are downloaded (optional, uses Transmission default if not specified)",
+          "type": "string",
+          "x-shelfmark-env-var": "TRANSMISSION_DOWNLOAD_DIR_BOOK"
+        },
+        "TRANSMISSION_PASSWORD": {
+          "description": "Transmission RPC password",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "TRANSMISSION_PASSWORD",
+          "x-shelfmark-secret": true
+        },
+        "TRANSMISSION_SEPARATE_DOWNLOAD_DIRS": {
+          "description": "Download books and audiobooks to different directories instead of one shared directory.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "TRANSMISSION_SEPARATE_DOWNLOAD_DIRS"
+        },
+        "TRANSMISSION_URL": {
+          "description": "URL of your Transmission instance (use https:// for TLS). Without a port, https uses 443 and http uses 9091, so add :9091 to an https URL served on 9091",
+          "type": "string",
+          "x-shelfmark-env-var": "TRANSMISSION_URL"
+        },
+        "TRANSMISSION_USERNAME": {
+          "description": "Transmission RPC username (if authentication enabled)",
+          "type": "string",
+          "x-shelfmark-env-var": "TRANSMISSION_USERNAME"
+        }
+      },
+      "type": "object"
+    },
+    "prowlarr_config": {
+      "additionalProperties": false,
+      "properties": {
+        "PROWLARR_API_KEY": {
+          "description": "Found in Prowlarr: Settings > General > API Key",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "PROWLARR_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "PROWLARR_AUTO_EXPAND": {
+          "description": "Automatically retry search without category filtering if no results are found",
+          "type": "boolean",
+          "x-shelfmark-env-var": "PROWLARR_AUTO_EXPAND"
+        },
+        "PROWLARR_COLLAPSE_DUPLICATES": {
+          "description": "Collapse a release that several indexer entries returned down to a single row, keeping the entry with the best Prowlarr priority. Turn this off to see every entry that carried it, which is what makes results from filter-specific entries (freeleech and the like) visible.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "PROWLARR_COLLAPSE_DUPLICATES"
+        },
+        "PROWLARR_EBOOK_MAX_SIZE_MB": {
+          "description": "Hide ebook results larger than this. Expanded searches and general indexers can return TV series, courses and software next to the books. 0 shows everything, and a result with no reported size is always shown. Audiobook searches are not limited.",
+          "maximum": 100000.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "PROWLARR_EBOOK_MAX_SIZE_MB"
+        },
+        "PROWLARR_ENABLED": {
+          "description": "Enable searching for books via Prowlarr indexers",
+          "type": "boolean",
+          "x-shelfmark-env-var": "PROWLARR_ENABLED"
+        },
+        "PROWLARR_HIDE_UNSUPPORTED_FORMATS": {
+          "description": "Hide a result whose title ends in a file extension that is not in Supported Book Formats, such as a .doc or .rtf file. Downloading it would only fail at post-processing. Titles without an extension, archives and audiobook searches are never hidden.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "PROWLARR_HIDE_UNSUPPORTED_FORMATS"
+        },
+        "PROWLARR_INDEXERS": {
+          "description": "Select which indexers to search. 📚 = has book categories. Leave empty to search all.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "PROWLARR_INDEXERS"
+        },
+        "PROWLARR_INDEXER_TIMEOUT": {
+          "description": "How long to wait for a single indexer to answer a search. Indexers behind FlareSolverr can need 90 seconds or more while a cold Cloudflare challenge is solved; raise this if searches come back empty and the Prowlarr log shows the search still running.",
+          "maximum": 300.0,
+          "minimum": 5.0,
+          "type": "number",
+          "x-shelfmark-env-var": "PROWLARR_INDEXER_TIMEOUT"
+        },
+        "PROWLARR_MAM_ID": {
+          "description": "The mam_id value MyAnonamouse shows when you create a session. MAM locks each session to one IP or ASN, so reusing Prowlarr's or another client's session often fails with a 403: you will likely need a separate session for Shelfmark if it reaches MAM from another IP (different host, VPN or proxy) or the existing session is ASN-locked to another network. Leave empty to turn enrichment off.",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "PROWLARR_MAM_ID",
+          "x-shelfmark-secret": true
+        },
+        "PROWLARR_URL": {
+          "description": "Base URL of your Prowlarr instance",
+          "type": "string",
+          "x-shelfmark-env-var": "PROWLARR_URL"
+        },
+        "PROWLARR_USE_SEED_PREFERENCES": {
+          "description": "Apply per-indexer seed time and ratio preferences from Prowlarr when sending torrents to the download client",
+          "type": "boolean",
+          "x-shelfmark-env-var": "PROWLARR_USE_SEED_PREFERENCES"
+        }
+      },
+      "type": "object"
+    },
+    "search_mode": {
+      "additionalProperties": false,
+      "properties": {
+        "AA_DEFAULT_SORT": {
+          "description": "Default sort order for search results.",
+          "enum": [
+            "",
+            "relevance",
+            "newest",
+            "oldest",
+            "largest",
+            "smallest",
+            "newest_added",
+            "oldest_added"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "AA_DEFAULT_SORT"
+        },
+        "BOOK_LANGUAGE": {
+          "description": "Default language filter for searches. Users can override this for their own account.",
+          "items": {
+            "enum": [
+              "en",
+              "zh",
+              "ru",
+              "es",
+              "fr",
+              "de",
+              "it",
+              "pt",
+              "pl",
+              "bg",
+              "nl",
+              "ja",
+              "ar",
+              "he",
+              "tr",
+              "hu",
+              "la",
+              "cs",
+              "ko",
+              "uk",
+              "id",
+              "ro",
+              "sv",
+              "el",
+              "lt",
+              "bn",
+              "zh-Hant",
+              "af",
+              "ca",
+              "da",
+              "th",
+              "hi",
+              "ga",
+              "lv",
+              "bo",
+              "kn",
+              "sr",
+              "fa",
+              "hr",
+              "sk",
+              "jv",
+              "vi",
+              "ur",
+              "fi",
+              "no",
+              "rw",
+              "ta",
+              "be",
+              "kk",
+              "mn",
+              "ka",
+              "sl",
+              "eo",
+              "gl",
+              "mr",
+              "fil",
+              "gu",
+              "ml",
+              "ky",
+              "az",
+              "qu",
+              "sw",
+              "ba",
+              "pa",
+              "ms",
+              "te",
+              "sq",
+              "ug",
+              "hy",
+              "shn",
+              "bs",
+              "my",
+              "et",
+              "is",
+              "gv",
+              "gd",
+              "sa"
+            ],
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "BOOK_LANGUAGE"
+        },
+        "DEFAULT_CONTENT_TYPE": {
+          "description": "Which tab the search page opens on. Users can override this for their own account, and a browser that has already picked a tab keeps its choice.",
+          "enum": [
+            "ebook",
+            "audiobook"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "DEFAULT_CONTENT_TYPE"
+        },
+        "DEFAULT_RELEASE_SOURCE": {
+          "description": "The release source tab to open by default in the release modal for books. Leave unset to use the first available source.",
+          "type": "string",
+          "x-shelfmark-env-var": "DEFAULT_RELEASE_SOURCE"
+        },
+        "DEFAULT_RELEASE_SOURCE_AUDIOBOOK": {
+          "description": "The release source tab to open by default in the release modal for audiobooks. Uses the book release source if not set.",
+          "type": "string",
+          "x-shelfmark-env-var": "DEFAULT_RELEASE_SOURCE_AUDIOBOOK"
+        },
+        "FORCE_COMBINED_SEARCH": {
+          "description": "Force combined search whenever it's available. Locks the combined toggle on.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "FORCE_COMBINED_SEARCH"
+        },
+        "METADATA_PROVIDER": {
+          "description": "Choose which metadata provider to use for book searches.",
+          "type": "string",
+          "x-shelfmark-env-var": "METADATA_PROVIDER"
+        },
+        "METADATA_PROVIDER_AUDIOBOOK": {
+          "description": "Metadata provider for audiobook searches. Uses the book provider if not set.",
+          "type": "string",
+          "x-shelfmark-env-var": "METADATA_PROVIDER_AUDIOBOOK"
+        },
+        "METADATA_PROVIDER_COMBINED": {
+          "description": "Metadata provider for combined mode searches. Uses the book provider if not set.",
+          "type": "string",
+          "x-shelfmark-env-var": "METADATA_PROVIDER_COMBINED"
+        },
+        "SEARCH_MODE": {
+          "description": "How you want to search for and download books.",
+          "enum": [
+            "direct",
+            "universal"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "SEARCH_MODE"
+        },
+        "SHOW_BITRATE_COLUMN": {
+          "description": "Audiobooks only. AudiobookBay lists it for most releases. In Prowlarr results it needs a MAM session ID and is read from the MyAnonamouse uploader's tags, so some releases won't have one. Other Prowlarr indexers fill it only if they report a bitrate attribute, which most don't.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SHOW_BITRATE_COLUMN"
+        },
+        "SHOW_COMBINED_SELECTOR": {
+          "description": "Show the option to search for and download both a book and audiobook together.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SHOW_COMBINED_SELECTOR"
+        },
+        "SHOW_NARRATOR_COLUMN": {
+          "description": "Audiobooks only. Filled in for MyAnonamouse results from Prowlarr when a MAM session ID is set in the Prowlarr settings.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SHOW_NARRATOR_COLUMN"
+        },
+        "SHOW_RELEASE_SOURCE_LINKS": {
+          "description": "Show clickable release-source links in release and details modals. Metadata provider links stay enabled.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SHOW_RELEASE_SOURCE_LINKS"
+        },
+        "SHOW_SERIES_COLUMN": {
+          "description": "Series name and number, for books and audiobooks. Filled in for MyAnonamouse results from Prowlarr when a MAM session ID is set in the Prowlarr settings.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SHOW_SERIES_COLUMN"
+        }
+      },
+      "type": "object"
+    },
+    "security": {
+      "additionalProperties": false,
+      "properties": {
+        "AUTH_METHOD": {
+          "description": "Select the authentication method for accessing Shelfmark. Restart container after changing Calibre-Web passwords.",
+          "enum": [
+            "none",
+            "builtin",
+            "proxy",
+            "oidc",
+            "cwa"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "AUTH_METHOD"
+        },
+        "OIDC_ADMIN_GROUP": {
+          "description": "Users in this group will be given admin access (if enabled below). Leave empty to use database roles only.",
+          "type": "string",
+          "x-shelfmark-env-var": "OIDC_ADMIN_GROUP"
+        },
+        "OIDC_AUTO_PROVISION": {
+          "description": "Automatically create a user account on first OIDC login. When disabled, users must be pre-created by an admin.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "OIDC_AUTO_PROVISION"
+        },
+        "OIDC_BUTTON_LABEL": {
+          "description": "Custom label for the OIDC sign-in button on the login page.",
+          "type": "string",
+          "x-shelfmark-env-var": "OIDC_BUTTON_LABEL"
+        },
+        "OIDC_CLIENT_ID": {
+          "description": "OAuth2 client ID from your identity provider.",
+          "type": "string",
+          "x-shelfmark-env-var": "OIDC_CLIENT_ID"
+        },
+        "OIDC_CLIENT_SECRET": {
+          "description": "OAuth2 client secret from your identity provider.",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "OIDC_CLIENT_SECRET",
+          "x-shelfmark-secret": true
+        },
+        "OIDC_DISCOVERY_URL": {
+          "description": "OpenID Connect discovery endpoint URL. Usually ends with /.well-known/openid-configuration.",
+          "type": "string",
+          "x-shelfmark-env-var": "OIDC_DISCOVERY_URL"
+        },
+        "OIDC_GROUP_CLAIM": {
+          "description": "The name of the claim in the ID token that contains user groups.",
+          "type": "string",
+          "x-shelfmark-env-var": "OIDC_GROUP_CLAIM"
+        },
+        "OIDC_SCOPES": {
+          "description": "OAuth2 scopes to request from the identity provider. Managed automatically: includes essential scopes and the group claim when using admin group authorization.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-shelfmark-env-var": "OIDC_SCOPES"
+        },
+        "OIDC_USE_ADMIN_GROUP": {
+          "description": "When enabled, users in the Admin Group are granted admin access. When disabled, admin access is determined solely by database roles.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "OIDC_USE_ADMIN_GROUP"
+        },
+        "PROXY_AUTH_ADMIN_GROUP_HEADER": {
+          "description": "Optional: header your proxy uses to pass user groups/roles.",
+          "type": "string",
+          "x-shelfmark-env-var": "PROXY_AUTH_ADMIN_GROUP_HEADER"
+        },
+        "PROXY_AUTH_ADMIN_GROUP_NAME": {
+          "description": "Optional: users in this group are treated as admins. Leave blank to skip group-based admin detection.",
+          "type": "string",
+          "x-shelfmark-env-var": "PROXY_AUTH_ADMIN_GROUP_NAME"
+        },
+        "PROXY_AUTH_DEFAULT_ROLE": {
+          "description": "Role for users the proxy authenticates for the first time when no admin group is configured. The first account is always an admin so the instance is never left without one.",
+          "enum": [
+            "user",
+            "admin"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "PROXY_AUTH_DEFAULT_ROLE"
+        },
+        "PROXY_AUTH_LOGOUT_URL": {
+          "description": "The URL to redirect users to for logging out. Leave empty to disable logout functionality.",
+          "type": "string",
+          "x-shelfmark-env-var": "PROXY_AUTH_LOGOUT_URL"
+        },
+        "PROXY_AUTH_USER_HEADER": {
+          "description": "The HTTP header your proxy uses to pass the authenticated username.",
+          "type": "string",
+          "x-shelfmark-env-var": "PROXY_AUTH_USER_HEADER"
+        }
+      },
+      "type": "object"
+    },
+    "slskd_config": {
+      "additionalProperties": false,
+      "properties": {
+        "SLSKD_API_KEY": {
+          "description": "An API key from slskd's configuration (web.authentication.api_keys) with the readwrite role",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "SLSKD_API_KEY",
+          "x-shelfmark-secret": true
+        },
+        "SLSKD_CHAT_AUTOPROVE": {
+          "description": "Some uploaders block downloads until you type a word in a private message (\"please type 'download' in this chat\"). Shelfmark replies with the word the message asks for, at most once per user every 12 hours, and logs each reply. It reads every unread private message in slskd, not only those from the peer of a running download, and marks a conversation it answered as read in slskd. Checked while a download is running.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SLSKD_CHAT_AUTOPROVE"
+        },
+        "SLSKD_CLEAN_LEFTOVERS_DAYS": {
+          "description": "Remove the folder of a failed or cancelled download, or one nothing records, once the download is this old, or one day old when its request already has the book or was given up on. A folder that holds every file asked for is never removed while the download is still wanted (you started it yourself, or its request is still open): it is imported once, and after that it waits for you to retry the download. The folder of a running download is never removed. 0 keeps every leftover folder. Folders already imported follow Keep finished files in slskd, not this setting.",
+          "maximum": 365.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "SLSKD_CLEAN_LEFTOVERS_DAYS"
+        },
+        "SLSKD_DESTINATION_PREFIX": {
+          "description": "The folder, inside slskd's downloads folder, that holds one folder per download. It must not climb out of slskd's downloads folder.",
+          "type": "string",
+          "x-shelfmark-env-var": "SLSKD_DESTINATION_PREFIX"
+        },
+        "SLSKD_DOWNLOAD_PATH": {
+          "description": "Where slskd's completed downloads folder is mounted inside Shelfmark. Leave empty when both containers see it at the same path, or use Settings > Advanced > Remote Path Mappings with client 'slskd'.",
+          "type": "string",
+          "x-shelfmark-env-var": "SLSKD_DOWNLOAD_PATH"
+        },
+        "SLSKD_ENABLED": {
+          "description": "Enable searching and downloading books through slskd",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SLSKD_ENABLED"
+        },
+        "SLSKD_FINISH_LEFTOVERS": {
+          "description": "A restart can land after the last file arrives and before it is copied to your library. Checked every 15 minutes, independent of the Hardcover sync, a download folder that holds every file asked for, whose download never completed and is still wanted, is imported once without downloading anything again (never one someone cancelled). If that import fails, the folder stays until you retry the download, or, with clean-up on, until it is a day old and its request has the book or was given up on. A transfer Shelfmark queued that no download is watching any more is picked up again if its request still needs it, a few per check, and cancelled otherwise, or when it cannot be picked up. Transfers queued by other apps or by hand in slskd are never touched, including the same file queued again after Shelfmark's download of it ended.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SLSKD_FINISH_LEFTOVERS"
+        },
+        "SLSKD_ISOLATE_DOWNLOADS": {
+          "description": "Download into a folder of its own inside slskd's downloads folder (needs slskd 0.26 or newer). Other apps using the same slskd cannot mix files with it or lose track of it when they clear slskd's list of finished transfers, and Shelfmark confirms a download by the files on disk.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SLSKD_ISOLATE_DOWNLOADS"
+        },
+        "SLSKD_KEEP_COMPLETED": {
+          "description": "Leave the finished files (and their transfer records) in slskd after Shelfmark copies them to your library, so they stay shared with other Soulseek users. Turn off to delete them once imported.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SLSKD_KEEP_COMPLETED"
+        },
+        "SLSKD_QUEUE_TIMEOUT_MINUTES": {
+          "description": "Give up when the peer has not started sending within this long. Set to 0 to wait indefinitely.",
+          "maximum": 1440.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-shelfmark-env-var": "SLSKD_QUEUE_TIMEOUT_MINUTES"
+        },
+        "SLSKD_REMOVE_COMPLETED": {
+          "description": "Clear the transfer from slskd's download list after Shelfmark imports it. Applies when each download does not get its own folder.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "SLSKD_REMOVE_COMPLETED"
+        },
+        "SLSKD_RESPONSE_LIMIT": {
+          "description": "Stop a search early once this many peers have answered",
+          "maximum": 1000.0,
+          "minimum": 10.0,
+          "type": "number",
+          "x-shelfmark-env-var": "SLSKD_RESPONSE_LIMIT"
+        },
+        "SLSKD_SEARCH_TIMEOUT": {
+          "description": "How long a Soulseek search collects peer responses. Longer waits find more peers but make every search slower.",
+          "maximum": 120.0,
+          "minimum": 3.0,
+          "type": "number",
+          "x-shelfmark-env-var": "SLSKD_SEARCH_TIMEOUT"
+        },
+        "SLSKD_URL": {
+          "description": "Base URL of the slskd web interface",
+          "type": "string",
+          "x-shelfmark-env-var": "SLSKD_URL"
+        }
+      },
+      "type": "object"
+    },
+    "users": {
+      "additionalProperties": false,
+      "properties": {
+        "MAX_PENDING_REQUESTS_PER_USER": {
+          "description": "How many open requests a user can have at a time.",
+          "maximum": 1000.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "MAX_PENDING_REQUESTS_PER_USER"
+        },
+        "REQUESTS_ALLOW_BOOK_REQUEST_WITH_DOWNLOAD": {
+          "description": "Let users who can download also request a book without choosing a release, for a book nobody has released yet or one no source has. The request waits for an admin. Admins can always do this.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "REQUESTS_ALLOW_BOOK_REQUEST_WITH_DOWNLOAD"
+        },
+        "REQUESTS_ALLOW_NOTES": {
+          "description": "Let users add a note when they submit a request.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "REQUESTS_ALLOW_NOTES"
+        },
+        "REQUESTS_ENABLED": {
+          "description": "Turn this off to let everyone download directly without needing approval.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "REQUESTS_ENABLED"
+        },
+        "REQUEST_POLICY_DEFAULT_AUDIOBOOK": {
+          "description": "Sets the baseline for all audiobook sources.",
+          "enum": [
+            "download",
+            "request_release",
+            "request_book",
+            "blocked"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "REQUEST_POLICY_DEFAULT_AUDIOBOOK"
+        },
+        "REQUEST_POLICY_DEFAULT_EBOOK": {
+          "description": "Sets the baseline for all ebook sources.",
+          "enum": [
+            "download",
+            "request_release",
+            "request_book",
+            "blocked"
+          ],
+          "type": "string",
+          "x-shelfmark-env-var": "REQUEST_POLICY_DEFAULT_EBOOK"
+        },
+        "REQUEST_POLICY_RULES": {
+          "description": "Fine-tune access per source. Source rules can only be the same or more restrictive than the default above.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "content_type": {
+                "description": "Content Type",
+                "enum": [
+                  "audiobook",
+                  "ebook"
+                ],
+                "type": "string"
+              },
+              "mode": {
+                "description": "Mode",
+                "enum": [
+                  "download",
+                  "request_release",
+                  "blocked"
+                ],
+                "type": "string"
+              },
+              "source": {
+                "description": "Source",
+                "enum": [
+                  "audiobookbay",
+                  "direct_download",
+                  "irc",
+                  "prowlarr",
+                  "jackett",
+                  "libgen",
+                  "newznab",
+                  "slskd",
+                  "webshare"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "VISIBLE_SELF_SETTINGS_SECTIONS": {
+          "description": "Choose which personal settings sections are shown in My Account for non-admin users.",
+          "items": {
+            "enum": [
+              "delivery",
+              "search",
+              "notifications"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "webshare_config": {
+      "additionalProperties": false,
+      "properties": {
+        "WEBSHARE_ENABLED": {
+          "description": "Search Webshare.cz by file name and download matching ebooks and audiobooks. Requires a Webshare account; a VIP account is recommended for full download speed.",
+          "type": "boolean",
+          "x-shelfmark-env-var": "WEBSHARE_ENABLED"
+        },
+        "WEBSHARE_MAX_RESULTS": {
+          "description": "Maximum number of files to request per search (1-200). Results are then filtered to your supported ebook or audiobook formats.",
+          "maximum": 200.0,
+          "minimum": 1.0,
+          "type": "number",
+          "x-shelfmark-env-var": "WEBSHARE_MAX_RESULTS"
+        },
+        "WEBSHARE_PASSWORD": {
+          "description": "Your Webshare.cz password.",
+          "type": "string",
+          "writeOnly": true,
+          "x-shelfmark-env-var": "WEBSHARE_PASSWORD",
+          "x-shelfmark-secret": true
+        },
+        "WEBSHARE_USERNAME": {
+          "description": "Your Webshare.cz login.",
+          "type": "string",
+          "x-shelfmark-env-var": "WEBSHARE_USERNAME"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "title": "Settings",
+  "type": "object",
+  "x-shelfmark-version": "1.7.0"
+}

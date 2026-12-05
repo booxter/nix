@@ -52,6 +52,12 @@ let
       ssh-agent-pin = import ./ssh-agent-pin { inherit pkgs; };
       ssh-ticket = pkgs.ssh-ticket;
       ssh-ticket-yubikey = pkgs.ssh-ticket-yubikey;
+      shelfmark-config-package = pkgs.callPackage ../../nixos/_mixins/shelfmark/applier { };
+      shelfmark-schema = pkgs.runCommand "shelfmark-schema-current" { } ''
+        diff -u ${../../nixos/_mixins/shelfmark/schema.json} \
+          ${(pkgs.callPackage ../../nixos/_mixins/shelfmark/schema.nix { })}/schema.json
+        touch "$out"
+      '';
       pass-indicator = import ./pass-indicator.nix { inherit pkgs; };
       proxmox-bootstrap = pkgs.proxmox-bootstrap;
       gpclient = pkgs.gpclient;

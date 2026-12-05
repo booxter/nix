@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shelfmark-config"
+version = "0.1.0"
+description = "Apply declarative Shelfmark settings"
+requires-python = ">=3.13"
+dependencies = ["httpx", "jsonschema", "pydantic"]
+
+[project.scripts]
+shelfmark-config = "shelfmark_config.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+shelfmark_config = ["py.typed", "schema.json"]
+
+[tool.mypy]
+files = ["src/shelfmark_config"]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+omit = ["*/generated.py"]
