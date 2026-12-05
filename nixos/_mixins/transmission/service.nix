@@ -20,7 +20,10 @@ in
       settings = {
         anti-brute-force-enabled = true;
         anti-brute-force-threshold = 10;
-        cache-size-mb = 256;
+        # One failed write in the shared cache can stall every download.
+        # https://github.com/transmission/transmission/issues/5797
+        # Upstream removed the cache in https://github.com/transmission/transmission/pull/8669
+        cache-size-mb = 0;
         compact-view = true;
         download-dir = model.completeDir;
         download-queue-size = 100;
