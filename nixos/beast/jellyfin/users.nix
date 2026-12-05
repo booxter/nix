@@ -42,6 +42,7 @@ let
     }
     {
       name = "Guest";
+      isFamily = true;
       isAdmin = false;
       isAdult = false;
       allowWrite = false;
