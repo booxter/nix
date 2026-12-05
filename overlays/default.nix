@@ -280,6 +280,12 @@
             url = "https://github.com/booxter/jellyfin/commit/c64abc489e.patch";
             hash = "sha256-/Y2QiBkeLY4Wi+RlgFcNuzLPuwOF1sRyf7hnBuUEzAM=";
           })
+          # Keep superseded plugins out of automatic updates until Jellyfin 13.
+          # Upstream: https://github.com/jellyfin/jellyfin/pull/18773
+          (prev.fetchpatch {
+            url = "https://github.com/jellyfin/jellyfin/commit/ce2884c0efbe3e973d757504a418900fc83671b5.patch";
+            hash = "sha256-ca+dJRISNxvgVj3oB7EB5tZauWr0XbDVPlkXm2qVFjk=";
+          })
         ];
       });
 
@@ -329,6 +335,15 @@
           "-l"
         ];
         patches = (old.patches or [ ]) ++ [
+          # Backport 1.8's password handling until the nixpkgs package catches up.
+          (prev.fetchpatch {
+            url = "https://github.com/calibrain/shelfmark/commit/d52a3639221da9646452ce3eb21ebe2951de1291.patch";
+            hash = "sha256-2gJYULfqK99N4/QDMy42lI6LFuNwfqdMRZcAF5BdxcY=";
+          })
+          (prev.fetchpatch {
+            url = "https://github.com/calibrain/shelfmark/commit/0b674b9881b5bce1f78b2d58b59b63ab192e4f7e.patch";
+            hash = "sha256-a2HontyQIgJqfzpGOcdcUvAtU+MFGWGGP1H5qsk3Gbk=";
+          })
           # Persist external-client download IDs and reattach to them after
           # Shelfmark restarts, without resolving an expired indexer URL.
           ../patches/shelfmark-resume-external-downloads.patch

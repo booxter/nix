@@ -12,6 +12,7 @@
   letterboxd-sync = pkgs.letterboxd-sync;
   fleet-tools = appSet.packages.deploy;
   pki-certificates = appSet.packages.issue-internal-service-cert;
+  shelfmark-config = pkgs.callPackage ../nixos/_mixins/shelfmark/applier { };
 
   inherit (pkgs) openssh-yubikey ssh-device;
 

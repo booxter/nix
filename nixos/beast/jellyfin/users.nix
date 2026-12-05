@@ -17,38 +17,32 @@ let
   definitions = [
     {
       name = "Ihar";
-      orderedLibraries = familyLibraryOrder;
-      audioLanguagePreference = "OriginalLanguage";
-      subtitleMode = "Always";
+      isFamily = true;
       isAdmin = true;
       isAdult = true;
       allowWrite = true;
     }
     {
       name = "jellyfin";
-      orderedLibraries = familyLibraryOrder;
-      audioLanguagePreference = "OriginalLanguage";
-      subtitleMode = "Always";
+      isFamily = true;
       isAdmin = false;
       isAdult = false;
     }
     {
       name = "Kasia";
-      orderedLibraries = familyLibraryOrder;
-      audioLanguagePreference = "OriginalLanguage";
-      subtitleMode = "Always";
+      isFamily = true;
       isAdult = true;
       allowWrite = true;
     }
     {
       name = "Vatslau";
-      orderedLibraries = familyLibraryOrder;
+      isFamily = true;
       audioLanguagePreference = "eng";
-      subtitleMode = "Always";
       isKid = true;
     }
     {
       name = "Guest";
+      isFamily = true;
       isAdmin = false;
       isAdult = false;
       allowWrite = false;
@@ -116,13 +110,15 @@ let
       isKid ? false,
       isAdult ? false,
       isGuest ? false,
+      isFamily ? false,
       localized ? false,
       extraLibraries ? [ ],
       excludedLibraries ? [ ],
-      orderedLibraries ? null,
-      audioLanguagePreference ? null,
+      # Family preferences are independent of library access and write permissions.
+      orderedLibraries ? if isFamily then familyLibraryOrder else null,
+      audioLanguagePreference ? if isFamily then "OriginalLanguage" else null,
       subtitleLanguagePreference ? "eng",
-      subtitleMode ? null,
+      subtitleMode ? if isFamily then "Always" else null,
       allowedTags ? null,
     }:
     let

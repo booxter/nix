@@ -11,25 +11,18 @@ let
   accessGroups = if app == null then [ ] else builtins.attrValues app.roles;
   groupScopes = lib.genAttrs accessGroups (_: model.oidcScopes ++ [ "shelfmark_groups" ]);
   groupClaims = lib.genAttrs accessGroups (group: [ group ]);
-  torrentEnvironment = lib.optionalAttrs (model.torrent != null) {
+  torrentSettings = lib.optionalAttrs (model.torrent != null) {
     PROWLARR_TORRENT_CLIENT = model.torrent.client.implementation;
     TRANSMISSION_URL = model.torrent.client.endpoint;
     TRANSMISSION_CATEGORY = model.torrent.label;
     TRANSMISSION_DOWNLOAD_DIR = model.torrent.path;
   };
-  usenetEnvironment = lib.optionalAttrs (model.usenet != null) {
+  usenetSettings = lib.optionalAttrs (model.usenet != null) {
     PROWLARR_USENET_CLIENT = model.usenet.client.implementation;
     SABNZBD_URL = model.usenet.client.endpoint;
     SABNZBD_CATEGORY = model.usenet.category;
   };
   converterPackage = import ./ebook-converter { inherit pkgs; };
-  converterEnvironment = {
-    CUSTOM_SCRIPT = "${converterPackage}/bin/shelfmark-ebook-converter-hook";
-    CUSTOM_SCRIPT_JSON_PAYLOAD = "true";
-    CUSTOM_SCRIPT_PATH_MODE = "absolute";
-    EBOOK_CONVERTER_LIBRARY_ROOT = model.ebooks.path;
-    EBOOK_CONVERTER_STATE_DIR = model.converter.stateDir;
-  };
   sabnzbdSecret = if model.usenet == null then null else model.usenet.client.authentication.secret;
   writablePaths = lib.unique (
     [
@@ -64,7 +57,6 @@ in
         FLASK_HOST = "127.0.0.1";
         FLASK_PORT = model.port;
         HIDE_LOCAL_AUTH = "true";
-        INGEST_DIR = model.ebooks.path;
         OIDC_ADMIN_GROUP = model.ssoApplication.roles.admin;
         OIDC_AUTO_PROVISION = "true";
         OIDC_BUTTON_LABEL = "SSO";
@@ -73,17 +65,32 @@ in
         OIDC_GROUP_CLAIM = "shelfmark_groups";
         OIDC_SCOPES = lib.concatStringsSep "," (model.oidcScopes ++ [ "shelfmark_groups" ]);
         OIDC_USE_ADMIN_GROUP = "true";
+        RELEASE_VERSION = config.services.shelfmark.package.version;
         SESSION_COOKIE_SECURE = "true";
-      }
-      // lib.optionalAttrs (model.audiobooks != null) {
-        DESTINATION_AUDIOBOOK = model.audiobooks.path;
-      }
-      // lib.optionalAttrs (model.audiobookshelfService != null) {
-        AUDIOBOOK_LIBRARY_URL = model.audiobookshelfService.public.url;
-      }
-      // torrentEnvironment
-      // usenetEnvironment
-      // converterEnvironment;
+        EBOOK_CONVERTER_LIBRARY_ROOT = model.ebooks.path;
+        EBOOK_CONVERTER_STATE_DIR = model.converter.stateDir;
+      };
+      declarative = {
+        enable = true;
+        apiKeyFile = config.sops.secrets."shelfmark/api_key".path;
+        settings = {
+          downloads = {
+            DESTINATION = model.ebooks.path;
+          }
+          // lib.optionalAttrs (model.audiobooks != null) {
+            DESTINATION_AUDIOBOOK = model.audiobooks.path;
+          };
+          general = lib.optionalAttrs (model.audiobookshelfService != null) {
+            AUDIOBOOK_LIBRARY_URL = model.audiobookshelfService.public.url;
+          };
+          prowlarr_clients = torrentSettings // usenetSettings;
+          advanced = {
+            CUSTOM_SCRIPT = "${converterPackage}/bin/shelfmark-ebook-converter-hook";
+            CUSTOM_SCRIPT_JSON_PAYLOAD = true;
+            CUSTOM_SCRIPT_PATH_MODE = "absolute";
+          };
+        };
+      };
     };
 
     users.users.${model.user} = {
@@ -152,12 +159,21 @@ in
       };
     };
 
+    sops.secrets."shelfmark/api_key" = {
+      owner = model.user;
+      group = model.group;
+      restartUnits = [
+        "shelfmark.service"
+        "shelfmark-config.service"
+      ];
+    };
     sops.templates."shelfmark.env" = {
       owner = model.user;
       group = model.group;
       mode = "0400";
       content = ''
         OIDC_CLIENT_SECRET=${model.oidcClient.secret.placeholder}
+        SHELFMARK_API_KEY=${config.sops.placeholder."shelfmark/api_key"}
       ''
       + lib.optionalString (sabnzbdSecret != null) ''
         SABNZBD_API_KEY=${builtins.getAttr sabnzbdSecret config.sops.placeholder}
