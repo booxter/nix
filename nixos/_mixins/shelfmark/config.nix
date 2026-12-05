@@ -65,6 +65,7 @@ in
         OIDC_GROUP_CLAIM = "shelfmark_groups";
         OIDC_SCOPES = lib.concatStringsSep "," (model.oidcScopes ++ [ "shelfmark_groups" ]);
         OIDC_USE_ADMIN_GROUP = "true";
+        RELEASE_VERSION = config.services.shelfmark.package.version;
         SESSION_COOKIE_SECURE = "true";
         EBOOK_CONVERTER_LIBRARY_ROOT = model.ebooks.path;
         EBOOK_CONVERTER_STATE_DIR = model.converter.stateDir;
