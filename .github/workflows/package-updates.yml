@@ -107,7 +107,7 @@ jobs:
           delete-branch: true
 
       - name: Enable auto-merge
-        if: ${{ matrix.app != 'update-oci-images' && steps.pull-request.outputs.pull-request-number && steps.pull-request.outputs.pull-request-operation != 'closed' }}
+        if: ${{ steps.pull-request.outputs.pull-request-number && steps.pull-request.outputs.pull-request-operation != 'closed' }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
