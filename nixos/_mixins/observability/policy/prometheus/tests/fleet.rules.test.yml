@@ -7,6 +7,26 @@ evaluation_interval: 30s
 tests:
   - interval: 1m
     input_series:
+      - series: 'node_perf_mce_mce_record{instance="prx1-lab",scrape_profile="node",cpu="0"}'
+        values: "4 4 0 0 1 1+0x30"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: NodeMachineCheckDetected
+      - eval_time: 4m
+        alertname: NodeMachineCheckDetected
+        exp_alerts:
+          - exp_labels:
+              instance: prx1-lab
+              severity: warning
+              category: hardware
+            exp_annotations:
+              summary: "Hardware machine check on prx1-lab"
+              description: "The kernel recorded a machine check in the last 30 minutes. Check the host kernel journal for the bank and error status."
+      - eval_time: 35m
+        alertname: NodeMachineCheckDetected
+
+  - interval: 1m
+    input_series:
       - series: 'node_nixos_reboot_required_since_time_seconds{instance="frame",job="node-mtls"}'
         values: "60+0x10081 0+0x5"
       - series: 'node_nixos_reboot_required_since_time_seconds{instance="beast",job="node-mtls"}'
