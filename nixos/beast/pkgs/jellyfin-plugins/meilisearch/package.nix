@@ -6,13 +6,13 @@
 }:
 buildPlugin {
   pname = "jellyfin-plugin-meilisearch";
-  version = "1.12.1.7";
+  version = "1.12.1.9";
 
   src = fetchFromGitHub {
     owner = "arnesacnussem";
     repo = "jellyfin-plugin-meilisearch";
-    tag = "1.12.1.7";
-    hash = "sha256-wOuRH1p3OXJkmbkYpo9OiHpj4oWaMY/SqP9tkWQkFQY=";
+    tag = "1.12.1.9";
+    hash = "sha256-onJvPssInhNFfWqo4ZeDv8RGD13TmH97dCvF18x2Iug=";
   };
 
   dotnet-sdk = dotnetCorePackages.sdk_10_0;
