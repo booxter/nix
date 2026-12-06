@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   osConfig,
   pkgs,
@@ -15,7 +16,14 @@ let
       osConfig
       ;
   };
-  shared = import ../shared.nix { inherit config lib osConfig; };
+  shared = import ../shared.nix {
+    inherit
+      config
+      inputs
+      lib
+      osConfig
+      ;
+  };
   models = {
     default = "gpt-6.1-sol";
     implementer = "gpt-6.1-terra";

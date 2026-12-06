@@ -1,12 +1,20 @@
 {
   config,
+  inputs,
   lib,
   osConfig,
   pkgs,
   ...
 }:
 let
-  shared = import ../shared.nix { inherit config lib osConfig; };
+  shared = import ../shared.nix {
+    inherit
+      config
+      inputs
+      lib
+      osConfig
+      ;
+  };
   models = {
     default = "opus";
     implementer = "sonnet";

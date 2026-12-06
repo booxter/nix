@@ -1,11 +1,19 @@
 {
   config,
+  inputs,
   lib,
   osConfig,
   ...
 }:
 let
-  shared = import ../shared.nix { inherit config lib osConfig; };
+  shared = import ../shared.nix {
+    inherit
+      config
+      inputs
+      lib
+      osConfig
+      ;
+  };
 in
 {
   programs.opencode =

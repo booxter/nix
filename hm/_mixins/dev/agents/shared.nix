@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   osConfig,
 }:
@@ -15,6 +16,7 @@
   skills = {
     simple-review = ./skills/simple-review;
     simple-review-nixpkgs = ./skills/simple-review-nixpkgs;
+    socratic-tutor = "${inputs.janestreet-agent-skills}/socratic-tutor";
   }
   // lib.optionalAttrs (osConfig.host.realm == "work") {
     weekly-report = ./skills/weekly-report;
