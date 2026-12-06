@@ -1,3 +1,5 @@
+const IGNORED_PACKAGES: &[&str] = &["source", "nixos-system-*", "darwin-system"];
+
 pub(super) fn filter_dix_output(output: &str) -> String {
     let mut filtered = String::new();
     let mut seen = false;
@@ -7,7 +9,7 @@ pub(super) fn filter_dix_output(output: &str) -> String {
             continue;
         }
         if let Some(package) = dix_package_name(&plain) {
-            if package == "source" || package.starts_with("nixos-system-") {
+            if is_ignored_package(package) {
                 continue;
             }
         }
@@ -19,6 +21,16 @@ pub(super) fn filter_dix_output(output: &str) -> String {
         filtered.push('\n');
     }
     filtered
+}
+
+fn is_ignored_package(package: &str) -> bool {
+    IGNORED_PACKAGES.iter().any(|pattern| {
+        // A trailing '*' matches a package-name prefix; other entries match exactly.
+        match pattern.strip_suffix('*') {
+            Some(prefix) => package.starts_with(prefix),
+            None => package == *pattern,
+        }
+    })
 }
 
 fn dix_package_name(line: &str) -> Option<&str> {
