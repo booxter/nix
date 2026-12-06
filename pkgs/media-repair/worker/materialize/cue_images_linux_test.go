@@ -93,21 +93,7 @@ func TestMaterializeCueImageSheets(t *testing.T) {
 				}
 			}
 
-			handler, err := cuesheet.NewHandler(
-				cueToolPath(t, "cueconvert"), cueToolPath(t, "cuebreakpoints"),
-				ffmpeg, cueToolPath(t, "wvunpack"),
-			)
-			if err != nil {
-				t.Fatal(err)
-			}
-			prober, err := ffprobe.NewRunner(cueToolPath(t, "ffprobe"), 30*time.Second)
-			if err != nil {
-				t.Fatal(err)
-			}
-			executor, err := NewExecutor(&fakeFiles{root: root}, prober, nil, handler)
-			if err != nil {
-				t.Fatal(err)
-			}
+			executor, prober := cueImageExecutor(t, root)
 			response := executor.ExecuteDirectory(t.Context(), Request{
 				SchemaVersion: SchemaVersion, RequestID: "request:cue-images",
 				Operation: OperationMaterializeDirectory, RootID: "root:test",
@@ -125,6 +111,26 @@ func TestMaterializeCueImageSheets(t *testing.T) {
 			checkCueTracks(t, root, response.Success.Artifacts, tc.directories, prober)
 		})
 	}
+}
+
+func cueImageExecutor(t *testing.T, root string) (*Executor, *ffprobe.Runner) {
+	t.Helper()
+	handler, err := cuesheet.NewHandler(
+		cueToolPath(t, "cueconvert"), cueToolPath(t, "cuebreakpoints"),
+		cueToolPath(t, "ffmpeg"), cueToolPath(t, "wvunpack"),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prober, err := ffprobe.NewRunner(cueToolPath(t, "ffprobe"), 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	executor, err := NewExecutor(&fakeFiles{root: root}, prober, nil, handler)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return executor, prober
 }
 
 func checkCueTracks(t *testing.T, root string, artifacts []Artifact, directories []string, prober Prober) {

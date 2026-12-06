@@ -81,7 +81,7 @@ func parseLayout(normalized []byte) (Plan, error) {
 		return Plan{Segments: segments}, nil
 	}
 	if !wholeTracks || len(tracks) != fileCount || zeroStarts != len(tracks) || fileCount == 0 {
-		return Plan{}, fmt.Errorf("%w: expected one whole audio track per file", ErrInvalid)
+		return Plan{}, fmt.Errorf("%w: expected one whole audio track per file", ErrUnsupportedLayout)
 	}
 	return Plan{Files: tracks}, nil
 }

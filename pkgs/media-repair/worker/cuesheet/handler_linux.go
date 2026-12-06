@@ -21,8 +21,11 @@ const (
 	maximumDiagnostics = 64 << 10
 )
 
-var ErrInvalid = errors.New("invalid cue sheet")
-var ErrParserRejected = fmt.Errorf("%w: cueconvert rejected input", ErrInvalid)
+var (
+	ErrInvalid           = errors.New("invalid cue sheet")
+	ErrParserRejected    = fmt.Errorf("%w: cueconvert rejected input", ErrInvalid)
+	ErrUnsupportedLayout = fmt.Errorf("%w: unsupported track layout", ErrInvalid)
+)
 
 type Plan struct {
 	Segments []Segment

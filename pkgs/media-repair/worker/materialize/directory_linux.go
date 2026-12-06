@@ -279,8 +279,11 @@ func (executor *Executor) readCuePlan(
 				continue
 			}
 			// Existing audio files can be assessed individually when their only
-			// sidecar fails to parse. No cue tags or boundaries enter that case.
-			if len(cueFiles) == 1 && len(audioFiles) > 1 && errors.Is(inspectErr, cuesheet.ErrParserRejected) {
+			// sidecar cannot describe whole tracks. No cue tags or boundaries
+			// enter that case; missing tools and file access failures still block.
+			unusableSidecar := errors.Is(inspectErr, cuesheet.ErrParserRejected) ||
+				errors.Is(inspectErr, cuesheet.ErrUnsupportedLayout)
+			if len(cueFiles) == 1 && len(audioFiles) > 1 && unusableSidecar {
 				return nil, nil
 			}
 			return nil, fmt.Errorf("%w: %v", errDirectoryCue, inspectErr)
