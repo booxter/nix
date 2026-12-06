@@ -1,4 +1,4 @@
-const IGNORED_PACKAGES: &[&str] = &["source", "nixos-system-*"];
+const IGNORED_PACKAGES: &[&str] = &["source", "nixos-system-*", "darwin-system"];
 
 pub(super) fn filter_dix_output(output: &str) -> String {
     let mut filtered = String::new();

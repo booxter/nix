@@ -104,6 +104,28 @@ fn packaged_dix_reports_small_size_changes() {
 }
 
 #[test]
+fn packaged_dix_reports_darwin_metadata_updates_as_minor() {
+    let old = Snapshot::new(
+        1,
+        vec![
+            Package::new(2, "darwin-system-26.11.79e0e26", 128),
+            Package::new(3, "taps-env", MIB),
+        ],
+    );
+    let new = Snapshot::new(
+        4,
+        vec![
+            Package::new(5, "darwin-system-26.11.3e25052", 128),
+            Package::new(6, "taps-env", MIB + 64 * 1024),
+        ],
+    );
+
+    let output = assert_classification(&old, &new, Classification::Minor);
+    assert!(!output.contains("darwin-system"), "report:\n{output}");
+    assert!(output.contains("taps-env"), "report:\n{output}");
+}
+
+#[test]
 fn packaged_dix_reports_package_count_changes_as_major() {
     let package = Package::new(2, "example-1.0", 128);
     let old = Snapshot::new(1, vec![package.clone()]);
