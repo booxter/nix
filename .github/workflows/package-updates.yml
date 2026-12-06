@@ -108,26 +108,8 @@ jobs:
 
       - name: Enable auto-merge
         if: ${{ matrix.app != 'update-oci-images' && steps.pull-request.outputs.pull-request-number && steps.pull-request.outputs.pull-request-operation != 'closed' }}
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
           PULL_REQUEST_NUMBER: ${{ steps.pull-request.outputs.pull-request-number }}
-        with:
-          github-token: ${{ steps.app-token.outputs.token }}
-          script: |
-            const { data: pull } = await github.rest.pulls.get({
-              ...context.repo,
-              pull_number: Number(process.env.PULL_REQUEST_NUMBER),
-            });
-
-            if (pull.auto_merge) {
-              return;
-            }
-
-            await github.graphql(
-              `mutation($pullRequestId: ID!) {
-                enablePullRequestAutoMerge(input: {pullRequestId: $pullRequestId, mergeMethod: MERGE}) {
-                  pullRequest { number }
-                }
-              }`,
-              { pullRequestId: pull.node_id },
-            );
+        run: nix shell nixpkgs#gh --command gh pr merge --merge --auto "$PULL_REQUEST_NUMBER"
