@@ -17,6 +17,7 @@ in
     ./blackbox.nix
     ./grafana
     ./loki
+    ./machine-checks.nix
     ./node-exporter.nix
     ./prometheus-endpoints.nix
     ./prometheus/server.nix

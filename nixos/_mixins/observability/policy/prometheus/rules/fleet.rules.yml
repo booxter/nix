@@ -2,6 +2,14 @@ groups:
   - name: fleet-health
     interval: 30s
     rules:
+      - alert: NodeMachineCheckDetected
+        expr: sum by(instance) (increase(node_perf_mce_mce_record{scrape_profile="node"}[30m])) > 0
+        labels:
+          severity: warning
+          category: hardware
+        annotations:
+          summary: "Hardware machine check on {{ $labels.instance }}"
+          description: "The kernel recorded a machine check in the last 30 minutes. Check the host kernel journal for the bank and error status."
       - alert: NodeOOMKillDetected
         expr: increase(node_vmstat_oom_kill{job=~"node-local|node-mtls"}[10m]) > 0
         labels:
