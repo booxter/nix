@@ -85,6 +85,9 @@ jobs:
             --summary-file "${RUNNER_TEMP}/package-update-pr-body.md" \
             --target "${TARGET}"
 
+      - name: Format updated files
+        run: nix fmt .
+
       - name: Create update token
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
