@@ -95,6 +95,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Create update pull request
+        id: pull-request
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
         with:
           token: ${{ steps.app-token.outputs.token }}
@@ -104,3 +105,29 @@ jobs:
           body-path: ${{ runner.temp }}/package-update-pr-body.md
           branch: ${{ matrix.branch }}
           delete-branch: true
+
+      - name: Enable auto-merge
+        if: ${{ matrix.app != 'update-oci-images' && steps.pull-request.outputs.pull-request-number && steps.pull-request.outputs.pull-request-operation != 'closed' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PULL_REQUEST_NUMBER: ${{ steps.pull-request.outputs.pull-request-number }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          script: |
+            const { data: pull } = await github.rest.pulls.get({
+              ...context.repo,
+              pull_number: Number(process.env.PULL_REQUEST_NUMBER),
+            });
+
+            if (pull.auto_merge) {
+              return;
+            }
+
+            await github.graphql(
+              `mutation($pullRequestId: ID!) {
+                enablePullRequestAutoMerge(input: {pullRequestId: $pullRequestId, mergeMethod: MERGE}) {
+                  pullRequest { number }
+                }
+              }`,
+              { pullRequestId: pull.node_id },
+            );

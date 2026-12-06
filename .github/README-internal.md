@@ -12,5 +12,7 @@ and builds the full fleet. `ci-success` is the required merge gate.
 - Scheduled input update PRs changing only `.tack/pins.lock.json` may auto-merge
   when configuration diffs are available and show no package or generated config
   changes. Size-only changes do not prevent auto-merge.
+- Package, Go module, and Rust dependency update PRs auto-merge after required
+  checks pass.
 - A failed scheduled workflow opens an issue assigned to the repository owner.
   Further failures update the issue until a successful scheduled run closes it.
