@@ -7,6 +7,7 @@
     "home-manager": "github:nix-community/home-manager/release-26.11",
     "homebrew-cask": "github:homebrew/homebrew-cask",
     "homebrew-core": "github:homebrew/homebrew-core",
+    "janestreet-agent-skills": "github:janestreet/agent_skills/master",
     "jellarr": "github:booxter/jellarr/my-fork-plus-fix-plugin-404",
     "lolek": "github:dziaineka/lolek",
     "motion-captcha-bot": "github:FrostBy/motion-captcha-bot",
@@ -98,6 +99,19 @@
     "archive": {
       "hash": "sha256-4WimffKhy2mlZbGUiAPZXkxgzRuzTSFaGrOE0yMeb8Q=",
       "outHash": "sha256-ITURzrmADY7OUzh+m0r7/MLZJXuMV7KnKWDi+JAYKaE="
+    },
+    "public": true
+  },
+  "janestreet-agent-skills": {
+    "type": "github",
+    "owner": "janestreet",
+    "repo": "agent_skills",
+    "rev": "45a7e47ad18b692e0df94df5619bc38b482f3d51",
+    "narHash": "sha256-Pqx/s/QdyNF63jaYKomoSoYDZM/Sdl5+7g05GesJRSw=",
+    "lastModified": 1796051445,
+    "archive": {
+      "hash": "sha256-EZiySjTbxsOrO0dz1tP29ST0nKe38cx45O33AQ5dB7E=",
+      "outHash": "sha256-DDcJAkGxqto7fyMx9I2genvuKLI0OqulJDvVf3pVyrE="
     },
     "public": true
   },

@@ -96,3 +96,8 @@ url = "gh:dziaineka/lolek"
 
 [inputs.motion-captcha-bot]
 url = "gh:FrostBy/motion-captcha-bot"
+
+# Upstream has no releases; follow master through regular input updates.
+[inputs.janestreet-agent-skills]
+url = "gh:janestreet/agent_skills/master"
+type = "fetch"
