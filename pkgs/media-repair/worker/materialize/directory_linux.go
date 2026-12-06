@@ -287,6 +287,12 @@ func (executor *Executor) readCuePlan(
 		}
 		sheets = append(sheets, imageSheet{cueFile.relative, plan})
 	}
+
+	sheets, err := uniqueImageSheets(sheets, audioFiles)
+	if err != nil {
+		return nil, err
+	}
+
 	switch len(sheets) {
 	case 0:
 		return nil, nil
