@@ -274,8 +274,9 @@ func (executor *Executor) readCuePlan(
 				"%w: %v", errDirectoryCue, errors.Join(inspectErr, verifyErr, closeErr),
 			)
 		}
+		optional := strings.HasSuffix(strings.ToLower(cueFile.relative), ".cue.txt")
 		if inspectErr != nil {
-			if strings.HasSuffix(strings.ToLower(cueFile.relative), ".cue.txt") {
+			if optional {
 				continue
 			}
 			// Existing audio files can be assessed individually when their only
@@ -287,6 +288,13 @@ func (executor *Executor) readCuePlan(
 				return nil, nil
 			}
 			return nil, fmt.Errorf("%w: %v", errDirectoryCue, inspectErr)
+		}
+		if optional && len(plan.Files) > 0 && len(audioFiles) > 1 {
+			// Dummy sidecars can retain filenames from before a rename.
+			// Discard unusable whole-track mappings before applying cue tags.
+			if _, err := matchCue(plan, cueFile.relative, audioFiles); err != nil {
+				continue
+			}
 		}
 		sheets = append(sheets, imageSheet{cueFile.relative, plan})
 	}

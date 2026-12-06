@@ -36,13 +36,37 @@ FILE "Missing second.flac" WAVE
     INDEX 01 00:00:00
 `
 
-func TestMaterializeUnsupportedCueLayout(t *testing.T) {
+const wholeTrackCue = `PERFORMER "Cue artist"
+FILE "01.wav" WAVE
+  TRACK 01 AUDIO
+    TITLE "Cue first"
+    INDEX 01 00:00:00
+FILE "02.wav" WAVE
+  TRACK 02 AUDIO
+    TITLE "Cue second"
+    INDEX 01 00:00:00
+FILE "03.wav" WAVE
+  TRACK 03 AUDIO
+    TITLE "Cue third"
+    INDEX 01 00:00:00
+`
+
+const audioImageCue = `FILE "01.flac" WAVE
+  TRACK 01 AUDIO
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    INDEX 01 00:01:00
+`
+
+func TestMaterializeCueSidecar(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name        string
 		files       int
 		cue         string
+		cueName     string
 		extraCue    bool
+		cueTags     bool
 		corruptFile bool
 		failure     string
 	}{
@@ -51,6 +75,11 @@ func TestMaterializeUnsupportedCueLayout(t *testing.T) {
 		{name: "multiple sidecars remain blocked", files: 3, extraCue: true, failure: FailureInvalidCueSheet},
 		{name: "unreadable audio remains blocked", files: 3, corruptFile: true, failure: "probe_failed"},
 		{name: "supported cue with missing references remains blocked", files: 3, cue: unmatchedTrackCue, failure: FailureInvalidCueSheet},
+		{name: "stale optional references retain file evidence", files: 3, cueName: "Album.cue.txt", cue: unmatchedTrackCue},
+		{name: "valid optional cue supplies missing tags", files: 3, cueName: "Album.cue.txt", cue: wholeTrackCue, cueTags: true},
+		{name: "mandatory cue survives stale optional references", files: 3, cueName: "Album.cue.txt", cue: unmatchedTrackCue, extraCue: true, cueTags: true},
+		{name: "optional references cannot replace an image cue", files: 1, cueName: "Album.cue.txt", cue: unmatchedTrackCue, failure: FailureInvalidCueSheet},
+		{name: "optional image boundaries remain mandatory", files: 3, cueName: "Album.cue.txt", cue: audioImageCue, failure: FailureInvalidCueSheet},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -74,11 +103,17 @@ func TestMaterializeUnsupportedCueLayout(t *testing.T) {
 			if cue == "" {
 				cue = splitTrackGapCue
 			}
-			if err := os.WriteFile(filepath.Join(source, "Album.cue"), []byte(cue), 0o640); err != nil {
+			cueName := tc.cueName
+			if cueName == "" {
+				cueName = "Album.cue"
+			}
+			if err := os.WriteFile(filepath.Join(source, cueName), []byte(cue), 0o640); err != nil {
 				t.Fatal(err)
 			}
 			if tc.extraCue {
-				writeImageCue(t, filepath.Join(source, "Other.cue"), "01.flac", "00:01:00", "Other")
+				if err := os.WriteFile(filepath.Join(source, "Other.cue"), []byte(wholeTrackCue), 0o640); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			executor, prober := cueImageExecutor(t, root)
@@ -97,7 +132,11 @@ func TestMaterializeUnsupportedCueLayout(t *testing.T) {
 				t.Fatalf("expected all separate tracks, got %+v", response)
 			}
 			for _, artifact := range response.Success.Artifacts {
-				checkUnchangedCueTrack(t, root, source, artifact, prober)
+				var addedTags map[string]string
+				if tc.cueTags && artifact.RelativePath == "01.flac" {
+					addedTags = map[string]string{"artist": "Cue artist", "title": "Cue first", "track": "01"}
+				}
+				checkCueTrack(t, root, source, artifact, prober, addedTags)
 			}
 		})
 	}
@@ -121,7 +160,7 @@ func writeTaggedCueTrack(t *testing.T, path string, index int) {
 	}
 }
 
-func checkUnchangedCueTrack(t *testing.T, root, source string, artifact Artifact, prober Prober) {
+func checkCueTrack(t *testing.T, root, source string, artifact Artifact, prober Prober, addedTags map[string]string) {
 	t.Helper()
 	original := filepath.Join(source, artifact.RelativePath)
 	want, err := os.ReadFile(original)
@@ -141,7 +180,11 @@ func checkUnchangedCueTrack(t *testing.T, root, source string, artifact Artifact
 	for _, tag := range artifact.Evidence.Format.Tags {
 		tags[string(tag.Name)] = tag.Value
 	}
-	if wantTags := cueTrackTags(evidence); !reflect.DeepEqual(tags, wantTags) {
-		t.Errorf("evidence for %s contains cue tags: got %v, want %v", artifact.RelativePath, tags, wantTags)
+	wantTags := cueTrackTags(evidence)
+	for name, value := range addedTags {
+		wantTags[name] = value
+	}
+	if !reflect.DeepEqual(tags, wantTags) {
+		t.Errorf("unexpected evidence for %s: got %v, want %v", artifact.RelativePath, tags, wantTags)
 	}
 }
