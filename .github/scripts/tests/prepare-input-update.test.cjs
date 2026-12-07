@@ -9,7 +9,7 @@ const prepare = require("../prepare-input-update.cjs");
 
 async function fixture(
   t,
-  { changed = true, files = [".tack/pins.lock.json"] } = {},
+  { changed = true, files = [".tack/pins.lock.json"], error = "patch conflict" } = {},
 ) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "input-update-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -32,7 +32,7 @@ async function fixture(
       kind: "tack-update",
       pins: [
         { name: "good", status: "updated", error: null },
-        { name: "bad", status: "failed", error: "patch conflict" },
+        { name: "bad", status: "failed", error },
       ],
     }),
   );
@@ -86,11 +86,34 @@ test("partial updates can be published with failed inputs named and rejected pat
     ":(literal).tack/diffs/good.diff",
   ]);
   assert.match(await body(), /good: old → new/);
-  assert.match(await body(), /`bad` stayed pinned\. patch conflict/);
+  assert.ok(
+    (await body()).includes("`bad` stayed pinned.\n\n```\npatch conflict\n```"),
+  );
   assert.match(
     await body(),
     /https:\/\/github.com\/example\/nix\/actions\/runs\/123/,
   );
+});
+
+test("partial update diagnostics keep hunk numbers and backticks literal", async (t) => {
+  const error = "error applying hunk #1\nrun `tack update --refresh-patches bad`";
+  const { options, body } = await fixture(t, { error });
+  await prepare(options);
+  assert.ok(
+    (await body()).includes(`\`bad\` stayed pinned.\n\n\`\`\`\n${error}\n\`\`\``),
+  );
+});
+
+test("embedded fences cannot end a PR diagnostic", async (t) => {
+  const error = "patch failed\n`````\n#1 [unexpected link](https://example.org)\n```";
+  const { options, body } = await fixture(t, { error });
+  await prepare(options);
+  const fence = (await body()).match(/^`{6,}$/m)?.[0];
+  assert.ok(fence);
+  assert.ok(
+    (await body()).includes(`\`bad\` stayed pinned.\n\n${fence}\n${error}\n${fence}`),
+  );
+  assert.match(await body(), /\n\n\[Failed update run\]/);
 });
 
 test("failure without any updated pins does not publish even if tack wrote reject files", async (t) => {

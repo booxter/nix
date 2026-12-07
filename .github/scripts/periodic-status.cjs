@@ -3,6 +3,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const failedInputs = require("./tack-report.cjs");
+const codeBlock = require("./markdown.cjs");
 
 const failures = new Set([
   "failure",
@@ -64,7 +65,7 @@ async function readInputReport() {
 async function tackFailures(readReport, core) {
   try {
     return failedInputs(await readReport()).map(
-      ({ name, error }) => `  - \`${name}\`: ${error}`,
+      ({ name, error }) => `\n\`${name}\`:\n\n${codeBlock(error)}\n`,
     );
   } catch (error) {
     core.warning(`Could not read tack report: ${error.message}`);
