@@ -121,10 +121,10 @@ test("matrix failures share one owner-assigned issue until the schedule recovers
   assert.match(repo.issues[1].body, /First failure: .*runs\/7\/attempts\/1/);
 });
 
-test("a tack patch conflict identifies the input, patch and rejected file", async () => {
+test("a tack patch conflict keeps hunk numbers and commands literal", async () => {
   const repo = new Repository();
   const url = "https://github.com/SaumonNet/proxmox-nixos/pull/284";
-  const error = `apply [upstream patch](${url}): flake.lock: error applying hunk #1`;
+  const error = `apply ${url}: flake.lock: error applying hunk #1, run \`tack update --refresh-patches proxmox-nixos\``;
   repo.updateReport = {
     kind: "tack-update",
     pins: [{ name: "proxmox-nixos", status: "failed", error }],
@@ -132,7 +132,26 @@ test("a tack patch conflict identifies the input, patch and rejected file", asyn
   await repo.finish(run(1, "failure"), [
     failedJob("update", "Update flake inputs"),
   ]);
-  assert.ok(repo.issues[0].body.includes(`\`proxmox-nixos\`: ${error}`));
+  assert.ok(
+    repo.issues[0].body.includes(`\`proxmox-nixos\`:\n\n\`\`\`\n${error}\n\`\`\``),
+  );
+});
+
+test("embedded fences cannot end an issue diagnostic", async () => {
+  const repo = new Repository();
+  const error = "patch failed\n```\n#1 [unexpected link](https://example.org)\n```";
+  repo.updateReport = {
+    kind: "tack-update",
+    pins: [{ name: "bad", status: "failed", error }],
+  };
+  await repo.finish(run(1, "failure"), [
+    failedJob("update", "Update flake inputs"),
+  ]);
+  const fence = repo.issues[0].body.match(/^`{4,}$/m)?.[0];
+  assert.ok(fence);
+  assert.ok(
+    repo.issues[0].body.includes(`\`bad\`:\n\n${fence}\n${error}\n${fence}`),
+  );
 });
 
 test("a missing report still leaves a link to the failed step's job", async () => {

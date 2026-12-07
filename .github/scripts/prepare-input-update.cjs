@@ -3,6 +3,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const failedInputs = require("./tack-report.cjs");
+const codeBlock = require("./markdown.cjs");
 
 module.exports = async function prepare({
   exec,
@@ -75,7 +76,7 @@ module.exports = async function prepare({
       await fs.readFile(path.join(temp, "tack-update.json"), "utf8"),
     );
     const failures = failedInputs(report).map(
-      ({ name, error }) => `- \`${name}\` stayed pinned. ${error}`,
+      ({ name, error }) => `\`${name}\` stayed pinned.\n\n${codeBlock(error)}\n`,
     );
     const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
     await fs.appendFile(
