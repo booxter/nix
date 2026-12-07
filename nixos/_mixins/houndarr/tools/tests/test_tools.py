@@ -91,11 +91,17 @@ def values(registry: CollectorRegistry) -> dict[str, float]:
 
 
 def test_status_counts_only_enabled_instances_with_active_errors() -> None:
+    error = {
+        "timestamp": "2026-12-07T23:19:38.139Z",
+        "message": "Could not reach https://sonarr.home.arpa:9443",
+        "reason": None,
+        "failures_count": 1,
+    }
     body = {
         "instances": [
-            {"enabled": True, "active_error": True},
+            {"enabled": True, "active_error": error},
             {"enabled": True, "active_error": None},
-            {"enabled": False, "active_error": True},
+            {"enabled": False, "active_error": error},
         ]
     }
     with (

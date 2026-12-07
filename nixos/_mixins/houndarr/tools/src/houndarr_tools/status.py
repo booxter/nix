@@ -26,7 +26,7 @@ def collect_status(client: httpx.Client, url: str, *, now: float) -> StatusSnaps
         timestamp=now,
         ok=True,
         enabled_instances=len(enabled),
-        active_error_instances=sum(instance.active_error is True for instance in enabled),
+        active_error_instances=sum(instance.active_error is not None for instance in enabled),
     )
 
 

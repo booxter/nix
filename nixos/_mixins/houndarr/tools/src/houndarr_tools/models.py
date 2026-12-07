@@ -10,11 +10,20 @@ SearchMode = Literal["item", "context"]
 Value = str | int | bool
 
 
+class ActiveError(BaseModel):
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    timestamp: str | None
+    message: str | None
+    reason: str | None
+    failures_count: int
+
+
 class InstanceStatus(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
     enabled: StrictBool | None = False
-    active_error: StrictBool | None = False
+    active_error: ActiveError | None = None
 
 
 class StatusResponse(BaseModel):
