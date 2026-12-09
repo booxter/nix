@@ -1,6 +1,7 @@
 { config, lib, ... }:
 let
   client = config.host.pki.clients.tempo.materializations.default;
+  paths = import ./paths.nix;
 in
 {
   imports = [ ./socket.nix ];
@@ -16,6 +17,7 @@ in
       caFile = config.host.pki.authority.rootCaCertificate;
       certFile = "/run/credentials/alloy.service/tempo-client.crt";
       keyFile = "/run/credentials/alloy.service/tempo-client.key";
+      httpEndpoint = if config.host.observability.tracing.http.enable then paths.httpEndpoint else null;
     };
 
     host.pki.clients.tempo = {

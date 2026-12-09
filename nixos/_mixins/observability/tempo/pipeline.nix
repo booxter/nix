@@ -3,6 +3,7 @@
   caFile,
   certFile,
   keyFile,
+  httpEndpoint ? null,
 }:
 let
   paths = import ./paths.nix;
@@ -13,6 +14,16 @@ in
       endpoint = "${paths.socket}"
       transport = "unix"
       max_recv_msg_size = "4MiB"
+    }
+    ${
+      if httpEndpoint == null then
+        ""
+      else
+        ''
+          http {
+            endpoint = "${httpEndpoint}"
+          }
+        ''
     }
     output {
       traces = [otelcol.processor.memory_limiter.traces.input]
