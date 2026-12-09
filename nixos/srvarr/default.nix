@@ -86,13 +86,6 @@ in
     tracing.enable = true;
   };
 
-  host.seerr = {
-    stateDir = "/data/.state/nixarr/seerr";
-    # TODO(seerr): revisit declarative settings reconciliation through Seerr's
-    # public API once it has a reliable bootstrap/readiness contract. Do not
-    # write its private database or inject Jellyfin API keys out of band.
-  };
-
   host.sonarr = {
     stateDir = "/data/.state/nixarr/sonarr";
     tracing.enable = true;
@@ -110,6 +103,7 @@ in
     ./media-repair.nix
     ./romm.nix
     ./sabnzbd.nix
+    ./seerr.nix
     ./shelfmark
     ./transmission.nix
     ./vpn.nix
