@@ -17,35 +17,48 @@ buildDotnetModule (finalAttrs: {
   };
 
   dotnet-sdk = dotnetCorePackages.sdk_10_0;
-  dotnetFlags = [ "-p:MinVerVersionOverride=${finalAttrs.version}" ];
+  env = {
+    MinVerVersionOverride = finalAttrs.version;
+    NUKE_TELEMETRY_OPTOUT = "1";
+  };
   nugetDeps = ./deps.json;
   projectFile = [
+    "build/_build.csproj"
     "src/OpenTelemetry.AutoInstrumentation.Assemblies/OpenTelemetry.AutoInstrumentation.Assemblies.csproj"
-    "prepare-distribution/PrepareDistribution.csproj"
+    "src/OpenTelemetry.AutoInstrumentation.BuildTasks/OpenTelemetry.AutoInstrumentation.BuildTasks.csproj"
   ];
   executables = [ ];
-  postPatch = ''
-    rm .config/dotnet-tools.json
-    mkdir prepare-distribution
-    cp ${./PrepareDistribution.csproj} prepare-distribution/PrepareDistribution.csproj
-    cp ${./Program.cs} prepare-distribution/Program.cs
+
+  configurePhase = ''
+    runHook preConfigure
+
+    # Nuke publishes portable dependency contexts, without a runtime-specific graph.
+    local -a projects
+    concatTo projects dotnetProjectFiles
+    for project in "''${projects[@]}"; do
+      dotnet restore "$project" --property:Configuration=Release --property:NuGetAudit=false
+    done
+
+    runHook postConfigure
+  '';
+
+  buildPhase = ''
+    runHook preBuild
+
+    dotnet build build/_build.csproj --configuration Release --no-restore
+    dotnet run --project build/_build.csproj --configuration Release --no-build -- \
+      --target CompileManagedSrc PrepareAdditionalDeps PublishRuleEngineJson CopyScripts CopyLegalFiles \
+      --no-restore
+
+    runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
 
-    for framework in net8.0 net9.0 net10.0; do
-      dotnet publish src/OpenTelemetry.AutoInstrumentation.Assemblies/OpenTelemetry.AutoInstrumentation.Assemblies.csproj \
-        --configuration Release --framework "$framework" \
-        --runtime "$dotnetRuntimeIds" --no-build --no-restore \
-        --output "$out/net/$framework"
-    done
-    # Non-isolating startup loads the common loader beside the startup hook.
-    cp "$out/net/net8.0/OpenTelemetry.AutoInstrumentation.Loader.dll" "$out/net/"
-    cp "$out/net/net8.0/OpenTelemetry.AutoInstrumentation.StartupHook.dll" "$out/net/"
-    dotnet prepare-distribution/bin/Release/net10.0/$dotnetRuntimeIds/PrepareDistribution.dll \
-      "$out" "$dotnetRuntimeIds"
-    cp LICENSE "$out/"
+    mkdir -p "$out"
+    cp -r bin/tracer-home/. "$out/"
+    bash "$out/generate-additional-deps.sh" --output "$out"
 
     runHook postInstall
   '';
