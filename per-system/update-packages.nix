@@ -33,6 +33,7 @@ lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
   qosctl = plainPkgs.callPackage ../nixos/_mixins/qos/pkgs/qosctl { };
   repairr = pkgs.repairr;
   seerr-tools = (plainPkgs.callPackage ../nixos/_mixins/seerr/tools { }).package;
+  ts-json-schema-generator = plainPkgs.callPackage ../nixos/_mixins/seerr/schema/generator.nix { };
   vpn-namespace-bridge-access = plainPkgs.callPackage ../nixos/_mixins/vpn/pkgs/bridge-access { };
   nico-cli = (import ../hm/_mixins/dev/nvidia/pkgs { pkgs = plainPkgs; }).nico-cli;
   paperless-llm-ocr =

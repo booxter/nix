@@ -112,6 +112,11 @@
         "--use-github-releases"
       ],
       "system": "x86_64-linux"
+    },
+    {
+      "attr": "ts-json-schema-generator",
+      "nixUpdateArgs": [],
+      "system": "x86_64-linux"
     }
   ]
 }
