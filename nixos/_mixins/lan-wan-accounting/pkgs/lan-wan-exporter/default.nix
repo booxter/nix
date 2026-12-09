@@ -7,7 +7,7 @@ buildGoModule {
   version = "0.1.0";
 
   src = ./.;
-  vendorHash = "sha256-fuFGOmH+gorGi/I16ovbMCJkvE4w+k4sVdkA0ll+lxE=";
+  vendorHash = "sha256-b/RYsGxmj4OFLr2qwJGj6eEB94gI3eSwmfBRec/n7L0=";
 
   subPackages = [ "cmd/lan-wan-export" ];
 
