@@ -53,6 +53,8 @@ let
       ssh-ticket = pkgs.ssh-ticket;
       ssh-ticket-yubikey = pkgs.ssh-ticket-yubikey;
       shelfmark-config-package = pkgs.callPackage ../../nixos/_mixins/shelfmark/applier { };
+      seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
+      seerr-schema = (pkgs.callPackage ../../nixos/_mixins/seerr/schema { }).tests.freshness;
       shelfmark-schema = pkgs.runCommand "shelfmark-schema-current" { } ''
         diff -u ${../../nixos/_mixins/shelfmark/schema.json} \
           ${(pkgs.callPackage ../../nixos/_mixins/shelfmark/schema.nix { })}/schema.json
