@@ -23,6 +23,10 @@ in
       # Arr registers DI types using AssemblyLoadContext.Default. Isolating its
       # entry point gives ASP.NET different type identities from those registrations.
       OTEL_DOTNET_AUTO_REDIRECT_ENABLED = "false";
+      # Select one DiagnosticSource version before the application starts, so
+      # the agent and framework share their activity/listener registry.
+      DOTNET_ADDITIONAL_DEPS = "${agent}/AdditionalDeps";
+      DOTNET_SHARED_STORE = "${agent}/store";
       OTEL_SERVICE_NAME = name;
       OTEL_EXPORTER_OTLP_ENDPOINT = "http://${paths.httpEndpoint}";
       OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf";

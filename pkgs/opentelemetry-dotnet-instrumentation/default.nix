@@ -21,14 +21,14 @@ buildDotnetModule (finalAttrs: {
   nugetDeps = ./deps.json;
   projectFile = [
     "src/OpenTelemetry.AutoInstrumentation.Assemblies/OpenTelemetry.AutoInstrumentation.Assemblies.csproj"
-    "rule-manifest/RuleManifest.csproj"
+    "prepare-distribution/PrepareDistribution.csproj"
   ];
   executables = [ ];
   postPatch = ''
     rm .config/dotnet-tools.json
-    mkdir rule-manifest
-    cp ${./RuleManifest.csproj} rule-manifest/RuleManifest.csproj
-    cp ${./Program.cs} rule-manifest/Program.cs
+    mkdir prepare-distribution
+    cp ${./PrepareDistribution.csproj} prepare-distribution/PrepareDistribution.csproj
+    cp ${./Program.cs} prepare-distribution/Program.cs
   '';
 
   installPhase = ''
@@ -43,7 +43,8 @@ buildDotnetModule (finalAttrs: {
     # Non-isolating startup loads the common loader beside the startup hook.
     cp "$out/net/net8.0/OpenTelemetry.AutoInstrumentation.Loader.dll" "$out/net/"
     cp "$out/net/net8.0/OpenTelemetry.AutoInstrumentation.StartupHook.dll" "$out/net/"
-    dotnet rule-manifest/bin/Release/net10.0/$dotnetRuntimeIds/RuleManifest.dll "$out/net"
+    dotnet prepare-distribution/bin/Release/net10.0/$dotnetRuntimeIds/PrepareDistribution.dll \
+      "$out" "$dotnetRuntimeIds"
     cp LICENSE "$out/"
 
     runHook postInstall
