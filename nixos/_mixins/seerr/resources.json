@@ -1,0 +1,94 @@
+{
+  "jellyfin": {
+    "exclude": [
+      "apiKey",
+      "serverId",
+      "name",
+      "libraries"
+    ],
+    "method": "POST",
+    "model": "JellyfinSettings",
+    "read": "/settings/jellyfin",
+    "write": "/settings/jellyfin"
+  },
+  "jobs": {
+    "key": "id",
+    "method": "POST",
+    "model": "jobs",
+    "read": "/settings/jobs",
+    "readFields": {
+      "schedule": "cronSchedule"
+    },
+    "write": "/settings/jobs/{jobId}/schedule"
+  },
+  "libraries": {
+    "fields": [
+      "enabled"
+    ],
+    "key": "id",
+    "method": "PUT",
+    "model": "Library",
+    "read": "/settings/jellyfin/library",
+    "write": "/settings/jellyfin/library/{libraryId}"
+  },
+  "main": {
+    "exclude": [
+      "apiKey",
+      "mediaServerType"
+    ],
+    "method": "POST",
+    "model": "MainSettings",
+    "read": "/settings/main",
+    "write": "/settings/main"
+  },
+  "metadata": {
+    "body": "overlayOnCurrent",
+    "method": "PUT",
+    "model": "MetadataSettings",
+    "read": "/settings/metadatas",
+    "write": "/settings/metadatas"
+  },
+  "network": {
+    "method": "POST",
+    "model": "NetworkSettings",
+    "read": "/settings/network",
+    "restart": true,
+    "secrets": [
+      "proxy.password"
+    ],
+    "write": "/settings/network"
+  },
+  "radarr": {
+    "body": "overlayOnCurrent",
+    "key": "id",
+    "method": "PUT",
+    "model": "RadarrSettings",
+    "read": "/settings/radarr",
+    "secrets": [
+      "apiKey"
+    ],
+    "write": "/settings/radarr/{radarrId}"
+  },
+  "sonarr": {
+    "body": "overlayOnCurrent",
+    "key": "id",
+    "method": "PUT",
+    "model": "SonarrSettings",
+    "read": "/settings/sonarr",
+    "secrets": [
+      "apiKey"
+    ],
+    "write": "/settings/sonarr/{sonarrId}"
+  },
+  "telegram": {
+    "body": "overlayOnCurrent",
+    "method": "POST",
+    "model": "NotificationAgentTelegram",
+    "read": "/settings/notifications/telegram",
+    "secrets": [
+      "options.botAPI",
+      "options.chatId"
+    ],
+    "write": "/settings/notifications/telegram"
+  }
+}
