@@ -15,21 +15,10 @@ let
   apiKeyEnvironment = "${name}-api-key.env";
 in
 {
-  options.host.${name} = lib.mkOption {
-    type = lib.types.nullOr (
-      lib.types.submodule {
-        options = {
-          stateDir = lib.mkOption {
-            type = lib.types.strMatching "^/.+";
-            default = "/var/lib/${name}";
-          };
-        }
-        // extraOptions;
-      }
-    );
-    default = null;
-    description = "${name} service configuration.";
-  };
+  imports = [
+    (import ./options.nix { inherit name extraOptions; })
+    (import ./tracing.nix { inherit name; })
+  ];
 
   config = lib.mkIf (cfg != null) (
     lib.mkMerge [
