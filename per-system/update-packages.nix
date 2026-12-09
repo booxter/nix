@@ -14,7 +14,12 @@ lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
   sketchybar-tools = plainPkgs.callPackage ../hm/_mixins/gui/sketchybar/pkgs/sketchybar-tools { };
 }
 // lib.optionalAttrs (lib.hasSuffix "-linux" system) {
-  inherit (sharedPackages) aiosqlitepool firefox-devtools-mcp oomd;
+  inherit (sharedPackages)
+    aiosqlitepool
+    firefox-devtools-mcp
+    oomd
+    opentelemetry-dotnet-instrumentation
+    ;
   ebook-converter-cli = plainPkgs.callPackage ../nixos/_mixins/shelfmark/ebook-converter/cli {
     inherit (pkgs) nix-update-script;
   };

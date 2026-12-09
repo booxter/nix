@@ -93,6 +93,15 @@
       "system": "x86_64-linux"
     },
     {
+      "attr": "opentelemetry-dotnet-instrumentation",
+      "nixUpdateArgs": [
+        "--use-github-releases",
+        "--version-regex",
+        "v(1\\.19\\..*)"
+      ],
+      "system": "x86_64-linux"
+    },
+    {
       "attr": "paperless-llm-ocr",
       "nixUpdateArgs": [],
       "system": "x86_64-linux"
