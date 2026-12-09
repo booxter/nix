@@ -53,7 +53,7 @@ in
           tv = quota;
         };
       };
-      network.apiRequestTimeout = 10000;
+      network.apiRequestTimeout = 60000;
       sonarr."0" = arr // {
         port = config.services.sonarr.settings.server.port;
         activeProfileId = 8;
