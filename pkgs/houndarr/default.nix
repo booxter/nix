@@ -14,14 +14,14 @@ let
 in
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "houndarr";
-  version = "1.13.4";
+  version = "1.14.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "av1155";
     repo = "houndarr";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Ha/6i5VmjzWOXUYNHB2T23nS6uST1+pJ7b8MrsFup3g=";
+    hash = "sha256-CL7zPk/jzt9JR85Ra8/oco8K368QBQAaN4KvR1nZapQ=";
   };
 
   # The timezone tests must preserve TZDIR for libc inside the Nix sandbox.
@@ -85,6 +85,7 @@ python3Packages.buildPythonApplication (finalAttrs: {
 
   nativeCheckInputs = with python3Packages; [
     pytest-asyncio
+    pytest-xdist
     pytestCheckHook
     respx
   ];
