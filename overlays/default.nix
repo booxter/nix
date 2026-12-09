@@ -32,6 +32,7 @@
         chatgpt
         claude-code
         mcp-nixos
+        secretive
         zoom-us
         ;
 
