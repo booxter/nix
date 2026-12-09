@@ -62,10 +62,12 @@ in
   # TODO: Investigate why Lidarr's live copyUsingHardlinks setting is disabled.
   host.lidarr = {
     stateDir = "/data/.state/nixarr/lidarr";
+    tracing.enable = true;
   };
 
   host.prowlarr = {
     stateDir = "/data/.state/nixarr/prowlarr";
+    tracing.enable = true;
   };
 
   services.flaresolverr = {
@@ -81,6 +83,7 @@ in
 
   host.radarr = {
     stateDir = "/data/.state/nixarr/radarr";
+    tracing.enable = true;
   };
 
   host.seerr = {
@@ -92,6 +95,7 @@ in
 
   host.sonarr = {
     stateDir = "/data/.state/nixarr/sonarr";
+    tracing.enable = true;
   };
 
   imports = [

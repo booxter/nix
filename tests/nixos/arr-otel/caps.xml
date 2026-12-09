@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<caps>
+  <limits default="100" max="100" />
+  <searching>
+    <search available="yes" supportedParams="q" />
+  </searching>
+  <categories>
+    <category id="5000" name="TV" />
+  </categories>
+</caps>

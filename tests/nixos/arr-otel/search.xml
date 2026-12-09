@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+  <channel>
+    <title>Tracing fixture</title>
+    <item>
+      <title>Trace.Test.S01E01</title>
+      <guid>trace-test-1</guid>
+      <comments>https://indexer.test/details/1#comments</comments>
+      <pubDate>Tue, 01 Jan 2030 00:00:00 GMT</pubDate>
+      <category>5000</category>
+      <newznab:attr name="category" value="5000" />
+      <enclosure type="application/x-nzb" url="https://indexer.test/download/1" length="1234" />
+    </item>
+  </channel>
+</rss>

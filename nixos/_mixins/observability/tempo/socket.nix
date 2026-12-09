@@ -9,6 +9,8 @@ let
 in
 {
   options.host.observability.tracing.enable = lib.mkEnableOption "local OTLP trace collection";
+  options.host.observability.tracing.http.enable =
+    lib.mkEnableOption "loopback OTLP/HTTP trace collection";
 
   config = lib.mkIf config.host.observability.tracing.enable {
     users.groups.telemetry = { };

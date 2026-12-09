@@ -19,5 +19,6 @@
   qemu-host-package = plainPkgs.qemu;
 }
 // lib.optionalAttrs (system == "x86_64-linux") {
+  inherit (pkgs) opentelemetry-dotnet-instrumentation;
   inherit (inputs.disko.packages.${system}) disko-install;
 }
