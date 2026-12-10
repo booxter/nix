@@ -73,7 +73,7 @@ index 4b9d285..c29cf3d 100644
 +
      fn apply_token_info(&mut self, info: TokenUsageInfo) {
          self.token_usage_pending = false;
-         self.bottom_pane
+         self.sync_context_window_visibility();
 diff --git a/tui/src/chatwidget/protocol.rs b/tui/src/chatwidget/protocol.rs
 index 01b4454..f2c80de 100644
 --- a/tui/src/chatwidget/protocol.rs
@@ -302,14 +302,17 @@ index a6ed333..5f575c6 100644
 +use crate::token_usage::TurnTokenUsage;
  use codex_utils_sleep_inhibitor::SleepInhibitor;
  
- #[derive(Debug)]
-@@ -12,10 +15,13 @@ pub(super) struct TurnLifecycleState {
+ /// State of the interrupt-and-send hint in the last terminal frame.
+@@ -21,13 +24,16 @@ pub(super) struct TurnLifecycleState {
      /// Tracks whether codex-core currently considers an agent turn to be in progress.
      pub(super) agent_turn_running: bool,
+     pub(super) running_from_history: bool,
+     pub(super) elapsed_at_idle: Option<(String, std::time::Duration)>,
      pub(super) last_turn_id: Option<String>,
 +    pub(super) token_usage_start: Option<TokenUsage>,
 +    pub(super) token_usage: Option<TurnTokenUsage>,
 +    pub(super) generation_rate: GenerationRate,
+     pub(super) steer_hint: SteerHint,
      /// A live or restored turn makes the parent available for side-chat creation.
      pub(super) has_turn_history: bool,
      /// Cloud confirmed admission to a turn whose live start we have yet to process.
@@ -317,22 +320,28 @@ index a6ed333..5f575c6 100644
      pub(super) budget_limited_turn_ids: HashSet<String>,
      /// False records an untimed turn boundary that may still receive a completion label.
      pub(super) rendered_completion_turn_ids: HashMap<String, bool>,
-@@ -28,8 +34,11 @@ impl TurnLifecycleState {
+@@ -41,12 +47,15 @@ impl TurnLifecycleState {
              sleep_inhibitor: SleepInhibitor::new(prevent_idle_sleep),
              agent_turn_running: false,
+             running_from_history: false,
+             elapsed_at_idle: None,
              last_turn_id: None,
 +            token_usage_start: None,
 +            token_usage: None,
 +            generation_rate: GenerationRate::default(),
+             steer_hint: SteerHint::Hidden,
              has_turn_history: false,
              admitted_turn_id: None,
              budget_limited_turn_ids: HashSet::new(),
              rendered_completion_turn_ids: HashMap::new(),
+             generated_images: Default::default(),
              goal_status_active_turn_started_at: None,
-@@ -44,6 +53,9 @@ impl TurnLifecycleState {
+@@ -64,8 +73,11 @@ impl TurnLifecycleState {
  
      pub(super) fn finish(&mut self) {
+         self.steer_hint = SteerHint::Hidden;
          self.agent_turn_running = false;
+         self.running_from_history = false;
 +        self.token_usage_start = None;
 +        self.token_usage = None;
 +        self.generation_rate = GenerationRate::default();
@@ -396,8 +405,9 @@ index 14b8c93..caa4327 100644
  use chrono::DateTime;
  use chrono::Datelike;
  use chrono::Local;
-@@ -21,6 +22,8 @@ use std::collections::HashMap;
+@@ -21,7 +22,9 @@ use std::collections::HashMap;
  pub struct FinalMessageSeparator {
+     pub(crate) turn_id: Option<String>,
      elapsed_seconds: Option<u64>,
      runtime_metrics: Option<RuntimeMetricsSummary>,
 +    token_usage: Option<TurnTokenUsage>,
@@ -405,8 +415,9 @@ index 14b8c93..caa4327 100644
      completed_at: Option<DateTime<Local>>,
      display_date: NaiveDate,
      clock_format: ClockFormat,
-@@ -66,6 +69,8 @@ impl FinalMessageSeparator {
+@@ -73,7 +76,9 @@ impl FinalMessageSeparator {
          Self {
+             turn_id: None,
              elapsed_seconds,
              runtime_metrics,
 +            token_usage: None,
@@ -483,9 +494,9 @@ index 3cb54b2..de1dfb7 100644
      pub(crate) fn update_hook_status_message(&mut self, message: Option<String>) {
          self.hook_status_message = message;
      }
-@@ -232,6 +238,13 @@ impl StatusIndicator<'_> {
-             |started_at| now.saturating_duration_since(started_at),
-         );
+@@ -305,6 +311,13 @@ impl StatusIndicator<'_> {
+         let now = row.prepared_at.unwrap_or_else(Instant::now);
+         let elapsed_duration = self.timer.display_elapsed_at(now);
          let pretty_elapsed = fmt_elapsed_compact(elapsed_duration.as_secs());
 +        let pretty_elapsed = match row.output_tokens {
 +            Some(tokens) => format!(
@@ -496,7 +507,7 @@ index 3cb54b2..de1dfb7 100644
 +        };
          let progress =
              MotionMode::from_animations_enabled(row.animations_enabled && row.effects.progress);
-         let shimmer =
+         let mut spans = Vec::with_capacity(5);
 diff --git a/tui/src/token_usage.rs b/tui/src/token_usage.rs
 index ac9a20b..540c9b3 100644
 --- a/tui/src/token_usage.rs
