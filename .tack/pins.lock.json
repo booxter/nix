@@ -80,12 +80,12 @@
     "type": "github",
     "owner": "homebrew",
     "repo": "homebrew-cask",
-    "rev": "3f466e662b6d49a8ffaa9db47674ffdb79de2e15",
-    "narHash": "sha256-IUCjHkeNTJsICQLwYQHfHcxdU86dleh0XjO3IzlUt0A=",
-    "lastModified": 1796806877,
+    "rev": "43e47bbb2979bd0d6fca67189fa218f584333939",
+    "narHash": "sha256-op5/eITXU8hc4oJQQqdLBOrWyEInlw7w0S7tKhBGpwE=",
+    "lastModified": 1796895962,
     "archive": {
-      "hash": "sha256-FpQSXdSMnL84AzetTrIpK8eT62yVzBNScal6W9hD2C4=",
-      "outHash": "sha256-b2fsM4x2t2kcDmXNo2t6N3misFXcyWD1mEcfnPhoFV4="
+      "hash": "sha256-i2jGFQv48HknSlFeD2IihyPwCz9+u58J5ik9uigVeAw=",
+      "outHash": "sha256-vb81+zSvN7fuOd8ZquVktk3+2Ax39SwdBr0Z+yd8+sY="
     },
     "public": true
   },
@@ -93,12 +93,12 @@
     "type": "github",
     "owner": "homebrew",
     "repo": "homebrew-core",
-    "rev": "eab77d0be9ac678b40c42c7cd4204b743ecf0e9d",
-    "narHash": "sha256-d7DCaSxu/ZF1ITCXS6ee+MY78USzcwQprEK0alck0Qw=",
-    "lastModified": 1796809773,
+    "rev": "dfa96f563170b3028491b5250b9ce37cc7ca3a0b",
+    "narHash": "sha256-xKClCOlPwXgRlMOHrIw5Bh2cCco3MEutu7BrXe/IApc=",
+    "lastModified": 1796899613,
     "archive": {
-      "hash": "sha256-kW7RZ+7uYNwKHCD+9owJQpM7MxRW+KpuHDJhuu5yTKk=",
-      "outHash": "sha256-X4zWXjP+yKSJKpvtUBIew3e4TXSU2GrMlga5ooyuDYE="
+      "hash": "sha256-z3DPPjtVPD+2WfIyGF6nuTuzd69v1w38p5RsEGaD6pA=",
+      "outHash": "sha256-RkcCt+0pZq05QBB0WX3EaQ3+M4JHUQoOaWHAMk1HzBw="
     },
     "public": true
   },
@@ -187,24 +187,24 @@
     "type": "github",
     "owner": "NixOS",
     "repo": "nixos-hardware",
-    "rev": "14eac95b1e36fede3d2c7e4f4c659b2ceb5307c1",
-    "narHash": "sha256-Dk0+iKrFuEIWe8OwbFun2M5pZ5+ddsqcqAa0bO6/alk=",
-    "lastModified": 1796585350,
+    "rev": "1a1580fdca23cb28a98e75784529a189542ab01e",
+    "narHash": "sha256-51FTui4/k5GFl9Zg+sKkLd/wzJeqkpzS8jzzxhT1dms=",
+    "lastModified": 1796859093,
     "public": true
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixpkgs/26.11/nixpkgs-26.11pre1130556.a9fa3df91879/nixexprs.tar.zst?lastModified=1796345782&rev=a9fa3df918792cfe4c63b20626d8ce511b9328b5",
-    "rev": "a9fa3df918792cfe4c63b20626d8ce511b9328b5",
-    "narHash": "sha256-5RCZlbjoK8oUQgaTdc1FZdjNvvrT9RgpVYkoboAKxk8=",
-    "lastModified": 1796345782
+    "url": "https://releases.nixos.org/nixpkgs/26.11/nixpkgs-26.11pre1131338.d76a7190dcdf/nixexprs.tar.zst?lastModified=1796813158&rev=d76a7190dcdf93c0c404c651123dd0b6b5a0134a",
+    "rev": "d76a7190dcdf93c0c404c651123dd0b6b5a0134a",
+    "narHash": "sha256-214dhEr0NPmB7UsrkLi8IKQDRJjfHwe2w+IwCMHWai4=",
+    "lastModified": 1796813158
   },
   "nixpkgs-unstable": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1136551.81aaf405385a/nixexprs.tar.zst?lastModified=1796459985&rev=81aaf405385a4a2b475fa9983647adf5e057f87b",
-    "rev": "81aaf405385a4a2b475fa9983647adf5e057f87b",
-    "narHash": "sha256-+2kT6bjR0z5bCswO6UMaAQu2JEJRCdq3rh2vPLXcG0g=",
-    "lastModified": 1796459985
+    "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1138872.9215894a320d/nixexprs.tar.zst?lastModified=1796739320&rev=9215894a320ddc5c43b6bae70a5aee66b7fe061a",
+    "rev": "9215894a320ddc5c43b6bae70a5aee66b7fe061a",
+    "narHash": "sha256-/x8d4PRON8Hla+QqnVZEWD9ltn1/F8QF506et/fsdSc=",
+    "lastModified": 1796739320
   },
   "nixvim": {
     "type": "github",
@@ -219,9 +219,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "NUR",
-    "rev": "9a9e6117ae01a7dc06c037f4e9b591e4a3dc3977",
-    "narHash": "sha256-cxWww7ZWjno5oVE5fZoNjl42tJ09RdnsklJWQ0FaxEI=",
-    "lastModified": 1796810856,
+    "rev": "94fe4813d12e5305600cbd39869145b0e4cb7ad4",
+    "narHash": "sha256-bLBAy6uaOIlSv+xJh59NSOUsa5TnXki9Ke1i46LjHUk=",
+    "lastModified": 1796899472,
     "public": true
   },
   "proxmox-nixos": {
@@ -286,8 +286,9 @@
     "type": "github",
     "owner": "Maroka-chan",
     "repo": "VPN-Confinement",
-    "rev": "eeab5446fdbba273905da915805db665524abda6",
-    "narHash": "sha256-AwEm7+NWkEgyZsKLlR3a0qU/V0uIirwCuxSLpmAiufA=",
-    "lastModified": 1794523109
+    "rev": "9c8927688edfd45cc5edfca053e78a5342eca67f",
+    "narHash": "sha256-dWoLXRTRMr7qaKE5wK+sHVZRA8r8BK0rVP6tJAQeu1I=",
+    "lastModified": 1796859621,
+    "public": true
   }
 }
