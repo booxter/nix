@@ -11,7 +11,7 @@ let
 
     src = ./.;
 
-    vendorHash = "sha256-WHXwZwK+od7G4I3BrYY4grOBPk/UwOH3gf7HNzErElU=";
+    vendorHash = "sha256-iGDblqrCMhU3v0OlvvezIwp+1nYOoFIoa8qwgbvax2E=";
 
     subPackages = [
       "cmd/seerr-request-storage"
