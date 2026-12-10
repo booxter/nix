@@ -7,7 +7,7 @@ buildGoModule {
   version = "0.1.0";
 
   src = ./.;
-  vendorHash = "sha256-i+f3iMH+yuO67CeSIoLmlCzH1CFt71mQL6hapgvlpzQ=";
+  vendorHash = "sha256-/DII+/YngrLWS1x6HNSzpren1r9bmAAbsDwHrz7slDI=";
 
   subPackages = [ "cmd/qosctl" ];
 
