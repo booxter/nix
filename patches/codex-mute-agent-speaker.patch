@@ -54,7 +54,7 @@ diff --git a/tui/src/app.rs b/tui/src/app.rs
 index a83022f..99a611b 100644
 --- a/tui/src/app.rs
 +++ b/tui/src/app.rs
-@@ -1276,10 +1276,10 @@ impl App {
+@@ -1336,11 +1336,10 @@ impl App {
              && self
                  .active_keymap_contexts()
                  .contains(crate::keymap::KeymapContext::Voice)
@@ -62,8 +62,9 @@ index a83022f..99a611b 100644
 +            && let Some(control) = self.voice_mute_shortcut(*key_event)
          {
              if !self.chat_widget.handle_startup_submission_key(*key_event) {
--                self.control_voice(crate::app_event::VoiceControl::Mute);
-+                self.control_voice(control);
+-                self.control_voice(crate::app_event::VoiceControl::Mute)
+-                    .await;
++                self.control_voice(control).await;
              }
              return Ok(AppRunControl::Continue);
          }
@@ -117,17 +118,17 @@ index e72cd69..a894137 100644
 +        }
 +    }
 +
-     pub(super) fn control_voice(&mut self, control: VoiceControl) {
+     pub(super) async fn control_voice(&mut self, control: VoiceControl) {
          if let Some(thread_id) = self.voice_owner_thread_id()
              && let Some(owner) = self.voice_widget_for_thread(thread_id)
-@@ -56,6 +66,7 @@ impl App {
+@@ -61,6 +71,7 @@ impl App {
                  VoiceControl::Toggle => owner.toggle_realtime_conversation(),
                  VoiceControl::Stop => owner.stop_realtime_conversation(),
                  VoiceControl::Mute => owner.toggle_realtime_microphone(),
 +                VoiceControl::MuteSpeaker => owner.toggle_realtime_agent_speaker(),
              }
-         } else if matches!(control, VoiceControl::Toggle) && !self.reconnect.offline {
-             // Preserve the ended owner's transcript before allowing another call.
+         } else if matches!(control, VoiceControl::Toggle)
+             && !self.reconnect.offline
 diff --git a/tui/src/app_event.rs b/tui/src/app_event.rs
 index 24592bf..8733325 100644
 --- a/tui/src/app_event.rs
@@ -742,10 +743,10 @@ index 7afb72b..7f273b0 100644
  
    Keymap
    All configurable shortcuts.
--  158 actions, 1 customized, 8 unbound.
-+  159 actions, 1 customized, 8 unbound.
+-  158 actions, 1 customized, 7 unbound.
++  159 actions, 1 customized, 7 unbound.
  
-    All   Common   Customized (1)   Unbound (8)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
+    All   Common   Customized (1)   Unbound (7)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
  
 @@ -33,7 +33,7 @@ expression: "render_picker(params, 120)"
    Chat           Toggle Voice               f8

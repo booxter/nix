@@ -275,12 +275,13 @@ index fd555b5..3e24280 100644
      let outcome: CodexResult<SamplingRequestResult> = loop {
          if response_completed && resampling.accepted_output.is_empty() {
              if resampling.update_usage_boundary {
-@@ -3244,6 +3245,7 @@ async fn try_run_sampling_request(
+@@ -3461,7 +3462,8 @@ async fn try_run_sampling_request(
  
          match event {
              ResponseEvent::Created { response_id } => {
 +                service_duration_ms = None;
                  answer_moderation = None;
+                 pending_assessment = None;
                  response_id_for_assessment.clone_from(&response_id);
                  if let Some(response_id) = response_id {
 @@ -3584,6 +3586,9 @@ async fn try_run_sampling_request(
@@ -293,13 +294,15 @@ index fd555b5..3e24280 100644
              ResponseEvent::ModelsEtag(etag) => {
                  // Update internal state with latest models etag
                  sess.services
-@@ -3629,6 +3634,7 @@ async fn try_run_sampling_request(
+@@ -3836,8 +3841,9 @@ async fn try_run_sampling_request(
                      &response_id,
                      token_usage.as_ref(),
                      usage_metadata.as_ref(),
 +                    service_duration_ms.take(),
                  )
                  .await;
+                 let mut hook_output = hook_output;
+                 response_work.accept_charge(&mut hook_output);
                  let budget_result = sess
 diff --git a/core/src/turn_timing.rs b/core/src/turn_timing.rs
 index f666d7f..7fdd14e 100644
@@ -364,7 +367,7 @@ index f27e7c4..02b6350 100644
 +            session_generation_rate: crate::token_usage::GenerationRate::default(),
              rate_limit_snapshots_by_limit_id: BTreeMap::new(),
              inherited_quota_provider: None,
-             refreshing_status_outputs: Vec::new(),
+             active_status: std::sync::Weak::new(),
 diff --git a/tui/src/chatwidget/protocol.rs b/tui/src/chatwidget/protocol.rs
 index 074bdfe..77ae585 100644
 --- a/tui/src/chatwidget/protocol.rs
