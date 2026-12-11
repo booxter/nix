@@ -1,0 +1,113 @@
+{
+  config,
+  fleetInventory,
+  outputs,
+  ...
+}:
+let
+  secrets = config.sops.secrets;
+  jellyfinHost = "beast";
+  jellyfinLibraries = outputs.nixosConfigurations.${jellyfinHost}.config.host.jellyfin.libraries;
+  libraryDirectory =
+    name: "${config.host.storage.claims.media.mountPoint}/library/${jellyfinLibraries.${name}.path}";
+  arr = {
+    name = "localhost";
+    hostname = "localhost";
+    useSsl = false;
+    tags = [ ];
+    is4k = false;
+    isDefault = true;
+    preventSearch = false;
+    tagRequests = true;
+  };
+  quota = {
+    quotaLimit = 0;
+    quotaDays = 7;
+  };
+in
+{
+  host.seerr.stateDir = "/data/.state/nixarr/seerr";
+  sops.secrets = {
+    "seerr/telegram/botToken" = { };
+    "seerr/telegram/chatId" = { };
+  };
+
+  services.seerr.declarative = {
+    enable = true;
+    secretFiles = {
+      "sonarr.0.apiKey" = secrets."sonarr/apiKey".path;
+      "radarr.0.apiKey" = secrets."radarr/apiKey".path;
+      "telegram.options.botAPI" = secrets."seerr/telegram/botToken".path;
+      "telegram.options.chatId" = secrets."seerr/telegram/chatId".path;
+    };
+    settings = {
+      main = {
+        applicationTitle = "Jellyseerr";
+        streamingRegion = "US";
+        cacheImages = true;
+        enableSpecialEpisodes = true;
+        # Request, auto-approve, and advanced request options.
+        defaultPermissions = 8352;
+        defaultQuotas = {
+          movie = quota;
+          tv = quota;
+        };
+      };
+      network.apiRequestTimeout = 60000;
+      sonarr."0" = arr // {
+        port = config.services.sonarr.settings.server.port;
+        activeProfileId = 8;
+        activeProfileName = "Default HD or Worse";
+        activeDirectory = libraryDirectory "shows";
+        syncEnabled = false;
+        animeTags = [ ];
+        enableSeasonFolders = false;
+        monitorNewItems = "all";
+      };
+      radarr."0" = arr // {
+        port = config.services.radarr.settings.server.port;
+        baseUrl = "";
+        activeProfileId = 7;
+        activeProfileName = "Default HD";
+        activeDirectory = libraryDirectory "movies";
+        syncEnabled = true;
+        minimumAvailability = "released";
+      };
+      jellyfin = {
+        ip = fleetInventory.webServices.byOwner.${jellyfinHost}.jellyfin.declaration.public.hostName;
+        port = 443;
+        useSsl = true;
+        urlBase = "";
+        externalHostname = "";
+        jellyfinForgotPasswordUrl = "";
+      };
+      libraries = {
+        "0c41907140d802bb58430fed7e2cd79e".enabled = true; # Anime
+        "bf421aec7d5cf9bd006e9e3a694465b7".enabled = true; # Attic
+        "550bb0ea1221a6ff8ab072d02562d2f7".enabled = true; # Docu
+        "3bcbbbf26f53673c3ec077525d9140b7".enabled = true; # Family
+        "011a3c3709d0bbd6ab8bbb7a1e4d478d".enabled = true; # Fruit
+        "f137a2dd21bbc1b99aa5c0f6bf02a805".enabled = true; # Movies
+        "a656b907eb3a73532e40e44b968d0225".enabled = true; # Shows
+      };
+      jobs = {
+        download-sync.schedule = "*/60 * * * * *";
+        jellyfin-recently-added-scan.schedule = "0 */15 * * * *";
+      };
+      metadata = {
+        tv = "tvdb";
+        anime = "tmdb";
+      };
+      telegram = {
+        enabled = true;
+        embedPoster = true;
+        types = 4062;
+        options = {
+          botUsername = "jseernotifierbot";
+          messageThreadId = "";
+          sendSilently = true;
+        };
+      };
+    };
+  };
+}

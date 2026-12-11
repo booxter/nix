@@ -1,0 +1,1462 @@
+{
+  "$ref": "#/definitions/AllSettings",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "AllSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "clientId": {
+          "type": "string"
+        },
+        "jellyfin": {
+          "$ref": "#/definitions/JellyfinSettings"
+        },
+        "jobs": {
+          "additionalProperties": false,
+          "properties": {
+            "availability-sync": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "download-sync": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "download-sync-reset": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "image-cache-cleanup": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "jellyfin-full-scan": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "jellyfin-recently-added-scan": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "plex-full-scan": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "plex-recently-added-scan": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "plex-refresh-token": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "plex-watchlist-sync": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "process-blocklisted-tags": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "radarr-scan": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            },
+            "sonarr-scan": {
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schedule"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "plex-recently-added-scan",
+            "plex-full-scan",
+            "plex-watchlist-sync",
+            "plex-refresh-token",
+            "radarr-scan",
+            "sonarr-scan",
+            "download-sync",
+            "download-sync-reset",
+            "jellyfin-recently-added-scan",
+            "jellyfin-full-scan",
+            "image-cache-cleanup",
+            "availability-sync",
+            "process-blocklisted-tags"
+          ],
+          "type": "object"
+        },
+        "main": {
+          "$ref": "#/definitions/MainSettings"
+        },
+        "metadataSettings": {
+          "$ref": "#/definitions/MetadataSettings"
+        },
+        "migrations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "network": {
+          "$ref": "#/definitions/NetworkSettings"
+        },
+        "notifications": {
+          "additionalProperties": false,
+          "properties": {
+            "agents": {
+              "additionalProperties": false,
+              "properties": {
+                "discord": {
+                  "$ref": "#/definitions/NotificationAgentDiscord"
+                },
+                "email": {
+                  "$ref": "#/definitions/NotificationAgentEmail"
+                },
+                "gotify": {
+                  "$ref": "#/definitions/NotificationAgentGotify"
+                },
+                "ntfy": {
+                  "$ref": "#/definitions/NotificationAgentNtfy"
+                },
+                "pushbullet": {
+                  "$ref": "#/definitions/NotificationAgentPushbullet"
+                },
+                "pushover": {
+                  "$ref": "#/definitions/NotificationAgentPushover"
+                },
+                "slack": {
+                  "$ref": "#/definitions/NotificationAgentSlack"
+                },
+                "telegram": {
+                  "$ref": "#/definitions/NotificationAgentTelegram"
+                },
+                "webhook": {
+                  "$ref": "#/definitions/NotificationAgentWebhook"
+                },
+                "webpush": {
+                  "$ref": "#/definitions/NotificationAgentConfig"
+                }
+              },
+              "required": [
+                "discord",
+                "email",
+                "gotify",
+                "ntfy",
+                "pushbullet",
+                "pushover",
+                "slack",
+                "telegram",
+                "webhook",
+                "webpush"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "agents"
+          ],
+          "type": "object"
+        },
+        "plex": {
+          "$ref": "#/definitions/PlexSettings"
+        },
+        "public": {
+          "additionalProperties": false,
+          "properties": {
+            "initialized": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "initialized"
+          ],
+          "type": "object"
+        },
+        "radarr": {
+          "items": {
+            "$ref": "#/definitions/RadarrSettings"
+          },
+          "type": "array"
+        },
+        "sessionSecret": {
+          "type": "string"
+        },
+        "sonarr": {
+          "items": {
+            "$ref": "#/definitions/SonarrSettings"
+          },
+          "type": "array"
+        },
+        "tautulli": {
+          "$ref": "#/definitions/TautulliSettings"
+        },
+        "vapidPrivate": {
+          "type": "string"
+        },
+        "vapidPublic": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "clientId",
+        "vapidPublic",
+        "vapidPrivate",
+        "main",
+        "plex",
+        "jellyfin",
+        "tautulli",
+        "radarr",
+        "sonarr",
+        "public",
+        "notifications",
+        "jobs",
+        "network",
+        "metadataSettings",
+        "migrations"
+      ],
+      "type": "object"
+    },
+    "AvailableLocale": {
+      "enum": [
+        "ar",
+        "bg",
+        "ca",
+        "cs",
+        "da",
+        "de",
+        "en",
+        "el",
+        "es",
+        "es-MX",
+        "et",
+        "fi",
+        "fr",
+        "hr",
+        "he",
+        "hi",
+        "hu",
+        "it",
+        "ja",
+        "ko",
+        "lb",
+        "lt",
+        "nb-NO",
+        "nl",
+        "pl",
+        "pt-BR",
+        "pt-PT",
+        "ro",
+        "ru",
+        "sq",
+        "sr",
+        "sv",
+        "tr",
+        "uk",
+        "zh-CN",
+        "zh-TW",
+        "vi"
+      ],
+      "type": "string"
+    },
+    "DnsCacheSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "forceMaxTtl": {
+          "type": "number"
+        },
+        "forceMinTtl": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "JellyfinSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "externalHostname": {
+          "type": "string"
+        },
+        "ip": {
+          "type": "string"
+        },
+        "jellyfinForgotPasswordUrl": {
+          "type": "string"
+        },
+        "libraries": {
+          "items": {
+            "$ref": "#/definitions/Library"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "port": {
+          "type": "number"
+        },
+        "serverId": {
+          "type": "string"
+        },
+        "urlBase": {
+          "type": "string"
+        },
+        "useSsl": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "ip",
+        "port",
+        "libraries",
+        "serverId",
+        "apiKey"
+      ],
+      "type": "object"
+    },
+    "Library": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lastScan": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "show",
+            "movie"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "enabled",
+        "type"
+      ],
+      "type": "object"
+    },
+    "MainSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "applicationTitle": {
+          "type": "string"
+        },
+        "applicationUrl": {
+          "type": "string"
+        },
+        "blocklistLanguage": {
+          "type": "string"
+        },
+        "blocklistRegion": {
+          "type": "string"
+        },
+        "blocklistedTags": {
+          "type": "string"
+        },
+        "blocklistedTagsLimit": {
+          "type": "number"
+        },
+        "cacheImages": {
+          "type": "boolean"
+        },
+        "defaultPermissions": {
+          "type": "number"
+        },
+        "defaultQuotas": {
+          "additionalProperties": false,
+          "properties": {
+            "movie": {
+              "additionalProperties": false,
+              "properties": {
+                "quotaDays": {
+                  "type": "number"
+                },
+                "quotaLimit": {
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "tv": {
+              "additionalProperties": false,
+              "properties": {
+                "quotaDays": {
+                  "type": "number"
+                },
+                "quotaLimit": {
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "movie",
+            "tv"
+          ],
+          "type": "object"
+        },
+        "discoverRegion": {
+          "type": "string"
+        },
+        "enableSpecialEpisodes": {
+          "type": "boolean"
+        },
+        "hideAvailable": {
+          "type": "boolean"
+        },
+        "hideBlocklisted": {
+          "type": "boolean"
+        },
+        "hideRequested": {
+          "type": "boolean"
+        },
+        "localLogin": {
+          "type": "boolean"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "mediaServerLogin": {
+          "type": "boolean"
+        },
+        "mediaServerType": {
+          "type": "number"
+        },
+        "newPlexLogin": {
+          "type": "boolean"
+        },
+        "originalLanguage": {
+          "type": "string"
+        },
+        "partialRequestsEnabled": {
+          "type": "boolean"
+        },
+        "streamingRegion": {
+          "type": "string"
+        },
+        "versionCheck": {
+          "type": "boolean"
+        },
+        "youtubeUrl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "apiKey",
+        "applicationTitle",
+        "applicationUrl",
+        "cacheImages",
+        "defaultPermissions",
+        "defaultQuotas",
+        "hideAvailable",
+        "hideBlocklisted",
+        "hideRequested",
+        "localLogin",
+        "mediaServerLogin",
+        "newPlexLogin",
+        "discoverRegion",
+        "streamingRegion",
+        "originalLanguage",
+        "blocklistRegion",
+        "blocklistLanguage",
+        "blocklistedTags",
+        "blocklistedTagsLimit",
+        "mediaServerType",
+        "partialRequestsEnabled",
+        "enableSpecialEpisodes",
+        "locale",
+        "youtubeUrl",
+        "versionCheck"
+      ],
+      "type": "object"
+    },
+    "MetadataProviderType": {
+      "enum": [
+        "tmdb",
+        "tvdb"
+      ],
+      "type": "string"
+    },
+    "MetadataSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "anime": {
+          "$ref": "#/definitions/MetadataProviderType"
+        },
+        "tv": {
+          "$ref": "#/definitions/MetadataProviderType"
+        }
+      },
+      "required": [
+        "tv",
+        "anime"
+      ],
+      "type": "object"
+    },
+    "NetworkSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "apiRequestTimeout": {
+          "type": "number"
+        },
+        "csrfProtection": {
+          "type": "boolean"
+        },
+        "dnsCache": {
+          "$ref": "#/definitions/DnsCacheSettings"
+        },
+        "forceIpv4First": {
+          "type": "boolean"
+        },
+        "proxy": {
+          "$ref": "#/definitions/ProxySettings"
+        },
+        "trustProxy": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "csrfProtection",
+        "forceIpv4First",
+        "trustProxy",
+        "proxy",
+        "dnsCache",
+        "apiRequestTimeout"
+      ],
+      "type": "object"
+    },
+    "NotificationAgentConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "embedPoster": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "options": {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        "types": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "enabled",
+        "embedPoster",
+        "options"
+      ],
+      "type": "object"
+    },
+    "NotificationAgentDiscord": {
+      "additionalProperties": false,
+      "properties": {
+        "embedPoster": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "options": {
+          "additionalProperties": false,
+          "properties": {
+            "botAvatarUrl": {
+              "type": "string"
+            },
+            "botUsername": {
+              "type": "string"
+            },
+            "enableMentions": {
+              "type": "boolean"
+            },
+            "locale": {
+              "$ref": "#/definitions/AvailableLocale"
+            },
+            "useUserLocale": {
+              "type": "boolean"
+            },
+            "webhookRoleId": {
+              "type": "string"
+            },
+            "webhookThreadId": {
+              "type": "string"
+            },
+            "webhookUrl": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "webhookUrl",
+            "enableMentions",
+            "locale",
+            "useUserLocale"
+          ],
+          "type": "object"
+        },
+        "types": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "embedPoster",
+        "enabled",
+        "options"
+      ],
+      "type": "object"
+    },
+    "NotificationAgentEmail": {
+      "additionalProperties": false,
+      "properties": {
+        "embedPoster": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "options": {
+          "additionalProperties": false,
+          "properties": {
+            "allowSelfSigned": {
+              "type": "boolean"
+            },
+            "authPass": {
+              "type": "string"
+            },
+            "authUser": {
+              "type": "string"
+            },
+            "emailFrom": {
+              "type": "string"
+            },
+            "ignoreTls": {
+              "type": "boolean"
+            },
+            "pgpPassword": {
+              "type": "string"
+            },
+            "pgpPrivateKey": {
+              "type": "string"
+            },
+            "requireTls": {
+              "type": "boolean"
+            },
+            "secure": {
+              "type": "boolean"
+            },
+            "senderName": {
+              "type": "string"
+            },
+            "smtpHost": {
+              "type": "string"
+            },
+            "smtpPort": {
+              "type": "number"
+            },
+            "usePublicLogo": {
+              "type": "boolean"
+            },
+            "userEmailRequired": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "userEmailRequired",
+            "emailFrom",
+            "smtpHost",
+            "smtpPort",
+            "secure",
+            "ignoreTls",
+            "requireTls",
+            "allowSelfSigned",
+            "senderName",
+            "usePublicLogo"
+          ],
+          "type": "object"
+        },
+        "types": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "embedPoster",
+        "enabled",
+        "options"
+      ],
+      "type": "object"
+    },
+    "NotificationAgentGotify": {
+      "additionalProperties": false,
+      "properties": {
+        "embedPoster": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "options": {
+          "additionalProperties": false,
+          "properties": {
+            "locale": {
+              "$ref": "#/definitions/AvailableLocale"
+            },
+            "priority": {
+              "type": "number"
+            },
+            "token": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "url",
+            "token",
+            "priority",
+            "locale"
+          ],
+          "type": "object"
+        },
+        "types": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "embedPoster",
+        "enabled",
+        "options"
+      ],
+      "type": "object"
+    },
+    "NotificationAgentNtfy": {
+      "additionalProperties": false,
+      "properties": {
+        "embedPoster": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "options": {
+          "additionalProperties": false,
+          "properties": {
+            "authMethodToken": {
+              "type": "boolean"
+            },
+            "authMethodUsernamePassword": {
+              "type": "boolean"
+            },
+            "locale": {
+              "$ref": "#/definitions/AvailableLocale"
+            },
+            "password": {
+              "type": "string"
+            },
+            "priority": {
+              "type": "number"
+            },
+            "tags": {
+              "type": "string"
+            },
+            "token": {
+              "type": "string"
+            },
+            "topic": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "url",
+            "topic",
+            "locale"
+          ],
+          "type": "object"
+        },
+        "types": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "embedPoster",
+        "enabled",
+        "options"
+      ],
+      "type": "object"
+    },
+    "NotificationAgentPushbullet": {
+      "additionalProperties": false,
+      "properties": {
+        "embedPoster": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "options": {
+          "additionalProperties": false,
+          "properties": {
+            "accessToken": {
+              "type": "string"
+            },
+            "channelTag": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "accessToken"
+          ],
+          "type": "object"
+        },
+        "types": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "embedPoster",
+        "enabled",
+        "options"
+      ],
+      "type": "object"
+    },
+    "NotificationAgentPushover": {
+      "additionalProperties": false,
+      "properties": {
+        "embedPoster": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "options": {
+          "additionalProperties": false,
+          "properties": {
+            "accessToken": {
+              "type": "string"
+            },
+            "sound": {
+              "type": "string"
+            },
+            "userToken": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "accessToken",
+            "userToken",
+            "sound"
+          ],
+          "type": "object"
+        },
+        "types": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "embedPoster",
+        "enabled",
+        "options"
+      ],
+      "type": "object"
+    },
+    "NotificationAgentSlack": {
+      "additionalProperties": false,
+      "properties": {
+        "embedPoster": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "options": {
+          "additionalProperties": false,
+          "properties": {
+            "locale": {
+              "$ref": "#/definitions/AvailableLocale"
+            },
+            "webhookUrl": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "webhookUrl",
+            "locale"
+          ],
+          "type": "object"
+        },
+        "types": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "embedPoster",
+        "enabled",
+        "options"
+      ],
+      "type": "object"
+    },
+    "NotificationAgentTelegram": {
+      "additionalProperties": false,
+      "properties": {
+        "embedPoster": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "options": {
+          "additionalProperties": false,
+          "properties": {
+            "botAPI": {
+              "type": "string"
+            },
+            "botUsername": {
+              "type": "string"
+            },
+            "chatId": {
+              "type": "string"
+            },
+            "messageThreadId": {
+              "type": "string"
+            },
+            "sendSilently": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "botAPI",
+            "chatId",
+            "messageThreadId",
+            "sendSilently"
+          ],
+          "type": "object"
+        },
+        "types": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "embedPoster",
+        "enabled",
+        "options"
+      ],
+      "type": "object"
+    },
+    "NotificationAgentWebhook": {
+      "additionalProperties": false,
+      "properties": {
+        "embedPoster": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "options": {
+          "additionalProperties": false,
+          "properties": {
+            "authHeader": {
+              "type": "string"
+            },
+            "customHeaders": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "value"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "jsonPayload": {
+              "type": "string"
+            },
+            "supportVariables": {
+              "type": "boolean"
+            },
+            "webhookUrl": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "webhookUrl",
+            "jsonPayload"
+          ],
+          "type": "object"
+        },
+        "types": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "embedPoster",
+        "enabled",
+        "options"
+      ],
+      "type": "object"
+    },
+    "PlexSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "ip": {
+          "type": "string"
+        },
+        "libraries": {
+          "items": {
+            "$ref": "#/definitions/Library"
+          },
+          "type": "array"
+        },
+        "machineId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "port": {
+          "type": "number"
+        },
+        "useSsl": {
+          "type": "boolean"
+        },
+        "webAppUrl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "ip",
+        "port",
+        "libraries"
+      ],
+      "type": "object"
+    },
+    "ProxySettings": {
+      "additionalProperties": false,
+      "properties": {
+        "bypassFilter": {
+          "type": "string"
+        },
+        "bypassLocalAddresses": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "port": {
+          "type": "number"
+        },
+        "useSsl": {
+          "type": "boolean"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "hostname",
+        "port",
+        "useSsl",
+        "user",
+        "password",
+        "bypassFilter",
+        "bypassLocalAddresses"
+      ],
+      "type": "object"
+    },
+    "RadarrSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "activeDirectory": {
+          "type": "string"
+        },
+        "activeProfileId": {
+          "type": "number"
+        },
+        "activeProfileName": {
+          "type": "string"
+        },
+        "apiKey": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "externalUrl": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "id": {
+          "type": "number"
+        },
+        "is4k": {
+          "type": "boolean"
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "minimumAvailability": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "overrideRule": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "port": {
+          "type": "number"
+        },
+        "preventSearch": {
+          "type": "boolean"
+        },
+        "syncEnabled": {
+          "type": "boolean"
+        },
+        "tagRequests": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "useSsl": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "activeDirectory",
+        "activeProfileId",
+        "activeProfileName",
+        "apiKey",
+        "hostname",
+        "id",
+        "is4k",
+        "isDefault",
+        "minimumAvailability",
+        "name",
+        "overrideRule",
+        "port",
+        "preventSearch",
+        "syncEnabled",
+        "tagRequests",
+        "tags",
+        "useSsl"
+      ],
+      "type": "object"
+    },
+    "SonarrSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "activeAnimeDirectory": {
+          "type": "string"
+        },
+        "activeAnimeLanguageProfileId": {
+          "type": "number"
+        },
+        "activeAnimeProfileId": {
+          "type": "number"
+        },
+        "activeAnimeProfileName": {
+          "type": "string"
+        },
+        "activeDirectory": {
+          "type": "string"
+        },
+        "activeLanguageProfileId": {
+          "type": "number"
+        },
+        "activeProfileId": {
+          "type": "number"
+        },
+        "activeProfileName": {
+          "type": "string"
+        },
+        "animeSeriesType": {
+          "enum": [
+            "standard",
+            "daily",
+            "anime"
+          ],
+          "type": "string"
+        },
+        "animeTags": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "apiKey": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "enableSeasonFolders": {
+          "type": "boolean"
+        },
+        "externalUrl": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "id": {
+          "type": "number"
+        },
+        "is4k": {
+          "type": "boolean"
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "monitorNewItems": {
+          "enum": [
+            "all",
+            "none"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "overrideRule": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "port": {
+          "type": "number"
+        },
+        "preventSearch": {
+          "type": "boolean"
+        },
+        "seriesType": {
+          "enum": [
+            "standard",
+            "daily",
+            "anime"
+          ],
+          "type": "string"
+        },
+        "syncEnabled": {
+          "type": "boolean"
+        },
+        "tagRequests": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "useSsl": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "activeDirectory",
+        "activeProfileId",
+        "activeProfileName",
+        "animeSeriesType",
+        "apiKey",
+        "enableSeasonFolders",
+        "hostname",
+        "id",
+        "is4k",
+        "isDefault",
+        "monitorNewItems",
+        "name",
+        "overrideRule",
+        "port",
+        "preventSearch",
+        "seriesType",
+        "syncEnabled",
+        "tagRequests",
+        "tags",
+        "useSsl"
+      ],
+      "type": "object"
+    },
+    "TautulliSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "externalUrl": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "port": {
+          "type": "number"
+        },
+        "urlBase": {
+          "type": "string"
+        },
+        "useSsl": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    }
+  }
+}

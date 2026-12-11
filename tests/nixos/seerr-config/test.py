@@ -1,0 +1,204 @@
+# ruff: noqa: F821
+# The NixOS test driver supplies machine, start_all, and subtest.
+
+import json
+import shlex
+
+
+def request(path, values=None, *, method="POST", authenticated=True):
+    command = ["curl", "--fail-with-body", "--silent", "--show-error"]
+    if authenticated:
+        command.extend(["-H", f"X-Api-Key: {api_key}"])
+
+    if values is not None:
+        command.extend(
+            ["-X", method, "-H", "Content-Type: application/json", "-d", json.dumps(values)]
+        )
+
+    command.append(f"http://127.0.0.1:5055/api/v1/{path}")
+    return json.loads(machine.succeed(shlex.join(command)))
+
+
+def settings(resource, values=None, *, method="POST"):
+    return request(f"settings/{resource}", values, method=method)
+
+
+def mutations():
+    return json.loads(machine.succeed("curl --fail -sS http://127.0.0.1:5056/__requests"))
+
+
+def reconcile():
+    status, output = machine.execute("systemctl start seerr-config.service")
+    if status:
+        journal = machine.succeed(
+            "journalctl --no-pager -u seerr-config.service -u seerr.service "
+            "-u fixture-proxy.service -u fixture-jellyfin.service -u fixture-tvdb.service"
+        )
+        raise RuntimeError(f"Reconciliation failed:\n{output}\n{journal}")
+
+    machine.wait_until_succeeds("curl --fail -sS http://127.0.0.1:5055/api/v1/status")
+
+
+def arr_instance(name, profile):
+    return {
+        "name": name,
+        "hostname": "127.0.0.1",
+        "port": 9,
+        "apiKey": "fixture-arr-key",
+        "useSsl": False,
+        "baseUrl": "",
+        "activeProfileId": profile,
+        "activeProfileName": "Existing profile",
+        "activeDirectory": "/media",
+        "is4k": False,
+        "isDefault": False,
+        "minimumAvailability": "released",
+        "tags": [42],
+        "enableSeasonFolders": True,
+        "monitorNewItems": "all",
+    }
+
+
+start_all()
+machine.wait_for_unit("seerr.service")
+machine.wait_for_unit("fixture-jellyfin.service")
+machine.wait_for_unit("fixture-proxy.service")
+machine.wait_for_unit("fixture-tvdb.service")
+machine.succeed("systemctl stop seerr-config.timer")
+machine.wait_for_open_port(5055)
+machine.wait_until_succeeds("curl --fail -sS http://127.0.0.1:5055/api/v1/status")
+api_key = json.loads(machine.succeed("cat /var/lib/seerr/settings.json"))["main"]["apiKey"]
+assert api_key
+
+with subtest("the first administrator is created through Jellyfin sign-in"):
+    admin = request(
+        "auth/jellyfin",
+        {
+            "username": "admin",
+            "password": "test-password",
+            "hostname": "127.0.0.1",
+            "port": 8096,
+            "urlBase": "",
+            "useSsl": False,
+            "serverType": 2,
+            "email": "admin@example.test",
+        },
+        authenticated=False,
+    )
+    assert admin["id"] == 1
+    assert settings("main")["apiKey"] == api_key
+    libraries = settings("jellyfin/library/sync", {})
+    assert {library["id"] for library in libraries} == {"movies", "television"}
+
+    for resource in ("sonarr", "radarr"):
+        assert settings(resource, arr_instance("Existing managed instance", 1))["id"] == 0
+        assert settings(resource, arr_instance("Unmanaged instance", 2))["id"] == 1
+
+    settings("network", {"proxy": {"hostname": "ui-proxy.example.test", "port": 3128}})
+    machine.succeed("touch /run/seerr-test-ready")
+
+with subtest("preview detects drift without mutating the real API"):
+    before = mutations()
+    status, output = machine.execute("seerr-config-preview")
+    assert status == 2, output
+    assert mutations() == before
+    assert "initial-telegram-token" not in output
+    assert "12345" not in output
+    assert api_key not in output
+
+with subtest("the oneshot reconciles each supported resource through HTTP"):
+    reconcile()
+    assert settings("main")["applicationTitle"] == "Declarative requests"
+    network = settings("network")
+    assert network["forceIpv4First"] is True
+    assert network["apiRequestTimeout"] == 17000
+    assert network["proxy"]["user"] == "managed-proxy-user"
+    assert network["proxy"]["hostname"] == "ui-proxy.example.test"
+    assert network["proxy"]["port"] == 3128
+
+    for resource, name, profile in (
+        ("sonarr", "Managed television", 7),
+        ("radarr", "Managed movies", 8),
+    ):
+        instances = settings(resource)
+        assert [instance["id"] for instance in instances] == [0, 1]
+        assert instances[0]["name"] == name
+        assert instances[0]["activeProfileId"] == profile
+        assert instances[0]["tags"] == ([] if resource == "sonarr" else [42])
+        assert instances[0]["activeDirectory"] == "/media"
+        assert instances[1]["name"] == "Unmanaged instance"
+
+    telegram = settings("notifications/telegram")
+    assert telegram["enabled"] is True
+    assert telegram["options"]["botAPI"] == "initial-telegram-token"
+    assert telegram["options"]["chatId"] == "12345"
+    assert settings("jellyfin")["externalHostname"] == "https://watch.example.test"
+    libraries = {library["id"]: library for library in settings("jellyfin/library")}
+    assert libraries["movies"]["enabled"] is True
+    assert libraries["television"]["enabled"] is False
+    jobs = {job["id"]: job for job in settings("jobs")}
+    assert jobs["jellyfin-full-scan"]["cronSchedule"] == "0 17 3 * * *"
+    assert settings("metadatas") == {"tv": "tvdb", "anime": "tvdb"}
+
+with subtest("a converged preview and apply issue no mutating requests"):
+    before = mutations()
+    machine.succeed("seerr-config-preview")
+    reconcile()
+    assert mutations() == before
+
+with subtest("an adopted configuration repairs only the field that drifted"):
+    settings("main", {"applicationTitle": "A changed title"})
+    before = mutations()
+    reconcile()
+    assert mutations()[len(before) :] == [{"method": "POST", "path": "/api/v1/settings/main"}]
+    assert settings("main")["applicationTitle"] == "Declarative requests"
+
+with subtest("omitted nested settings remain unmanaged without causing writes"):
+    settings("network", {"proxy": {"hostname": "changed-through-ui.example.test"}})
+    before = mutations()
+    machine.succeed("seerr-config-preview")
+    reconcile()
+    assert mutations() == before
+    assert settings("network")["proxy"]["hostname"] == "changed-through-ui.example.test"
+
+with subtest("the timer repairs drift and reads rotated runtime credentials"):
+    settings("main", {"applicationTitle": "UI title"})
+    settings("network", {"proxy": {"user": "UI proxy user"}})
+    settings("jellyfin/library/movies", {"enabled": False}, method="PUT")
+    settings("jobs/jellyfin-full-scan/schedule", {"schedule": "0 23 3 * * *"})
+    machine.succeed("printf %s rotated-telegram-token > /run/telegram-token")
+    before = mutations()
+    status, output = machine.execute("seerr-config-preview")
+    assert status == 2, output
+    assert mutations() == before
+    assert "rotated-telegram-token" not in output
+
+    machine.succeed("systemctl start seerr-config.timer")
+    machine.wait_until_succeeds("seerr-config-preview")
+    machine.succeed("systemctl stop seerr-config.timer")
+    reconcile()
+    assert settings("main")["applicationTitle"] == "Declarative requests"
+    assert settings("network")["proxy"]["user"] == "managed-proxy-user"
+    assert settings("network")["proxy"]["hostname"] == "changed-through-ui.example.test"
+    assert settings("notifications/telegram")["options"]["botAPI"] == "rotated-telegram-token"
+    assert (
+        next(library for library in settings("jellyfin/library") if library["id"] == "movies")[
+            "enabled"
+        ]
+        is True
+    )
+    assert (
+        next(job for job in settings("jobs") if job["id"] == "jellyfin-full-scan")["cronSchedule"]
+        == "0 17 3 * * *"
+    )
+    assert len(mutations()) > len(before)
+
+with subtest("API changes survive a Seerr restart and remain converged"):
+    machine.succeed("systemctl restart seerr.service")
+    machine.wait_until_succeeds("curl --fail -sS http://127.0.0.1:5055/api/v1/status")
+    before = mutations()
+    machine.succeed("seerr-config-preview")
+    reconcile()
+    assert mutations() == before
+    assert settings("main")["apiKey"] == api_key
+    assert settings("notifications/telegram")["options"]["botAPI"] == "rotated-telegram-token"

@@ -1,6 +1,7 @@
 { lib, ... }:
 {
   imports = [
+    ./declarative.nix
     ./service.nix
     ./web.nix
   ];
