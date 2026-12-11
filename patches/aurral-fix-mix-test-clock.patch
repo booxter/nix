@@ -1,0 +1,23 @@
+Freeze the test clock before the cover lookup rebuilds mixes using Date.now().
+Backport only the test fix from upstream commit 37b359b228daa762494390907ce25a25ad35cbd7.
+https://github.com/lklynet/aurral/commit/37b359b228daa762494390907ce25a25ad35cbd7
+
+diff --git a/.tests/discovery/mixes.test.ts b/.tests/discovery/mixes.test.ts
+--- a/.tests/discovery/mixes.test.ts
++++ b/.tests/discovery/mixes.test.ts
+@@ -121,6 +121,7 @@
+     ["Boards Radio"],
+   );
+ 
++  vi.spyOn(Date, "now").mockReturnValue(NOW);
+   const radio = mixes.find((mix) => mix.id.startsWith("radio-"))!;
+   const cover = await browse.getBrowseCover(testUser(userId), "mix", radio.id);
+   assert.deepEqual(cover, {
+@@ -135,7 +136,6 @@
+   assert.equal(drawn, reused);
+   assert.ok((await fs.stat(drawn)).size > 0);
+ 
+-  vi.spyOn(Date, "now").mockReturnValue(NOW);
+   const enqueue = vi.spyOn(operations.playlistOperationQueue, "enqueuePayload");
+   await browse.saveBrowsePlaylist(testUser(userId), "mix", "on-repeat");
+   assert.partialDeepStrictEqual(enqueue.mock.calls[0]?.[0], {
