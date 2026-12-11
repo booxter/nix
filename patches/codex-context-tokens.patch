@@ -207,14 +207,14 @@ diff --git a/core/src/compact_remote_v2.rs b/core/src/compact_remote_v2.rs
 index 92d6d48..b28d0b2 100644
 --- a/core/src/compact_remote_v2.rs
 +++ b/core/src/compact_remote_v2.rs
-@@ -517,6 +517,7 @@ async fn collect_compaction_output(
-                         &response_id,
-                         usage.provider.as_ref(),
-                         usage_metadata.as_ref(),
-+                        /*service_duration_ms*/ None,
-                     )
-                     .await;
-                 }
+@@ -531,6 +531,7 @@ async fn collect_compaction_output(
+                             &response_id,
+                             usage.provider.as_ref(),
+                             usage_metadata.as_ref(),
++                            /*service_duration_ms*/ None,
+                         )
+                         .await;
+                     }
 diff --git a/core/src/guardian/response_resampling.rs b/core/src/guardian/response_resampling.rs
 index 3750c82..d2030bb 100644
 --- a/core/src/guardian/response_resampling.rs

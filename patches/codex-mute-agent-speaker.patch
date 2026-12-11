@@ -666,11 +666,13 @@ diff --git a/tui/src/keymap_setup/actions.rs b/tui/src/keymap_setup/actions.rs
 index 64878ea..5a3438d 100644
 --- a/tui/src/keymap_setup/actions.rs
 +++ b/tui/src/keymap_setup/actions.rs
-@@ -161,6 +161,7 @@ define_keymap_actions! {
+@@ -161,8 +161,9 @@ define_keymap_actions! {
          toggle_voice => "Start or stop a voice conversation.",
          open_presets => "Run or save reusable inputs.",
          toggle_voice_mute => "Mute or unmute the voice microphone.",
 +        toggle_voice_speaker_mute => "Mute or unmute the voice speaker.",
+         scroll_up => "Scroll up by one row.",
+         scroll_down => "Scroll down by one row.",
      }
      composer "Composer" {
          submit => "Submit the current composer draft.",
@@ -682,18 +684,18 @@ index 1991aa9..820185d 100644
  
    Keymap
    All configurable shortcuts.
--  158 actions, 1 customized, 5 unbound.
-+  159 actions, 1 customized, 5 unbound.
+-  163 actions, 1 customized, 6 unbound.
++  164 actions, 1 customized, 6 unbound.
  
-    All   Common   Customized (1)   Unbound (5)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
+    All   Common   Customized (1)   Unbound (6)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
  
 @@ -33,7 +33,7 @@ expression: "render_picker(params, 120)"
    Chat           Toggle Voice               f8
    Chat           Open Presets               leader p (ctrl-x p)
    Chat           Toggle Voice Mute          f9
 +  Chat           Toggle Voice Speaker Mute  f10
-   Composer     * Submit                     ctrl-enter
--  Composer       Queue                      tab
+   Chat         * Scroll Up                  f12
+-  Chat         - Scroll Down                unbound
  ↓
    left/right group · enter edit shortcut · * custom · - unbound · esc close
 diff --git a/tui/src/snapshots/codex_tui__keymap_setup__tests__keymap_picker_fast_mode_enabled.snap b/tui/src/snapshots/codex_tui__keymap_setup__tests__keymap_picker_fast_mode_enabled.snap
@@ -704,16 +706,16 @@ index 177db85..02d9744 100644
  
    Keymap
    All configurable shortcuts.
--  159 actions, 0 customized, 6 unbound.
-+  160 actions, 0 customized, 6 unbound.
+-  164 actions, 0 customized, 8 unbound.
++  165 actions, 0 customized, 8 unbound.
  
-    All   Common   Customized (0)   Unbound (6)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
+    All   Common   Customized (0)   Unbound (8)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
  
 @@ -34,6 +34,6 @@ expression: "render_picker(params, 120)"
    Chat           Toggle Voice               f8
    Chat           Open Presets               leader p (ctrl-x p)
    Chat           Toggle Voice Mute          f9
--  Composer       Submit                     enter
+-  Chat         - Scroll Up                  unbound
 +  Chat           Toggle Voice Speaker Mute  f10
  ↓
    left/right group · enter edit shortcut · * custom · - unbound · esc close
@@ -725,16 +727,16 @@ index eafff9a..c44e4cc 100644
  source: tui/src/keymap_setup.rs
  expression: snapshot
  ---
--tab: All (158 selectable)
-+tab: All (159 selectable)
+-tab: All (163 selectable)
++tab: All (164 selectable)
  tab: Common (20 selectable)
  tab: Customized (0) (0 selectable)
- tab: Unbound (5) (5 selectable)
--tab: App (22 selectable)
-+tab: App (23 selectable)
+ tab: Unbound (7) (7 selectable)
+-tab: App (24 selectable)
++tab: App (25 selectable)
  tab: Composer (7 selectable)
  tab: Editor (17 selectable)
- tab: Vim (69 selectable)
+ tab: Vim (72 selectable)
 diff --git a/tui/src/snapshots/codex_tui__keymap_setup__tests__keymap_picker_global_chord.snap b/tui/src/snapshots/codex_tui__keymap_setup__tests__keymap_picker_global_chord.snap
 index 7afb72b..7f273b0 100644
 --- a/tui/src/snapshots/codex_tui__keymap_setup__tests__keymap_picker_global_chord.snap
@@ -743,18 +745,18 @@ index 7afb72b..7f273b0 100644
  
    Keymap
    All configurable shortcuts.
--  158 actions, 1 customized, 7 unbound.
-+  159 actions, 1 customized, 7 unbound.
+-  163 actions, 1 customized, 9 unbound.
++  164 actions, 1 customized, 9 unbound.
  
-    All   Common   Customized (1)   Unbound (7)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
+    All   Common   Customized (1)   Unbound (9)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
  
 @@ -33,7 +33,7 @@ expression: "render_picker(params, 120)"
    Chat           Toggle Voice               f8
    Chat         - Open Presets               unbound
    Chat           Toggle Voice Mute          f9
 +  Chat           Toggle Voice Speaker Mute  f10
-   Composer       Submit                     enter
--  Composer       Queue                      tab
+   Chat         - Scroll Up                  unbound
+-  Chat         - Scroll Down                unbound
  ↓
    left/right group · enter edit shortcut · * custom · - unbound · esc close
 diff --git a/tui/src/snapshots/codex_tui__keymap_setup__tests__keymap_picker_narrow.snap b/tui/src/snapshots/codex_tui__keymap_setup__tests__keymap_picker_narrow.snap
@@ -765,18 +767,18 @@ index 730fc49..265263e 100644
  
    Keymap
    All configurable shortcuts.
--  158 actions, 0 customized, 5 unbound.
-+  159 actions, 0 customized, 5 unbound.
+-  163 actions, 0 customized, 7 unbound.
++  164 actions, 0 customized, 7 unbound.
  
-    All   Common   Customized (0)   Unbound (5)   App   Composer   Editor   ›
+    All   Common   Customized (0)   Unbound (7)   App   Composer   Editor   ›
  
 @@ -33,7 +33,7 @@ expression: "render_picker(params, 78)"
    Chat           Toggle Voice               f8
    Chat           Open Presets               leader p (ctrl-x p)
    Chat           Toggle Voice Mute          f9
 +  Chat           Toggle Voice Speaker Mute  f10
-   Composer       Submit                     enter
--  Composer       Queue                      tab
+   Chat         - Scroll Up                  unbound
+-  Chat         - Scroll Down                unbound
  ↓
    left/right group · enter edit shortcut · * custom · - unbound · esc close
 diff --git a/tui/src/snapshots/codex_tui__keymap_setup__tests__keymap_picker_wide.snap b/tui/src/snapshots/codex_tui__keymap_setup__tests__keymap_picker_wide.snap
@@ -787,17 +789,17 @@ index 85568ba..cf58f80 100644
  
    Keymap
    All configurable shortcuts.
--  158 actions, 0 customized, 5 unbound.
-+  159 actions, 0 customized, 5 unbound.
+-  163 actions, 0 customized, 7 unbound.
++  164 actions, 0 customized, 7 unbound.
  
-    All   Common   Customized (0)   Unbound (5)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
+    All   Common   Customized (0)   Unbound (7)   App   Composer   Editor   Vim   Navigation   Agents   Approval      ›
  
 @@ -33,7 +33,7 @@ expression: "render_picker(params, 120)"
    Chat           Toggle Voice               f8
    Chat           Open Presets               leader p (ctrl-x p)
    Chat           Toggle Voice Mute          f9
 +  Chat           Toggle Voice Speaker Mute  f10
-   Composer       Submit                     enter
--  Composer       Queue                      tab
+   Chat         - Scroll Up                  unbound
+-  Chat         - Scroll Down                unbound
  ↓
    left/right group · enter edit shortcut · * custom · - unbound · esc close
