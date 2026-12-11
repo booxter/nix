@@ -1,33 +1,16 @@
-diff --git a/README.md b/README.md
-index 65c1000..572a340 100644
---- a/README.md
-+++ b/README.md
-@@ -380,10 +380,10 @@ docker run --rm -it --cap-add=NET_ADMIN --device=/dev/net/tun \
-   connect <portal> --browser manual
- ```
- 
--On a host with multiple network interfaces, use `--browser-listen` to select the IP address reachable from the browser machine:
-+On a host with multiple network interfaces, use `--browser-listen` to select the IP address and port reachable from the browser machine:
- 
- ```bash
--gpclient connect <portal> --browser manual --browser-listen 192.168.107.15
-+gpclient connect <portal> --browser manual --browser-listen 192.168.107.15:38080
- ```
- 
- On a Linux host, add host networking if the VPN routes should affect the host network namespace:
 diff --git a/apps/gpauth/src/cli.rs b/apps/gpauth/src/cli.rs
 index a29f37c..04e3491 100644
 --- a/apps/gpauth/src/cli.rs
 +++ b/apps/gpauth/src/cli.rs
-@@ -19,7 +19,7 @@ use gpapi::{
+@@ -17,7 +17,7 @@ use gpapi::{
  };
  use log::info;
  use serde_json::json;
 -use std::net::IpAddr;
 +use std::net::SocketAddr;
- #[cfg(not(target_os = "macos"))]
- use tempfile::NamedTempFile;
  
+ const VERSION: &str = concat!(
+   env!("CARGO_PKG_VERSION"),
 @@ -115,8 +115,8 @@ struct Cli {
    )]
    browser: Option<String>,
@@ -88,6 +71,18 @@ index a29f37c..04e3491 100644
    }
  
    #[test]
+diff --git a/apps/gpauth/tests/deprecated_cli.rs b/apps/gpauth/tests/deprecated_cli.rs
+--- a/apps/gpauth/tests/deprecated_cli.rs
++++ b/apps/gpauth/tests/deprecated_cli.rs
+@@ -16,7 +16,7 @@ fn deprecated_flag_warns_without_changing_auth_output_or_configuration() {
+     }
+     // Reject invalid options before authentication, without making a network request.
+     let output = command
+-      .args(["--browser-listen", "127.0.0.1", "--log-format", "json"])
++      .args(["--browser-listen", "127.0.0.1:38080", "--log-format", "json"])
+       .env("OPENSSL_CONF", &configuration)
+       .output()
+       .unwrap();
 diff --git a/apps/gpclient/src/connect/args.rs b/apps/gpclient/src/connect/args.rs
 index 493f06b..a5ef9ef 100644
 --- a/apps/gpclient/src/connect/args.rs
