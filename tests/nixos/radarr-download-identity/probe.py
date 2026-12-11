@@ -104,6 +104,7 @@ class Transmission:
 
             def do_POST(self):
                 request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                self.log_message("RPC request: %s", request)
                 body = json.dumps(
                     {"result": "success", "arguments": client.reply(request["method"])}
                 ).encode()
@@ -112,9 +113,10 @@ class Transmission:
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
+                self.log_message("RPC response: %s", body.decode())
 
-            def log_message(self, _format, *_args):
-                pass
+            def log_message(self, message, *args):
+                print(f"Transmission {self.client_address}: {message % args}", flush=True)
 
         return ThreadingHTTPServer(("127.0.0.1", 9091), Handler)
 

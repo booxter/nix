@@ -28,7 +28,10 @@ pkgs.testers.runNixOSTest {
     services.radarr = {
       enable = true;
       package = pkgs.radarr;
-      settings.auth.apiKey = "radarr-identity-test-key";
+      settings = {
+        auth.apiKey = "radarr-identity-test-key";
+        log.level = "trace";
+      };
     };
     systemd.tmpfiles.rules = [
       "d /srv/movies 0755 radarr radarr -"
@@ -50,6 +53,7 @@ pkgs.testers.runNixOSTest {
                 print(machine.succeed(f"python3 /etc/radarr-identity-probe.py {case}", timeout=180))
             except Exception:
                 print(machine.succeed("journalctl -u radarr -n 150 --no-pager"))
+                print(machine.succeed("cat /var/lib/radarr/.config/Radarr/logs/radarr.trace.txt"))
                 raise
   '';
 }
