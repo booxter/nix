@@ -9,7 +9,7 @@ require (
 	github.com/golusoris/goenvoy/arr/radarr v1.5.8
 	github.com/golusoris/goenvoy/arr/sonarr v1.6.2
 	github.com/golusoris/goenvoy/arr/v2 v2.7.0
-	github.com/jedib0t/go-pretty/v6 v6.9.5
+	github.com/jedib0t/go-pretty/v6 v6.9.6
 	golang.org/x/text v0.45.0
 )
 
