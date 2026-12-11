@@ -97,6 +97,11 @@ class Transmission:
         client = self
 
         class Handler(BaseHTTPRequestHandler):
+            def end_headers(self):
+                # This server closes every connection; keep clients from pooling it.
+                self.send_header("Connection", "close")
+                super().end_headers()
+
             def do_GET(self):
                 self.send_response(409)
                 self.send_header("X-Transmission-Session-Id", "test-session")
