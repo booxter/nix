@@ -71,6 +71,18 @@ index a29f37c..04e3491 100644
    }
  
    #[test]
+diff --git a/apps/gpauth/tests/deprecated_cli.rs b/apps/gpauth/tests/deprecated_cli.rs
+--- a/apps/gpauth/tests/deprecated_cli.rs
++++ b/apps/gpauth/tests/deprecated_cli.rs
+@@ -16,7 +16,7 @@ fn deprecated_flag_warns_without_changing_auth_output_or_configuration() {
+     }
+     // Reject invalid options before authentication, without making a network request.
+     let output = command
+-      .args(["--browser-listen", "127.0.0.1", "--log-format", "json"])
++      .args(["--browser-listen", "127.0.0.1:38080", "--log-format", "json"])
+       .env("OPENSSL_CONF", &configuration)
+       .output()
+       .unwrap();
 diff --git a/apps/gpclient/src/connect/args.rs b/apps/gpclient/src/connect/args.rs
 index 493f06b..a5ef9ef 100644
 --- a/apps/gpclient/src/connect/args.rs
