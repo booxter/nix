@@ -1,11 +1,12 @@
 diff --git a/libtransmission/open-files.h b/libtransmission/open-files.h
 --- a/libtransmission/open-files.h
 +++ b/libtransmission/open-files.h
-@@ -74,6 +74,6 @@ private:
+@@ -82,7 +82,7 @@ private:
          bool writable_ = false;
      };
  
 -    static constexpr size_t MaxOpenFiles = 32U;
 +    static constexpr size_t MaxOpenFiles = 128U;
+     Preallocate const preallocate_;
      tr_lru_cache<Key, Val, MaxOpenFiles> pool_;
  };
