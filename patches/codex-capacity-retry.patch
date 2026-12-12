@@ -2,9 +2,15 @@ diff --git a/core/src/responses_retry.rs b/core/src/responses_retry.rs
 index 048a68b..717a144 100644
 --- a/core/src/responses_retry.rs
 +++ b/core/src/responses_retry.rs
-@@ -85,7 +85,20 @@ pub(crate) async fn handle_response_stream_error(
-         ResponsesStreamRequest::RemoteCompactionV2 => RetryOperation::RemoteCompactionV2,
+@@ -110,13 +110,30 @@ pub(crate) async fn handle_response_stream_error(
+             (RetryOperation::RemoteCompactionV2, Some(phase))
+         }
      };
++    let post_turn = matches!(phase, Some(CompactionPhase::PostTurn));
++    let mut max_retries = turn_context.provider.info().stream_max_retries();
++    if post_turn && matches!(request, ResponsesStreamRequest::RemoteCompactionV2(_)) {
++        max_retries = max_retries.min(MAX_POST_TURN_REMOTE_COMPACTION_RETRIES);
++    }
      let retry_count = retry_state.retries.saturating_add(1);
 -    let Some(delay) = err.retry_delay(retry_count) else {
 +    let delay = err.retry_delay(retry_count).or_else(|| {
@@ -24,6 +30,22 @@ index 048a68b..717a144 100644
          return Err(err);
      };
      let retry_after = err.retry_after();
+
+-    let post_turn = matches!(phase, Some(CompactionPhase::PostTurn));
+     if turn_context
+         .config
+         .features
+@@ -154,10 +171,6 @@ pub(crate) async fn handle_response_stream_error(
+         return Ok(());
+     }
+
+-    let mut max_retries = turn_context.provider.info().stream_max_retries();
+-    if post_turn && matches!(request, ResponsesStreamRequest::RemoteCompactionV2(_)) {
+-        max_retries = max_retries.min(MAX_POST_TURN_REMOTE_COMPACTION_RETRIES);
+-    }
+     let requires_http_fallback = err.requires_http_fallback();
+     let switched = (requires_http_fallback || retry_state.retries >= max_retries)
+         && client_session.try_switch_fallback_transport(&turn_context.session_telemetry, &err);
 diff --git a/core/tests/suite/retry_after.rs b/core/tests/suite/retry_after.rs
 index bceca6f..5492db1 100644
 --- a/core/tests/suite/retry_after.rs
