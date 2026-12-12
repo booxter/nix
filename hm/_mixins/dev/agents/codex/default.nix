@@ -24,11 +24,19 @@ let
       osConfig
       ;
   };
-  models = {
-    default = "gpt-6.1-sol";
-    implementer = "gpt-6.1-terra";
-    specialist = "gpt-6-astra";
+  modelsByRealm = {
+    home = {
+      default = "gpt-6.3-astra";
+      implementer = "gpt-6.1-sol";
+      specialist = "gpt-6.3-astra";
+    };
+    work = {
+      default = "gpt-6.1-sol";
+      implementer = "gpt-6.1-sol";
+      specialist = "gpt-6-astra";
+    };
   };
+  models = modelsByRealm.${osConfig.host.realm};
   codexContext = shared.context models + mcps.instructions;
   # Follow the configured Codex version and preserve its voice prompt. Overrides
   # bypass Codex's first-name substitution, so render that placeholder here.
