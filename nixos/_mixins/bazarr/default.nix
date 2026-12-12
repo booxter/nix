@@ -20,6 +20,8 @@ let
   ];
 in
 {
+  imports = [ ./declarative.nix ];
+
   options.host.bazarr = {
     enable = lib.mkEnableOption "Bazarr subtitle manager";
 
