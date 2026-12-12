@@ -9,6 +9,29 @@ let
   settings = lib.filterAttrs (route: _: lib.hasPrefix "config/" route) schema.resources;
   resources = removeAttrs schema.resources (builtins.attrNames settings);
 
+  # The full privacy metadata only exists at runtime. Catch common credential
+  # names before a plaintext value can reach the store.
+  publicFields =
+    fields:
+    let
+      private =
+        field:
+        builtins.elem (lib.toLower field) [
+          "apikey"
+          "password"
+          "passkey"
+          "token"
+          "accesstoken"
+          "refreshtoken"
+          "cookie"
+          "clientsecret"
+        ];
+    in
+    if fields != null && lib.any private (builtins.attrNames fields) then
+      throw "Use secretFiles for Servarr provider credentials."
+    else
+      fields;
+
   resourceType =
     model:
     let
@@ -16,6 +39,12 @@ let
       special =
         lib.optionalAttrs (properties ? implementation) {
           implementation = lib.mkOption { type = types.nonEmptyStr; };
+          fields = lib.mkOption {
+            type = types.nullOr (types.attrsOf types.anything);
+            default = null;
+            apply = publicFields;
+            description = "Public provider settings by field name. Use secretFiles for credentials.";
+          };
           secretFiles = lib.mkOption {
             type = types.attrsOf (types.strMatching "^/.*");
             default = { };
