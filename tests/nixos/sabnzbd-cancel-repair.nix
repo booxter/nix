@@ -18,9 +18,8 @@ in
 pkgs.testers.runNixOSTest {
   name = "sabnzbd-cancel-repair";
 
-  nodes.machine = {
+  containers.machine = {
     imports = [ ./lib/sabnzbd.nix ];
-    virtualisation.memorySize = 1024;
 
     services.sabnzbd = {
       package = sabnzbd;

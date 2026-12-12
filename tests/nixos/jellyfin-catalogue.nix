@@ -5,7 +5,7 @@ in
 pkgs.testers.runNixOSTest {
   name = "jellyfin-catalogue";
 
-  nodes.machine =
+  containers.machine =
     { config, ... }:
     {
       imports = [
@@ -58,10 +58,6 @@ pkgs.testers.runNixOSTest {
         );
 
         environment.systemPackages = [ pkgs.curl ];
-        virtualisation = {
-          memorySize = 2048;
-          diskSize = 4096;
-        };
       };
     };
 

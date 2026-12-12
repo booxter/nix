@@ -11,17 +11,12 @@ let
       package = server.services.jellyfin.package;
     };
     environment.systemPackages = [ pkgs.curl ];
-    virtualisation = {
-      cores = 2;
-      memorySize = 2048;
-      diskSize = 4096;
-    };
   };
 in
 pkgs.testers.runNixOSTest {
   name = "jellyfin-transliteration";
 
-  nodes = {
+  containers = {
     generic = node;
     bgn = node // {
       systemd.services.jellyfin.environment.JELLYFIN_TRANSLITERATOR_ID =

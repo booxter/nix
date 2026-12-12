@@ -7,7 +7,7 @@ in
 pkgs.testers.runNixOSTest {
   name = "aurral";
   node.specialArgs = { inherit inputs; };
-  nodes.machine = {
+  containers.machine = {
     imports = [
       inputs.sops-nix.nixosModules.sops
       ../../nixos/_mixins/aurral/composition.nix
@@ -15,6 +15,10 @@ pkgs.testers.runNixOSTest {
     ];
 
     _module.args.storageConfigurations = { };
+    fileSystems."/srv/durable" = {
+      device = "none";
+      fsType = "tmpfs";
+    };
 
     networking.hostName = "aurral-node";
 
@@ -71,24 +75,6 @@ pkgs.testers.runNixOSTest {
           ];
           listener.groups = [ "media-users" ];
         };
-      };
-    };
-
-    # NixOS tests replace normal host filesystems with their VM root disk.
-    # Recreate the local provider volume and its claim inside the VM.
-    virtualisation.fileSystems = {
-      "/srv/durable" = {
-        device = "none";
-        fsType = "tmpfs";
-      };
-      "/srv/media" = {
-        device = "/srv/durable";
-        fsType = "none";
-        options = [
-          "bind"
-          "nofail"
-          "x-systemd.requires-mounts-for=/srv/durable"
-        ];
       };
     };
 

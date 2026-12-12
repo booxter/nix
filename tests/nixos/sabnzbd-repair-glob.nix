@@ -9,9 +9,8 @@ in
 pkgs.testers.runNixOSTest {
   name = "sabnzbd-repair-glob";
 
-  nodes.machine = {
+  containers.machine = {
     imports = [ ./lib/sabnzbd.nix ];
-    virtualisation.memorySize = 1024;
     services.sabnzbd = {
       package = pkgs.sabnzbd;
       settings.misc.direct_write = true;

@@ -5,7 +5,7 @@ in
 pkgs.testers.runNixOSTest {
   name = "shelfmark-config";
 
-  nodes.machine = {
+  containers.machine = {
     imports = [
       ../../nixos/_mixins/shelfmark/declarative.nix
       ../../nixos/srvarr/shelfmark/policy.nix

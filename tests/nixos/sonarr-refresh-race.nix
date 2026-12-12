@@ -11,9 +11,7 @@ in
 pkgs.testers.runNixOSTest {
   name = "sonarr-refresh-race";
 
-  nodes.machine = {
-    virtualisation.memorySize = 2048;
-    virtualisation.cores = 2;
+  containers.machine = {
     networking.hosts."127.0.0.1" = [
       serverName
       "services.sonarr.tv"

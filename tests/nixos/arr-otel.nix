@@ -26,7 +26,7 @@ in
 pkgs.testers.runNixOSTest {
   name = "arr-otel";
 
-  nodes.machine = {
+  containers.machine = {
     imports = [
       ./tracing/collector.nix
     ]
@@ -34,8 +34,6 @@ pkgs.testers.runNixOSTest {
       (import ../../nixos/_mixins/servarr/options.nix { inherit name; })
       (import ../../nixos/_mixins/servarr/tracing.nix { inherit name; })
     ]) arrServices;
-    virtualisation.memorySize = 6144;
-    virtualisation.cores = 4;
     environment.systemPackages = [ pkgs.curl ];
     host = lib.genAttrs arrServices (_: {
       tracing.enable = true;
@@ -50,7 +48,7 @@ pkgs.testers.runNixOSTest {
         settings.auth.apiKey = "arr-otel-api-key";
       })
       // {
-        # Keep migration logs in the journal without flooding the VM's serial console.
+        # Keep migration logs in the journal without flooding the console.
         journald.settings.Journal.MaxLevelConsole = lib.mkForce "warning";
         nginx = {
           enable = true;

@@ -5,7 +5,7 @@ in
 pkgs.testers.runNixOSTest {
   name = "media-repair-planner";
 
-  nodes.machine = {
+  containers.machine = {
     imports = [
       inputs.sops-nix.nixosModules.sops
       ../../nixos/_mixins/media-repair
