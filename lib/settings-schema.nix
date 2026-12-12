@@ -1,6 +1,6 @@
 {
   lib,
-  definitions,
+  definitions ? { },
   description,
 }:
 let
@@ -38,26 +38,29 @@ let
     original:
     let
       node = resolve original;
+      kind = node.type or null;
     in
     if node ? enum then
       types.enum node.enum
-    else if node.type or null == "object" then
+    else if kind == "object" then
       if node ? properties then
         partialObject (lib.mapAttrs (_: option) node.properties)
       else if builtins.isAttrs (node.additionalProperties or false) then
         types.attrsOf (convert node.additionalProperties)
       else
         types.attrsOf types.anything
-    else if node.type or null == "array" then
+    else if kind == "array" then
       types.listOf (convert node.items)
-    else if node.type or null == "string" then
-      types.str
-    else if node.type or null == "boolean" then
+    else if kind == "string" then
+      types.addCheck types.str (
+        value: !(node ? maxLength) || builtins.stringLength value <= node.maxLength
+      )
+    else if kind == "boolean" then
       types.bool
-    else if node.type or null == "number" then
-      types.number
-    else if node.type or null == "integer" then
-      types.int
+    else if kind == "number" || kind == "integer" then
+      types.addCheck (if kind == "integer" then types.int else types.number) (
+        value: (!(node ? minimum) || value >= node.minimum) && (!(node ? maximum) || value <= node.maximum)
+      )
     else if node == { } then
       types.anything
     else
