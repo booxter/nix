@@ -23,6 +23,19 @@ in
 
     home.packages = lib.optionals isDarwin [ pkgs.firefox-migrate-app-data ];
 
+    programs.browserpass = lib.mkIf config.host.hm.pass.enable {
+      enable = true;
+      browsers = [ "firefox" ];
+
+      # Firefox launched from the Dock does not inherit shell variables.
+      package = pkgs.browserpass.overrideAttrs (old: {
+        postFixup = (old.postFixup or "") + ''
+          wrapProgram "$out/bin/browserpass" \
+            --set PASSWORD_STORE_DIR ${lib.escapeShellArg config.programs.password-store.settings.PASSWORD_STORE_DIR}
+        '';
+      });
+    };
+
     programs.firefox = {
       enable = true;
       configPath = lib.mkIf (config.programs.firefox.package != null) (
