@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+from transmission_common.policy import ActivityPolicy
 from transmission_torrent_cleaner.history import (
     HOUR_SECONDS,
     FileHistoryStore,
@@ -12,6 +13,7 @@ from transmission_torrent_cleaner.history import (
 )
 
 WINDOW = 14 * 24 * HOUR_SECONDS
+ACTIVITY = ActivityPolicy(window_days=14, minimum_upload_bytes_per_second=10240)
 
 
 def observe(
@@ -23,7 +25,7 @@ def observe(
         seconds_seeding=hour * HOUR_SECONDS,
         uploaded_bytes=uploaded,
         now=float(hour * HOUR_SECONDS),
-        window_seconds=float(WINDOW),
+        activity=ACTIVITY,
     )
 
 
@@ -36,7 +38,6 @@ def test_full_window_and_rolling_rate() -> None:
     for hour in range(14 * 24, 16 * 24):
         history, rate = observe(history, hour, hour * HOUR_SECONDS * 10240)
         assert rate == 10240
-        assert len(history.samples) <= 14 * 24 + 1
 
 
 @pytest.mark.parametrize("event", ["gap", "reset", "completion", "clock"])
@@ -70,7 +71,7 @@ def test_discontinuity_requires_a_fresh_window(event: str) -> None:
 
 @pytest.mark.parametrize(
     ("seed_offset", "upload_offset", "wall_offset"),
-    [(2000, 900, 2000), (900, 2000, 2000), (2000, 2000, 900)],
+    [(2000, -WINDOW, 2000), (-1801, 2000, 2000), (2000, 2000, 900)],
     ids=["upload-counter-reset", "seeding-counter-reset", "clock-reversal"],
 )
 def test_intra_hour_discontinuity_restarts_window(
@@ -87,7 +88,7 @@ def test_intra_hour_discontinuity_restarts_window(
         seconds_seeding=WINDOW + 1800,
         uploaded_bytes=WINDOW + 1800,
         now=now,
-        window_seconds=float(WINDOW),
+        activity=ACTIVITY,
     )
     assert rate is not None and rate >= 1
     _, rate = observe_upload(
@@ -96,9 +97,59 @@ def test_intra_hour_discontinuity_restarts_window(
         seconds_seeding=WINDOW + seed_offset,
         uploaded_bytes=WINDOW + upload_offset,
         now=float(WINDOW + wall_offset),
-        window_seconds=float(WINDOW),
+        activity=ACTIVITY,
     )
     assert rate is None
+
+
+@pytest.mark.parametrize(
+    ("rate", "lost_bytes"),
+    [(0, 0), (10240, 1000)],
+    ids=["idle-seed", "productive-seed"],
+)
+def test_small_rollbacks_preserve_uploads_until_seeding_catches_up(
+    tmp_path: Path, rate: int, lost_bytes: int
+) -> None:
+    initial_bytes = 5000 if rate else 0
+    history = None
+    for hour in range(14 * 24 + 1):
+        history, _ = observe(history, hour, initial_bytes + hour * HOUR_SECONDS * rate)
+
+    resumed_bytes = initial_bytes + WINDOW * rate - lost_bytes
+    history, result = observe_upload(
+        history,
+        completed_at=1,
+        seconds_seeding=WINDOW - HOUR_SECONDS,
+        uploaded_bytes=resumed_bytes,
+        now=WINDOW + 900,
+        activity=ACTIVITY,
+    )
+    assert result is None
+
+    store = FileHistoryStore(tmp_path / "history.json")
+    store.save(UploadHistory(torrents={"hash": history}))
+    history = store.load().torrents["hash"]
+    for offset in (-900, 0, HOUR_SECONDS):
+        history, result = observe_upload(
+            history,
+            completed_at=1,
+            seconds_seeding=WINDOW + offset,
+            uploaded_bytes=resumed_bytes + max(0, offset) * rate,
+            now=WINDOW + 2 * HOUR_SECONDS + offset,
+            activity=ACTIVITY,
+        )
+        assert result == (None if offset < 0 else rate)
+
+
+@pytest.mark.parametrize("lost_bytes", [HOUR_SECONDS * 10240, HOUR_SECONDS * 10240 + 1])
+def test_upload_rollback_tolerance(lost_bytes: int) -> None:
+    history = None
+    for hour in range(14 * 24 + 1):
+        history, _ = observe(history, hour, 1 + lost_bytes)
+    history, result = observe(history, 14 * 24 + 1, 1)
+    assert result is None
+    _, result = observe(history, 14 * 24 + 2, 1 + WINDOW)
+    assert result == (1 if lost_bytes == HOUR_SECONDS * 10240 else None)
 
 
 def test_hourly_boundary_never_underestimates_productive_window() -> None:
@@ -114,7 +165,7 @@ def test_hourly_boundary_never_underestimates_productive_window() -> None:
         seconds_seeding=WINDOW + 1800,
         uploaded_bytes=WINDOW * rate_threshold,
         now=float(WINDOW + 1800),
-        window_seconds=float(WINDOW),
+        activity=ACTIVITY,
     )
     assert rate == rate_threshold
 
