@@ -1,0 +1,127 @@
+--- a/lib/lolek/gallery_downloader.ex
++++ b/lib/lolek/gallery_downloader.ex
+@@ -22,7 +22,7 @@
+   defp run_gallery_dl(url, output_dir) do
+     with_cookies_fallback(
+       &run_gallery_dl(url, output_dir, &1),
+-      fn _reason -> true end
++      &(&1 != :geo_blocked)
+     )
+   end
+ 
+@@ -57,8 +57,16 @@
+       )
+ 
+     case result do
+-      {:ok, _output} -> :ok
+-      {:error, reason} -> {:error, {:gallery_dl, reason}}
++      {:ok, _output} ->
++        :ok
++
++      {:error, reason} ->
++        # Our gallery-dl patch reserves exit status 18 for GeoRestrictedError.
++        if is_list(reason) and Keyword.get(reason, :exit_status) == 18 do
++          {:error, :geo_blocked}
++        else
++          {:error, {:gallery_dl, reason}}
++        end
+     end
+   end
+ 
+--- a/lib/lolek/downloader.ex
++++ b/lib/lolek/downloader.ex
+@@ -10,13 +10,14 @@
+   @youtube_post_path_regex ~r{^/post/}
+ 
+   @type formats_probe :: :not_probed | :has_formats | :no_formats | :inconclusive
+-  @type download_error :: :no_video_formats | String.t()
++  @type download_error :: :geo_blocked | :no_video_formats | String.t()
+ 
+   @spec download(String.t(), Lolek.File.file_state()) ::
+           {:ok, Lolek.File.file_state()} | {:error, download_error()}
+   def download(url, {:new_file, output_path}) do
+     case try_gallery_download(url, output_path) do
+       {:ok, _} = success -> success
++      {:error, :geo_blocked} = error -> error
+       {:error, _} -> download_with_ytdlp(url, output_path)
+     end
+   end
+@@ -100,6 +101,9 @@
+           Logger.info("Gallery download found no files for url: #{log_url}")
+           try_text_post(url, output_path)
+ 
++        {:error, :geo_blocked} = error ->
++          error
++
+         {:error, reason} ->
+           Logger.warning(
+             "Gallery download failed for url: #{log_url}; reason: #{inspect(reason)}"
+--- a/lib/lolek/failure_reaction.ex
++++ b/lib/lolek/failure_reaction.ex
+@@ -5,6 +5,7 @@
+ 
+   require Logger
+ 
++  @geo_blocked_emoji "🙈"
+   @too_big_media_emoji "🐳"
+   @chat_rate_limited_emoji "🥱"
+   @processing_deadline_exceeded_emoji "😴"
+@@ -43,6 +44,7 @@
+   end
+ 
+   @spec reaction_emoji(term()) :: String.t()
++  defp reaction_emoji(:geo_blocked), do: @geo_blocked_emoji
+   defp reaction_emoji(:too_big_media), do: @too_big_media_emoji
+   defp reaction_emoji(:chat_rate_limited), do: @chat_rate_limited_emoji
+ 
+--- a/test/lolek/downloader_test.exs
++++ b/test/lolek/downloader_test.exs
+@@ -9,6 +9,7 @@
+     :convert_command_timeout_seconds,
+     :probe_command_timeout_seconds,
+     :max_file_size_to_compress,
++    :gallery_dl_cookies_file,
+     :gallery_download_enabled,
+     :max_gallery_media,
+     :max_file_size_to_send_to_telegram
+@@ -520,6 +521,30 @@
+     end)
+   end
+ 
++  @tag :tmp_dir
++  test "a region block stops both guest and yt-dlp fallback", %{tmp_dir: tmp_dir} do
++    preserve_download_env(fn ->
++      bin_dir = Path.join(tmp_dir, "bin")
++      File.mkdir_p!(bin_dir)
++      set_gallery_env(bin_dir, true)
++      Application.put_env(:lolek, :gallery_dl_cookies_file, "cookies.txt")
++
++      write_script(bin_dir, "gallery-dl", """
++      #!/bin/sh
++      if test -e "#{tmp_dir}/blocked"; then
++        exit 1
++      fi
++      echo "Region locked" > "#{tmp_dir}/blocked"
++      exit 18
++      """)
++
++      write_script(bin_dir, "yt-dlp", "#!/bin/sh\nexit 1")
++
++      assert {:error, :geo_blocked} =
++               Lolek.Downloader.download("https://example.com/post", {:new_file, tmp_dir})
++    end)
++  end
++
+   @tag :tmp_dir
+   test "falls back to yt-dlp when gallery-dl fails", %{tmp_dir: tmp_dir} do
+     preserve_download_env(fn ->
+--- a/test/lolek/failure_reaction_test.exs
++++ b/test/lolek/failure_reaction_test.exs
+@@ -47,6 +47,7 @@
+ 
+   test "maps supported failure reasons to reactions" do
+     expected_reactions = [
++      geo_blocked: "🙈",
+       too_big_media: "🐳",
+       chat_rate_limited: "🥱",
+       processing_deadline_exceeded: "😴",

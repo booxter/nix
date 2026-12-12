@@ -1,0 +1,43 @@
+--- a/gallery_dl/exception.py
++++ b/gallery_dl/exception.py
+@@ -16,6 +16,7 @@
+       │    ├── HttpError
+       │    │    └── ChallengeError
+       │    ├── AuthorizationError
++      │    │    ├── GeoRestrictedError
+       │    │    └── AuthRequired
+       │    ├── AuthenticationError
+       │    └── NotFoundError
+@@ -98,6 +99,12 @@
+     code = 16
+ 
+ 
++class GeoRestrictedError(AuthorizationError):
++    default = "Region locked"
++    # Private exit status shared with lolek for single-post downloads.
++    code = 18
++
++
+ class AuthRequired(AuthorizationError):
+     default = "Account credentials required"
+ 
+--- a/gallery_dl/extractor/tiktok.py
++++ b/gallery_dl/extractor/tiktok.py
+@@ -148,6 +148,8 @@
+                         "height"    : 0,
+                     })
+                     yield Message.Url, "ytdl:" + tiktok_url, post
++            except self.exc.GeoRestrictedError:
++                raise
+             except Exception as exc:
+                 self.log.traceback(exc)
+                 self.log.error("%s: Failed to extract post (%s: %s)",
+@@ -484,6 +486,8 @@
+         elif status == 10204:
+             self.log.error("%s: Requested %s not available", url, type_of_url)
+         elif status == 10231:
++            if self.subcategory == "post":
++                raise self.exc.GeoRestrictedError()
+             self.log.error("%s: Region locked - Try downloading with a "
+                            "VPN/proxy connection", url)
+         else:

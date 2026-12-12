@@ -223,13 +223,22 @@
       lolek =
         let
           lolekPackage = inputs.lolek.packages.${system}.lolek;
+          lolekGalleryDl = prev.gallery-dl.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [ ../patches/gallery-dl-geo-restricted.patch ];
+          });
           lolekYtDlp = prev.yt-dlp.overrideAttrs (old: {
             patches = (old.patches or [ ]) ++ [
               ../patches/yt-dlp-twitter-only-own-status-media.patch
             ];
           });
         in
-        lolekPackage.override { yt-dlp = lolekYtDlp; };
+        (lolekPackage.override {
+          gallery-dl = lolekGalleryDl;
+          yt-dlp = lolekYtDlp;
+        }).overrideAttrs
+          (old: {
+            patches = (old.patches or [ ]) ++ [ ../patches/lolek-geo-blocked.patch ];
+          });
 
       reframe = prev.reframe.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
