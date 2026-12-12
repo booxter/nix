@@ -44,11 +44,6 @@ in
   };
 
   # Arr stack
-  host.bazarr = {
-    enable = true;
-    stateDir = "/data/.state/nixarr/bazarr";
-  };
-
   host.houndarr = {
     enable = true;
     stateDir = "/data/.state/nixarr/houndarr";
@@ -95,6 +90,7 @@ in
     ./adaptive-upload-policy.nix
     ./audiobookshelf.nix
     ./aurral.nix
+    ./bazarr.nix
     ./glance.nix
     ./letterboxd.nix
     ./observability.nix
