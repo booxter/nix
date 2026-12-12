@@ -14,31 +14,31 @@ let
       root ? libraryRoot,
     }:
     {
-      pathInfos = [ { path = "${root}/${path}"; } ];
-      inherit typeOptions;
-      automaticallyAddToCollection = true;
-      enableChapterImageExtraction = true;
+      PathInfos = [ { Path = "${root}/${path}"; } ];
+      TypeOptions = typeOptions;
+      AutomaticallyAddToCollection = true;
+      EnableChapterImageExtraction = true;
       # Generate these on demand or via dedicated jobs, not during scans.
-      extractChapterImagesDuringLibraryScan = false;
-      extractTrickplayImagesDuringLibraryScan = false;
-      enableEmbeddedEpisodeInfos = true;
-      enableEmbeddedExtraTitles = true;
-      enableTrickplayImageExtraction = true;
-      saveTrickplayWithMedia = true;
-      metadataSavers = [ "Nfo" ];
-      saveLocalMetadata = true;
-      automaticRefreshIntervalDays = 14;
-      enableRealtimeMonitor = true;
+      ExtractChapterImagesDuringLibraryScan = false;
+      ExtractTrickplayImagesDuringLibraryScan = false;
+      EnableEmbeddedEpisodeInfos = true;
+      EnableEmbeddedExtrasTitles = true;
+      EnableTrickplayImageExtraction = true;
+      SaveTrickplayWithMedia = true;
+      MetadataSavers = [ "Nfo" ];
+      SaveLocalMetadata = true;
+      AutomaticRefreshIntervalDays = 14;
+      EnableRealtimeMonitor = true;
     }
     // lib.optionalAttrs (kind == "music") {
-      saveLyricsWithMedia = true;
-      useCustomTagDelimiters = true;
-      customTagDelimiters = [ ";" ];
-      delimiterWhitelist = [ ];
+      SaveLyricsWithMedia = true;
+      UseCustomTagDelimiters = true;
+      CustomTagDelimiters = [ ";" ];
+      DelimiterWhitelist = [ ];
     };
 in
 {
-  host.jellyfinDeclarativeConfig.library.virtualFolders =
+  services.jellyfin.declarative.libraries =
     map (library: {
       inherit (library) name collectionType;
       libraryOptions = getLibraryOptions {
@@ -53,16 +53,16 @@ in
           root = "${config.host.jellyfin.media.mountPoint}/localized/ru";
         })
         // {
-          preferredMetadataLanguage = "ru";
-          metadataCountryCode = "RU";
+          PreferredMetadataLanguage = "ru";
+          MetadataCountryCode = "RU";
           # Metadata belongs to this library; media and sidecars are hardlinked.
-          metadataSavers = [ ];
-          saveLocalMetadata = false;
-          saveSubtitlesWithMedia = false;
-          saveTrickplayWithMedia = false;
-          enableTrickplayImageExtraction = false;
-          automaticallyAddToCollection = false;
-          enableEmbeddedEpisodeInfos = false;
+          MetadataSavers = [ ];
+          SaveLocalMetadata = false;
+          SaveSubtitlesWithMedia = false;
+          SaveTrickplayWithMedia = false;
+          EnableTrickplayImageExtraction = false;
+          AutomaticallyAddToCollection = false;
+          EnableEmbeddedEpisodeInfos = false;
         };
     }) model.localizedLibraries;
 }

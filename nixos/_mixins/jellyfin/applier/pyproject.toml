@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jellyfin-config"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = ["config-reconcile", "httpx", "pydantic"]
+
+[project.scripts]
+jellyfin-config = "jellyfin_config.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

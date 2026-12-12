@@ -1,6 +1,7 @@
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
+from config_reconcile import difference, overlay
 from pydantic import JsonValue
 
 from .model import ApplyError, Object, Target
@@ -10,30 +11,6 @@ class Api(Protocol):
     def get(self, path: str) -> JsonValue: ...
 
     def write(self, method: str, path: str, body: Object) -> None: ...
-
-
-def difference(current: Object, desired: Object) -> Object:
-    changed: Object = {}
-    for field, value in desired.items():
-        previous = current.get(field)
-        if isinstance(value, dict):
-            children = difference(previous if isinstance(previous, dict) else {}, value)
-            if children:
-                changed[field] = children
-        elif field not in current or previous != value:
-            changed[field] = value
-    return changed
-
-
-def overlay(current: Object, changed: Object) -> Object:
-    result = current.copy()
-    for field, value in changed.items():
-        previous = result.get(field)
-        if isinstance(previous, dict) and isinstance(value, dict):
-            result[field] = overlay(previous, value)
-        else:
-            result[field] = value
-    return result
 
 
 def changes(target: Target, current: Object) -> Object:

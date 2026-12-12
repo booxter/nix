@@ -19,11 +19,11 @@ in
   assertions = [
     {
       assertion = unknownPlugins == [ ];
-      message = "Jellarr requires unknown plugins: ${lib.concatStringsSep ", " unknownPlugins}";
+      message = "Jellyfin requires unknown plugins: ${lib.concatStringsSep ", " unknownPlugins}";
     }
   ];
 
-  host.jellyfinDeclarativeConfig = {
+  services.jellyfin.declarative = {
     plugins = builtins.attrValues enabledPlugins;
   };
 }

@@ -144,39 +144,35 @@ let
         )
       );
     in
-    {
-      inherit name subtitleLanguagePreference;
-      passwordSecret = passwordSecret name;
+    lib.nameValuePair name {
+      passwordFile = config.sops.secrets.${passwordSecret name}.path;
       policy = {
-        inherit enabledLibraries;
-        isAdministrator = isAdmin;
-        enableAllFolders = false;
-        enableCollectionManagement = allowWrite || isAdmin;
-        enableContentDownloading = true;
-        loginAttemptsBeforeLockout = 3;
-        # 10 Mbps (Jellyfin policy expects bits/sec). Spectrum upload is
-        # maxed at 35 Mbps, leaving room for several streams and backups.
-        remoteClientBitrateLimit = 10 * 1000 * 1000;
-      }
-      // lib.optionalAttrs (allowedTags != null) {
-        inherit allowedTags;
-      }
-      // lib.optionalAttrs isGuest {
-        maxActiveSessions = 4;
+        EnabledFolders = enabledLibraries;
+        IsAdministrator = isAdmin;
+        EnableAllFolders = false;
+        EnableCollectionManagement = allowWrite || isAdmin;
+        EnableContentDownloading = true;
+        LoginAttemptsBeforeLockout = 3;
+        # 10 Mbps per stream leaves room on the 35 Mbps uplink for backups.
+        RemoteClientBitrateLimit = 10 * 1000 * 1000;
+        AllowedTags = allowedTags;
+        MaxActiveSessions = if isGuest then 4 else null;
       };
-      displayMissingEpisodes = true;
-    }
-    // lib.optionalAttrs (orderedLibraries != null) {
-      orderedLibraries = lib.intersectLists enabledLibraries (map libraryName orderedLibraries);
-    }
-    // lib.optionalAttrs (subtitleMode != null) {
-      inherit subtitleMode;
-    }
-    // lib.optionalAttrs (audioLanguagePreference != null) {
-      inherit audioLanguagePreference;
-      playDefaultAudioTrack = false;
+      configuration = {
+        DisplayMissingEpisodes = true;
+        SubtitleLanguagePreference = subtitleLanguagePreference;
+        SubtitleMode = subtitleMode;
+        AudioLanguagePreference = audioLanguagePreference;
+        PlayDefaultAudioTrack = if audioLanguagePreference != null then false else null;
+        OrderedViews =
+          if orderedLibraries == null then
+            null
+          else
+            lib.intersectLists enabledLibraries (map libraryName orderedLibraries);
+      };
     };
 in
 {
-  host.jellyfinDeclarativeConfig.users = map getUser definitions;
+  sops.secrets = lib.genAttrs (map (user: passwordSecret user.name) definitions) (_: { });
+  services.jellyfin.declarative.users = builtins.listToAttrs (map getUser definitions);
 }

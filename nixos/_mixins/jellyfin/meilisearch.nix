@@ -30,7 +30,7 @@ in
       };
     };
 
-    host.jellyfinDeclarativeConfig = {
+    services.jellyfin.declarative = {
       plugins = [
         {
           name = "Meilisearch";

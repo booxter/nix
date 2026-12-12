@@ -1,0 +1,18 @@
+{
+  "encoding": {
+    "model": "EncodingOptions",
+    "path": "/System/Configuration/encoding"
+  },
+  "metadata": {
+    "model": "MetadataConfiguration",
+    "path": "/System/Configuration/metadata"
+  },
+  "network": {
+    "model": "NetworkConfiguration",
+    "path": "/System/Configuration/network"
+  },
+  "system": {
+    "model": "ServerConfiguration",
+    "path": "/System/Configuration"
+  }
+}

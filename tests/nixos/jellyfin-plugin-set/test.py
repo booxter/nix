@@ -25,10 +25,8 @@ with subtest("a fresh server installs every external plugin from our catalogue")
     token = api("Users/AuthenticateByName", method="POST", data={"Username": "jellyfin"})[
         "AccessToken"
     ]
-    machine.succeed(
-        "printf '%s\\n' " + shlex.quote(f"JELLARR_API_KEY={token}") + " > /run/jellarr.env"
-    )
-    machine.succeed("systemctl start jellarr.service")
+    machine.succeed("printf '%s\\n' " + shlex.quote(token) + " > /run/jellyfin-key")
+    machine.succeed("systemctl start jellyfin-config.service")
     packages = api("Packages")
     assert {package["guid"].replace("-", "") for package in packages} == set(EXPECTED), packages
     assert all(
@@ -51,5 +49,5 @@ with subtest("all rebuilt plugins load together and remain active after reconcil
         )
     )
     assert_plugins_active()
-    machine.succeed("systemctl start jellarr.service")
+    machine.succeed("systemctl start jellyfin-config.service")
     assert_plugins_active()

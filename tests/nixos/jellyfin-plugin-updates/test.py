@@ -51,13 +51,13 @@ with subtest("fresh Jellyfin installs a Nix-built plugin through the catalogue")
     token = api("Users/AuthenticateByName", method="POST", data={"Username": "jellyfin"})[
         "AccessToken"
     ]
-    machine.succeed(
-        "printf '%s\\n' " + shlex.quote(f"JELLARR_API_KEY={token}") + " > /run/jellarr.env"
-    )
-    machine.succeed("systemctl start jellarr.service")
+    machine.succeed("printf '%s\\n' " + shlex.quote(token) + " > /run/jellyfin-key")
+    machine.succeed("systemctl start jellyfin-config.service")
     assert ORIGINAL_VERSION in installed_versions()
+    machine.succeed("systemctl start jellyfin-config.service")
     restart_and_check(ORIGINAL_VERSION)
-    machine.succeed("systemctl start jellarr.service")
+    machine.succeed("systemctl start jellyfin-config.service")
+    assert api("CatalogueFixture")["ManagedSetting"] == "declarative"
     api(
         f"Plugins/{PLUGIN_ID}/Configuration",
         method="POST",
@@ -93,7 +93,7 @@ with subtest("the updater installs a higher local build and preserves configurat
     state = restart_and_check(UPDATED_VERSION)
     assert state["ManagedSetting"] == "declarative", state
     assert state["UserSetting"] == "retained", state
-    machine.succeed("systemctl start jellarr.service")
+    machine.succeed("systemctl start jellyfin-config.service")
     assert restart_and_check(UPDATED_VERSION) == state
 
 with subtest("an older catalogue does not downgrade the installed plugin"):

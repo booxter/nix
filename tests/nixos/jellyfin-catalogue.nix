@@ -1,65 +1,60 @@
-{ inputs, pkgs, ... }:
-let
-  inherit (pkgs) lib;
-in
+{ pkgs, ... }:
 pkgs.testers.runNixOSTest {
   name = "jellyfin-catalogue";
-
-  containers.machine =
-    { config, ... }:
-    {
-      imports = [
-        inputs.jellarr.nixosModules.default
-        ../../nixos/beast/jellyfin/catalogue.nix
-      ];
-
-      options.host.jellyfinDeclarativeConfig.system.pluginRepositories = lib.mkOption {
-        type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
-        default = [ ];
+  containers.machine = {
+    imports = [ ./lib/jellyfin-config.nix ];
+    services.jellyfin = {
+      enable = true;
+      package = pkgs.jellyfin;
+      declarative.users.viewer = {
+        passwordFile = "/run/viewer-password";
+        policy = {
+          EnableAllFolders = false;
+          EnabledFolders = [ "Фильмы" ];
+        };
+        configuration = {
+          SubtitleMode = "Smart";
+          OrderedViews = [ "Фильмы" ];
+        };
       };
-
-      config = {
-        services.jellyfin = {
-          enable = true;
-          package = pkgs.jellyfin;
-        };
-
-        services.jellarr = {
-          enable = true;
-          package = pkgs.callPackage ../../nixos/_mixins/jellyfin/packages/jellarr {
-            src = inputs.jellarr;
+      declarative.libraries = [
+        {
+          name = "Фильмы";
+          collectionType = "movies";
+          libraryOptions = {
+            PathInfos = [ { Path = "/srv/movies"; } ];
+            TypeOptions = [
+              {
+                Type = "Movie";
+                MetadataFetchers = [ ];
+              }
+            ];
+            EnableRealtimeMonitor = false;
           };
-          environmentFile = "/run/jellarr.env";
-          config = {
-            version = 1;
-            base_url = "http://127.0.0.1:8096";
-            system = {
-              serverName = "catalogue-test";
-              inherit (config.host.jellyfinDeclarativeConfig.system) pluginRepositories;
-            };
-          };
+        }
+      ];
+      declarative.settings = {
+        system = {
+          ServerName = "catalogue-test";
+          PluginRepositories = [
+            {
+              Name = "Existing repository";
+              Url = "http://127.0.0.1:8181/existing.json";
+              Enabled = true;
+            }
+          ];
         };
-        # The test completes the wizard and obtains a real API token first.
-        systemd.services.jellarr.wantedBy = lib.mkForce [ ];
-        systemd.timers.jellarr.wantedBy = lib.mkForce [ ];
-
-        host.jellyfinDeclarativeConfig.system.pluginRepositories = [
-          {
-            name = "Existing repository";
-            url = "http://127.0.0.1:8181/existing.json";
-            enabled = true;
-          }
-        ];
-        services.nginx.virtualHosts.jellyfin-plugins.locations."= /existing.json".alias =
-          pkgs.writeText "existing.json"
-            (builtins.toJSON [ ]);
-        services.nginx.virtualHosts.jellyfin-plugins.root = lib.mkForce (
-          pkgs.writeTextDir "manifest.json" (builtins.toJSON [ ])
-        );
-
-        environment.systemPackages = [ pkgs.curl ];
+        encoding.EncodingThreadCount = 3;
+        network.KnownProxies = [ "127.0.0.1" ];
+        metadata.UseFileCreationTimeForDateAdded = false;
       };
     };
-
+    services.nginx.virtualHosts.jellyfin-plugins = {
+      root = pkgs.lib.mkForce (pkgs.writeTextDir "manifest.json" (builtins.toJSON [ ]));
+      locations."= /existing.json".alias = pkgs.writeText "existing.json" (builtins.toJSON [ ]);
+    };
+    systemd.tmpfiles.rules = [ "d /srv/movies 0755 root root -" ];
+    environment.systemPackages = [ pkgs.curl ];
+  };
   testScript = builtins.readFile ./lib/jellyfin.py + builtins.readFile ./jellyfin-catalogue/test.py;
 }

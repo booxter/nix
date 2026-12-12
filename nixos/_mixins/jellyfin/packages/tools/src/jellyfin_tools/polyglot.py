@@ -1,4 +1,4 @@
-"""Connect Jellarr-created libraries to Polyglot without giving it user policies."""
+"""Connect managed libraries to Polyglot without giving it user policies."""
 
 from __future__ import annotations
 
@@ -166,7 +166,7 @@ def configure(api: Api, desired: Alternative) -> None:
     plugins = TypeAdapter(list[Plugin]).validate_python(api.plugins())
     plugin = next((plugin for plugin in plugins if plugin.name == "Polyglot"), None)
     if plugin is None or plugin.status != "Active":
-        raise ValueError("Polyglot is not active; restart Jellyfin after Jellarr installs it")
+        raise ValueError("Polyglot is not active; restart Jellyfin after installation")
 
     current = Configuration.model_validate(api.plugin_configuration(str(plugin.id)))
     libraries = TypeAdapter(list[Library]).validate_python(api.libraries())
@@ -175,7 +175,7 @@ def configure(api: Api, desired: Alternative) -> None:
         api.update_plugin_configuration(str(plugin.id), updated)
 
     # Queue the initial population asynchronously; later syncs belong to Polyglot.
-    # Retry pending mirrors on the next Jellarr run if the task failed to start.
+    # Retry pending mirrors on the next reconciliation if the task failed to start.
     pending = any(
         not mirror.model_extra or not mirror.model_extra.get("LastSyncedAt")
         for mirror in updated.language_alternatives[0].mirrored_libraries
@@ -193,4 +193,5 @@ def main() -> None:
     parser.add_argument("--config", required=True, type=Path)
     args = parser.parse_args()
     desired = Alternative.model_validate_json(args.config.read_text())
-    configure(JellyfinApi(args.url, os.environ["JELLARR_API_KEY"]), desired)
+    key = Path(os.environ["CREDENTIALS_DIRECTORY"]) / "api-key"
+    configure(JellyfinApi(args.url, key.read_text().strip()), desired)

@@ -1,30 +1,7 @@
-{ inputs, pkgs, ... }:
+{ pkgs, ... }:
 let
   inherit (pkgs) lib;
   plugins = builtins.attrValues (import ../../nixos/beast/pkgs/jellyfin-plugins { inherit pkgs; });
-  catalogue = pkgs.callPackage ../../nixos/beast/pkgs/jellyfin-plugins/catalogue.nix { } {
-    inherit plugins;
-  };
-  jellarr = pkgs.callPackage ../../nixos/_mixins/jellyfin/packages/jellarr {
-    src = inputs.jellarr;
-  };
-  jellarrConfig = pkgs.writeText "jellarr-plugin-set.json" (
-    builtins.toJSON {
-      version = 1;
-      base_url = "http://127.0.0.1:8096";
-      system.pluginRepositories = [
-        {
-          name = "Local builds";
-          url = "http://127.0.0.1:8181/manifest.json";
-          enabled = true;
-        }
-      ];
-      plugins = map (plugin: {
-        name = plugin.pluginName;
-        id = plugin.pluginId;
-      }) plugins;
-    }
-  );
 in
 pkgs.testers.runNixOSTest {
   name = "jellyfin-plugin-set";
@@ -33,18 +10,7 @@ pkgs.testers.runNixOSTest {
       enable = true;
       package = pkgs.jellyfin;
     };
-    services.nginx = {
-      enable = true;
-      virtualHosts.catalogue = {
-        listen = [
-          {
-            addr = "127.0.0.1";
-            port = 8181;
-          }
-        ];
-        root = catalogue;
-      };
-    };
+
     services.meilisearch = {
       enable = true;
       listenAddress = "127.0.0.1";
@@ -55,11 +21,11 @@ pkgs.testers.runNixOSTest {
       MEILI_URL = "http://127.0.0.1:7700";
       MEILI_MASTER_KEY = "catalogue-test-key";
     };
-    systemd.services.jellarr.serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${lib.getExe jellarr} --configFile ${jellarrConfig}";
-      EnvironmentFile = "/run/jellarr.env";
-    };
+    imports = [ ./lib/jellyfin-config.nix ];
+    services.jellyfin.declarative.plugins = map (plugin: {
+      name = plugin.pluginName;
+      id = plugin.pluginId;
+    }) plugins;
     environment.systemPackages = [ pkgs.curl ];
   };
   testScript = ''

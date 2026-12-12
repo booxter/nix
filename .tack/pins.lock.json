@@ -8,7 +8,6 @@
     "homebrew-cask": "github:homebrew/homebrew-cask",
     "homebrew-core": "github:homebrew/homebrew-core",
     "janestreet-agent-skills": "github:janestreet/agent_skills/master",
-    "jellarr": "github:booxter/jellarr/my-fork-plus-fix-plugin-404",
     "lolek": "github:dziaineka/lolek",
     "motion-captcha-bot": "github:FrostBy/motion-captcha-bot",
     "nix-darwin": "github:nix-darwin/nix-darwin/nix-darwin-26.11",
@@ -114,14 +113,6 @@
       "outHash": "sha256-DDcJAkGxqto7fyMx9I2genvuKLI0OqulJDvVf3pVyrE="
     },
     "public": true
-  },
-  "jellarr": {
-    "type": "github",
-    "owner": "booxter",
-    "repo": "jellarr",
-    "rev": "553cebaf6ea32f7a0a00ab495cb85e89a87b23c3",
-    "narHash": "sha256-FpUlooo3ZYvhh+dUXF9fx3fUpQAdlGDkb12zwh1yD2s=",
-    "lastModified": 1795831306
   },
   "lolek": {
     "type": "github",

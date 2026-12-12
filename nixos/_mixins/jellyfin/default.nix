@@ -1,13 +1,11 @@
 {
   config,
-  inputs,
   lib,
   ...
 }:
 let
   cfg = config.host.jellyfin;
   absolutePath = lib.types.strMatching "^/.*";
-  openAttrs = lib.types.attrsOf lib.types.anything;
   libraryModule =
     { name, ... }:
     {
@@ -46,40 +44,12 @@ let
         };
       };
     };
-  declarativeConfigModule = {
-    freeformType = openAttrs;
-    options = {
-      system = lib.mkOption {
-        type = lib.types.submodule {
-          freeformType = openAttrs;
-          options.pluginRepositories = lib.mkOption {
-            type = lib.types.listOf openAttrs;
-            default = [ ];
-          };
-        };
-        default = { };
-      };
-      library.virtualFolders = lib.mkOption {
-        type = lib.types.listOf openAttrs;
-        default = [ ];
-      };
-      users = lib.mkOption {
-        type = lib.types.listOf openAttrs;
-        default = [ ];
-      };
-      plugins = lib.mkOption {
-        type = lib.types.listOf openAttrs;
-        default = [ ];
-      };
-    };
-  };
 in
 {
   imports = [
-    inputs.jellarr.nixosModules.default
     ./assertions.nix
     ./backups.nix
-    ./jellarr.nix
+    ./declarative.nix
     ./maintenance.nix
     ./media.nix
     ./meilisearch.nix
@@ -130,14 +100,16 @@ in
     description = "Jellyfin media server configuration.";
   };
 
-  options.host.jellyfinDeclarativeConfig = lib.mkOption {
-    type = lib.types.submodule declarativeConfigModule;
-    default = { };
-    internal = true;
-    description = "Jellarr policy contributed by the Jellyfin host and its integrations.";
-  };
-
   config = lib.mkIf (cfg != null) {
+    services.jellyfin.declarative = {
+      enable = true;
+      apiKeyFile = config.sops.secrets."jellyfin/apiKey".path;
+    };
+    systemd.services.jellyfin-config = {
+      wants = [ "sops-install-secrets.service" ];
+      after = [ "sops-install-secrets.service" ];
+    };
+
     host.autoUpgrade.claims.jellyfin.reboot = {
       cadence = "weekly";
       weekday = "Sat";

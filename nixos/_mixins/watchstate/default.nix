@@ -19,7 +19,7 @@ in
     ./assertions.nix
     ./auth.nix
     ./backups.nix
-    ./jellarr.nix
+    ./webhook.nix
     ./service.nix
     ./web.nix
   ];

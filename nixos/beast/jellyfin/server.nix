@@ -8,39 +8,37 @@ in
   systemd.services.jellyfin.environment.JELLYFIN_TRANSLITERATOR_ID =
     "NFC; Russian-Latin/BGN; Any-Latin; Latin-Ascii; Lower; NFD; [:Nonspacing Mark:] Remove; [:Punctuation:] Remove;";
 
-  host.jellyfinDeclarativeConfig = {
+  services.jellyfin.declarative.settings = {
     system = {
-      serverName = "main";
-      libraryScanFanoutConcurrency = 4;
-      parallelImageEncodingLimit = 2;
-      enableMetrics = true;
-      inactiveSessionThreshold = 60;
-      trickplayOptions = {
-        enableHwAcceleration = qsvAvailable;
-        enableHwEncoding = qsvAvailable;
-        processThreads = 4;
+      ServerName = "main";
+      LibraryScanFanoutConcurrency = 4;
+      ParallelImageEncodingLimit = 2;
+      EnableMetrics = true;
+      InactiveSessionThreshold = 60;
+      TrickplayOptions = {
+        EnableHwAcceleration = qsvAvailable;
+        EnableHwEncoding = qsvAvailable;
+        ProcessThreads = 4;
       };
     };
-    network.knownProxies = [ "127.0.0.1" ];
-    metadata.useFileCreationTimeForDateAdded = false;
+    network.KnownProxies = [ "127.0.0.1" ];
+    metadata.UseFileCreationTimeForDateAdded = false;
     encoding = {
-      # TODO: revisit subtitle hardcoding policy once jellarr exposes
-      # explicit subtitle-mode/burn-in options declaratively.
-      enableHardwareEncoding = qsvAvailable;
-      hardwareDecodingCodecs = [
+      EnableHardwareEncoding = qsvAvailable;
+      HardwareDecodingCodecs = [
         "h264"
         "hevc"
         "vp9"
         "av1"
       ];
-      enableDecodingColorDepth10Hevc = true;
-      enableDecodingColorDepth10Vp9 = true;
-      allowHevcEncoding = true;
-      allowAv1Encoding = false;
+      EnableDecodingColorDepth10Hevc = true;
+      EnableDecodingColorDepth10Vp9 = true;
+      AllowHevcEncoding = true;
+      AllowAv1Encoding = false;
     }
     // lib.optionalAttrs qsvAvailable {
-      hardwareAccelerationType = "qsv";
-      qsvDevice = gpu.renderDevice;
+      HardwareAccelerationType = "qsv";
+      QsvDevice = gpu.renderDevice;
     };
   };
 }
