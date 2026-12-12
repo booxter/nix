@@ -7,9 +7,10 @@ name = "bazarr-config"
 version = "0.1.0"
 description = "Reconcile Bazarr configuration"
 requires-python = ">=3.13"
-dependencies = ["atomic-file-writes", "pydantic", "ruamel.yaml"]
+dependencies = ["atomic-file-writes", "config-reconcile", "httpx", "pydantic", "ruamel.yaml"]
 
 [project.scripts]
+bazarr-config = "bazarr_config.service:main"
 bazarr-schema = "bazarr_config.schema:main"
 enforce-bazarr-auth-config = "bazarr_config.cli:main"
 

@@ -1,5 +1,6 @@
 {
   atomic-file-writes,
+  callPackage,
   lib,
   python3,
   pythonRuffCheckHook,
@@ -17,6 +18,8 @@ pythonPackages.buildPythonApplication {
   build-system = [ pythonPackages.setuptools ];
   dependencies = [
     atomic-file-writes
+    (callPackage ../../../../pkgs/config-reconcile { })
+    pythonPackages.httpx
     pythonPackages.pydantic
     pythonPackages.ruamel-yaml
   ];
@@ -27,6 +30,7 @@ pythonPackages.buildPythonApplication {
     pythonPackages.pytest-cov
     pythonRuffCheckHook
   ];
+  __darwinAllowLocalNetworking = true;
 
   preCheck = ''
     mypy src/bazarr_config
