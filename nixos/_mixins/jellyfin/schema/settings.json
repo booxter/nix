@@ -1,0 +1,1283 @@
+{
+  "AccessSchedule": {
+    "properties": {
+      "DayOfWeek": {
+        "$ref": "#/definitions/DynamicDayOfWeek"
+      },
+      "EndHour": {
+        "type": "number"
+      },
+      "StartHour": {
+        "type": "number"
+      },
+      "UserId": {
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "CastReceiverApplication": {
+    "properties": {
+      "Id": {
+        "type": "string"
+      },
+      "Name": {
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "CollectionTypeOptions": {
+    "enum": [
+      "movies",
+      "tvshows",
+      "music",
+      "musicvideos",
+      "homevideos",
+      "boxsets",
+      "books",
+      "mixed"
+    ]
+  },
+  "DeinterlaceMethod": {
+    "enum": [
+      "yadif",
+      "bwdif"
+    ]
+  },
+  "DownMixStereoAlgorithms": {
+    "enum": [
+      "None",
+      "Dave750",
+      "NightmodeDialogue",
+      "Rfc7845",
+      "Ac4"
+    ]
+  },
+  "DynamicDayOfWeek": {
+    "enum": [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Everyday",
+      "Weekday",
+      "Weekend"
+    ]
+  },
+  "EmbeddedSubtitleOptions": {
+    "enum": [
+      "AllowAll",
+      "AllowText",
+      "AllowImage",
+      "AllowNone"
+    ]
+  },
+  "EncoderPreset": {
+    "enum": [
+      "auto",
+      "placebo",
+      "veryslow",
+      "slower",
+      "slow",
+      "medium",
+      "fast",
+      "faster",
+      "veryfast",
+      "superfast",
+      "ultrafast"
+    ]
+  },
+  "EncodingOptions": {
+    "properties": {
+      "AllowAv1Encoding": {
+        "type": "boolean"
+      },
+      "AllowHevcEncoding": {
+        "type": "boolean"
+      },
+      "AllowOnDemandMetadataBasedKeyframeExtractionForExtensions": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "DeinterlaceDoubleRate": {
+        "type": "boolean"
+      },
+      "DeinterlaceMethod": {
+        "$ref": "#/definitions/DeinterlaceMethod"
+      },
+      "DownMixAudioBoost": {
+        "type": "number"
+      },
+      "DownMixStereoAlgorithm": {
+        "$ref": "#/definitions/DownMixStereoAlgorithms"
+      },
+      "EnableAudioVbr": {
+        "type": "boolean"
+      },
+      "EnableDecodingColorDepth10Hevc": {
+        "type": "boolean"
+      },
+      "EnableDecodingColorDepth10HevcRext": {
+        "type": "boolean"
+      },
+      "EnableDecodingColorDepth10Vp9": {
+        "type": "boolean"
+      },
+      "EnableDecodingColorDepth12HevcRext": {
+        "type": "boolean"
+      },
+      "EnableEnhancedNvdecDecoder": {
+        "type": "boolean"
+      },
+      "EnableFallbackFont": {
+        "type": "boolean"
+      },
+      "EnableHardwareEncoding": {
+        "type": "boolean"
+      },
+      "EnableIntelLowPowerH264HwEncoder": {
+        "type": "boolean"
+      },
+      "EnableIntelLowPowerHevcHwEncoder": {
+        "type": "boolean"
+      },
+      "EnableSegmentDeletion": {
+        "type": "boolean"
+      },
+      "EnableSubtitleExtraction": {
+        "type": "boolean"
+      },
+      "EnableThrottling": {
+        "type": "boolean"
+      },
+      "EnableTonemapping": {
+        "type": "boolean"
+      },
+      "EnableVideoToolboxTonemapping": {
+        "type": "boolean"
+      },
+      "EnableVppTonemapping": {
+        "type": "boolean"
+      },
+      "EncoderAppPath": {
+        "type": "string"
+      },
+      "EncoderAppPathDisplay": {
+        "type": "string"
+      },
+      "EncoderPreset": {
+        "$ref": "#/definitions/EncoderPreset"
+      },
+      "EncodingThreadCount": {
+        "type": "integer"
+      },
+      "FallbackFontPath": {
+        "type": "string"
+      },
+      "H264Crf": {
+        "type": "integer"
+      },
+      "H265Crf": {
+        "type": "integer"
+      },
+      "HardwareAccelerationType": {
+        "$ref": "#/definitions/HardwareAccelerationType"
+      },
+      "HardwareDecodingCodecs": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "HlsAudioSeekStrategy": {
+        "$ref": "#/definitions/HlsAudioSeekStrategy"
+      },
+      "MaxMuxingQueueSize": {
+        "type": "integer"
+      },
+      "PreferSystemNativeHwDecoder": {
+        "type": "boolean"
+      },
+      "QsvDevice": {
+        "type": "string"
+      },
+      "SegmentKeepSeconds": {
+        "type": "integer"
+      },
+      "SubtitleExtractionTimeoutMinutes": {
+        "type": "integer"
+      },
+      "ThrottleDelaySeconds": {
+        "type": "integer"
+      },
+      "TonemappingAlgorithm": {
+        "$ref": "#/definitions/TonemappingAlgorithm"
+      },
+      "TonemappingDesat": {
+        "type": "number"
+      },
+      "TonemappingMode": {
+        "$ref": "#/definitions/TonemappingMode"
+      },
+      "TonemappingParam": {
+        "type": "number"
+      },
+      "TonemappingPeak": {
+        "type": "number"
+      },
+      "TonemappingRange": {
+        "$ref": "#/definitions/TonemappingRange"
+      },
+      "TranscodingTempPath": {
+        "type": "string"
+      },
+      "VaapiDevice": {
+        "type": "string"
+      },
+      "VppTonemappingBrightness": {
+        "type": "number"
+      },
+      "VppTonemappingContrast": {
+        "type": "number"
+      }
+    },
+    "type": "object"
+  },
+  "HardwareAccelerationType": {
+    "enum": [
+      "none",
+      "amf",
+      "qsv",
+      "nvenc",
+      "v4l2m2m",
+      "vaapi",
+      "videotoolbox",
+      "rkmpp"
+    ]
+  },
+  "HlsAudioSeekStrategy": {
+    "enum": [
+      "TrimCopiedAudio",
+      "TranscodeAudio"
+    ]
+  },
+  "ImageOption": {
+    "properties": {
+      "Limit": {
+        "type": "integer"
+      },
+      "MinWidth": {
+        "type": "integer"
+      },
+      "Type": {
+        "$ref": "#/definitions/ImageType"
+      }
+    },
+    "type": "object"
+  },
+  "ImageResolution": {
+    "enum": [
+      "MatchSource",
+      "P144",
+      "P240",
+      "P360",
+      "P480",
+      "P720",
+      "P1080",
+      "P1440",
+      "P2160"
+    ]
+  },
+  "ImageSavingConvention": {
+    "enum": [
+      "Legacy",
+      "Compatible"
+    ]
+  },
+  "ImageType": {
+    "enum": [
+      "Primary",
+      "Art",
+      "Backdrop",
+      "Banner",
+      "Logo",
+      "Thumb",
+      "Disc",
+      "Box",
+      "Screenshot",
+      "Menu",
+      "Chapter",
+      "BoxRear",
+      "Profile"
+    ]
+  },
+  "LibraryOptions": {
+    "properties": {
+      "AllowEmbeddedSubtitles": {
+        "$ref": "#/definitions/EmbeddedSubtitleOptions"
+      },
+      "AutomaticRefreshIntervalDays": {
+        "type": "integer"
+      },
+      "AutomaticallyAddToCollection": {
+        "type": "boolean"
+      },
+      "CustomTagDelimiters": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "DelimiterWhitelist": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "DisabledLocalMetadataReaders": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "DisabledLyricFetchers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "DisabledMediaSegmentProviders": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "DisabledSubtitleFetchers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "EnableAutomaticSeriesGrouping": {
+        "type": "boolean"
+      },
+      "EnableChapterImageExtraction": {
+        "type": "boolean"
+      },
+      "EnableEmbeddedEpisodeInfos": {
+        "type": "boolean"
+      },
+      "EnableEmbeddedExtrasTitles": {
+        "type": "boolean"
+      },
+      "EnableEmbeddedTitles": {
+        "type": "boolean"
+      },
+      "EnableInternetProviders": {
+        "type": "boolean"
+      },
+      "EnableLUFSScan": {
+        "type": "boolean"
+      },
+      "EnablePhotos": {
+        "type": "boolean"
+      },
+      "EnableRealtimeMonitor": {
+        "type": "boolean"
+      },
+      "EnableTrickplayImageExtraction": {
+        "type": "boolean"
+      },
+      "Enabled": {
+        "type": "boolean"
+      },
+      "ExtractChapterImagesDuringLibraryScan": {
+        "type": "boolean"
+      },
+      "ExtractTrickplayImagesDuringLibraryScan": {
+        "type": "boolean"
+      },
+      "LocalMetadataReaderOrder": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "LyricFetcherOrder": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "MediaSegmentProviderOrder": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "MetadataCountryCode": {
+        "type": "string"
+      },
+      "MetadataSavers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "PathInfos": {
+        "items": {
+          "$ref": "#/definitions/MediaPathInfo"
+        },
+        "type": "array"
+      },
+      "PreferNonstandardArtistsTag": {
+        "type": "boolean"
+      },
+      "PreferredMetadataLanguage": {
+        "type": "string"
+      },
+      "RequirePerfectSubtitleMatch": {
+        "type": "boolean"
+      },
+      "SaveLocalMetadata": {
+        "type": "boolean"
+      },
+      "SaveLyricsWithMedia": {
+        "type": "boolean"
+      },
+      "SaveSubtitlesWithMedia": {
+        "type": "boolean"
+      },
+      "SaveTrickplayWithMedia": {
+        "type": "boolean"
+      },
+      "SeasonZeroDisplayName": {
+        "type": "string"
+      },
+      "SkipSubtitlesIfAudioTrackMatches": {
+        "type": "boolean"
+      },
+      "SkipSubtitlesIfEmbeddedSubtitlesPresent": {
+        "type": "boolean"
+      },
+      "SubtitleDownloadLanguages": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "SubtitleFetcherOrder": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "TypeOptions": {
+        "items": {
+          "$ref": "#/definitions/TypeOptions"
+        },
+        "type": "array"
+      },
+      "UseCustomTagDelimiters": {
+        "type": "boolean"
+      }
+    },
+    "type": "object"
+  },
+  "MediaPathInfo": {
+    "properties": {
+      "Path": {
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "MetadataConfiguration": {
+    "properties": {
+      "UseFileCreationTimeForDateAdded": {
+        "type": "boolean"
+      }
+    },
+    "type": "object"
+  },
+  "MetadataOptions": {
+    "properties": {
+      "DisabledImageFetchers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "DisabledMetadataFetchers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "DisabledMetadataSavers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "ImageFetcherOrder": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "ItemType": {
+        "type": "string"
+      },
+      "LocalMetadataReaderOrder": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "MetadataFetcherOrder": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object"
+  },
+  "NameValuePair": {
+    "properties": {
+      "Name": {
+        "type": "string"
+      },
+      "Value": {
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "NetworkConfiguration": {
+    "properties": {
+      "AutoDiscovery": {
+        "type": "boolean"
+      },
+      "BaseUrl": {
+        "type": "string"
+      },
+      "CertificatePassword": {
+        "type": "string"
+      },
+      "CertificatePath": {
+        "type": "string"
+      },
+      "EnableHttps": {
+        "type": "boolean"
+      },
+      "EnableIPv4": {
+        "type": "boolean"
+      },
+      "EnableIPv6": {
+        "type": "boolean"
+      },
+      "EnablePublishedServerUriByRequest": {
+        "type": "boolean"
+      },
+      "EnableRemoteAccess": {
+        "type": "boolean"
+      },
+      "EnableUPnP": {
+        "type": "boolean"
+      },
+      "IgnoreVirtualInterfaces": {
+        "type": "boolean"
+      },
+      "InternalHttpPort": {
+        "type": "integer"
+      },
+      "InternalHttpsPort": {
+        "type": "integer"
+      },
+      "IsRemoteIPFilterBlacklist": {
+        "type": "boolean"
+      },
+      "KnownProxies": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "LocalNetworkAddresses": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "LocalNetworkSubnets": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "PublicHttpPort": {
+        "type": "integer"
+      },
+      "PublicHttpsPort": {
+        "type": "integer"
+      },
+      "PublishedServerUriBySubnet": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "RemoteIPFilter": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "RequireHttps": {
+        "type": "boolean"
+      },
+      "VirtualInterfaceNames": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object"
+  },
+  "PathSubstitution": {
+    "properties": {
+      "From": {
+        "type": "string"
+      },
+      "To": {
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "ProcessPriorityClass": {
+    "enum": [
+      "Normal",
+      "Idle",
+      "High",
+      "RealTime",
+      "BelowNormal",
+      "AboveNormal"
+    ]
+  },
+  "RepositoryInfo": {
+    "properties": {
+      "Enabled": {
+        "type": "boolean"
+      },
+      "Name": {
+        "type": "string"
+      },
+      "Url": {
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "ServerConfiguration": {
+    "properties": {
+      "ActivityLogRetentionDays": {
+        "type": "integer"
+      },
+      "AllowClientLogUpload": {
+        "type": "boolean"
+      },
+      "CachePath": {
+        "type": "string"
+      },
+      "CacheSize": {
+        "type": "integer"
+      },
+      "CastReceiverApplications": {
+        "items": {
+          "$ref": "#/definitions/CastReceiverApplication"
+        },
+        "type": "array"
+      },
+      "ChapterImageResolution": {
+        "$ref": "#/definitions/ImageResolution"
+      },
+      "CodecsUsed": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "ContentTypes": {
+        "items": {
+          "$ref": "#/definitions/NameValuePair"
+        },
+        "type": "array"
+      },
+      "CorsHosts": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "DisableLiveTvChannelUserDataName": {
+        "type": "boolean"
+      },
+      "DisplaySpecialsWithinSeasons": {
+        "type": "boolean"
+      },
+      "DummyChapterDuration": {
+        "type": "integer"
+      },
+      "EnableCaseSensitiveItemIds": {
+        "type": "boolean"
+      },
+      "EnableExternalContentInSuggestions": {
+        "type": "boolean"
+      },
+      "EnableFolderView": {
+        "type": "boolean"
+      },
+      "EnableGroupingMoviesIntoCollections": {
+        "type": "boolean"
+      },
+      "EnableGroupingShowsIntoCollections": {
+        "type": "boolean"
+      },
+      "EnableLegacyAuthorization": {
+        "type": "boolean"
+      },
+      "EnableMetrics": {
+        "type": "boolean"
+      },
+      "EnableNormalizedItemByNameIds": {
+        "type": "boolean"
+      },
+      "EnableSlowResponseWarning": {
+        "type": "boolean"
+      },
+      "ImageExtractionTimeoutMs": {
+        "type": "integer"
+      },
+      "ImageSavingConvention": {
+        "$ref": "#/definitions/ImageSavingConvention"
+      },
+      "InactiveSessionThreshold": {
+        "type": "integer"
+      },
+      "IsPortAuthorized": {
+        "type": "boolean"
+      },
+      "IsStartupWizardCompleted": {
+        "type": "boolean"
+      },
+      "LibraryMetadataRefreshConcurrency": {
+        "type": "integer"
+      },
+      "LibraryMonitorDelay": {
+        "type": "integer"
+      },
+      "LibraryScanFanoutConcurrency": {
+        "type": "integer"
+      },
+      "LibraryUpdateDuration": {
+        "type": "integer"
+      },
+      "LogFileRetentionDays": {
+        "type": "integer"
+      },
+      "MaxAudiobookResume": {
+        "type": "integer"
+      },
+      "MaxResumePct": {
+        "type": "integer"
+      },
+      "MetadataCountryCode": {
+        "type": "string"
+      },
+      "MetadataOptions": {
+        "items": {
+          "$ref": "#/definitions/MetadataOptions"
+        },
+        "type": "array"
+      },
+      "MetadataPath": {
+        "type": "string"
+      },
+      "MinAudiobookResume": {
+        "type": "integer"
+      },
+      "MinResumeDurationSeconds": {
+        "type": "integer"
+      },
+      "MinResumePct": {
+        "type": "integer"
+      },
+      "ParallelImageEncodingLimit": {
+        "type": "integer"
+      },
+      "PathSubstitutions": {
+        "items": {
+          "$ref": "#/definitions/PathSubstitution"
+        },
+        "type": "array"
+      },
+      "PluginRepositories": {
+        "items": {
+          "$ref": "#/definitions/RepositoryInfo"
+        },
+        "type": "array"
+      },
+      "PreferredMetadataLanguage": {
+        "type": "string"
+      },
+      "PreviousVersion": {
+        "type": "string"
+      },
+      "PreviousVersionStr": {
+        "type": "string"
+      },
+      "QuickConnectAvailable": {
+        "type": "boolean"
+      },
+      "RemoteClientBitrateLimit": {
+        "type": "integer"
+      },
+      "SaveMetadataHidden": {
+        "type": "boolean"
+      },
+      "ServerName": {
+        "type": "string"
+      },
+      "SkipDeserializationForBasicTypes": {
+        "type": "boolean"
+      },
+      "SlowResponseThresholdMs": {
+        "type": "integer"
+      },
+      "SortRemoveCharacters": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "SortRemoveWords": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "SortReplaceCharacters": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "TrickplayOptions": {
+        "$ref": "#/definitions/TrickplayOptions"
+      },
+      "UICulture": {
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "SubtitlePlaybackMode": {
+    "enum": [
+      "Default",
+      "Always",
+      "OnlyForced",
+      "None",
+      "Smart"
+    ]
+  },
+  "SyncPlayUserAccessType": {
+    "enum": [
+      "CreateAndJoinGroups",
+      "JoinGroups",
+      "None"
+    ]
+  },
+  "TonemappingAlgorithm": {
+    "enum": [
+      "none",
+      "clip",
+      "linear",
+      "gamma",
+      "reinhard",
+      "hable",
+      "mobius",
+      "bt2390"
+    ]
+  },
+  "TonemappingMode": {
+    "enum": [
+      "auto",
+      "max",
+      "rgb",
+      "lum",
+      "itp"
+    ]
+  },
+  "TonemappingRange": {
+    "enum": [
+      "auto",
+      "tv",
+      "pc"
+    ]
+  },
+  "TrickplayOptions": {
+    "properties": {
+      "EnableHwAcceleration": {
+        "type": "boolean"
+      },
+      "EnableHwEncoding": {
+        "type": "boolean"
+      },
+      "EnableKeyFrameOnlyExtraction": {
+        "type": "boolean"
+      },
+      "Interval": {
+        "type": "integer"
+      },
+      "JpegQuality": {
+        "type": "integer"
+      },
+      "ProcessPriority": {
+        "$ref": "#/definitions/ProcessPriorityClass"
+      },
+      "ProcessThreads": {
+        "type": "integer"
+      },
+      "Qscale": {
+        "type": "integer"
+      },
+      "ScanBehavior": {
+        "$ref": "#/definitions/TrickplayScanBehavior"
+      },
+      "TileHeight": {
+        "type": "integer"
+      },
+      "TileWidth": {
+        "type": "integer"
+      },
+      "WidthResolutions": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object"
+  },
+  "TrickplayScanBehavior": {
+    "enum": [
+      "Blocking",
+      "NonBlocking"
+    ]
+  },
+  "TypeOptions": {
+    "properties": {
+      "ImageFetcherOrder": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "ImageFetchers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "ImageOptions": {
+        "items": {
+          "$ref": "#/definitions/ImageOption"
+        },
+        "type": "array"
+      },
+      "MetadataFetcherOrder": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "MetadataFetchers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "SimilarItemProviderOrder": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "SimilarItemProviders": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "Type": {
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "UnratedItem": {
+    "enum": [
+      "Movie",
+      "Trailer",
+      "Series",
+      "Music",
+      "Book",
+      "LiveTvChannel",
+      "LiveTvProgram",
+      "ChannelContent",
+      "Other"
+    ]
+  },
+  "UserConfiguration": {
+    "properties": {
+      "AudioLanguagePreference": {
+        "type": "string"
+      },
+      "CastReceiverId": {
+        "type": "string"
+      },
+      "DisplayCollectionsView": {
+        "type": "boolean"
+      },
+      "DisplayMissingEpisodes": {
+        "type": "boolean"
+      },
+      "EnableLocalPassword": {
+        "type": "boolean"
+      },
+      "EnableNextEpisodeAutoPlay": {
+        "type": "boolean"
+      },
+      "GroupedFolders": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "HidePlayedInLatest": {
+        "type": "boolean"
+      },
+      "LatestItemsExcludes": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "MyMediaExcludes": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "OrderedViews": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "PlayDefaultAudioTrack": {
+        "type": "boolean"
+      },
+      "RememberAudioSelections": {
+        "type": "boolean"
+      },
+      "RememberSubtitleSelections": {
+        "type": "boolean"
+      },
+      "SubtitleLanguagePreference": {
+        "type": "string"
+      },
+      "SubtitleMode": {
+        "$ref": "#/definitions/SubtitlePlaybackMode"
+      }
+    },
+    "type": "object"
+  },
+  "UserPolicy": {
+    "properties": {
+      "AccessSchedules": {
+        "items": {
+          "$ref": "#/definitions/AccessSchedule"
+        },
+        "type": "array"
+      },
+      "AllowedTags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "AuthenticationProviderId": {
+        "type": "string"
+      },
+      "BlockUnratedItems": {
+        "items": {
+          "$ref": "#/definitions/UnratedItem"
+        },
+        "type": "array"
+      },
+      "BlockedChannels": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "BlockedMediaFolders": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "BlockedTags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "EnableAllChannels": {
+        "type": "boolean"
+      },
+      "EnableAllDevices": {
+        "type": "boolean"
+      },
+      "EnableAllFolders": {
+        "type": "boolean"
+      },
+      "EnableAudioPlaybackTranscoding": {
+        "type": "boolean"
+      },
+      "EnableCollectionManagement": {
+        "type": "boolean"
+      },
+      "EnableContentDeletion": {
+        "type": "boolean"
+      },
+      "EnableContentDeletionFromFolders": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "EnableContentDownloading": {
+        "type": "boolean"
+      },
+      "EnableLiveTvAccess": {
+        "type": "boolean"
+      },
+      "EnableLiveTvManagement": {
+        "type": "boolean"
+      },
+      "EnableLyricManagement": {
+        "type": "boolean"
+      },
+      "EnableMediaConversion": {
+        "type": "boolean"
+      },
+      "EnableMediaPlayback": {
+        "type": "boolean"
+      },
+      "EnablePlaybackRemuxing": {
+        "type": "boolean"
+      },
+      "EnablePublicSharing": {
+        "type": "boolean"
+      },
+      "EnableRemoteAccess": {
+        "type": "boolean"
+      },
+      "EnableRemoteControlOfOtherUsers": {
+        "type": "boolean"
+      },
+      "EnableSharedDeviceControl": {
+        "type": "boolean"
+      },
+      "EnableSubtitleManagement": {
+        "type": "boolean"
+      },
+      "EnableSyncTranscoding": {
+        "type": "boolean"
+      },
+      "EnableUserPreferenceAccess": {
+        "type": "boolean"
+      },
+      "EnableVideoPlaybackTranscoding": {
+        "type": "boolean"
+      },
+      "EnabledChannels": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "EnabledDevices": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "EnabledFolders": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "ForceRemoteSourceTranscoding": {
+        "type": "boolean"
+      },
+      "InvalidLoginAttemptCount": {
+        "type": "integer"
+      },
+      "IsAdministrator": {
+        "type": "boolean"
+      },
+      "IsDisabled": {
+        "type": "boolean"
+      },
+      "IsHidden": {
+        "type": "boolean"
+      },
+      "LoginAttemptsBeforeLockout": {
+        "type": "integer"
+      },
+      "MaxActiveSessions": {
+        "type": "integer"
+      },
+      "MaxParentalRating": {
+        "type": "integer"
+      },
+      "MaxParentalSubRating": {
+        "type": "integer"
+      },
+      "PasswordResetProviderId": {
+        "type": "string"
+      },
+      "RemoteClientBitrateLimit": {
+        "type": "integer"
+      },
+      "SyncPlayAccess": {
+        "$ref": "#/definitions/SyncPlayUserAccessType"
+      }
+    },
+    "type": "object"
+  }
+}

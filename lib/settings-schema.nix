@@ -56,6 +56,8 @@ let
       types.bool
     else if node.type or null == "number" then
       types.number
+    else if node.type or null == "integer" then
+      types.int
     else if node == { } then
       types.anything
     else
