@@ -2,9 +2,6 @@
 let
   inherit (pkgs) lib;
   plugins = builtins.attrValues (import ../../nixos/beast/pkgs/jellyfin-plugins { inherit pkgs; });
-  catalogue = pkgs.callPackage ../../nixos/beast/pkgs/jellyfin-plugins/catalogue.nix { } {
-    inherit plugins;
-  };
 in
 pkgs.testers.runNixOSTest {
   name = "jellyfin-plugin-set";
@@ -13,18 +10,7 @@ pkgs.testers.runNixOSTest {
       enable = true;
       package = pkgs.jellyfin;
     };
-    services.nginx = {
-      enable = true;
-      virtualHosts.catalogue = {
-        listen = [
-          {
-            addr = "127.0.0.1";
-            port = 8181;
-          }
-        ];
-        root = catalogue;
-      };
-    };
+
     services.meilisearch = {
       enable = true;
       listenAddress = "127.0.0.1";

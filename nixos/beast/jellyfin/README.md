@@ -1,8 +1,19 @@
-# Plugin catalogue
+# Declarative settings
+
+`services.jellyfin.declarative` uses Jellyfin API field names. Omitted fields
+stay unmanaged. Lists replace the declared collection. Use library names in
+`EnabledFolders` and `OrderedViews`. Account passwords apply only at creation.
+Run `jellyfin-config-preview` as root to check drift (exit 2).
+
+When updating Jellyfin, update the OpenAPI hash in
+[`schema/default.nix`](../../_mixins/jellyfin/schema/default.nix) and run
+`nix run .#update-jellyfin-schema`.
+
+## Plugin catalogue
 
 Beast serves its source-built external plugins on loopback. The five built-in
 providers remain part of the pinned Jellyfin server package. Jellyfin owns
-plugin installation, updates and configuration; Jellarr owns the desired list
+plugin installation and updates. `jellyfin-config` reconciles the desired list
 and managed settings.
 
 Each upstream version is padded to four components. The final component becomes

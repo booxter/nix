@@ -10,8 +10,8 @@ let
       adult = audience == "adult";
     in
     {
-      type = "Movie";
-      metadataFetchers =
+      Type = "Movie";
+      MetadataFetchers =
         lib.optionals adult [
           "ThePornDB Movies"
           "ThePornDB Scenes"
@@ -21,7 +21,7 @@ let
           "TheMovieDb"
           "The Open Movie Database"
         ];
-      imageFetchers = lib.optionals adult [ "ThePornDB" ] ++ [
+      ImageFetchers = lib.optionals adult [ "ThePornDB" ] ++ [
         "TheMovieDb"
         "The Open Movie Database"
         "Embedded Image Extractor"
@@ -29,7 +29,7 @@ let
       ];
     }
     // lib.optionalAttrs (metadataPolicy == "tmdb-first") {
-      metadataFetcherOrder = [
+      MetadataFetcherOrder = [
         "TheMovieDb"
       ]
       ++ lib.optionals adult [
@@ -38,7 +38,7 @@ let
         "ThePornDB JAV"
       ]
       ++ [ "The Open Movie Database" ];
-      imageFetcherOrder = [
+      ImageFetcherOrder = [
         "TheMovieDb"
       ]
       ++ lib.optionals adult [ "ThePornDB" ]
@@ -87,37 +87,37 @@ in
   typeOptions = library: [
     (movieType library)
     {
-      type = "Series";
-      metadataFetchers = [
+      Type = "Series";
+      MetadataFetchers = [
         "Missing Episode Fetcher"
         "TheTVDB"
         "TheMovieDb"
         "The Open Movie Database"
       ];
-      imageFetchers = [
+      ImageFetchers = [
         "TheTVDB"
         "TheMovieDb"
       ];
     }
     {
-      type = "Season";
-      metadataFetchers = [
+      Type = "Season";
+      MetadataFetchers = [
         "TheTVDB"
         "TheMovieDb"
       ];
-      imageFetchers = [
+      ImageFetchers = [
         "TheTVDB"
         "TheMovieDb"
       ];
     }
     {
-      type = "Episode";
-      metadataFetchers = [
+      Type = "Episode";
+      MetadataFetchers = [
         "TheTVDB"
         "TheMovieDb"
         "The Open Movie Database"
       ];
-      imageFetchers = [
+      ImageFetchers = [
         "TheTVDB"
         "TheMovieDb"
         "The Open Movie Database"
@@ -126,24 +126,24 @@ in
       ];
     }
     {
-      type = "MusicArtist";
-      metadataFetchers = [ "MusicBrainz" ];
-      imageFetchers = [ "TheAudioDB" ];
+      Type = "MusicArtist";
+      MetadataFetchers = [ "MusicBrainz" ];
+      ImageFetchers = [ "TheAudioDB" ];
     }
     {
-      type = "MusicAlbum";
-      metadataFetchers = [ "MusicBrainz" ];
-      imageFetchers = [ "TheAudioDB" ];
+      Type = "MusicAlbum";
+      MetadataFetchers = [ "MusicBrainz" ];
+      ImageFetchers = [ "TheAudioDB" ];
     }
     {
-      type = "Audio";
-      metadataFetchers = [ ];
-      imageFetchers = [ "Image Extractor" ];
+      Type = "Audio";
+      MetadataFetchers = [ ];
+      ImageFetchers = [ "Image Extractor" ];
     }
     {
-      type = "MusicVideo";
-      metadataFetchers = [ ];
-      imageFetchers = [
+      Type = "MusicVideo";
+      MetadataFetchers = [ ];
+      ImageFetchers = [
         "Embedded Image Extractor"
         "Screen Grabber"
       ];

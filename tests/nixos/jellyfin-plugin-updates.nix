@@ -35,18 +35,7 @@ pkgs.testers.runNixOSTest {
       enable = true;
       package = pkgs.jellyfin;
     };
-    services.nginx = {
-      enable = true;
-      virtualHosts.catalogue = {
-        listen = [
-          {
-            addr = "127.0.0.1";
-            port = 8181;
-          }
-        ];
-        root = "/run/catalogue";
-      };
-    };
+    services.nginx.virtualHosts.jellyfin-plugins.root = pkgs.lib.mkForce "/run/catalogue";
     imports = [ ./lib/jellyfin-config.nix ];
     services.jellyfin.declarative.plugins = [
       {

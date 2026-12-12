@@ -49,18 +49,9 @@ pkgs.testers.runNixOSTest {
         metadata.UseFileCreationTimeForDateAdded = false;
       };
     };
-    services.nginx = {
-      enable = true;
-      virtualHosts.jellyfin-plugins = {
-        listen = [
-          {
-            addr = "127.0.0.1";
-            port = 8181;
-          }
-        ];
-        root = pkgs.writeTextDir "manifest.json" (builtins.toJSON [ ]);
-        locations."= /existing.json".alias = pkgs.writeText "existing.json" (builtins.toJSON [ ]);
-      };
+    services.nginx.virtualHosts.jellyfin-plugins = {
+      root = pkgs.lib.mkForce (pkgs.writeTextDir "manifest.json" (builtins.toJSON [ ]));
+      locations."= /existing.json".alias = pkgs.writeText "existing.json" (builtins.toJSON [ ]);
     };
     systemd.tmpfiles.rules = [ "d /srv/movies 0755 root root -" ];
     environment.systemPackages = [ pkgs.curl ];

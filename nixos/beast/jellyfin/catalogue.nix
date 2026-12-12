@@ -22,15 +22,15 @@ in
     };
   };
 
-  host.jellyfinDeclarativeConfig.system.pluginRepositories = [
+  services.jellyfin.declarative.settings.system.PluginRepositories = [
     {
-      name = "Local builds";
-      url = "${url}/manifest.json";
-      enabled = true;
+      Name = "Local builds";
+      Url = "${url}/manifest.json";
+      Enabled = true;
     }
   ];
 
-  systemd.services.jellarr = {
+  systemd.services.jellyfin-config = {
     requires = [ "nginx.service" ];
     after = [ "nginx.service" ];
   };
