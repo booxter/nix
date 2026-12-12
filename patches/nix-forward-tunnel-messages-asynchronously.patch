@@ -1,0 +1,347 @@
+diff --git a/src/libstore/daemon.cc b/src/libstore/daemon.cc
+index 711a0e144ce4..3806bf82eb08 100644
+--- a/src/libstore/daemon.cc
++++ b/src/libstore/daemon.cc
+@@ -25,6 +25,7 @@
+ 
+ #include <variant>
+ #include <utility>
++#include <thread>
+ 
+ #ifndef _WIN32 // TODO need graceful async exit support on Windows?
+ #  include "nix/util/monitor-fd.hh"
+@@ -62,42 +63,124 @@ struct TunnelLogger : public Logger
+ {
+     FdSink & to;
+ 
++    struct Message
++    {
++        std::string data;
++        // Optional acknowledgement for protocol requests, protected by state_'s mutex.
++        std::shared_ptr<bool> flushed;
++    };
++
+     struct State
+     {
+         bool canSendStderr = false;
+-        std::vector<std::string> pendingMsgs;
++        std::vector<Message> pendingMsgs;
++        std::vector<Message> outgoingMsgs;
++        bool sending = false;
++        bool finished = false;
++        std::exception_ptr exception;
+     };
+ 
+     Sync<State> state_;
+ 
+     WorkerProto::Version clientVersion;
++    std::condition_variable wakeup;
++    std::jthread sender;
+ 
+     TunnelLogger(FdSink & to, WorkerProto::Version clientVersion)
+         : to(to)
+         , clientVersion(clientVersion)
++        , sender([this](std::stop_token stop) { sendMessages(stop); })
+     {
+     }
+ 
+-    void enqueueMsg(const std::string & s) noexcept
++    ~TunnelLogger() override
+     {
+-        auto state(state_.lock());
++        stop();
++    }
+ 
+-        if (state->canSendStderr) {
+-            assert(state->pendingMsgs.empty());
+-            try {
+-                to(s);
++    void sendMessages(std::stop_token stop) noexcept
++    {
++        try {
++            ReceiveInterrupts receiveInterrupts;
++            while (!stop.stop_requested()) {
++                std::vector<Message> msgs;
++                {
++                    auto state(state_.lock());
++                    state.wait(wakeup, [&] { return stop.stop_requested() || !state->outgoingMsgs.empty(); });
++                    if (stop.stop_requested())
++                        break;
++                    msgs.swap(state->outgoingMsgs);
++                    state->sending = true;
++                }
++                for (auto & msg : msgs) {
++                    if (stop.stop_requested())
++                        throw Interrupted("stopping tunnel logger");
++                    to(msg.data);
++                    if (msg.flushed) {
++                        to.flush();
++                        {
++                            auto state(state_.lock());
++                            *msg.flushed = true;
++                        }
++                        wakeup.notify_all();
++                    }
++                }
+                 to.flush();
+-            } catch (...) {
+-                /* Write failed; that means that the other side is
+-                   gone, so stop sending it messages. Note that we
+-                   don't propagate the error, since logging must not
+-                   throw. The client's death will be detected
+-                   elsewhere (e.g. by `MonitorFdHup` or by the next
+-                   protocol read/write). */
+-                state->canSendStderr = false;
++                state_.lock()->sending = false;
++                wakeup.notify_all();
+             }
+-        } else
+-            state->pendingMsgs.push_back(s);
++        } catch (...) {
++            auto state(state_.lock());
++            // Discard residual output after failure only while the sender owns the sink.
++            if (state->sending)
++                to.bufPos = 0;
++            state->exception = std::current_exception();
++        }
++        state_.lock()->finished = true;
++        wakeup.notify_all();
++    }
++
++    void stop() override
++    {
++        if (!sender.joinable())
++            return;
++        {
++            auto state(state_.lock());
++            sender.request_stop();
++        }
++        wakeup.notify_all();
++        sender.join();
++        {
++            auto state(state_.lock());
++            std::vector<Message>{}.swap(state->pendingMsgs);
++            std::vector<Message>{}.swap(state->outgoingMsgs);
++        }
++    }
++
++    void enqueueMsg(const std::string & s) noexcept
++    {
++        auto state(state_.lock());
++        if (state->finished || state->exception)
++            return;
++        (state->canSendStderr ? state->outgoingMsgs : state->pendingMsgs).push_back({s, {}});
++        wakeup.notify_all();
++    }
++
++    void sendRequestAndWait(const std::string & s)
++    {
++        auto flushed = std::make_shared<bool>(false);
++        auto state(state_.lock());
++        if (state->exception)
++            std::rethrow_exception(state->exception);
++        if (state->finished || !state->canSendStderr)
++            throw Error("tunnel logger is not accepting requests");
++        state->outgoingMsgs.push_back({s, flushed});
++        wakeup.notify_all();
++        state.wait(wakeup, [&] { return *flushed || state->exception || state->finished; });
++        if (state->exception)
++            std::rethrow_exception(state->exception);
++        if (!*flushed)
++            throw Error("tunnel logger stopped before flushing a request");
+     }
+ 
+     void log(Verbosity lvl, std::string_view s) noexcept override
+@@ -127,24 +210,31 @@ struct TunnelLogger : public Logger
+        want to send out stderr to the client. */
+     void startWork()
+     {
++        to.flush();
+         auto state(state_.lock());
++        if (state->exception)
++            std::rethrow_exception(state->exception);
++        if (state->finished)
++            throw Error("tunnel logger has stopped");
+         state->canSendStderr = true;
+-
+-        for (auto & msg : state->pendingMsgs)
+-            to(msg);
+-
+-        state->pendingMsgs.clear();
+-
+-        to.flush();
++        assert(state->outgoingMsgs.empty());
++        state->outgoingMsgs.swap(state->pendingMsgs);
++        wakeup.notify_all();
+     }
+ 
+     /* stopWork() means that we're done; stop sending stderr to the
+        client. */
+     void stopWork(const Error * ex = nullptr)
+     {
+-        auto state(state_.lock());
+-
+-        state->canSendStderr = false;
++        {
++            auto state(state_.lock());
++            state->canSendStderr = false;
++            state.wait(wakeup, [&] { return state->finished || (state->outgoingMsgs.empty() && !state->sending); });
++            if (state->exception)
++                std::rethrow_exception(state->exception);
++            if (state->finished)
++                throw Error("tunnel logger has stopped");
++        }
+ 
+         if (!ex)
+             to << STDERR_LAST;
+@@ -198,18 +288,19 @@ struct TunnelLogger : public Logger
+ struct TunnelSource : BufferedSource
+ {
+     Source & from;
+-    BufferedSink & to;
++    TunnelLogger & logger;
+ 
+-    TunnelSource(Source & from, BufferedSink & to)
++    TunnelSource(Source & from, TunnelLogger & logger)
+         : from(from)
+-        , to(to)
++        , logger(logger)
+     {
+     }
+ 
+     size_t readUnbuffered(char * data, size_t len) override
+     {
+-        to << STDERR_READ << len;
+-        to.flush();
++        StringSink buf;
++        buf << STDERR_READ << len;
++        logger.sendRequestAndWait(buf.s);
+         size_t n = readString(data, len, from);
+         if (n == 0)
+             throw EndOfFile("unexpected end-of-file");
+@@ -1005,7 +1096,7 @@ static void performOp(
+             std::unique_ptr<Source> source;
+             StringSink saved;
+             if (conn.protoVersion >= WorkerProto::Version{.number = {1, 21}})
+-                source = std::make_unique<TunnelSource>(conn.from, conn.to);
++                source = std::make_unique<TunnelSource>(conn.from, *logger);
+             else {
+                 TeeSource tee{conn.from, saved};
+                 NullFileSystemObjectSink ether;
+@@ -1186,6 +1277,7 @@ void processConnection(
+     conn.from = std::move(from);
+ 
+     auto tunnelLogger = new TunnelLogger(conn.to, conn.protoVersion);
++    Finally stopLogger([&] { tunnelLogger->stop(); });
+     auto prevLogger = logger;
+     // FIXME
+     if (recursive == RecursiveFlag::NotRecursive) {
+diff --git a/tests/functional/import-verbose.sh b/tests/functional/import-verbose.sh
+new file mode 100755
+index 000000000000..1cafa7f22f65
+--- /dev/null
++++ b/tests/functional/import-verbose.sh
+@@ -0,0 +1,90 @@
++#!/usr/bin/env bash
++
++source common.sh
++
++TODO_NixOS
++requireDaemonNewerThan "2.36.0pre"
++
++export NIX_REMOTE=local
++
++cat > "$TEST_ROOT/paths.nix" <<'EOF'
++{ config }:
++with config;
++rec {
++  duplicates = mkDerivation {
++    name = "import-duplicates";
++    buildCommand = ''
++      mkdir "$out"
++      for ((i = 0; i < 4096; i++)); do
++        echo duplicate-content > "$out/$i"
++      done
++    '';
++  };
++  payload = mkDerivation {
++    name = "import-payload";
++    buildCommand = ''
++      mkdir "$out"
++      echo ${duplicates} > "$out/reference"
++      dd if=/dev/zero of="$out/data" bs=1048576 count=8
++    '';
++  };
++}
++EOF
++
++duplicates=$(nix-build "$TEST_ROOT/paths.nix" \
++    --arg config "import $config_nix" -A duplicates --no-out-link)
++payload=$(nix-build "$TEST_ROOT/paths.nix" \
++    --arg config "import $config_nix" -A payload --no-out-link)
++
++nix-store --query --references "$payload" | grepQuiet -Fx "$duplicates"
++
++daemon=$(PATH="$DAEMON_PATH" command -v nix-daemon)
++wrapper="$TEST_ROOT/import-daemon"
++
++copyBatch() {
++    local name=$1 optimise=$2 verbose=$3
++    local root="$TEST_ROOT/$name"
++
++    local destination="$root?store=$NIX_STORE_DIR&real=$root$NIX_STORE_DIR"
++    local remote="ssh-ng://localhost?store=$NIX_STORE_DIR&remote-store=$root%3fstore=$NIX_STORE_DIR%26real=$root$NIX_STORE_DIR&remote-program=$wrapper"
++    local log="$TEST_ROOT/$name.log"
++
++    {
++        printf '#!%s\n' "$SHELL"
++        printf 'exec %q --option auto-optimise-store %q ' "$daemon" "$optimise"
++        if [[ $verbose == true ]]; then
++            printf '%s ' '-v'
++        fi
++        printf '"$@"\n'
++    } > "$wrapper"
++    chmod +x "$wrapper"
++
++    local status=0
++    timeout --kill-after=5 120 nix copy -v --no-check-sigs --to "$remote" \
++        "$payload" "$duplicates" > "$log" 2>&1 || status=$?
++    if [[ $status != 0 ]]; then
++        tail -n 40 "$log" >&2
++        fail "$name: batch import failed (exit $status)"
++    fi
++
++    local invalid
++    invalid=$(nix-store --store "$destination" --check-validity \
++        --print-invalid "$duplicates" "$payload")
++    [[ -z $invalid ]]
++
++    if [[ $optimise == true ]]; then
++        [[ "$root$duplicates/0" -ef "$root$duplicates/1" ]]
++    else
++        [[ ! "$root$duplicates/0" -ef "$root$duplicates/1" ]]
++    fi
++
++    if [[ $optimise == true && $verbose == true ]]; then
++        grepQuiet 'linking .*\.links/' "$log"
++    else
++        grepQuietInverse 'linking .*\.links/' "$log"
++    fi
++}
++
++copyBatch quiet-optimise true false
++copyBatch verbose-no-optimise false true
++copyBatch verbose-optimise true true
+\ No newline at end of file
+diff --git a/tests/functional/meson.build b/tests/functional/meson.build
+index a1d890e4fbb9..e13bee5b6d39 100644
+--- a/tests/functional/meson.build
++++ b/tests/functional/meson.build
+@@ -121,6 +121,7 @@ suites = [
+       'hash-path.sh',
+       'help.sh',
+       'import-from-derivation.sh',
++      'import-verbose.sh',
+       'impure-derivations.sh',
+       'impure-env.sh',
+       'impure-eval.sh',

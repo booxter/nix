@@ -147,6 +147,11 @@
         # may be waiting for the GC lock held by a build hook whose stderr the
         # worker drains.
         ../patches/nix-do-not-join-substitution-thread.patch
+        # Forward daemon tunnel messages asynchronously. Otherwise auto-GC logs
+        # can fill the stdio proxy's socket while upload data fills the reverse
+        # direction, stalling both sides.
+        # https://github.com/NixOS/nix/pull/16666
+        ../patches/nix-forward-tunnel-messages-asynchronously.patch
       ];
 
       jiratui = prev.jiratui.overrideAttrs (old: {
