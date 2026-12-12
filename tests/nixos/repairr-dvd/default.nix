@@ -66,8 +66,7 @@ let
 in
 pkgs.testers.runNixOSTest {
   inherit name;
-  nodes.machine = {
-    virtualisation.memorySize = 3072;
+  containers.machine = {
     systemd.tmpfiles.rules = [ "d /srv/downloads/.media-repair 0750 root root -" ];
     environment.systemPackages = [
       pkgs.curl
