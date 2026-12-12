@@ -7,7 +7,10 @@
 let
   cfg = config.services.shelfmark.declarative;
   schema = builtins.fromJSON (builtins.readFile ./schema.json);
-  settingsOption = import ./settings-type.nix { inherit lib schema; };
+  settingsSchema = import ../../../lib/settings-schema.nix {
+    inherit lib;
+    description = "Shelfmark setting. Null leaves it unmanaged.";
+  };
   configuration = (pkgs.formats.json { }).generate "shelfmark-config.json" {
     inherit (cfg) settings secretFiles;
   };
@@ -34,12 +37,12 @@ in
       type = lib.types.strMatching "^/.*";
       description = "Runtime file holding the SHELFMARK_API_KEY configured on the server.";
     };
-    settings = lib.mkOption (
-      settingsOption
-      // {
-        description = "Managed settings by tab and upstream key. Omitted or null settings remain unmanaged.";
-      }
-    );
+    settings = lib.mkOption {
+      type = settingsSchema.convert schema;
+      default = { };
+      apply = settingsSchema.pruneNulls;
+      description = "Managed settings by tab and upstream key. Omitted or null settings remain unmanaged.";
+    };
     secretFiles = lib.mkOption {
       type = with lib.types; attrsOf (attrsOf (strMatching "^/.*"));
       default = { };
