@@ -54,6 +54,7 @@ let
       ssh-ticket-yubikey = pkgs.ssh-ticket-yubikey;
       shelfmark-config-package = pkgs.callPackage ../../nixos/_mixins/shelfmark/applier { };
       jellyfin-config-package = pkgs.callPackage ../../nixos/_mixins/jellyfin/applier { };
+      servarr-config-package = pkgs.callPackage ../../nixos/_mixins/servarr/applier { };
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
       settings-schema = pkgs.callPackage ./settings-schema.nix { };
       servarr-schemas = pkgs.runCommand "servarr-schemas-current" { } ''
