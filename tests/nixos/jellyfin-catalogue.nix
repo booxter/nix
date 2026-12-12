@@ -6,6 +6,17 @@ pkgs.testers.runNixOSTest {
     services.jellyfin = {
       enable = true;
       package = pkgs.jellyfin;
+      declarative.users.viewer = {
+        passwordFile = "/run/viewer-password";
+        policy = {
+          EnableAllFolders = false;
+          EnabledFolders = [ "Фильмы" ];
+        };
+        configuration = {
+          SubtitleMode = "Smart";
+          OrderedViews = [ "Фильмы" ];
+        };
+      };
       declarative.libraries = [
         {
           name = "Фильмы";

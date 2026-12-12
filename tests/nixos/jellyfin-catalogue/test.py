@@ -34,6 +34,7 @@ with subtest("Jellyfin registers the empty catalogue alongside existing reposito
     session = api("Users/AuthenticateByName", method="POST", data={"Username": "jellyfin"})
     token = session["AccessToken"]
     machine.succeed("printf '%s\\n' " + shlex.quote(token) + " > /run/jellyfin-key")
+    machine.succeed("echo first-password > /run/viewer-password")
     machine.fail("jellyfin-config-preview")
     assert api("System/Configuration")["ServerName"] != "catalogue-test"
     reconcile()
@@ -41,6 +42,21 @@ with subtest("Jellyfin registers the empty catalogue alongside existing reposito
     assert api("System/Configuration/network")["KnownProxies"] == ["127.0.0.1"]
     assert not api("System/Configuration/metadata")["UseFileCreationTimeForDateAdded"]
     machine.succeed("jellyfin-config-preview")
+
+with subtest("user access is restricted to the named library and passwords are creation-only"):
+    viewer = next(user for user in api("Users") if user["Name"] == "viewer")
+    library_id = api("Library/VirtualFolders")[0]["ItemId"]
+    assert not viewer["Policy"]["EnableAllFolders"]
+    assert viewer["Policy"]["EnabledFolders"] == [library_id]
+    assert viewer["Configuration"]["OrderedViews"] == [library_id]
+    assert viewer["Configuration"]["SubtitleMode"] == "Smart"
+    machine.succeed("echo changed > /run/viewer-password")
+    reconcile()
+    api(
+        "Users/AuthenticateByName",
+        method="POST",
+        data={"Username": "viewer", "Pw": "first-password"},
+    )
 
 with subtest("library options converge without losing unmanaged fields"):
     (folder,) = api("Library/VirtualFolders")
