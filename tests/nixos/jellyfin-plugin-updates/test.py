@@ -40,6 +40,7 @@ def restart_and_check(version):
 machine.start()
 machine.wait_for_unit("jellyfin.service")
 machine.wait_for_unit("nginx.service")
+machine.wait_for_open_port(8181)
 token = ""
 
 with subtest("fresh Jellyfin installs a Nix-built plugin through the catalogue"):

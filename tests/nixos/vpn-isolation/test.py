@@ -90,6 +90,7 @@ def finish_capture():
 start_all()
 peer.wait_for_unit("wireguard-wg0.service")
 peer.wait_for_unit("nginx.service")
+peer.wait_for_open_port(80)
 peer.wait_for_unit("dnsmasq.service")
 wait_for_clients()
 

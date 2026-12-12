@@ -14,6 +14,7 @@ def assert_plugins_active():
 machine.start()
 machine.wait_for_unit("jellyfin.service")
 machine.wait_for_unit("nginx.service")
+machine.wait_for_open_port(8181)
 machine.wait_for_unit("meilisearch.service")
 token = ""
 
