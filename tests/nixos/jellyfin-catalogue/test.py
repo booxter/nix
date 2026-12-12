@@ -93,15 +93,4 @@ with subtest("one reconciliation replaces a larger existing repository list"):
 
 with subtest("registration survives restarting Jellyfin and nginx"):
     machine.succeed("systemctl restart nginx.service jellyfin.service")
-    machine.wait_until_succeeds(
-        shlex.join(
-            [
-                "curl",
-                "-fsS",
-                "-H",
-                f'Authorization: MediaBrowser Token="{token}"',
-                "http://127.0.0.1:8096/Plugins",
-            ]
-        )
-    )
     reconcile()

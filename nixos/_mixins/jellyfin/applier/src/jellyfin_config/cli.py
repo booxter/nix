@@ -1,5 +1,6 @@
 import argparse
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -31,6 +32,21 @@ def reconcile(api: Api, config: Manifest, *, check: bool) -> list[str]:
     return pending
 
 
+def wait_for_server(http: httpx.Client) -> None:
+    # The startup listener answers public status requests before handing the
+    # port to the main server. Wait for an authenticated API route instead.
+    for _ in range(60):
+        try:
+            response = http.get("/System/Configuration")
+            if response.status_code not in (404, 503):
+                response.raise_for_status()
+                return
+        except httpx.NetworkError:
+            pass
+        time.sleep(1)
+    raise TimeoutError("Jellyfin configuration API did not become ready")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, required=True)
@@ -49,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
             timeout=60,
             trust_env=False,
         ) as http:
+            wait_for_server(http)
             pending = reconcile(Client(http), config, check=args.check)
     except ValidationError:
         print("Invalid Jellyfin configuration or API response", file=sys.stderr)
