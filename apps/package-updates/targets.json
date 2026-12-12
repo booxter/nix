@@ -12,7 +12,9 @@
     },
     {
       "attr": "firefox-devtools-mcp",
-      "nixUpdateArgs": [],
+      "nixUpdateArgs": [
+        "--use-github-releases"
+      ],
       "system": "x86_64-linux"
     },
     {
@@ -115,7 +117,9 @@
     },
     {
       "attr": "ts-json-schema-generator",
-      "nixUpdateArgs": [],
+      "nixUpdateArgs": [
+        "--use-github-releases"
+      ],
       "system": "x86_64-linux"
     }
   ]
