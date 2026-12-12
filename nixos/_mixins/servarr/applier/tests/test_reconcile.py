@@ -1,0 +1,157 @@
+from copy import deepcopy
+from pathlib import Path
+
+import pytest
+from config_reconcile import Object
+from pydantic import JsonValue
+from servarr_config.export import export_config
+from servarr_config.model import Definition, Manifest, Schema
+from servarr_config.reconcile import Plan, reconcile
+
+
+class Server:
+    def __init__(self) -> None:
+        self.routes: Object = {
+            "config/mediamanagement": {"id": 4, "copyUsingHardlinks": True, "future": 42},
+            "applications": [
+                {
+                    "id": 2,
+                    "name": "Sonarr",
+                    "implementation": "Sonarr",
+                    "syncLevel": "fullSync",
+                    "fields": [
+                        {"name": "apiKey", "privacy": "apiKey", "value": "sensitive"},
+                        {"name": "baseUrl", "privacy": "normal", "value": "private-url"},
+                        {"name": "useSsl", "privacy": "normal", "type": "checkbox", "value": False},
+                    ],
+                }
+            ],
+            "tag": [],
+            "qualityprofile": [
+                {
+                    "name": "HD",
+                    "id": 7,
+                    "formatItems": [
+                        {"name": "English", "format": 42, "score": 3},
+                        {"name": "Other", "format": 5, "score": 7},
+                    ],
+                }
+            ],
+            "customformat": [
+                {
+                    "name": "English",
+                    "id": 42,
+                    "specifications": [
+                        {"name": "Language", "fields": [{"name": "value", "value": 1}]}
+                    ],
+                }
+            ],
+        }
+        resources = {
+            "config/mediamanagement": ["copyUsingHardlinks"],
+            "applications": ["implementation", "syncLevel", "fields"],
+            "tag": [],
+            "qualityprofile": ["scores"],
+            "customformat": ["specifications"],
+        }
+        self.schema = Schema(
+            prefix="/api/v1/",
+            resources={k: k for k in resources},
+            definitions={
+                k: Definition(properties={p: {} for p in props}) for k, props in resources.items()
+            },
+        )
+        self.writes = 0
+
+    def get(self, route: str) -> JsonValue:
+        return deepcopy(self.routes[route])
+
+    def save(self, route: str, body: Object) -> None:
+        self.writes += 1
+        if route == "tag":
+            self.routes[route] = [{"id": 1, **body}]
+        elif isinstance(self.routes[route], list):
+            self.routes[route] = [body]
+        else:
+            self.routes[route] = body
+
+    def run(
+        self, config: Manifest, *, check: bool = False, previous: dict[str, str] | None = None
+    ) -> Plan:
+        return reconcile(
+            self, self.schema, config, check=check, previous=previous or {}, key=b"test"
+        )
+
+
+def test_reconcile() -> None:
+    api = Server()
+    config = Manifest(
+        settings={"mediamanagement": {"copyUsingHardlinks": False}},
+        resources={
+            "tag": {"music": {}},
+            "qualityprofile": {"HD": {"scores": {"English": 50}}},
+            "customformat": {"English": {"specifications": {"Language": {"fields": {"value": 2}}}}},
+        },
+    )
+    assert len(api.run(config, check=True).writes) == 4
+    assert not api.writes
+    api.run(config)
+    assert api.routes["config/mediamanagement"] == {
+        "copyUsingHardlinks": False,
+        "future": 42,
+        "id": 4,
+    }
+    assert api.routes["qualityprofile"] == [
+        {
+            "name": "HD",
+            "id": 7,
+            "formatItems": [
+                {"name": "English", "format": 42, "score": 50},
+                {"name": "Other", "format": 5, "score": 7},
+            ],
+        }
+    ]
+    assert api.run(config).writes == []
+    assert api.writes == 4
+
+
+def test_secrets_and_export(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    api = Server()
+    exported = export_config(api, api.schema)
+    assert "sensitive" not in exported.model_dump_json()
+    assert "private-url" not in exported.model_dump_json()
+    assert "apiKey" in capsys.readouterr().err
+    assert not api.run(exported).writes
+    secret = tmp_path / "password"
+    secret.write_text("first")
+    provider = exported.resources["applications"]["Sonarr"]
+    provider["fields"] = {"useSsl": True}
+    provider["secretFiles"] = {"apiKey": str(secret)}
+    first = api.run(exported)
+    assert api.writes == 1
+    assert not api.run(exported, previous=first.fingerprints).writes
+    secret.write_text("changed")
+    assert api.run(exported, previous=first.fingerprints).writes
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        {"applications": {"Sonarr": {"implementation": "Lidarr"}}},
+        {"applications": {"Sonarr": {"implementation": "Sonarr", "fields": {"apiKey": "bad"}}}},
+        {"applications": {"Sonarr": {"implementation": "Sonarr", "fields": {"invalid": True}}}},
+        {"applications": {"Sonarr": {"implementation": "Sonarr", "fields": {"useSsl": 1}}}},
+        {"qualityprofile": {"HD": {"scores": {"Unknown": 1}}}},
+        {"qualityprofile": {"Missing": {}}},
+        {"customformat": {"English": {"specifications": {"Missing": {}}}}},
+        {"unknown": {"Missing": {}}},
+    ],
+)
+def test_preflight(declaration: dict[str, dict[str, Object]]) -> None:
+    api = Server()
+    config = Manifest(
+        settings={"mediamanagement": {"copyUsingHardlinks": False}}, resources=declaration
+    )
+    with pytest.raises(ValueError):
+        api.run(config)
+    assert not api.writes

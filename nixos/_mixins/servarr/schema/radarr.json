@@ -1,0 +1,608 @@
+{
+  "definitions": {
+    "ColonReplacementFormat": {
+      "enum": [
+        "delete",
+        "dash",
+        "spaceDash",
+        "spaceDashSpace",
+        "smart"
+      ]
+    },
+    "CustomFormatResource": {
+      "properties": {
+        "includeCustomFormatWhenRenaming": {
+          "type": "boolean"
+        },
+        "specifications": {
+          "items": {
+            "$ref": "#/definitions/CustomFormatSpecificationSchema"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "CustomFormatSpecificationSchema": {
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "negate": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadClientConfigResource": {
+      "properties": {
+        "autoRedownloadFailed": {
+          "type": "boolean"
+        },
+        "autoRedownloadFailedFromInteractiveSearch": {
+          "type": "boolean"
+        },
+        "checkForFinishedDownloadInterval": {
+          "type": "integer"
+        },
+        "downloadClientWorkingFolders": {
+          "type": "string"
+        },
+        "enableCompletedDownloadHandling": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadClientResource": {
+      "properties": {
+        "enable": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "protocol": {
+          "$ref": "#/definitions/DownloadProtocol"
+        },
+        "removeCompletedDownloads": {
+          "type": "boolean"
+        },
+        "removeFailedDownloads": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadProtocol": {
+      "enum": [
+        "unknown",
+        "usenet",
+        "torrent"
+      ]
+    },
+    "FileDateType": {
+      "enum": [
+        "none",
+        "cinemas",
+        "release"
+      ]
+    },
+    "ImportListConfigResource": {
+      "properties": {
+        "listSyncLevel": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ImportListResource": {
+      "properties": {
+        "enableAuto": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "listOrder": {
+          "type": "integer"
+        },
+        "listType": {
+          "$ref": "#/definitions/ImportListType"
+        },
+        "minRefreshInterval": {
+          "type": "string"
+        },
+        "minimumAvailability": {
+          "$ref": "#/definitions/MovieStatusType"
+        },
+        "monitor": {
+          "$ref": "#/definitions/MonitorTypes"
+        },
+        "qualityProfileId": {
+          "type": "integer"
+        },
+        "rootFolderPath": {
+          "type": "string"
+        },
+        "searchOnAdd": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ImportListType": {
+      "enum": [
+        "program",
+        "tmdb",
+        "trakt",
+        "plex",
+        "simkl",
+        "other",
+        "advanced"
+      ]
+    },
+    "IndexerConfigResource": {
+      "properties": {
+        "allowHardcodedSubs": {
+          "type": "boolean"
+        },
+        "availabilityDelay": {
+          "type": "integer"
+        },
+        "maximumSize": {
+          "type": "integer"
+        },
+        "minimumAge": {
+          "type": "integer"
+        },
+        "preferIndexerFlags": {
+          "type": "boolean"
+        },
+        "retention": {
+          "type": "integer"
+        },
+        "rssSyncInterval": {
+          "type": "integer"
+        },
+        "whitelistedHardcodedSubs": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Language": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "MediaManagementConfigResource": {
+      "properties": {
+        "autoRenameFolders": {
+          "type": "boolean"
+        },
+        "autoUnmonitorPreviouslyDownloadedMovies": {
+          "type": "boolean"
+        },
+        "chmodFolder": {
+          "type": "string"
+        },
+        "chownGroup": {
+          "type": "string"
+        },
+        "copyUsingHardlinks": {
+          "type": "boolean"
+        },
+        "createEmptyMovieFolders": {
+          "type": "boolean"
+        },
+        "deleteEmptyFolders": {
+          "type": "boolean"
+        },
+        "downloadPropersAndRepacks": {
+          "$ref": "#/definitions/ProperDownloadTypes"
+        },
+        "enableMediaInfo": {
+          "type": "boolean"
+        },
+        "extraFileExtensions": {
+          "type": "string"
+        },
+        "fileDate": {
+          "$ref": "#/definitions/FileDateType"
+        },
+        "importExtraFiles": {
+          "type": "boolean"
+        },
+        "minimumFreeSpaceWhenImporting": {
+          "type": "integer"
+        },
+        "pathsDefaultStatic": {
+          "type": "boolean"
+        },
+        "recycleBin": {
+          "type": "string"
+        },
+        "recycleBinCleanupDays": {
+          "type": "integer"
+        },
+        "rescanAfterRefresh": {
+          "$ref": "#/definitions/RescanAfterRefreshType"
+        },
+        "scriptImportPath": {
+          "type": "string"
+        },
+        "setPermissionsLinux": {
+          "type": "boolean"
+        },
+        "skipFreeSpaceCheckWhenImporting": {
+          "type": "boolean"
+        },
+        "useScriptImport": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "MetadataConfigResource": {
+      "properties": {
+        "certificationCountry": {
+          "$ref": "#/definitions/TMDbCountryCode"
+        }
+      },
+      "type": "object"
+    },
+    "Modifier": {
+      "enum": [
+        "none",
+        "regional",
+        "screener",
+        "rawhd",
+        "brdisk",
+        "remux"
+      ]
+    },
+    "MonitorTypes": {
+      "enum": [
+        "movieOnly",
+        "movieAndCollection",
+        "none"
+      ]
+    },
+    "MovieRuntimeFormatType": {
+      "enum": [
+        "hoursMinutes",
+        "minutes"
+      ]
+    },
+    "MovieStatusType": {
+      "enum": [
+        "tba",
+        "announced",
+        "inCinemas",
+        "released",
+        "deleted"
+      ]
+    },
+    "NamingConfigResource": {
+      "properties": {
+        "colonReplacementFormat": {
+          "$ref": "#/definitions/ColonReplacementFormat"
+        },
+        "movieFolderFormat": {
+          "type": "string"
+        },
+        "renameMovies": {
+          "type": "boolean"
+        },
+        "replaceIllegalCharacters": {
+          "type": "boolean"
+        },
+        "standardMovieFormat": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NotificationResource": {
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "includeHealthWarnings": {
+          "type": "boolean"
+        },
+        "link": {
+          "type": "string"
+        },
+        "onApplicationUpdate": {
+          "type": "boolean"
+        },
+        "onDownload": {
+          "type": "boolean"
+        },
+        "onGrab": {
+          "type": "boolean"
+        },
+        "onHealthIssue": {
+          "type": "boolean"
+        },
+        "onHealthRestored": {
+          "type": "boolean"
+        },
+        "onManualInteractionRequired": {
+          "type": "boolean"
+        },
+        "onMovieAdded": {
+          "type": "boolean"
+        },
+        "onMovieDelete": {
+          "type": "boolean"
+        },
+        "onMovieFileDelete": {
+          "type": "boolean"
+        },
+        "onMovieFileDeleteForUpgrade": {
+          "type": "boolean"
+        },
+        "onRename": {
+          "type": "boolean"
+        },
+        "onUpgrade": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ProperDownloadTypes": {
+      "enum": [
+        "preferAndUpgrade",
+        "doNotUpgrade",
+        "doNotPrefer"
+      ]
+    },
+    "Quality": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "modifier": {
+          "$ref": "#/definitions/Modifier"
+        },
+        "name": {
+          "type": "string"
+        },
+        "resolution": {
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/definitions/QualitySource"
+        }
+      },
+      "type": "object"
+    },
+    "QualityDefinitionResource": {
+      "properties": {
+        "maxSize": {
+          "type": "number"
+        },
+        "minSize": {
+          "type": "number"
+        },
+        "preferredSize": {
+          "type": "number"
+        },
+        "weight": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "QualityProfileQualityItemResource": {
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/definitions/QualityProfileQualityItemResource"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "quality": {
+          "$ref": "#/definitions/Quality"
+        }
+      },
+      "type": "object"
+    },
+    "QualityProfileResource": {
+      "properties": {
+        "cutoff": {
+          "type": "integer"
+        },
+        "cutoffFormatScore": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/definitions/QualityProfileQualityItemResource"
+          },
+          "type": "array"
+        },
+        "language": {
+          "$ref": "#/definitions/Language"
+        },
+        "minFormatScore": {
+          "type": "integer"
+        },
+        "minUpgradeFormatScore": {
+          "type": "integer"
+        },
+        "scores": {
+          "type": "object"
+        },
+        "upgradeAllowed": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "QualitySource": {
+      "enum": [
+        "unknown",
+        "cam",
+        "telesync",
+        "telecine",
+        "workprint",
+        "dvd",
+        "tv",
+        "webdl",
+        "webrip",
+        "bluray"
+      ]
+    },
+    "RescanAfterRefreshType": {
+      "enum": [
+        "always",
+        "afterManual",
+        "never"
+      ]
+    },
+    "RootFolderResource": {
+      "properties": {},
+      "type": "object"
+    },
+    "TMDbCountryCode": {
+      "enum": [
+        "au",
+        "br",
+        "ca",
+        "fr",
+        "de",
+        "gb",
+        "in",
+        "ie",
+        "it",
+        "nz",
+        "ro",
+        "es",
+        "us"
+      ]
+    },
+    "TagResource": {
+      "properties": {},
+      "type": "object"
+    },
+    "UiConfigResource": {
+      "properties": {
+        "calendarWeekColumnHeader": {
+          "type": "string"
+        },
+        "enableColorImpairedMode": {
+          "type": "boolean"
+        },
+        "firstDayOfWeek": {
+          "type": "integer"
+        },
+        "longDateFormat": {
+          "type": "string"
+        },
+        "movieInfoLanguage": {
+          "type": "integer"
+        },
+        "movieRuntimeFormat": {
+          "$ref": "#/definitions/MovieRuntimeFormatType"
+        },
+        "shortDateFormat": {
+          "type": "string"
+        },
+        "showRelativeDates": {
+          "type": "boolean"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "timeFormat": {
+          "type": "string"
+        },
+        "uiLanguage": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "prefix": "/api/v3/",
+  "resources": {
+    "config/downloadclient": "DownloadClientConfigResource",
+    "config/importlist": "ImportListConfigResource",
+    "config/indexer": "IndexerConfigResource",
+    "config/mediamanagement": "MediaManagementConfigResource",
+    "config/metadata": "MetadataConfigResource",
+    "config/naming": "NamingConfigResource",
+    "config/ui": "UiConfigResource",
+    "customformat": "CustomFormatResource",
+    "downloadclient": "DownloadClientResource",
+    "importlist": "ImportListResource",
+    "notification": "NotificationResource",
+    "qualitydefinition": "QualityDefinitionResource",
+    "qualityprofile": "QualityProfileResource",
+    "rootfolder": "RootFolderResource",
+    "tag": "TagResource"
+  },
+  "version": "7.0.3.10918"
+}
