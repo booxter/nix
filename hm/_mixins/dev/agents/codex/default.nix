@@ -26,13 +26,13 @@ let
   };
   modelsByRealm = {
     home = {
-      default = "gpt-6.1-sol";
-      implementer = "gpt-6.1-terra";
-      specialist = "gpt-6-astra";
+      default = "gpt-6.3-astra";
+      implementer = "gpt-6.1-sol";
+      specialist = "gpt-6.3-astra";
     };
     work = {
       default = "gpt-6.1-sol";
-      implementer = "gpt-6.1-terra";
+      implementer = "gpt-6.1-sol";
       specialist = "gpt-6-astra";
     };
   };
