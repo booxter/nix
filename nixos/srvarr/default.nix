@@ -59,7 +59,6 @@ in
     };
   };
 
-  # TODO: Investigate why Lidarr's live copyUsingHardlinks setting is disabled.
   host.lidarr = {
     stateDir = "/data/.state/nixarr/lidarr";
     tracing.enable = true;
@@ -104,6 +103,7 @@ in
     ./romm.nix
     ./sabnzbd.nix
     ./seerr.nix
+    ./servarr.nix
     ./shelfmark
     ./transmission.nix
     ./vpn.nix
