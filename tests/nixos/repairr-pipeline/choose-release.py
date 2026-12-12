@@ -12,7 +12,7 @@ options.binary_location = "/run/current-system/sw/bin/chromium"
 options.add_argument("--headless")
 options.add_argument("--no-sandbox")
 options.add_argument("--disable-dev-shm-usage")
-options.accept_insecure_certs = True  # The VM issues its own localhost certificate.
+options.accept_insecure_certs = True  # Caddy issues its own localhost certificate.
 driver = Service("/run/current-system/sw/bin/chromedriver")
 
 with webdriver.Chrome(service=driver, options=options) as browser:

@@ -17,7 +17,7 @@ in
 pkgs.testers.runNixOSTest {
   name = "jellyfin-language-tags";
 
-  nodes.machine = {
+  containers.machine = {
     services.jellyfin.enable = true;
     systemd.services.jellyfin.preStart = ''
       install -Dm644 ${plugin}/Jellyfin.Plugin.LanguageTags.dll \
@@ -25,11 +25,6 @@ pkgs.testers.runNixOSTest {
     '';
     systemd.tmpfiles.rules = [ "d /srv/movies 0755 jellyfin jellyfin -" ];
     environment.systemPackages = [ pkgs.curl ];
-    virtualisation = {
-      cores = 2;
-      memorySize = 2048;
-      diskSize = 4096;
-    };
   };
 
   testScript = ''

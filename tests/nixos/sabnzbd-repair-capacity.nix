@@ -9,9 +9,8 @@ in
 pkgs.testers.runNixOSTest {
   name = "sabnzbd-repair-capacity";
 
-  nodes.machine = {
+  containers.machine = {
     imports = [ ./lib/sabnzbd.nix ];
-    virtualisation.memorySize = 1024;
     services.sabnzbd = {
       package = pkgs.sabnzbd;
       # Preserve the offsets of articles omitted from the NZB as sparse holes.

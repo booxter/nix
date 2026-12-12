@@ -273,7 +273,7 @@ def collect_upload_history(
             seconds_seeding=torrent.seconds_seeding,
             uploaded_bytes=torrent.uploaded_ever,
             now=now,
-            window_seconds=policy.activity.window_days * DAY_SECONDS,
+            activity=policy.activity,
         )
         updated.torrents[torrent.hash_string] = observations
         if rate is not None:

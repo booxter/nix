@@ -6,8 +6,7 @@ in
 pkgs.testers.runNixOSTest {
   name = "radarr-download-identity";
 
-  nodes.machine = {
-    virtualisation.memorySize = 3072;
+  containers.machine = {
     networking.hosts."127.0.0.1" = [ serverName ];
     security.pki.certificateFiles = [ "${pki}/ca.crt" ];
     environment.systemPackages = [

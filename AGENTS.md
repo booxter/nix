@@ -80,6 +80,8 @@ Scope: whole repository.
   command argv/call order copied from the implementation. Keep tests beside the
   package and run pytest with coverage and a minimum threshold in Nix
   `checkPhase`; keep package tests out of top-level `tests/`.
+- Prefer systemd-nspawn (`containers`) for new NixOS tests. Use QEMU (`nodes`)
+  only when the test requires a full VM.
 - For tests that bind loopback in Darwin derivations, use the real local server
   and set `__darwinAllowLocalNetworking = true;`; do not substitute fake
   transports solely to satisfy the sandbox.

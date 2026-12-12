@@ -22,10 +22,9 @@ in
 pkgs.testers.runNixOSTest {
   name = "seerr-config";
 
-  nodes.machine = {
+  containers.machine = {
     imports = [ ../../nixos/_mixins/seerr/declarative.nix ];
 
-    virtualisation.memorySize = 2048;
     environment.systemPackages = [ pkgs.curl ];
     networking.hosts."127.0.0.1" = [ "api4.thetvdb.com" ];
     security.pki.certificateFiles = [ "${tvdbPki}/ca.crt" ];

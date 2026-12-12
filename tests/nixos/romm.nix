@@ -9,7 +9,7 @@ pkgs.testers.runNixOSTest {
   globalTimeout = 15 * 60;
   node.specialArgs = { inherit inputs; };
 
-  nodes.machine = {
+  containers.machine = {
     imports = [
       inputs.sops-nix.nixosModules.sops
       ../../nixos/_mixins/romm/composition.nix
@@ -19,6 +19,11 @@ pkgs.testers.runNixOSTest {
     _module.args = {
       backupTopology.client.destination = null;
       storageConfigurations = { };
+    };
+
+    fileSystems."/srv/durable" = {
+      device = "none";
+      fsType = "tmpfs";
     };
 
     networking.hostName = "romm-test";
@@ -82,29 +87,6 @@ pkgs.testers.runNixOSTest {
           clientAuth = "none";
         };
         public.hostName = "games.example.invalid";
-      };
-    };
-
-    # NixOS tests replace normal host filesystems with their VM root disk.
-    # Recreate the local provider volume and its claim inside the VM.
-    virtualisation = {
-      cores = 2;
-      diskSize = 8 * 1024;
-      memorySize = 4 * 1024;
-      fileSystems = {
-        "/srv/durable" = {
-          device = "none";
-          fsType = "tmpfs";
-        };
-        "/srv/media" = {
-          device = "/srv/durable";
-          fsType = "none";
-          options = [
-            "bind"
-            "nofail"
-            "x-systemd.requires-mounts-for=/srv/durable"
-          ];
-        };
       };
     };
 

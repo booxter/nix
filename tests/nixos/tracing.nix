@@ -1,9 +1,8 @@
 { pkgs, ... }:
 pkgs.testers.runNixOSTest {
   name = "tracing";
-  nodes.machine = {
+  containers.machine = {
     imports = [ ./tracing/collector.nix ];
-    virtualisation.memorySize = 2048;
     environment.systemPackages = [
       pkgs.curl
       pkgs.python3

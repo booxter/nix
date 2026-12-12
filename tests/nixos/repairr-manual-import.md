@@ -1,6 +1,6 @@
 # Radarr manual import scenarios
 
-Run each scenario in an isolated NixOS VM with a fresh Repairr database.
+Run each scenario in isolation with a fresh Repairr database.
 Fake Radarr offers one completed download awaiting import and counts every
 manual-import POST it receives. Repairr resolves the queue entry to its movie
 and download, checks eligibility, and inspects a real video file. A scripted

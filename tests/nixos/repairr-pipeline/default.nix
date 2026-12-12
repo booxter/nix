@@ -89,6 +89,12 @@ let
     imports = [ albumNode ];
     environment.systemPackages = [ pkgs.ffmpeg-headless ];
   };
+  # Only a VM can advance the guest clock to the next retry deadline.
+  advancesClock = builtins.elem scenario [
+    "lidarr-import"
+    "radarr-import"
+    "radarr-removal"
+  ];
   scenarios = {
     radarr-import = movieNode;
     radarr-workspace-recovery = {
@@ -143,7 +149,7 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "repairr-pipeline-${scenario}";
-  nodes.machine = scenarios.${scenario};
+  ${if advancesClock then "nodes" else "containers"}.machine = scenarios.${scenario};
   testScript =
     builtins.readFile ./helpers.py
     + "\n"

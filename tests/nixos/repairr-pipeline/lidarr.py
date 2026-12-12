@@ -243,7 +243,7 @@ class Lidarr(BaseHTTPRequestHandler):
             case "/api":
                 payload = download_history(query)
             case "/api/v3/queue":
-                payload = page([])  # Radarr has no jobs in this VM.
+                payload = page([])  # Radarr has no jobs in this fixture.
             case "/api/v1/queue" if Path("/run/lidarr-fixture/queue-unavailable").exists():
                 self.send_error(503)
                 return

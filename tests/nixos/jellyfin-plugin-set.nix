@@ -28,7 +28,7 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "jellyfin-plugin-set";
-  nodes.machine = {
+  containers.machine = {
     services.jellyfin = {
       enable = true;
       package = pkgs.jellyfin;
@@ -61,10 +61,6 @@ pkgs.testers.runNixOSTest {
       EnvironmentFile = "/run/jellarr.env";
     };
     environment.systemPackages = [ pkgs.curl ];
-    virtualisation = {
-      memorySize = 3072;
-      diskSize = 4096;
-    };
   };
   testScript = ''
     EXPECTED = ${

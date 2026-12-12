@@ -1,5 +1,5 @@
 # ruff: noqa: F821
-# Included by Jellyfin VM tests; machine and token are supplied by the driver.
+# Included by Jellyfin tests; machine and token are supplied by the driver.
 import json
 import shlex
 

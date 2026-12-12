@@ -54,7 +54,7 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "jellyfin-plugin-updates";
-  nodes.machine = {
+  containers.machine = {
     services.jellyfin = {
       enable = true;
       package = pkgs.jellyfin;
@@ -77,10 +77,6 @@ pkgs.testers.runNixOSTest {
       EnvironmentFile = "/run/jellarr.env";
     };
     environment.systemPackages = [ pkgs.curl ];
-    virtualisation = {
-      memorySize = 2048;
-      diskSize = 4096;
-    };
   };
   testScript = ''
     ORIGINAL_CATALOGUE = ${builtins.toJSON (toString originalCatalogue)}

@@ -334,8 +334,9 @@ def test_counter_reset_during_recheck_restarts_persistent_history(tmp_path: Path
     store = mature_history(items)
     assert app.run_cleanup(settings(tmp_path), client, FrozenClock(), store) == 0
     assert client.removed == []
-    assert store.history.torrents["oldest"].last_observation.uploaded_bytes == 0
-    assert len(store.history.torrents["oldest"].samples) == 1
+    retry = FakeClient([reset, items[1]])
+    assert app.run_cleanup(settings(tmp_path), retry, FrozenClock(), store) == 0
+    assert retry.removed == ["newer"]
 
 
 def test_missing_alias_mapping_stops_cleanup(tmp_path: Path) -> None:

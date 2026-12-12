@@ -1,4 +1,4 @@
-"""API and NNTP fixture helpers shared by SABnzbd's VM tests."""
+"""API and NNTP fixture helpers shared by SABnzbd's NixOS tests."""
 
 import json
 import time
