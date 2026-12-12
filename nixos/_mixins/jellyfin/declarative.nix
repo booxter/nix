@@ -11,7 +11,7 @@ let
   package = pkgs.callPackage ./applier { };
   credential = name: "password-${builtins.hashString "sha256" name}";
   manifest = (pkgs.formats.json { }).generate "jellyfin-config.json" {
-    inherit (cfg) libraries;
+    inherit (cfg) libraries plugins;
     users = lib.mapAttrs (name: user: user // { passwordFile = credential name; }) cfg.users;
     settings = lib.mapAttrs' (name: lib.nameValuePair resources.${name}.path) (
       lib.filterAttrs (_: value: value != { }) cfg.settings
@@ -24,6 +24,21 @@ in
     enable = lib.mkEnableOption "declarative configuration of an initialized Jellyfin server";
     apiKeyFile = lib.mkOption { type = lib.types.strMatching "^/.*"; };
     inherit (types) settings;
+    plugins = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            name = lib.mkOption { type = lib.types.nonEmptyStr; };
+            id = lib.mkOption { type = lib.types.str; };
+            configuration = lib.mkOption {
+              type = lib.types.attrsOf (pkgs.formats.json { }).type;
+              default = { };
+            };
+          };
+        }
+      );
+      default = [ ];
+    };
     users = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule {

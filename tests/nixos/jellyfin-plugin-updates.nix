@@ -1,6 +1,5 @@
-{ inputs, pkgs, ... }:
+{ pkgs, ... }:
 let
-  inherit (pkgs) lib;
   fixture =
     localRevision:
     import ./jellyfin-plugin-updates/package.nix {
@@ -28,29 +27,6 @@ let
         jq '.[0].versions[0].checksum = "00000000000000000000000000000000"' \
           ${updatedCatalogue}/manifest.json > "$out/manifest.json"
       '';
-  jellarr = pkgs.callPackage ../../nixos/_mixins/jellyfin/packages/jellarr {
-    src = inputs.jellarr;
-  };
-  jellarrConfig = pkgs.writeText "jellarr-catalogue.json" (
-    builtins.toJSON {
-      version = 1;
-      base_url = "http://127.0.0.1:8096";
-      system.pluginRepositories = [
-        {
-          name = "Local builds";
-          url = "http://127.0.0.1:8181/manifest.json";
-          enabled = true;
-        }
-      ];
-      plugins = [
-        {
-          name = original.pluginName;
-          id = original.pluginId;
-          configuration.ManagedSetting = "declarative";
-        }
-      ];
-    }
-  );
 in
 pkgs.testers.runNixOSTest {
   name = "jellyfin-plugin-updates";
@@ -71,11 +47,14 @@ pkgs.testers.runNixOSTest {
         root = "/run/catalogue";
       };
     };
-    systemd.services.jellarr.serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${lib.getExe jellarr} --configFile ${jellarrConfig}";
-      EnvironmentFile = "/run/jellarr.env";
-    };
+    imports = [ ./lib/jellyfin-config.nix ];
+    services.jellyfin.declarative.plugins = [
+      {
+        name = original.pluginName;
+        id = original.pluginId;
+        configuration.ManagedSetting = "declarative";
+      }
+    ];
     environment.systemPackages = [ pkgs.curl ];
   };
   testScript = ''

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .api import Api, Client
 from .libraries import Library, reconcile_libraries
+from .plugins import Plugin, reconcile_plugins
 from .settings import reconcile_settings
 from .users import User, reconcile_users
 
@@ -16,10 +17,12 @@ class Manifest(BaseModel):
     settings: dict[str, Object]
     libraries: list[Library] = Field(default_factory=list)
     users: dict[str, User] = Field(default_factory=dict)
+    plugins: list[Plugin] = Field(default_factory=list)
 
 
 def reconcile(api: Api, config: Manifest, *, check: bool) -> list[str]:
     pending = reconcile_settings(api, config.settings, check=check)
+    pending.extend(reconcile_plugins(api, config.plugins, check=check))
     libraries = reconcile_libraries(api, config.libraries, check=check)
     pending.extend(libraries)
     # A preview cannot resolve IDs for libraries that do not yet exist.
