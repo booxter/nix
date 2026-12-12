@@ -24,19 +24,23 @@ let
       osConfig
       ;
   };
-  modelsByRealm = {
+  profilesByRealm = {
     home = {
-      default = "gpt-6.3-astra";
-      implementer = "gpt-6.1-sol";
-      specialist = "gpt-6.3-astra";
+      models.default = "gpt-6.3-astra";
+      models.implementer = "gpt-6.1-sol";
+      models.specialist = "gpt-6.3-astra";
+      leadEffort = "medium";
+      subagentEffort = "medium";
     };
     work = {
-      default = "gpt-6.1-sol";
-      implementer = "gpt-6.1-sol";
-      specialist = "gpt-6-astra";
+      models.default = "gpt-6.1-sol";
+      models.implementer = "gpt-6.1-sol";
+      models.specialist = "gpt-6-astra";
+      leadEffort = "high";
+      subagentEffort = "medium";
     };
   };
-  models = modelsByRealm.${osConfig.host.realm};
+  inherit (profilesByRealm.${osConfig.host.realm}) models leadEffort subagentEffort;
   codexContext = shared.context models + mcps.instructions;
   # Follow the configured Codex version and preserve its voice prompt. Overrides
   # bypass Codex's first-name substitution, so render that placeholder here.
@@ -102,7 +106,7 @@ in
                 lib.escapeShellArgs [
                   (lib.getExe pkgs.codex)
                   models.default
-                  "high"
+                  leadEffort
                 ]
               )
             }
@@ -114,11 +118,11 @@ in
 
       settings = {
         model = models.default;
-        model_reasoning_effort = "high";
+        model_reasoning_effort = leadEffort;
         agents = {
           enabled = true;
           default_subagent_model = models.default;
-          default_subagent_reasoning_effort = "medium";
+          default_subagent_reasoning_effort = subagentEffort;
           max_concurrent_threads_per_session = 2;
           # V2 ignores max_depth; the shared prompt also prohibits nesting.
           max_depth = 1;
