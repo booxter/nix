@@ -104,6 +104,7 @@ in
     ./sabnzbd.nix
     ./seerr.nix
     ./servarr.nix
+    ./servarr-profiles.nix
     ./shelfmark
     ./transmission.nix
     ./vpn.nix
