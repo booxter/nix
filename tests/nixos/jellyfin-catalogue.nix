@@ -6,6 +6,22 @@ pkgs.testers.runNixOSTest {
     services.jellyfin = {
       enable = true;
       package = pkgs.jellyfin;
+      declarative.libraries = [
+        {
+          name = "Фильмы";
+          collectionType = "movies";
+          libraryOptions = {
+            PathInfos = [ { Path = "/srv/movies"; } ];
+            TypeOptions = [
+              {
+                Type = "Movie";
+                MetadataFetchers = [ ];
+              }
+            ];
+            EnableRealtimeMonitor = false;
+          };
+        }
+      ];
       declarative.settings = {
         system = {
           ServerName = "catalogue-test";
@@ -35,6 +51,7 @@ pkgs.testers.runNixOSTest {
         locations."= /existing.json".alias = pkgs.writeText "existing.json" (builtins.toJSON [ ]);
       };
     };
+    systemd.tmpfiles.rules = [ "d /srv/movies 0755 root root -" ];
     environment.systemPackages = [ pkgs.curl ];
   };
   testScript = builtins.readFile ./lib/jellyfin.py + builtins.readFile ./jellyfin-catalogue/test.py;

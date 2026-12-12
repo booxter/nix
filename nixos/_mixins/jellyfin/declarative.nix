@@ -10,6 +10,7 @@ let
   resources = builtins.fromJSON (builtins.readFile ./resources.json);
   package = pkgs.callPackage ./applier { };
   manifest = (pkgs.formats.json { }).generate "jellyfin-config.json" {
+    inherit (cfg) libraries;
     settings = lib.mapAttrs' (name: lib.nameValuePair resources.${name}.path) (
       lib.filterAttrs (_: value: value != { }) cfg.settings
     );
@@ -21,6 +22,19 @@ in
     enable = lib.mkEnableOption "declarative configuration of an initialized Jellyfin server";
     apiKeyFile = lib.mkOption { type = lib.types.strMatching "^/.*"; };
     inherit (types) settings;
+    libraries = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            name = lib.mkOption { type = lib.types.nonEmptyStr; };
+            collectionType = lib.mkOption { type = types.model "CollectionTypeOptions"; };
+            libraryOptions = lib.mkOption { type = types.model "LibraryOptions"; };
+          };
+        }
+      );
+      default = [ ];
+      apply = types.pruneNulls;
+    };
   };
 
   config = lib.mkIf cfg.enable {

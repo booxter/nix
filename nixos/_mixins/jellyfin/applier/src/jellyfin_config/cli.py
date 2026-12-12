@@ -4,18 +4,22 @@ from pathlib import Path
 
 import httpx
 from config_reconcile import Object
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from .api import Api, Client
+from .libraries import Library, reconcile_libraries
 from .settings import reconcile_settings
 
 
 class Manifest(BaseModel):
     settings: dict[str, Object]
+    libraries: list[Library] = Field(default_factory=list)
 
 
 def reconcile(api: Api, config: Manifest, *, check: bool) -> list[str]:
-    return reconcile_settings(api, config.settings, check=check)
+    pending = reconcile_settings(api, config.settings, check=check)
+    pending.extend(reconcile_libraries(api, config.libraries, check=check))
+    return pending
 
 
 def main(argv: list[str] | None = None) -> int:

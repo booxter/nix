@@ -42,6 +42,23 @@ with subtest("Jellyfin registers the empty catalogue alongside existing reposito
     assert not api("System/Configuration/metadata")["UseFileCreationTimeForDateAdded"]
     machine.succeed("jellyfin-config-preview")
 
+with subtest("library options converge without losing unmanaged fields"):
+    (folder,) = api("Library/VirtualFolders")
+    assert folder["Name"] == "Фильмы"
+    assert folder["Locations"] == ["/srv/movies"]
+    options = folder["LibraryOptions"]
+    options.update(EnableRealtimeMonitor=True, AutomaticRefreshIntervalDays=18)
+    api(
+        "Library/VirtualFolders/LibraryOptions",
+        method="POST",
+        data={"Id": folder["ItemId"], "LibraryOptions": options},
+    )
+    reconcile()
+    options = api("Library/VirtualFolders")[0]["LibraryOptions"]
+    assert not options["EnableRealtimeMonitor"]
+    assert options["AutomaticRefreshIntervalDays"] == 18
+    machine.succeed("jellyfin-config-preview")
+
 with subtest("one reconciliation replaces a larger existing repository list"):
     configuration = api("System/Configuration")
     configuration["EnableMetrics"] = True
