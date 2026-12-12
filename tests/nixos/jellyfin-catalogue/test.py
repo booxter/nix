@@ -19,6 +19,7 @@ machine.wait_for_unit("nginx.service")
 token = ""
 
 with subtest("catalogue serves JSON only on loopback"):
+    machine.wait_for_open_port(8181)
     assert json.loads(machine.succeed("curl -fsS http://127.0.0.1:8181/manifest.json")) == []
     listeners = machine.succeed("ss -H -ltn 'sport = :8181'").splitlines()
     assert len(listeners) == 1 and "127.0.0.1:8181" in listeners[0], listeners

@@ -7,6 +7,7 @@ machine.start()
 machine.wait_for_unit("tempo.service")
 machine.wait_for_unit("alloy.service")
 machine.wait_for_unit("nginx.service")
+machine.wait_for_open_port(443)
 machine.wait_until_succeeds("curl -fsS http://127.0.0.1:3200/ready")
 machine.wait_until_succeeds("curl -fsS http://127.0.0.1:12345/-/ready")
 
