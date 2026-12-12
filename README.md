@@ -155,7 +155,7 @@ Normal SSH host-key verification applies to both the node and the guest.
 
 | Machine | Type | Purpose | Config | Includes |
 | --- | --- | --- | --- | --- |
-| `beast` | NixOS (x86_64-linux) | NAS storage + Jellyfin/Jellarr server. | [nixos/beast/default.nix](nixos/beast/default.nix) | [common](common), [nixos](nixos) |
+| `beast` | NixOS (x86_64-linux) | NAS storage + Jellyfin server. | [nixos/beast/default.nix](nixos/beast/default.nix) | [common](common), [nixos](nixos) |
 | `nvws` | Proxmox host | Work Proxmox node configuration. Single node. Also serves as a remote x86_64-linux builder for work machines. | [nixos/nvws/default.nix](nixos/nvws/default.nix) | [common](common), [nixos](nixos) |
 | `prx1-lab` | Proxmox host | Lab Proxmox node (cluster leader) and TFTP/netboot host. | [nixos/prx1-lab/default.nix](nixos/prx1-lab/default.nix) | [common](common), [nixos](nixos) |
 | `prx2-lab` | Proxmox host | Lab Proxmox node (cluster member). | [nixos/prx2-lab/default.nix](nixos/prx2-lab/default.nix) | [common](common), [nixos](nixos) |
@@ -181,7 +181,7 @@ Normal SSH host-key verification applies to both the node and the guest.
 
 ### Media servers
 
-Jellyfin and Jellarr run on `beast`.
+[`beast`](nixos/beast/jellyfin/README.md) runs Jellyfin and its configuration service.
 
 | Machine | Type | Purpose | Config | Includes |
 | --- | --- | --- | --- | --- |

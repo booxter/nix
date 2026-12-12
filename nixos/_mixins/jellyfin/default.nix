@@ -43,7 +43,7 @@ let
           default = "default";
         };
       };
-  };
+    };
 in
 {
   imports = [
