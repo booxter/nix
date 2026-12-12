@@ -1,7 +1,7 @@
 # ruff: noqa: F821
 # The NixOS test driver supplies machine, retry, and subtest.
 def reconcile():
-    machine.succeed("systemctl restart jellarr.service")
+    machine.succeed("systemctl restart jellyfin-config.service")
     configuration = api("System/Configuration")
     assert configuration["ServerName"] == "catalogue-test", configuration
     repositories = configuration["PluginRepositories"]
@@ -27,17 +27,20 @@ with subtest("catalogue serves JSON only on loopback"):
         "curl --noproxy '*' -fsS --connect-timeout 2 http://192.168.1.1:8181/manifest.json"
     )
 
-with subtest("Jellarr registers the empty catalogue alongside existing repositories"):
+with subtest("Jellyfin registers the empty catalogue alongside existing repositories"):
     machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8096/Startup/FirstUser")
     api("Startup/FirstUser")
     api("Startup/Complete", method="POST")
     session = api("Users/AuthenticateByName", method="POST", data={"Username": "jellyfin"})
     token = session["AccessToken"]
-    machine.succeed(
-        "printf '%s\\n' " + shlex.quote(f"JELLARR_API_KEY={token}") + " > /run/jellarr.env"
-    )
+    machine.succeed("printf '%s\\n' " + shlex.quote(token) + " > /run/jellyfin-key")
+    machine.fail("jellyfin-config-preview")
+    assert api("System/Configuration")["ServerName"] != "catalogue-test"
     reconcile()
-    reconcile()
+    assert api("System/Configuration/encoding")["EncodingThreadCount"] == 3
+    assert api("System/Configuration/network")["KnownProxies"] == ["127.0.0.1"]
+    assert not api("System/Configuration/metadata")["UseFileCreationTimeForDateAdded"]
+    machine.succeed("jellyfin-config-preview")
 
 with subtest("one reconciliation replaces a larger existing repository list"):
     configuration = api("System/Configuration")

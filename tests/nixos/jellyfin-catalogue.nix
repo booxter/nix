@@ -1,65 +1,41 @@
-{ inputs, pkgs, ... }:
-let
-  inherit (pkgs) lib;
-in
+{ pkgs, ... }:
 pkgs.testers.runNixOSTest {
   name = "jellyfin-catalogue";
-
-  containers.machine =
-    { config, ... }:
-    {
-      imports = [
-        inputs.jellarr.nixosModules.default
-        ../../nixos/beast/jellyfin/catalogue.nix
-      ];
-
-      options.host.jellyfinDeclarativeConfig.system.pluginRepositories = lib.mkOption {
-        type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
-        default = [ ];
-      };
-
-      config = {
-        services.jellyfin = {
-          enable = true;
-          package = pkgs.jellyfin;
+  containers.machine = {
+    imports = [ ./lib/jellyfin-config.nix ];
+    services.jellyfin = {
+      enable = true;
+      package = pkgs.jellyfin;
+      declarative.settings = {
+        system = {
+          ServerName = "catalogue-test";
+          PluginRepositories = [
+            {
+              Name = "Existing repository";
+              Url = "http://127.0.0.1:8181/existing.json";
+              Enabled = true;
+            }
+          ];
         };
-
-        services.jellarr = {
-          enable = true;
-          package = pkgs.callPackage ../../nixos/_mixins/jellyfin/packages/jellarr {
-            src = inputs.jellarr;
-          };
-          environmentFile = "/run/jellarr.env";
-          config = {
-            version = 1;
-            base_url = "http://127.0.0.1:8096";
-            system = {
-              serverName = "catalogue-test";
-              inherit (config.host.jellyfinDeclarativeConfig.system) pluginRepositories;
-            };
-          };
-        };
-        # The test completes the wizard and obtains a real API token first.
-        systemd.services.jellarr.wantedBy = lib.mkForce [ ];
-        systemd.timers.jellarr.wantedBy = lib.mkForce [ ];
-
-        host.jellyfinDeclarativeConfig.system.pluginRepositories = [
-          {
-            name = "Existing repository";
-            url = "http://127.0.0.1:8181/existing.json";
-            enabled = true;
-          }
-        ];
-        services.nginx.virtualHosts.jellyfin-plugins.locations."= /existing.json".alias =
-          pkgs.writeText "existing.json"
-            (builtins.toJSON [ ]);
-        services.nginx.virtualHosts.jellyfin-plugins.root = lib.mkForce (
-          pkgs.writeTextDir "manifest.json" (builtins.toJSON [ ])
-        );
-
-        environment.systemPackages = [ pkgs.curl ];
+        encoding.EncodingThreadCount = 3;
+        network.KnownProxies = [ "127.0.0.1" ];
+        metadata.UseFileCreationTimeForDateAdded = false;
       };
     };
-
+    services.nginx = {
+      enable = true;
+      virtualHosts.jellyfin-plugins = {
+        listen = [
+          {
+            addr = "127.0.0.1";
+            port = 8181;
+          }
+        ];
+        root = pkgs.writeTextDir "manifest.json" (builtins.toJSON [ ]);
+        locations."= /existing.json".alias = pkgs.writeText "existing.json" (builtins.toJSON [ ]);
+      };
+    };
+    environment.systemPackages = [ pkgs.curl ];
+  };
   testScript = builtins.readFile ./lib/jellyfin.py + builtins.readFile ./jellyfin-catalogue/test.py;
 }

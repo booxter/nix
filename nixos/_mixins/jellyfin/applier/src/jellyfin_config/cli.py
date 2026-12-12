@@ -1,0 +1,47 @@
+import argparse
+import sys
+from pathlib import Path
+
+import httpx
+from config_reconcile import Object
+from pydantic import BaseModel, ValidationError
+
+from .api import Api, Client
+from .settings import reconcile_settings
+
+
+class Manifest(BaseModel):
+    settings: dict[str, Object]
+
+
+def reconcile(api: Api, config: Manifest, *, check: bool) -> list[str]:
+    return reconcile_settings(api, config.settings, check=check)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--api-key", type=Path, required=True)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--url", default="http://127.0.0.1:8096")
+    args = parser.parse_args(argv)
+    try:
+        config = Manifest.model_validate_json(args.config.read_bytes())
+        token = args.api_key.read_text().strip()
+        with httpx.Client(
+            base_url=args.url,
+            headers={"Authorization": f'MediaBrowser Token="{token}"'},
+            timeout=60,
+            trust_env=False,
+        ) as http:
+            pending = reconcile(Client(http), config, check=args.check)
+    except ValidationError:
+        print("Invalid Jellyfin configuration or API response", file=sys.stderr)
+        return 1
+    except (ValueError, OSError, httpx.HTTPError) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    for label in pending:
+        print(label)
+    return 2 if args.check and pending else 0
