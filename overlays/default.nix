@@ -52,26 +52,41 @@
         ];
       });
 
-      codex = pkgsNixpkgsUnstable.codex.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [
-          # https://github.com/openai/codex/issues/47390
-          ../patches/codex-show-full-patches.patch
-          # Include context tokens and session throughput using server response timings.
-          ../patches/codex-context-tokens.patch
-          # Show current-turn tokens and completion throughput.
-          ../patches/codex-turn-tokens.patch
-          # Retry capacity errors without server advice within the existing retry budget.
-          ../patches/codex-capacity-retry.patch
-          # Allow ten stream retries by default.
-          ../patches/codex-stream-retry-limit.patch
-          # Name checkout directories with /worktree <name>; keep managed hash buckets.
-          # https://github.com/openai/codex/issues/38326
-          ../patches/codex-named-worktrees.patch
-          # F10 mutes spoken replies while keeping the microphone live.
-          # Adapted from https://github.com/FrostBy/agent-kit/releases/tag/v0.6.2
-          ../patches/codex-mute-agent-speaker.patch
-        ];
-      });
+      codex =
+        # Remove the temporary version override once nixpkgs includes this release.
+        # https://github.com/NixOS/nixpkgs/pull/600896
+        assert lib.asserts.assertMsg (lib.versionOlder pkgsNixpkgsUnstable.codex.version "0.177.1")
+          "Remove the Codex 0.177.1 version override; nixpkgs has caught up";
+        pkgsNixpkgsUnstable.codex.overrideAttrs (
+          finalAttrs: old: {
+            version = "0.177.1";
+            buildCommit = "68bee04c62461278e97c4b88a9b04770aaa8539b";
+            src = old.src.override {
+              rev = finalAttrs.buildCommit;
+              hash = "sha256-n6pZ7ZZAmWEpQPSavk2SpHnJ85xKPnItNott/hgXn3A=";
+            };
+            cargoHash = "sha256-VhI0Y14sF+WoMW8TF6tJe1/Km1qcJ0P582tU1Z3zsqs=";
+
+            patches = (old.patches or [ ]) ++ [
+              # https://github.com/openai/codex/issues/47390
+              ../patches/codex-show-full-patches.patch
+              # Include context tokens and session throughput using server response timings.
+              ../patches/codex-context-tokens.patch
+              # Show current-turn tokens and completion throughput.
+              ../patches/codex-turn-tokens.patch
+              # Retry capacity errors without server advice within the existing retry budget.
+              ../patches/codex-capacity-retry.patch
+              # Allow ten stream retries by default.
+              ../patches/codex-stream-retry-limit.patch
+              # Name checkout directories with /worktree <name>; keep managed hash buckets.
+              # https://github.com/openai/codex/issues/38326
+              ../patches/codex-named-worktrees.patch
+              # F10 mutes spoken replies while keeping the microphone live.
+              # Adapted from https://github.com/FrostBy/agent-kit/releases/tag/v0.6.2
+              ../patches/codex-mute-agent-speaker.patch
+            ];
+          }
+        );
 
       sops-with-age-askpass = prev.sops.overrideAttrs (old: {
         # User services need a graphical PIN prompt. Drop when SOPS supports it.

@@ -191,6 +191,17 @@ index b22f68f..1f6f77d 100644
          )
          .await;
      child_thread
+diff --git a/core/src/client_common.rs b/core/src/client_common.rs
+--- a/core/src/client_common.rs
++++ b/core/src/client_common.rs
+@@ -174,6 +174,7 @@ pub(crate) fn sampling_output(event: &ResponseEvent) -> SamplingOutput {
+         | ResponseEvent::SafetyBuffering(_)
+         | ResponseEvent::ServerReasoningIncluded(_)
+         | ResponseEvent::RateLimits(_)
++        | ResponseEvent::ServiceDuration(_)
+         | ResponseEvent::ModelsEtag(_) => return SamplingOutput::Status,
+         ResponseEvent::Created { .. }
+         | ResponseEvent::TurnModerationMetadata(_)
 diff --git a/core/src/compact.rs b/core/src/compact.rs
 index 497a8f5..fc7a150 100644
 --- a/core/src/compact.rs
@@ -207,14 +218,14 @@ diff --git a/core/src/compact_remote_v2.rs b/core/src/compact_remote_v2.rs
 index 92d6d48..b28d0b2 100644
 --- a/core/src/compact_remote_v2.rs
 +++ b/core/src/compact_remote_v2.rs
-@@ -517,6 +517,7 @@ async fn collect_compaction_output(
-                         &response_id,
-                         usage.provider.as_ref(),
-                         usage_metadata.as_ref(),
-+                        /*service_duration_ms*/ None,
-                     )
-                     .await;
-                 }
+@@ -531,6 +531,7 @@ async fn collect_compaction_output(
+                             &response_id,
+                             usage.provider.as_ref(),
+                             usage_metadata.as_ref(),
++                            /*service_duration_ms*/ None,
+                         )
+                         .await;
+                     }
 diff --git a/core/src/guardian/response_resampling.rs b/core/src/guardian/response_resampling.rs
 index 3750c82..d2030bb 100644
 --- a/core/src/guardian/response_resampling.rs
@@ -229,6 +240,17 @@ index 3750c82..d2030bb 100644
          }
          Some(event)
      }
+diff --git a/core/src/guardian_review.rs b/core/src/guardian_review.rs
+--- a/core/src/guardian_review.rs
++++ b/core/src/guardian_review.rs
+@@ -41,6 +41,7 @@ pub(crate) fn guardian_usage_item(
+         guardian: Some(attribution),
+         token_usage: Some(usage),
+         usage_metadata: None,
++        service_duration_ms: None,
+     }))
+ }
+
 diff --git a/core/src/session/mod.rs b/core/src/session/mod.rs
 index 8852fc7..0025a02 100644
 --- a/core/src/session/mod.rs

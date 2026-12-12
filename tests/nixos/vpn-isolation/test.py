@@ -136,6 +136,14 @@ with subtest("only the declared bridge TCP port is reachable from the host"):
     peer.succeed(shlex.join(curl("192.168.15.1", 8080)))
     client.succeed(f"ip netns exec wg iptables -D INPUT {rule}")
 
+with subtest("namespace reload preserves bridge access and isolation"):
+    client.succeed("systemctl reload wg.service")
+    assert client.succeed(shlex.join(curl("192.168.15.1", 8080))).strip() == "confined"
+    client.fail(shlex.join(curl("192.168.15.1", 8081)))
+    peer.fail(shlex.join(curl("192.168.15.1", 8080)))
+    succeeds(curl("10.100.1.1"), "10.100.0.2")
+    blocked(curl("192.168.1.2"))
+
 with subtest("VPN forwarded ports accept only their declared protocol"):
     # Model an Internet source distinct from the DNS server's bridge route.
     assert peer.succeed(forwarded_http(8082)).strip() == "confined"

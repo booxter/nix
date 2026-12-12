@@ -33,11 +33,14 @@ let
         After = [ namespaceUnit ];
         BindsTo = [ namespaceUnit ];
         PartOf = [ namespaceUnit ];
+        ReloadPropagatedFrom = [ namespaceUnit ];
       };
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
         ExecStart = command "apply";
+        # Namespace reloads replace the firewall, including our bridge rules.
+        ExecReload = command "apply";
         ExecStop = command "remove";
       };
     };
