@@ -1,1 +1,0 @@
-"""Bazarr authentication configuration reconciliation."""

@@ -4,8 +4,8 @@ import os
 from pathlib import Path
 
 import pytest
-from bazarr_auth_config.cli import run
-from bazarr_auth_config.configuration import ConfigurationError, load_configuration, yaml_codec
+from bazarr_config.cli import run
+from bazarr_config.configuration import ConfigurationError, load_configuration, yaml_codec
 from ruamel.yaml.parser import ParserError
 
 

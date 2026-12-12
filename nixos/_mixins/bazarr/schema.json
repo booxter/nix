@@ -1,0 +1,942 @@
+{
+  "properties": {
+    "addic7ed": {
+      "properties": {
+        "user_agent": {
+          "type": "string"
+        },
+        "vip": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "analytics": {
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "anidb": {
+      "properties": {
+        "api_client": {
+          "type": "string"
+        },
+        "api_client_ver": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "animetosho": {
+      "properties": {
+        "anidb_api_client": {
+          "type": "string"
+        },
+        "anidb_api_client_ver": {
+          "maximum": 9,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "search_threshold": {
+          "maximum": 15,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "avistaz": {
+      "properties": {
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "backup": {
+      "properties": {
+        "day": {
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "frequency": {
+          "enum": [
+            "Manually",
+            "Daily",
+            "Weekly"
+          ],
+          "type": "string"
+        },
+        "hour": {
+          "maximum": 23,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "retention": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "cinemaz": {
+      "properties": {
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "cors": {
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "embeddedsubtitles": {
+      "properties": {
+        "fallback_lang": {
+          "type": "string"
+        },
+        "hi_fallback": {
+          "type": "boolean"
+        },
+        "included_codecs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "timeout": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "unknown_as_fallback": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "general": {
+      "properties": {
+        "adaptive_searching": {
+          "type": "boolean"
+        },
+        "adaptive_searching_delay": {
+          "enum": [
+            "1w",
+            "2w",
+            "3w",
+            "4w"
+          ],
+          "type": "string"
+        },
+        "adaptive_searching_delta": {
+          "enum": [
+            "3d",
+            "1w",
+            "2w",
+            "3w",
+            "4w"
+          ],
+          "type": "string"
+        },
+        "chmod": {
+          "type": "string"
+        },
+        "chmod_enabled": {
+          "type": "boolean"
+        },
+        "concurrent_jobs": {
+          "type": "integer"
+        },
+        "days_to_upgrade_subs": {
+          "maximum": 30,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "debug": {
+          "type": "boolean"
+        },
+        "default_und_audio_lang": {
+          "type": "string"
+        },
+        "default_und_embedded_subtitles_lang": {
+          "type": "string"
+        },
+        "disable_all_providers_ssl_verify": {
+          "type": "boolean"
+        },
+        "dont_notify_manual_actions": {
+          "type": "boolean"
+        },
+        "embedded_subs_show_desired": {
+          "type": "boolean"
+        },
+        "embedded_subtitles_parser": {
+          "enum": [
+            "ffprobe",
+            "mediainfo"
+          ],
+          "type": "string"
+        },
+        "enable_strm_support": {
+          "type": "boolean"
+        },
+        "enabled_integrations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "enabled_providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "external_webhook_url": {
+          "type": "string"
+        },
+        "hi_extension": {
+          "enum": [
+            "hi",
+            "cc",
+            "sdh"
+          ],
+          "type": "string"
+        },
+        "ignore_ass_subs": {
+          "type": "boolean"
+        },
+        "ignore_pgs_subs": {
+          "type": "boolean"
+        },
+        "ignore_vobsub_subs": {
+          "type": "boolean"
+        },
+        "instance_name": {
+          "type": "string"
+        },
+        "language_equals": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "minimum_score": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minimum_score_movie": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "movie_default_enabled": {
+          "type": "boolean"
+        },
+        "movie_default_profile": {
+          "type": "integer"
+        },
+        "movie_tag_enabled": {
+          "type": "boolean"
+        },
+        "multithreading": {
+          "type": "boolean"
+        },
+        "notify_if_nothing_is_missing_for_signalr_event": {
+          "type": "boolean"
+        },
+        "page_size": {
+          "enum": [
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000
+          ],
+          "type": "integer"
+        },
+        "parse_embedded_audio_track": {
+          "type": "boolean"
+        },
+        "path_mappings": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "path_mappings_movie": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "postprocessing_threshold": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "postprocessing_threshold_movie": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "remove_profile_tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "serie_default_enabled": {
+          "type": "boolean"
+        },
+        "serie_default_profile": {
+          "type": "integer"
+        },
+        "serie_tag_enabled": {
+          "type": "boolean"
+        },
+        "show_live_badge": {
+          "type": "boolean"
+        },
+        "single_language": {
+          "type": "boolean"
+        },
+        "skip_hashing": {
+          "type": "boolean"
+        },
+        "subfolder": {
+          "type": "string"
+        },
+        "subfolder_custom": {
+          "type": "string"
+        },
+        "theme": {
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ],
+          "type": "string"
+        },
+        "upgrade_frequency": {
+          "type": "integer"
+        },
+        "upgrade_manual": {
+          "type": "boolean"
+        },
+        "upgrade_subs": {
+          "type": "boolean"
+        },
+        "use_embedded_subs": {
+          "type": "boolean"
+        },
+        "use_external_webhook": {
+          "type": "boolean"
+        },
+        "use_jellyfin": {
+          "type": "boolean"
+        },
+        "use_plex": {
+          "type": "boolean"
+        },
+        "use_postprocessing": {
+          "type": "boolean"
+        },
+        "use_postprocessing_threshold": {
+          "type": "boolean"
+        },
+        "use_postprocessing_threshold_movie": {
+          "type": "boolean"
+        },
+        "use_radarr": {
+          "type": "boolean"
+        },
+        "use_scenename": {
+          "type": "boolean"
+        },
+        "use_sonarr": {
+          "type": "boolean"
+        },
+        "use_whisper_fallback": {
+          "type": "boolean"
+        },
+        "use_whisper_fallback_series": {
+          "type": "boolean"
+        },
+        "utf8_encode": {
+          "type": "boolean"
+        },
+        "wanted_search_frequency": {
+          "type": "integer"
+        },
+        "wanted_search_frequency_movie": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "jellyfin": {
+      "properties": {
+        "movie_library": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "movie_library_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "refresh_method": {
+          "enum": [
+            "immediate",
+            "async"
+          ],
+          "type": "string"
+        },
+        "series_library": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "series_library_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "update_movie_library": {
+          "type": "boolean"
+        },
+        "update_series_library": {
+          "type": "boolean"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "jimaku": {
+      "properties": {
+        "enable_ai_subs": {
+          "type": "boolean"
+        },
+        "enable_archives_download": {
+          "type": "boolean"
+        },
+        "enable_name_search_fallback": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "legendasdivx": {
+      "properties": {
+        "skip_wrong_fps": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "log": {
+      "properties": {
+        "exclude_filter": {
+          "type": "string"
+        },
+        "ignore_case": {
+          "type": "boolean"
+        },
+        "include_filter": {
+          "type": "string"
+        },
+        "use_regex": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "napiprojekt": {
+      "properties": {
+        "hash_only": {
+          "type": "boolean"
+        },
+        "only_authors": {
+          "type": "boolean"
+        },
+        "only_real_names": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "opensubtitlescom": {
+      "properties": {
+        "include_ai_translated": {
+          "type": "boolean"
+        },
+        "include_machine_translated": {
+          "type": "boolean"
+        },
+        "use_hash": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "proxy": {
+      "properties": {
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "radarr": {
+      "properties": {
+        "base_url": {
+          "type": "string"
+        },
+        "defer_search_signalr": {
+          "type": "boolean"
+        },
+        "excluded_tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "full_update": {
+          "enum": [
+            "Manually",
+            "Daily",
+            "Weekly"
+          ],
+          "type": "string"
+        },
+        "full_update_day": {
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "full_update_hour": {
+          "maximum": 23,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "http_timeout": {
+          "enum": [
+            60,
+            120,
+            180,
+            240,
+            300,
+            600
+          ],
+          "type": "integer"
+        },
+        "ip": {
+          "type": "string"
+        },
+        "movies_sync": {
+          "type": "integer"
+        },
+        "movies_sync_on_live": {
+          "type": "boolean"
+        },
+        "only_monitored": {
+          "type": "boolean"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ssl": {
+          "type": "boolean"
+        },
+        "sync_only_monitored_movies": {
+          "type": "boolean"
+        },
+        "use_ffprobe_cache": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "sonarr": {
+      "properties": {
+        "base_url": {
+          "type": "string"
+        },
+        "defer_search_signalr": {
+          "type": "boolean"
+        },
+        "exclude_season_zero": {
+          "type": "boolean"
+        },
+        "excluded_series_types": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "excluded_tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "full_update": {
+          "enum": [
+            "Manually",
+            "Daily",
+            "Weekly"
+          ],
+          "type": "string"
+        },
+        "full_update_day": {
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "full_update_hour": {
+          "maximum": 23,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "http_timeout": {
+          "enum": [
+            60,
+            120,
+            180,
+            240,
+            300,
+            600
+          ],
+          "type": "integer"
+        },
+        "ip": {
+          "type": "string"
+        },
+        "only_monitored": {
+          "type": "boolean"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "series_sync": {
+          "type": "integer"
+        },
+        "series_sync_on_live": {
+          "type": "boolean"
+        },
+        "ssl": {
+          "type": "boolean"
+        },
+        "sync_only_monitored_episodes": {
+          "type": "boolean"
+        },
+        "sync_only_monitored_series": {
+          "type": "boolean"
+        },
+        "use_ffprobe_cache": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "subdl": {
+      "properties": {
+        "ai_translate": {
+          "type": "boolean"
+        },
+        "include_ai_translated": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "subf2m": {
+      "properties": {
+        "user_agent": {
+          "type": "string"
+        },
+        "verify_ssl": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "subsarr": {
+      "properties": {
+        "base_url": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "subsdump": {
+      "properties": {
+        "base_url": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "subsync": {
+      "properties": {
+        "auto_use_original_language": {
+          "type": "boolean"
+        },
+        "debug": {
+          "type": "boolean"
+        },
+        "force_audio": {
+          "type": "boolean"
+        },
+        "gss": {
+          "type": "boolean"
+        },
+        "max_offset_seconds": {
+          "enum": [
+            60,
+            120,
+            300,
+            600
+          ],
+          "type": "integer"
+        },
+        "no_fix_framerate": {
+          "type": "boolean"
+        },
+        "quality_max_framerate_deviation": {
+          "enum": [
+            0.05,
+            0.1,
+            0.15,
+            0.2,
+            0.3
+          ],
+          "type": "number"
+        },
+        "quality_max_offset_seconds": {
+          "enum": [
+            5,
+            10,
+            15,
+            20,
+            30,
+            45,
+            60
+          ],
+          "type": "integer"
+        },
+        "quality_min_score": {
+          "enum": [
+            0.0,
+            0.1,
+            0.2,
+            0.3,
+            0.4,
+            0.5,
+            0.6,
+            0.7,
+            0.8,
+            0.9,
+            1.0
+          ],
+          "type": "number"
+        },
+        "subsync_movie_threshold": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subsync_threshold": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "use_original_language": {
+          "type": "boolean"
+        },
+        "use_subsync": {
+          "type": "boolean"
+        },
+        "use_subsync_movie_threshold": {
+          "type": "boolean"
+        },
+        "use_subsync_threshold": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "subtitlecat": {
+      "properties": {
+        "include_machine_translated": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "titulky": {
+      "properties": {
+        "approved_only": {
+          "type": "boolean"
+        },
+        "skip_wrong_fps": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "translator": {
+      "properties": {
+        "default_score": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gemini_batch_size": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "gemini_model": {
+          "type": "string"
+        },
+        "lingarr_url": {
+          "type": "string"
+        },
+        "translator_info": {
+          "type": "boolean"
+        },
+        "translator_type": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "turkcealtyaziorg": {
+      "properties": {
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "whisperai": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "loglevel": {
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "CRITICAL"
+          ],
+          "type": "string"
+        },
+        "pass_video_name": {
+          "type": "boolean"
+        },
+        "response": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "timeout": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "secrets": [
+    "addic7ed.cookies",
+    "addic7ed.password",
+    "addic7ed.username",
+    "anticaptcha.anti_captcha_key",
+    "assrt.token",
+    "avistaz.cookies",
+    "betaseries.token",
+    "captchaai.captchaai_key",
+    "cinemaz.cookies",
+    "deathbycaptcha.password",
+    "deathbycaptcha.username",
+    "general.external_webhook_password",
+    "general.external_webhook_username",
+    "hdbits.passkey",
+    "hdbits.username",
+    "jellyfin.apikey",
+    "jimaku.api_key",
+    "karagarga.f_password",
+    "karagarga.f_username",
+    "karagarga.password",
+    "karagarga.username",
+    "ktuvit.email",
+    "ktuvit.hashed_password",
+    "legendasdivx.password",
+    "legendasdivx.username",
+    "legendasnet.password",
+    "legendasnet.username",
+    "napisy24.password",
+    "napisy24.username",
+    "opensubtitlescom.password",
+    "opensubtitlescom.username",
+    "pipocas.password",
+    "pipocas.username",
+    "proxy.password",
+    "proxy.username",
+    "radarr.apikey",
+    "sonarr.apikey",
+    "subdl.api_key",
+    "subsdump.api_key",
+    "subsource.apikey",
+    "subsro.api_key",
+    "subx.api_key",
+    "titlovi.password",
+    "titlovi.username",
+    "titulky.password",
+    "titulky.username",
+    "translator.lingarr_token",
+    "turkcealtyaziorg.cookies",
+    "xsubs.password",
+    "xsubs.username"
+  ],
+  "version": "1.6.2"
+}
