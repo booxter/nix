@@ -12,5 +12,5 @@ let
 in
 runCommand "jellyfin-settings-${jellyfin.version}.json" { nativeBuildInputs = [ jq ]; } ''
   jq -e --arg version "${jellyfin.version}" '.info.version == ($version + ".0")' ${spec}
-  jq -S --slurpfile resources ${../resources.json} -f ${./settings.jq} ${spec} > "$out"
+  jq -L ${../../../../lib} -S --slurpfile resources ${../resources.json} -f ${./settings.jq} ${spec} > "$out"
 ''

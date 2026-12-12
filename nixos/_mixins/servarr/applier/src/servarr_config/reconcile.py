@@ -1,0 +1,108 @@
+from copy import deepcopy
+from dataclasses import dataclass, field
+
+from config_reconcile import Object, difference, overlay
+from pydantic import JsonValue
+
+from .api import Api, indexed, record
+from .model import Manifest, Schema, Target, identity
+from .providers import update_fields, update_scores, update_specifications
+
+
+@dataclass
+class Plan:
+    writes: list[tuple[Target, Object]] = field(default_factory=list)
+    fingerprints: dict[str, str] = field(default_factory=dict)
+
+
+def targets(config: Manifest) -> list[Target]:
+    return [
+        Target(f"config/{section}", None, values)
+        for section, values in config.settings.items()
+        if values
+    ] + [
+        Target(route, name, values)
+        for route, entries in config.resources.items()
+        for name, values in entries.items()
+    ]
+
+
+def select(target: Target, snapshot: JsonValue) -> Object | None:
+    if target.name is None:
+        return record(snapshot)
+    return indexed(snapshot, identity(target.route)).get(target.name)
+
+
+def prepare(
+    target: Target,
+    current: Object | None,
+    previous: dict[str, str],
+    plan: Plan,
+    key: bytes,
+) -> None:
+    desired = target.desired.copy()
+    if current is None:
+        if target.route not in {"tag", "rootfolder"}:
+            raise ValueError(f"Missing {target.label}")
+        plan.writes.append((target, {identity(target.route): target.name, **desired}))
+        return
+
+    if type(current.get("id")) is not int:
+        raise ValueError(f"Missing ID for {target.label}")
+    body = deepcopy(current)
+    if "implementation" in current:
+        if desired.pop("implementation", None) != current["implementation"]:
+            raise ValueError(f"Wrong implementation for {target.label}")
+        update_fields(
+            target,
+            body,
+            record(desired.pop("fields", {})),
+            record(desired.pop("secretFiles", {})),
+            previous,
+            plan.fingerprints,
+            key,
+        )
+    if "scores" in desired:
+        update_scores(body, record(desired.pop("scores")))
+    if "specifications" in desired:
+        update_specifications(body, record(desired.pop("specifications")))
+
+    changes = difference(body, desired)
+    if changes or body != current:
+        plan.writes.append((target, overlay(body, changes)))
+
+
+def reconcile(
+    api: Api,
+    schema: Schema,
+    config: Manifest,
+    *,
+    check: bool,
+    previous: dict[str, str],
+    key: bytes,
+) -> Plan:
+    # Resolve all names before writing so a stale reference cannot partially apply policy.
+    plan = Plan()
+    snapshots: dict[str, JsonValue] = {}
+    for target in targets(config):
+        properties = schema.properties(target.route)
+        allowed = set(properties)
+        if "implementation" in allowed:
+            allowed.add("secretFiles")
+        if target.desired.keys() - allowed:
+            raise ValueError(f"Unsupported settings for {target.label}")
+        if target.route not in snapshots:
+            snapshots[target.route] = api.get(target.route)
+        current = select(target, snapshots[target.route])
+        prepare(target, current, previous, plan, key)
+
+    if not check:
+        for target, body in plan.writes:
+            api.save(target.route, body)
+        if plan.writes:
+            remaining = reconcile(
+                api, schema, config, check=True, previous=plan.fingerprints, key=key
+            )
+            if remaining.writes:
+                raise ValueError(f"Read-back differs for {remaining.writes[0][0].label}")
+    return plan

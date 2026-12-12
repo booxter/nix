@@ -1,0 +1,626 @@
+{
+  "definitions": {
+    "CustomFormatResource": {
+      "properties": {
+        "includeCustomFormatWhenRenaming": {
+          "type": "boolean"
+        },
+        "specifications": {
+          "items": {
+            "$ref": "#/definitions/CustomFormatSpecificationSchema"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "CustomFormatSpecificationSchema": {
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "negate": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadClientConfigResource": {
+      "properties": {
+        "autoRedownloadFailed": {
+          "type": "boolean"
+        },
+        "autoRedownloadFailedFromInteractiveSearch": {
+          "type": "boolean"
+        },
+        "downloadClientWorkingFolders": {
+          "type": "string"
+        },
+        "enableCompletedDownloadHandling": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadClientResource": {
+      "properties": {
+        "enable": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "protocol": {
+          "$ref": "#/definitions/DownloadProtocol"
+        },
+        "removeCompletedDownloads": {
+          "type": "boolean"
+        },
+        "removeFailedDownloads": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadProtocol": {
+      "enum": [
+        "unknown",
+        "usenet",
+        "torrent"
+      ]
+    },
+    "EpisodeTitleRequiredType": {
+      "enum": [
+        "always",
+        "bulkSeasonReleases",
+        "never"
+      ]
+    },
+    "FileDateType": {
+      "enum": [
+        "none",
+        "localAirDate",
+        "utcAirDate"
+      ]
+    },
+    "ImportListConfigResource": {
+      "properties": {
+        "listSyncLevel": {
+          "$ref": "#/definitions/ListSyncLevelType"
+        },
+        "listSyncTag": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ImportListResource": {
+      "properties": {
+        "enableAutomaticAdd": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "language": {
+          "$ref": "#/definitions/Language"
+        },
+        "listOrder": {
+          "type": "integer"
+        },
+        "listType": {
+          "$ref": "#/definitions/ImportListType"
+        },
+        "minRefreshInterval": {
+          "type": "string"
+        },
+        "monitorNewItems": {
+          "$ref": "#/definitions/NewItemMonitorTypes"
+        },
+        "qualityProfileId": {
+          "type": "integer"
+        },
+        "rootFolderPath": {
+          "type": "string"
+        },
+        "searchForMissingEpisodes": {
+          "type": "boolean"
+        },
+        "seasonFolder": {
+          "type": "boolean"
+        },
+        "seriesType": {
+          "$ref": "#/definitions/SeriesTypes"
+        },
+        "shouldMonitor": {
+          "$ref": "#/definitions/MonitorTypes"
+        },
+        "tagExisting": {
+          "$ref": "#/definitions/TagExistingType"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ImportListType": {
+      "enum": [
+        "program",
+        "plex",
+        "trakt",
+        "simkl",
+        "tmdb",
+        "other",
+        "advanced"
+      ]
+    },
+    "IndexerConfigResource": {
+      "properties": {
+        "maximumSize": {
+          "type": "integer"
+        },
+        "minimumAge": {
+          "type": "integer"
+        },
+        "retention": {
+          "type": "integer"
+        },
+        "rssSyncInterval": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Language": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ListSyncLevelType": {
+      "enum": [
+        "disabled",
+        "logOnly",
+        "keepAndUnmonitor",
+        "keepAndTag"
+      ]
+    },
+    "MediaManagementConfigResource": {
+      "properties": {
+        "autoUnmonitorPreviouslyDownloadedEpisodes": {
+          "type": "boolean"
+        },
+        "chmodFolder": {
+          "type": "string"
+        },
+        "chownGroup": {
+          "type": "string"
+        },
+        "copyUsingHardlinks": {
+          "type": "boolean"
+        },
+        "createEmptySeriesFolders": {
+          "type": "boolean"
+        },
+        "deleteEmptyFolders": {
+          "type": "boolean"
+        },
+        "downloadPropersAndRepacks": {
+          "$ref": "#/definitions/ProperDownloadTypes"
+        },
+        "enableMediaInfo": {
+          "type": "boolean"
+        },
+        "episodeTitleRequired": {
+          "$ref": "#/definitions/EpisodeTitleRequiredType"
+        },
+        "extraFileExtensions": {
+          "type": "string"
+        },
+        "fileDate": {
+          "$ref": "#/definitions/FileDateType"
+        },
+        "importExtraFiles": {
+          "type": "boolean"
+        },
+        "minimumFreeSpaceWhenImporting": {
+          "type": "integer"
+        },
+        "recycleBin": {
+          "type": "string"
+        },
+        "recycleBinCleanupDays": {
+          "type": "integer"
+        },
+        "rescanAfterRefresh": {
+          "$ref": "#/definitions/RescanAfterRefreshType"
+        },
+        "scriptImportPath": {
+          "type": "string"
+        },
+        "seasonPackUpgrade": {
+          "$ref": "#/definitions/SeasonPackUpgradeType"
+        },
+        "seasonPackUpgradeThreshold": {
+          "type": "number"
+        },
+        "setPermissionsLinux": {
+          "type": "boolean"
+        },
+        "skipFreeSpaceCheckWhenGrabbing": {
+          "type": "boolean"
+        },
+        "skipFreeSpaceCheckWhenImporting": {
+          "type": "boolean"
+        },
+        "useScriptImport": {
+          "type": "boolean"
+        },
+        "userRejectedExtensions": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "MonitorTypes": {
+      "enum": [
+        "unknown",
+        "all",
+        "future",
+        "missing",
+        "existing",
+        "firstSeason",
+        "lastSeason",
+        "latestSeason",
+        "pilot",
+        "recent",
+        "monitorSpecials",
+        "unmonitorSpecials",
+        "none",
+        "skip"
+      ]
+    },
+    "NamingConfigResource": {
+      "properties": {
+        "animeEpisodeFormat": {
+          "type": "string"
+        },
+        "colonReplacementFormat": {
+          "type": "integer"
+        },
+        "customColonReplacementFormat": {
+          "type": "string"
+        },
+        "dailyEpisodeFormat": {
+          "type": "string"
+        },
+        "multiEpisodeStyle": {
+          "type": "integer"
+        },
+        "renameEpisodes": {
+          "type": "boolean"
+        },
+        "replaceIllegalCharacters": {
+          "type": "boolean"
+        },
+        "seasonFolderFormat": {
+          "type": "string"
+        },
+        "seriesFolderFormat": {
+          "type": "string"
+        },
+        "specialsFolderFormat": {
+          "type": "string"
+        },
+        "standardEpisodeFormat": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NewItemMonitorTypes": {
+      "enum": [
+        "all",
+        "none"
+      ]
+    },
+    "NotificationResource": {
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "includeHealthWarnings": {
+          "type": "boolean"
+        },
+        "link": {
+          "type": "string"
+        },
+        "onApplicationUpdate": {
+          "type": "boolean"
+        },
+        "onDownload": {
+          "type": "boolean"
+        },
+        "onEpisodeFileDelete": {
+          "type": "boolean"
+        },
+        "onEpisodeFileDeleteForUpgrade": {
+          "type": "boolean"
+        },
+        "onGrab": {
+          "type": "boolean"
+        },
+        "onHealthIssue": {
+          "type": "boolean"
+        },
+        "onHealthRestored": {
+          "type": "boolean"
+        },
+        "onImportComplete": {
+          "type": "boolean"
+        },
+        "onManualInteractionRequired": {
+          "type": "boolean"
+        },
+        "onRename": {
+          "type": "boolean"
+        },
+        "onSeriesAdd": {
+          "type": "boolean"
+        },
+        "onSeriesDelete": {
+          "type": "boolean"
+        },
+        "onUpgrade": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ProperDownloadTypes": {
+      "enum": [
+        "preferAndUpgrade",
+        "doNotUpgrade",
+        "doNotPrefer"
+      ]
+    },
+    "Quality": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "resolution": {
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/definitions/QualitySource"
+        }
+      },
+      "type": "object"
+    },
+    "QualityDefinitionResource": {
+      "properties": {
+        "maxSize": {
+          "type": "number"
+        },
+        "minSize": {
+          "type": "number"
+        },
+        "preferredSize": {
+          "type": "number"
+        },
+        "weight": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "QualityProfileQualityItemResource": {
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/definitions/QualityProfileQualityItemResource"
+          },
+          "type": "array"
+        },
+        "maxSize": {
+          "type": "number"
+        },
+        "minSize": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "preferredSize": {
+          "type": "number"
+        },
+        "quality": {
+          "$ref": "#/definitions/Quality"
+        }
+      },
+      "type": "object"
+    },
+    "QualityProfileResource": {
+      "properties": {
+        "cutoff": {
+          "type": "integer"
+        },
+        "cutoffFormatScore": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/definitions/QualityProfileQualityItemResource"
+          },
+          "type": "array"
+        },
+        "minFormatScore": {
+          "type": "integer"
+        },
+        "minUpgradeFormatScore": {
+          "type": "integer"
+        },
+        "scores": {
+          "type": "object"
+        },
+        "upgradeAllowed": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "QualitySource": {
+      "enum": [
+        "unknown",
+        "television",
+        "televisionRaw",
+        "web",
+        "webRip",
+        "dvd",
+        "bluray",
+        "blurayRaw"
+      ]
+    },
+    "RescanAfterRefreshType": {
+      "enum": [
+        "always",
+        "afterManual",
+        "never"
+      ]
+    },
+    "RootFolderResource": {
+      "properties": {},
+      "type": "object"
+    },
+    "SeasonPackUpgradeType": {
+      "enum": [
+        "all",
+        "threshold",
+        "any"
+      ]
+    },
+    "SeriesTypes": {
+      "enum": [
+        "standard",
+        "daily",
+        "anime"
+      ]
+    },
+    "TagExistingType": {
+      "enum": [
+        "none",
+        "add",
+        "sync"
+      ]
+    },
+    "TagResource": {
+      "properties": {},
+      "type": "object"
+    },
+    "UiConfigResource": {
+      "properties": {
+        "calendarWeekColumnHeader": {
+          "type": "string"
+        },
+        "enableColorImpairedMode": {
+          "type": "boolean"
+        },
+        "firstDayOfWeek": {
+          "type": "integer"
+        },
+        "longDateFormat": {
+          "type": "string"
+        },
+        "shortDateFormat": {
+          "type": "string"
+        },
+        "showRelativeDates": {
+          "type": "boolean"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "timeFormat": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "uiLanguage": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "prefix": "/api/v3/",
+  "resources": {
+    "config/downloadclient": "DownloadClientConfigResource",
+    "config/importlist": "ImportListConfigResource",
+    "config/indexer": "IndexerConfigResource",
+    "config/mediamanagement": "MediaManagementConfigResource",
+    "config/naming": "NamingConfigResource",
+    "config/ui": "UiConfigResource",
+    "customformat": "CustomFormatResource",
+    "downloadclient": "DownloadClientResource",
+    "importlist": "ImportListResource",
+    "notification": "NotificationResource",
+    "qualitydefinition": "QualityDefinitionResource",
+    "qualityprofile": "QualityProfileResource",
+    "rootfolder": "RootFolderResource",
+    "tag": "TagResource"
+  },
+  "version": "5.0.0.2997"
+}

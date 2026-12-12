@@ -1,0 +1,269 @@
+{
+  "definitions": {
+    "AppProfileResource": {
+      "properties": {
+        "enableAutomaticSearch": {
+          "type": "boolean"
+        },
+        "enableInteractiveSearch": {
+          "type": "boolean"
+        },
+        "enableRss": {
+          "type": "boolean"
+        },
+        "minimumSeeders": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ApplicationResource": {
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "syncLevel": {
+          "$ref": "#/definitions/ApplicationSyncLevel"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ApplicationSyncLevel": {
+      "enum": [
+        "disabled",
+        "addOnly",
+        "fullSync"
+      ]
+    },
+    "DownloadClientCategory": {
+      "properties": {
+        "categories": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "clientCategory": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadClientConfigResource": {
+      "properties": {},
+      "type": "object"
+    },
+    "DownloadClientResource": {
+      "properties": {
+        "categories": {
+          "items": {
+            "$ref": "#/definitions/DownloadClientCategory"
+          },
+          "type": "array"
+        },
+        "enable": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "protocol": {
+          "$ref": "#/definitions/DownloadProtocol"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadProtocol": {
+      "enum": [
+        "unknown",
+        "usenet",
+        "torrent"
+      ]
+    },
+    "IndexerPrivacy": {
+      "enum": [
+        "public",
+        "semiPrivate",
+        "private"
+      ]
+    },
+    "IndexerProxyResource": {
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "includeHealthWarnings": {
+          "type": "boolean"
+        },
+        "link": {
+          "type": "string"
+        },
+        "onHealthIssue": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "IndexerResource": {
+      "properties": {
+        "appProfileId": {
+          "type": "integer"
+        },
+        "downloadClientId": {
+          "type": "integer"
+        },
+        "enable": {
+          "type": "boolean"
+        },
+        "encoding": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "privacy": {
+          "$ref": "#/definitions/IndexerPrivacy"
+        },
+        "protocol": {
+          "$ref": "#/definitions/DownloadProtocol"
+        },
+        "redirect": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "NotificationResource": {
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "includeHealthWarnings": {
+          "type": "boolean"
+        },
+        "includeManualGrabs": {
+          "type": "boolean"
+        },
+        "link": {
+          "type": "string"
+        },
+        "onApplicationUpdate": {
+          "type": "boolean"
+        },
+        "onGrab": {
+          "type": "boolean"
+        },
+        "onHealthIssue": {
+          "type": "boolean"
+        },
+        "onHealthRestored": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "TagResource": {
+      "properties": {},
+      "type": "object"
+    },
+    "UiConfigResource": {
+      "properties": {
+        "calendarWeekColumnHeader": {
+          "type": "string"
+        },
+        "enableColorImpairedMode": {
+          "type": "boolean"
+        },
+        "firstDayOfWeek": {
+          "type": "integer"
+        },
+        "longDateFormat": {
+          "type": "string"
+        },
+        "shortDateFormat": {
+          "type": "string"
+        },
+        "showRelativeDates": {
+          "type": "boolean"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "timeFormat": {
+          "type": "string"
+        },
+        "uiLanguage": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "prefix": "/api/v1/",
+  "resources": {
+    "applications": "ApplicationResource",
+    "appprofile": "AppProfileResource",
+    "config/downloadclient": "DownloadClientConfigResource",
+    "config/ui": "UiConfigResource",
+    "downloadclient": "DownloadClientResource",
+    "indexer": "IndexerResource",
+    "indexerproxy": "IndexerProxyResource",
+    "notification": "NotificationResource",
+    "tag": "TagResource"
+  },
+  "version": "3.1.0.5799"
+}

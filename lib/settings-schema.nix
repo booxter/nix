@@ -67,6 +67,7 @@ in
 {
   inherit
     convert
+    option
     partialObject
     pruneNulls
     resolve

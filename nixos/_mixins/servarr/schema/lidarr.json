@@ -1,0 +1,690 @@
+{
+  "definitions": {
+    "AllowFingerprinting": {
+      "enum": [
+        "never",
+        "newFiles",
+        "allFiles"
+      ]
+    },
+    "CustomFormatResource": {
+      "properties": {
+        "includeCustomFormatWhenRenaming": {
+          "type": "boolean"
+        },
+        "specifications": {
+          "items": {
+            "$ref": "#/definitions/CustomFormatSpecificationSchema"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "CustomFormatSpecificationSchema": {
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "negate": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadClientConfigResource": {
+      "properties": {
+        "autoRedownloadFailed": {
+          "type": "boolean"
+        },
+        "autoRedownloadFailedFromInteractiveSearch": {
+          "type": "boolean"
+        },
+        "downloadClientWorkingFolders": {
+          "type": "string"
+        },
+        "enableCompletedDownloadHandling": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadClientResource": {
+      "properties": {
+        "enable": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "protocol": {
+          "$ref": "#/definitions/DownloadProtocol"
+        },
+        "removeCompletedDownloads": {
+          "type": "boolean"
+        },
+        "removeFailedDownloads": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "DownloadProtocol": {
+      "enum": [
+        "unknown",
+        "usenet",
+        "torrent"
+      ]
+    },
+    "FileDateType": {
+      "enum": [
+        "none",
+        "albumReleaseDate"
+      ]
+    },
+    "ImportListMonitorType": {
+      "enum": [
+        "none",
+        "specificAlbum",
+        "entireArtist"
+      ]
+    },
+    "ImportListResource": {
+      "properties": {
+        "enableAutomaticAdd": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "listOrder": {
+          "type": "integer"
+        },
+        "listType": {
+          "$ref": "#/definitions/ImportListType"
+        },
+        "metadataProfileId": {
+          "type": "integer"
+        },
+        "minRefreshInterval": {
+          "type": "string"
+        },
+        "monitorNewItems": {
+          "$ref": "#/definitions/NewItemMonitorTypes"
+        },
+        "qualityProfileId": {
+          "type": "integer"
+        },
+        "rootFolderPath": {
+          "type": "string"
+        },
+        "shouldMonitor": {
+          "$ref": "#/definitions/ImportListMonitorType"
+        },
+        "shouldMonitorExisting": {
+          "type": "boolean"
+        },
+        "shouldSearch": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ImportListType": {
+      "enum": [
+        "program",
+        "spotify",
+        "lastFm",
+        "other",
+        "advanced"
+      ]
+    },
+    "IndexerConfigResource": {
+      "properties": {
+        "maximumSize": {
+          "type": "integer"
+        },
+        "minimumAge": {
+          "type": "integer"
+        },
+        "retention": {
+          "type": "integer"
+        },
+        "rssSyncInterval": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "MediaManagementConfigResource": {
+      "properties": {
+        "allowFingerprinting": {
+          "$ref": "#/definitions/AllowFingerprinting"
+        },
+        "autoUnmonitorPreviouslyDownloadedTracks": {
+          "type": "boolean"
+        },
+        "chmodFolder": {
+          "type": "string"
+        },
+        "chownGroup": {
+          "type": "string"
+        },
+        "copyUsingHardlinks": {
+          "type": "boolean"
+        },
+        "createEmptyArtistFolders": {
+          "type": "boolean"
+        },
+        "deleteEmptyFolders": {
+          "type": "boolean"
+        },
+        "downloadPropersAndRepacks": {
+          "$ref": "#/definitions/ProperDownloadTypes"
+        },
+        "enableMediaInfo": {
+          "type": "boolean"
+        },
+        "extraFileExtensions": {
+          "type": "string"
+        },
+        "fileDate": {
+          "$ref": "#/definitions/FileDateType"
+        },
+        "importExtraFiles": {
+          "type": "boolean"
+        },
+        "minimumFreeSpaceWhenImporting": {
+          "type": "integer"
+        },
+        "recycleBin": {
+          "type": "string"
+        },
+        "recycleBinCleanupDays": {
+          "type": "integer"
+        },
+        "rescanAfterRefresh": {
+          "$ref": "#/definitions/RescanAfterRefreshType"
+        },
+        "scriptImportPath": {
+          "type": "string"
+        },
+        "setPermissionsLinux": {
+          "type": "boolean"
+        },
+        "skipFreeSpaceCheckWhenImporting": {
+          "type": "boolean"
+        },
+        "useScriptImport": {
+          "type": "boolean"
+        },
+        "watchLibraryForChanges": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "MetadataProfileResource": {
+      "properties": {
+        "primaryAlbumTypes": {
+          "items": {
+            "$ref": "#/definitions/ProfilePrimaryAlbumTypeItemResource"
+          },
+          "type": "array"
+        },
+        "releaseStatuses": {
+          "items": {
+            "$ref": "#/definitions/ProfileReleaseStatusItemResource"
+          },
+          "type": "array"
+        },
+        "secondaryAlbumTypes": {
+          "items": {
+            "$ref": "#/definitions/ProfileSecondaryAlbumTypeItemResource"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "MetadataProviderConfigResource": {
+      "properties": {
+        "embedCoverArt": {
+          "type": "boolean"
+        },
+        "metadataSource": {
+          "type": "string"
+        },
+        "scrubAudioTags": {
+          "type": "boolean"
+        },
+        "writeAudioTags": {
+          "$ref": "#/definitions/WriteAudioTagsType"
+        }
+      },
+      "type": "object"
+    },
+    "MonitorTypes": {
+      "enum": [
+        "all",
+        "future",
+        "missing",
+        "existing",
+        "latest",
+        "first",
+        "none",
+        "unknown"
+      ]
+    },
+    "NamingConfigResource": {
+      "properties": {
+        "artistFolderFormat": {
+          "type": "string"
+        },
+        "colonReplacementFormat": {
+          "type": "integer"
+        },
+        "includeAlbumTitle": {
+          "type": "boolean"
+        },
+        "includeArtistName": {
+          "type": "boolean"
+        },
+        "includeQuality": {
+          "type": "boolean"
+        },
+        "multiDiscTrackFormat": {
+          "type": "string"
+        },
+        "numberStyle": {
+          "type": "string"
+        },
+        "renameTracks": {
+          "type": "boolean"
+        },
+        "replaceIllegalCharacters": {
+          "type": "boolean"
+        },
+        "replaceSpaces": {
+          "type": "boolean"
+        },
+        "separator": {
+          "type": "string"
+        },
+        "standardTrackFormat": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NewItemMonitorTypes": {
+      "enum": [
+        "all",
+        "none",
+        "new"
+      ]
+    },
+    "NotificationResource": {
+      "properties": {
+        "fields": {
+          "type": "object"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "includeHealthWarnings": {
+          "type": "boolean"
+        },
+        "link": {
+          "type": "string"
+        },
+        "onAlbumDelete": {
+          "type": "boolean"
+        },
+        "onApplicationUpdate": {
+          "type": "boolean"
+        },
+        "onArtistAdd": {
+          "type": "boolean"
+        },
+        "onArtistDelete": {
+          "type": "boolean"
+        },
+        "onDownloadFailure": {
+          "type": "boolean"
+        },
+        "onGrab": {
+          "type": "boolean"
+        },
+        "onHealthIssue": {
+          "type": "boolean"
+        },
+        "onHealthRestored": {
+          "type": "boolean"
+        },
+        "onImportFailure": {
+          "type": "boolean"
+        },
+        "onReleaseImport": {
+          "type": "boolean"
+        },
+        "onRename": {
+          "type": "boolean"
+        },
+        "onTrackRetag": {
+          "type": "boolean"
+        },
+        "onUpgrade": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "PrimaryAlbumType": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ProfilePrimaryAlbumTypeItemResource": {
+      "properties": {
+        "albumType": {
+          "$ref": "#/definitions/PrimaryAlbumType"
+        },
+        "allowed": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ProfileReleaseStatusItemResource": {
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "releaseStatus": {
+          "$ref": "#/definitions/ReleaseStatus"
+        }
+      },
+      "type": "object"
+    },
+    "ProfileSecondaryAlbumTypeItemResource": {
+      "properties": {
+        "albumType": {
+          "$ref": "#/definitions/SecondaryAlbumType"
+        },
+        "allowed": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ProperDownloadTypes": {
+      "enum": [
+        "preferAndUpgrade",
+        "doNotUpgrade",
+        "doNotPrefer"
+      ]
+    },
+    "Quality": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "QualityDefinitionResource": {
+      "properties": {
+        "maxSize": {
+          "type": "number"
+        },
+        "minSize": {
+          "type": "number"
+        },
+        "preferredSize": {
+          "type": "number"
+        },
+        "weight": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "QualityProfileQualityItemResource": {
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/definitions/QualityProfileQualityItemResource"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "quality": {
+          "$ref": "#/definitions/Quality"
+        }
+      },
+      "type": "object"
+    },
+    "QualityProfileResource": {
+      "properties": {
+        "cutoff": {
+          "type": "integer"
+        },
+        "cutoffFormatScore": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/definitions/QualityProfileQualityItemResource"
+          },
+          "type": "array"
+        },
+        "minFormatScore": {
+          "type": "integer"
+        },
+        "scores": {
+          "type": "object"
+        },
+        "upgradeAllowed": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "ReleaseStatus": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "RescanAfterRefreshType": {
+      "enum": [
+        "always",
+        "afterManual",
+        "never"
+      ]
+    },
+    "RootFolderResource": {
+      "properties": {
+        "defaultMetadataProfileId": {
+          "type": "integer"
+        },
+        "defaultMonitorOption": {
+          "$ref": "#/definitions/MonitorTypes"
+        },
+        "defaultNewItemMonitorOption": {
+          "$ref": "#/definitions/NewItemMonitorTypes"
+        },
+        "defaultQualityProfileId": {
+          "type": "integer"
+        },
+        "defaultTags": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SecondaryAlbumType": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "TagResource": {
+      "properties": {},
+      "type": "object"
+    },
+    "UiConfigResource": {
+      "properties": {
+        "calendarWeekColumnHeader": {
+          "type": "string"
+        },
+        "enableColorImpairedMode": {
+          "type": "boolean"
+        },
+        "expandAlbumByDefault": {
+          "type": "boolean"
+        },
+        "expandBroadcastByDefault": {
+          "type": "boolean"
+        },
+        "expandEPByDefault": {
+          "type": "boolean"
+        },
+        "expandOtherByDefault": {
+          "type": "boolean"
+        },
+        "expandSingleByDefault": {
+          "type": "boolean"
+        },
+        "firstDayOfWeek": {
+          "type": "integer"
+        },
+        "longDateFormat": {
+          "type": "string"
+        },
+        "shortDateFormat": {
+          "type": "string"
+        },
+        "showRelativeDates": {
+          "type": "boolean"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "timeFormat": {
+          "type": "string"
+        },
+        "uiLanguage": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "WriteAudioTagsType": {
+      "enum": [
+        "no",
+        "newFiles",
+        "allFiles",
+        "sync"
+      ]
+    }
+  },
+  "prefix": "/api/v1/",
+  "resources": {
+    "config/downloadclient": "DownloadClientConfigResource",
+    "config/indexer": "IndexerConfigResource",
+    "config/mediamanagement": "MediaManagementConfigResource",
+    "config/metadataprovider": "MetadataProviderConfigResource",
+    "config/naming": "NamingConfigResource",
+    "config/ui": "UiConfigResource",
+    "customformat": "CustomFormatResource",
+    "downloadclient": "DownloadClientResource",
+    "importlist": "ImportListResource",
+    "metadataprofile": "MetadataProfileResource",
+    "notification": "NotificationResource",
+    "qualitydefinition": "QualityDefinitionResource",
+    "qualityprofile": "QualityProfileResource",
+    "rootfolder": "RootFolderResource",
+    "tag": "TagResource"
+  },
+  "version": "3.1.6.5079"
+}
