@@ -3,14 +3,16 @@ requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "bazarr-auth-config"
+name = "bazarr-config"
 version = "0.1.0"
-description = "Disable Bazarr's local authentication settings"
+description = "Reconcile Bazarr configuration"
 requires-python = ">=3.13"
-dependencies = ["atomic-file-writes", "ruamel.yaml"]
+dependencies = ["atomic-file-writes", "config-reconcile", "httpx", "pydantic", "ruamel.yaml"]
 
 [project.scripts]
-enforce-bazarr-auth-config = "bazarr_auth_config.cli:main"
+bazarr-config = "bazarr_config.service:main"
+bazarr-schema = "bazarr_config.schema:main"
+enforce-bazarr-auth-config = "bazarr_config.cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
@@ -19,15 +21,15 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-bazarr_auth_config = ["py.typed"]
+bazarr_config = ["py.typed"]
 
 [tool.pytest.ini_options]
-addopts = "-q --cov=bazarr_auth_config --cov-report=term-missing --cov-fail-under=90"
+addopts = "-q --cov=bazarr_config --cov-report=term-missing --cov-fail-under=90"
 testpaths = ["tests"]
 
 [tool.coverage.report]
 precision = 2
 
 [tool.mypy]
-files = ["src/bazarr_auth_config"]
+files = ["src/bazarr_config"]
 strict = true

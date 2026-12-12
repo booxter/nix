@@ -55,6 +55,13 @@ let
       shelfmark-config-package = pkgs.callPackage ../../nixos/_mixins/shelfmark/applier { };
       jellyfin-config-package = pkgs.callPackage ../../nixos/_mixins/jellyfin/applier { };
       servarr-config-package = pkgs.callPackage ../../nixos/_mixins/servarr/applier { };
+      bazarr-config-package = pkgs.callPackage ../../nixos/_mixins/bazarr/package { };
+      bazarr-schema = pkgs.runCommand "bazarr-schema-current" { } ''
+        diff -u ${../../nixos/_mixins/bazarr/schema.json} ${
+          pkgs.callPackage ../../nixos/_mixins/bazarr/schema.nix { }
+        }
+        touch "$out"
+      '';
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
       settings-schema = pkgs.callPackage ./settings-schema.nix { };
       servarr-schemas = pkgs.runCommand "servarr-schemas-current" { } ''

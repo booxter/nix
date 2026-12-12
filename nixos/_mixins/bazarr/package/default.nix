@@ -1,5 +1,6 @@
 {
-  atomicFileWrites,
+  atomic-file-writes,
+  callPackage,
   lib,
   python3,
   pythonRuffCheckHook,
@@ -8,7 +9,7 @@ let
   pythonPackages = python3.pkgs;
 in
 pythonPackages.buildPythonApplication {
-  pname = "bazarr-auth-config";
+  pname = "bazarr-config";
   version = "0.1.0";
   pyproject = true;
 
@@ -16,7 +17,10 @@ pythonPackages.buildPythonApplication {
 
   build-system = [ pythonPackages.setuptools ];
   dependencies = [
-    atomicFileWrites
+    atomic-file-writes
+    (callPackage ../../../../pkgs/config-reconcile { })
+    pythonPackages.httpx
+    pythonPackages.pydantic
     pythonPackages.ruamel-yaml
   ];
 
@@ -26,17 +30,18 @@ pythonPackages.buildPythonApplication {
     pythonPackages.pytest-cov
     pythonRuffCheckHook
   ];
+  __darwinAllowLocalNetworking = true;
 
   preCheck = ''
-    mypy src/bazarr_auth_config
+    mypy src/bazarr_config
   '';
 
-  pythonImportsCheck = [ "bazarr_auth_config" ];
+  pythonImportsCheck = [ "bazarr_config" ];
 
   meta = {
-    description = "Disable Bazarr's local authentication settings";
+    description = "Reconcile Bazarr configuration";
     license = lib.licenses.mit;
     mainProgram = "enforce-bazarr-auth-config";
-    platforms = lib.platforms.linux;
+    platforms = lib.platforms.unix;
   };
 }

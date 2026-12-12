@@ -8,9 +8,7 @@
 let
   cfg = config.host.bazarr;
   serviceCfg = config.services.bazarr;
-  authConfigPackage = pkgs.callPackage ./package {
-    atomicFileWrites = pkgs.atomic-file-writes;
-  };
+  authConfigPackage = pkgs.callPackage ./package { };
   enforceAuthCommand = utils.escapeSystemdExecArgs [
     (lib.getExe authConfigPackage)
     "--config"
@@ -22,6 +20,8 @@ let
   ];
 in
 {
+  imports = [ ./declarative.nix ];
+
   options.host.bazarr = {
     enable = lib.mkEnableOption "Bazarr subtitle manager";
 
