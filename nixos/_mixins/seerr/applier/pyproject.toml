@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "seerr-config"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = ["httpx", "pydantic"]
+dependencies = ["config-reconcile", "httpx", "pydantic"]
 
 [project.scripts]
 seerr-config = "seerr_config.cli:main"

@@ -1,5 +1,6 @@
 {
   lib,
+  callPackage,
   python3,
   pythonRuffCheckHook,
 }:
@@ -13,6 +14,7 @@ python3.pkgs.buildPythonApplication {
   };
   build-system = [ python3.pkgs.setuptools ];
   dependencies = with python3.pkgs; [
+    (callPackage ../../../../pkgs/config-reconcile { })
     httpx
     pydantic
   ];
