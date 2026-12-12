@@ -20,7 +20,22 @@ pkgs.testers.runNixOSTest {
       declarative = {
         enable = true;
         apiKeyFile = toString (pkgs.writeText "test-key" key);
-        resources.tag.managed = { };
+        resources = {
+          tag.managed = { };
+        }
+        // (
+          if name == "prowlarr" then
+            {
+              appprofile.Standard.enableRss = false;
+            }
+          else
+            {
+              downloadclient.Local = {
+                implementation = "Transmission";
+                fields.port = 9092;
+              };
+            }
+        );
         settings =
           lib.optionalAttrs (name != "prowlarr") {
             mediamanagement.copyUsingHardlinks = name != "lidarr";
