@@ -1,0 +1,40 @@
+{ pkgs, ... }:
+let
+  inherit (pkgs) lib;
+  apps = [
+    "radarr"
+    "sonarr"
+    "lidarr"
+    "prowlarr"
+  ];
+  key = "servarr-config-test-key";
+in
+pkgs.testers.runNixOSTest {
+  name = "servarr-config";
+  containers.machine = {
+    imports = map (name: import ../../nixos/_mixins/servarr/declarative.nix { inherit name; }) apps;
+    services = lib.genAttrs apps (name: {
+      enable = true;
+      package = pkgs.${name};
+      settings.auth.apiKey = key;
+      declarative = {
+        enable = true;
+        apiKeyFile = toString (pkgs.writeText "test-key" key);
+        resources.tag.managed = { };
+        settings =
+          lib.optionalAttrs (name != "prowlarr") {
+            mediamanagement.copyUsingHardlinks = name != "lidarr";
+            naming.replaceIllegalCharacters = true;
+          }
+          // lib.optionalAttrs (name == "lidarr") {
+            metadataprovider.writeAudioTags = "sync";
+          };
+      };
+    });
+    environment.systemPackages = [ pkgs.curl ];
+    systemd.services = lib.genAttrs (map (name: "${name}-config") apps) (_: {
+      wantedBy = lib.mkForce [ ];
+    });
+  };
+  testScript = builtins.readFile ./servarr-config/test.py;
+}

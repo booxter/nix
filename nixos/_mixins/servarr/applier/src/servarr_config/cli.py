@@ -30,6 +30,8 @@ def main(argv: list[str] | None = None) -> int:
         with httpx.Client(
             base_url=args.url + schema.prefix,
             headers={"X-Api-Key": key},
+            # The systemd unit starts before database migrations finish.
+            transport=httpx.HTTPTransport(retries=6),
             timeout=60,
             trust_env=False,
         ) as http:

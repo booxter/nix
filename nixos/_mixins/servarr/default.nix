@@ -16,6 +16,7 @@ let
 in
 {
   imports = [
+    (import ./declarative.nix { inherit name; })
     (import ./options.nix { inherit name extraOptions; })
     (import ./tracing.nix { inherit name; })
   ];
@@ -26,6 +27,7 @@ in
         services.${name} = {
           enable = true;
           dataDir = cfg.stateDir;
+          declarative.apiKeyFile = config.sops.secrets.${apiKeySecret}.path;
           settings = {
             auth = {
               method = "External";
