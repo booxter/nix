@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Mapping, Sequence
 from typing import Protocol, cast
 
+import httpx
+from config_reconcile.readiness import ready_get
 from houndarr.bootstrap import bootstrap_non_web  # type: ignore[import-untyped]
+from houndarr.clients._wire_models import SystemStatus  # type: ignore[import-untyped]
 from houndarr.database import close_all_pools  # type: ignore[import-untyped]
 from houndarr.services.instance_validation import (  # type: ignore[import-untyped]
-    check_connection,
+    ConnectionCheck,
     type_mismatch_message,
 )
 from houndarr.services.instances import (  # type: ignore[import-untyped]
@@ -18,6 +22,37 @@ from houndarr.services.instances import (  # type: ignore[import-untyped]
 )
 
 from .models import CurrentInstance, DesiredInstance, Interface, Value
+from .reconcile import BackendUnavailable
+
+
+def verify_backend(interface: Interface, url: str, api_key: str) -> bool:
+    # Houndarr's ping collapses authentication failures and startup errors into None.
+    # Keep its status model and type checks, but retain HTTP errors when polling.
+    version = "v1" if interface in {"lidarr", "readarr"} else "v3"
+    try:
+        with httpx.Client(
+            base_url=url, headers={"X-Api-Key": api_key}, follow_redirects=False
+        ) as client:
+            response = ready_get(client, f"/api/{version}/system/status", timeout=120)
+        status = SystemStatus.model_validate_json(response.content)
+    except httpx.HTTPStatusError as error:
+        raise BackendUnavailable(
+            f"{interface} returned HTTP {error.response.status_code}"
+        ) from error
+    except TimeoutError:
+        return False
+    except (httpx.HTTPError, ValueError) as error:
+        raise BackendUnavailable(f"Cannot verify {interface} API") from error
+
+    check = ConnectionCheck(
+        reachable=True,
+        app_name=status.app_name,
+        version=status.version,
+        instance_name=status.instance_name,
+    )
+    if type_mismatch_message(check, _instance_type(interface)):
+        raise BackendUnavailable(f"Unexpected application at {interface} endpoint")
+    return True
 
 
 def _instance_type(interface: Interface) -> InstanceType:
@@ -100,9 +135,7 @@ class UpstreamBackend:
         return cast(Sequence[Instance], await list_instances(master_key=master_key))
 
     async def verify(self, interface: Interface, url: str, api_key: str) -> bool:
-        instance_type = _instance_type(interface)
-        result = await check_connection(instance_type, url, api_key)
-        return result.reachable and type_mismatch_message(result, instance_type) is None
+        return await asyncio.to_thread(verify_backend, interface, url, api_key)
 
     async def create(
         self,

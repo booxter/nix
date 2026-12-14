@@ -25,7 +25,7 @@ from houndarr.services.instances import (
     UpgradePolicy,
 )
 from houndarr_tools.cli import run_reconcile, run_status
-from houndarr_tools.houndarr_store import HoundarrStore
+from houndarr_tools.houndarr_store import HoundarrStore, UpstreamBackend
 from houndarr_tools.models import (
     CurrentInstance,
     DesiredInstance,
@@ -180,7 +180,7 @@ def write_credential(directory: Path, value: str = "secret-key") -> None:
 
 
 def run(store: FakeStore, item: DesiredInstance, credentials: Path) -> int:
-    return asyncio.run(reconcile_instances(store, (item,), credentials, attempts=1, delay=0))
+    return asyncio.run(reconcile_instances(store, (item,), credentials))
 
 
 def test_reconcile_creates_connection_without_claiming_policy(tmp_path: Path) -> None:
@@ -245,6 +245,21 @@ def test_reconcile_rejects_ambiguous_adoption(tmp_path: Path) -> None:
 
     with pytest.raises(InstanceConflict, match="multiple Houndarr instances"):
         run(store, desired(), tmp_path)
+
+
+def test_backend_waits_for_status() -> None:
+    responses = {"/api/v1/system/status": [(503, {}), (200, {"appName": "Lidarr"})]}
+    with api_server(responses) as (url, _):
+        assert asyncio.run(UpstreamBackend().verify("lidarr", url, "key"))
+
+
+@pytest.mark.parametrize("status, message", [(401, "HTTP 401"), (200, "Unexpected application")])
+def test_backend_rejects_bad_credentials_and_wrong_app(status: int, message: str) -> None:
+    responses = {
+        "/api/v3/system/status": [(status, {"appName": "Sonarr"}), (200, {"appName": "Radarr"})]
+    }
+    with api_server(responses) as (url, _), pytest.raises(BackendUnavailable, match=message):
+        asyncio.run(UpstreamBackend().verify("radarr", url, "key"))
 
 
 def test_reconcile_reports_unavailable_backend_and_bad_credential(tmp_path: Path) -> None:

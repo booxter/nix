@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-import asyncio
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -112,31 +111,10 @@ def find_existing(
     return None
 
 
-async def wait_until_verified(
-    store: InstanceStore,
-    desired: DesiredInstance,
-    api_key: str,
-    *,
-    attempts: int,
-    delay: float,
-    sleep: Callable[[float], Awaitable[None]],
-) -> None:
-    for attempt in range(attempts):
-        if await store.verify(desired.interface, desired.url, api_key):
-            return
-        if attempt + 1 < attempts:
-            await sleep(delay)
-    raise BackendUnavailable(f"{desired.key} API did not become ready")
-
-
 async def reconcile_instances(
     store: InstanceStore,
     desired_instances: tuple[DesiredInstance, ...],
     credentials_directory: Path,
-    *,
-    attempts: int = 60,
-    delay: float = 2.0,
-    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> int:
     try:
         current = await store.list()
@@ -144,9 +122,8 @@ async def reconcile_instances(
         changed = 0
         for desired in desired_instances:
             api_key = read_api_key(credentials_directory, desired)
-            await wait_until_verified(
-                store, desired, api_key, attempts=attempts, delay=delay, sleep=sleep
-            )
+            if not await store.verify(desired.interface, desired.url, api_key):
+                raise BackendUnavailable(f"{desired.key} API did not become ready")
             existing = find_existing(desired, current)
             policy_fields = managed_fields(desired.interface, desired.policy)
             if existing is None:

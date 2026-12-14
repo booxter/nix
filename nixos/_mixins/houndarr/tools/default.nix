@@ -1,4 +1,5 @@
 {
+  callPackage,
   houndarr,
   lib,
   python3Packages,
@@ -13,6 +14,7 @@ python3Packages.buildPythonApplication {
 
   build-system = [ python3Packages.setuptools ];
   dependencies = [
+    (callPackage ../../../../pkgs/config-reconcile { })
     houndarr
   ]
   ++ (with python3Packages; [
