@@ -5,7 +5,11 @@ python3.pkgs.buildPythonPackage {
   pyproject = true;
   src = ./.;
   build-system = [ python3.pkgs.setuptools ];
-  dependencies = [ python3.pkgs.pydantic ];
+  __darwinAllowLocalNetworking = true;
+  dependencies = with python3.pkgs; [
+    httpx
+    pydantic
+  ];
   nativeCheckInputs = with python3.pkgs; [
     mypy
     pytestCheckHook
