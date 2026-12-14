@@ -1,6 +1,5 @@
-import time
-
 import httpx
+from config_reconcile.readiness import ready_get
 from pydantic import JsonValue, ValidationError
 
 from .models import Field, Fields, LiveField, SettingsResponse, UpdateResponse
@@ -33,29 +32,22 @@ def parse_fields(data: object) -> Fields:
 
 
 class Client:
-    def __init__(self, url: str, api_key: str, *, attempts: int = 30, interval: float = 1) -> None:
-        self.attempts = attempts
-        self.interval = interval
+    def __init__(self, url: str, api_key: str, *, timeout: float = 60) -> None:
+        self.timeout = timeout
         self.client = httpx.Client(
             base_url=url.rstrip("/"), headers={"X-Api-Key": api_key}, timeout=10.0
         )
 
     def get_settings(self) -> Fields:
-        for attempt in range(self.attempts):
-            try:
-                response = self.client.get("/api/settings")
-                if response.status_code < 500:
-                    response.raise_for_status()
-                    return parse_fields(response.json())
-            except httpx.HTTPStatusError as exc:
-                raise ApiError(
-                    f"Settings request failed (HTTP {exc.response.status_code})"
-                ) from exc
-            except (httpx.TransportError, ValueError):
-                pass
-            if attempt < self.attempts - 1:
-                time.sleep(self.interval)
-        raise ApiError("Shelfmark did not become ready")
+        try:
+            response = ready_get(self.client, "/api/settings", timeout=self.timeout)
+            return parse_fields(response.json())
+        except httpx.HTTPStatusError as exc:
+            raise ApiError(f"Settings request failed (HTTP {exc.response.status_code})") from exc
+        except TimeoutError as exc:
+            raise ApiError("Shelfmark did not become ready") from exc
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ApiError("Invalid settings response") from exc
 
     def update(self, tab: str, values: dict[str, JsonValue]) -> set[str]:
         try:

@@ -1,11 +1,11 @@
 import argparse
 import os
 import sys
-import time
 from collections.abc import Sequence
 from pathlib import Path
 
 import httpx
+from config_reconcile.readiness import NotReady, probe_get, wait_for
 from pydantic import BaseModel, JsonValue, SecretStr, TypeAdapter, ValidationError
 
 from .model import ApplyError, Configuration, Object, load_resources
@@ -39,19 +39,15 @@ class Client:
 def wait_for_server(http: httpx.Client, settings: Path) -> str:
     # The unit is Type=exec. The database migrations and first settings save
     # may still be running when systemd starts the reconciler.
-    for attempt in range(60):
+    def probe(timeout: float) -> str:
+        probe_get(http, "/status", timeout)
         try:
-            response = http.get("/status")
-            if response.status_code < 500:
-                response.raise_for_status()
-                return ServerSettings.model_validate_json(
-                    settings.read_bytes()
-                ).main.apiKey.get_secret_value()
-        except (httpx.TransportError, FileNotFoundError):
-            pass
-        if attempt < 59:
-            time.sleep(1)
-    raise ApplyError("Seerr did not become ready")
+            data = settings.read_bytes()
+        except FileNotFoundError as error:
+            raise NotReady("waiting for Seerr settings") from error
+        return ServerSettings.model_validate_json(data).main.apiKey.get_secret_value()
+
+    return wait_for(probe)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

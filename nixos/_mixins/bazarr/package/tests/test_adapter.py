@@ -96,8 +96,15 @@ def test_failed_readback():
 def test_cli(tmp_path, capsys):
     api = Server()
 
+    starting = True
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
+            nonlocal starting
+            if starting:
+                starting = False
+                self.send_error(503)
+                return
             if self.headers["X-API-KEY"] != "test":
                 self.send_error(401)
                 return

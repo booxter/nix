@@ -9,8 +9,15 @@ from jellyfin_config.cli import main
 def test_preview_apply_and_auth_failure(tmp_path: Path) -> None:
     live = {"ServerName": "Original", "EnableMetrics": True}
 
+    starting = True
+
     class Server(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
+            nonlocal starting
+            if starting:
+                starting = False
+                self.send_error(404)
+                return
             if self.headers.get("Authorization") != 'MediaBrowser Token="test-key"':
                 self.send_error(403)
                 return

@@ -1,10 +1,10 @@
 import argparse
 import sys
-import time
 from pathlib import Path
 
 import httpx
 from config_reconcile import Object
+from config_reconcile.readiness import probe_get, wait_for
 from pydantic import BaseModel, Field, ValidationError
 
 from .api import Api, Client
@@ -35,16 +35,7 @@ def reconcile(api: Api, config: Manifest, *, check: bool) -> list[str]:
 def wait_for_server(http: httpx.Client) -> None:
     # The startup listener answers public status requests before handing the
     # port to the main server. Wait for an authenticated API route instead.
-    for _ in range(60):
-        try:
-            response = http.get("/System/Configuration")
-            if response.status_code not in (404, 503):
-                response.raise_for_status()
-                return
-        except httpx.NetworkError:
-            pass
-        time.sleep(1)
-    raise TimeoutError("Jellyfin configuration API did not become ready")
+    wait_for(lambda timeout: probe_get(http, "/System/Configuration", timeout, retry_missing=True))
 
 
 def main(argv: list[str] | None = None) -> int:

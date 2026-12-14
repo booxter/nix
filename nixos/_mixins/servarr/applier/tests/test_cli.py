@@ -9,8 +9,15 @@ from servarr_config.cli import main
 def test_local_service(tmp_path: Path) -> None:
     live = {"id": 9, "renameMovies": False}
 
+    starting = True
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
+            nonlocal starting
+            if starting:
+                starting = False
+                self.send_error(503)
+                return
             if self.headers.get("X-Api-Key") != "key":
                 self.send_error(403)
                 return
