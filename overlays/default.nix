@@ -178,6 +178,11 @@
           # Reject unidentified queue removal without crashing or reporting success.
           # https://github.com/Lidarr/Lidarr/issues/5732
           ../patches/lidarr-reject-unidentified-queue-removal.patch
+          # Jellyfin 12 dropped /mediabrowser and legacy authentication. Fixed in Lidarr 3.2.1.
+          (prev.fetchpatch {
+            url = "https://github.com/Lidarr/Lidarr/pull/6101.diff";
+            hash = "sha256-DUOjB4pQIZoiOEJtEKUZCz1gFkiMYzsociNbKaVrF8A=";
+          })
         ];
       });
 
