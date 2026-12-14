@@ -9,6 +9,11 @@ let
   subtitle = id: language: { inherit id language; };
 in
 {
+  sops.secrets = {
+    "bazarr/opensubtitlescom/username" = { };
+    "bazarr/opensubtitlescom/password" = { };
+  };
+
   host.bazarr = {
     enable = true;
     stateDir = "/data/.state/nixarr/bazarr";
@@ -32,6 +37,10 @@ in
       radarr = manager "radarr";
     };
     secretFiles = {
+      opensubtitlescom = {
+        username = config.sops.secrets."bazarr/opensubtitlescom/username".path;
+        password = config.sops.secrets."bazarr/opensubtitlescom/password".path;
+      };
       sonarr.apikey = config.sops.secrets."sonarr/apiKey".path;
       radarr.apikey = config.sops.secrets."radarr/apiKey".path;
     };
