@@ -33,9 +33,9 @@ let
       subagentEffort = "medium";
     };
     work = {
-      models.default = "gpt-6.1-sol";
+      models.default = "gpt-6.3-astra";
       models.implementer = "gpt-6.1-sol";
-      models.specialist = "gpt-6-astra";
+      models.specialist = "gpt-6.3-astra";
       leadEffort = "high";
       subagentEffort = "medium";
     };
