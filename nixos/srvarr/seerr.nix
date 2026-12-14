@@ -28,6 +28,7 @@ in
 {
   host.seerr.stateDir = "/data/.state/nixarr/seerr";
   sops.secrets = {
+    "seerr/jellyfin/apiKey" = { };
     "seerr/telegram/botToken" = { };
     "seerr/telegram/chatId" = { };
   };
@@ -35,6 +36,7 @@ in
   services.seerr.declarative = {
     enable = true;
     secretFiles = {
+      "jellyfin.apiKey" = secrets."seerr/jellyfin/apiKey".path;
       "sonarr.0.apiKey" = secrets."sonarr/apiKey".path;
       "radarr.0.apiKey" = secrets."radarr/apiKey".path;
       "telegram.options.botAPI" = secrets."seerr/telegram/botToken".path;

@@ -103,6 +103,7 @@ with subtest("preview detects drift without mutating the real API"):
     assert status == 2, output
     assert mutations() == before
     assert "initial-telegram-token" not in output
+    assert "managed-jellyfin-key" not in output
     assert "12345" not in output
     assert api_key not in output
 
@@ -133,6 +134,7 @@ with subtest("the oneshot reconciles each supported resource through HTTP"):
     assert telegram["options"]["botAPI"] == "initial-telegram-token"
     assert telegram["options"]["chatId"] == "12345"
     assert settings("jellyfin")["externalHostname"] == "https://watch.example.test"
+    assert settings("jellyfin")["apiKey"] == "managed-jellyfin-key"
     libraries = {library["id"]: library for library in settings("jellyfin/library")}
     assert libraries["movies"]["enabled"] is True
     assert libraries["television"]["enabled"] is False
@@ -167,11 +169,13 @@ with subtest("the timer repairs drift and reads rotated runtime credentials"):
     settings("jellyfin/library/movies", {"enabled": False}, method="PUT")
     settings("jobs/jellyfin-full-scan/schedule", {"schedule": "0 23 3 * * *"})
     machine.succeed("printf %s rotated-telegram-token > /run/telegram-token")
+    machine.succeed("printf %s rotated-jellyfin-key > /run/jellyfin-key")
     before = mutations()
     status, output = machine.execute("seerr-config-preview")
     assert status == 2, output
     assert mutations() == before
     assert "rotated-telegram-token" not in output
+    assert "rotated-jellyfin-key" not in output
 
     machine.succeed("systemctl start seerr-config.timer")
     machine.wait_until_succeeds("seerr-config-preview")
@@ -181,6 +185,7 @@ with subtest("the timer repairs drift and reads rotated runtime credentials"):
     assert settings("network")["proxy"]["user"] == "managed-proxy-user"
     assert settings("network")["proxy"]["hostname"] == "changed-through-ui.example.test"
     assert settings("notifications/telegram")["options"]["botAPI"] == "rotated-telegram-token"
+    assert settings("jellyfin")["apiKey"] == "rotated-jellyfin-key"
     assert (
         next(library for library in settings("jellyfin/library") if library["id"] == "movies")[
             "enabled"
