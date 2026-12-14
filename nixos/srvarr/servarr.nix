@@ -148,9 +148,12 @@ in
     };
   };
 
+  sops.secrets."prowlarr/indexers" = { };
+
   # Prowlarr owns the downstream indexers through full sync.
   services.prowlarr.declarative = {
     enable = true;
+    resourceFiles.indexer = config.sops.secrets."prowlarr/indexers".path;
     resources = {
       appprofile.Standard = {
         enableRss = true;

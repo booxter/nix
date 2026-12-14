@@ -30,6 +30,47 @@ def seed_client(base):
     request(base + "/downloadclient", client)
 
 
+def seed_indexer(base):
+    schemas = request(base + "/indexer/schema")
+    indexer = next(row for row in schemas if row["implementation"] == "Torznab")
+    indexer.pop("id", None)
+    # Disabled providers can be updated without contacting a real tracker.
+    indexer.update(name="Private fixture", enable=False, priority=25, appProfileId=1)
+    request(base + "/indexer", indexer)
+
+
+def configure_indexer(key):
+    collection = {
+        "Private fixture": {
+            "implementation": "Torznab",
+            "priority": 15,
+            "fields": {"baseUrl": "https://fixture.invalid"},
+            "secretValues": {"apiKey": key},
+        }
+    }
+    machine.succeed(
+        f"umask 077; printf %s {shlex.quote(json.dumps(collection))} > /run/private-indexers"
+    )
+    status, preview = machine.execute("prowlarr-config-preview")
+    assert status == 2, preview
+    assert "Private fixture" in preview
+    assert key not in preview
+
+
+def check_indexer(base):
+    (indexer,) = request(base + "/indexer")
+    assert indexer["enable"] is False
+    assert indexer["priority"] == 15
+    assert (
+        next(f["value"] for f in indexer["fields"] if f["name"] == "baseUrl")
+        == "https://fixture.invalid"
+    )
+    assert "Private fixture" not in machine.succeed("prowlarr-config-export 2>&1")
+    log = machine.succeed("journalctl -u prowlarr-config --no-pager")
+    assert "Private fixture" not in log
+    assert "fixture-token" not in log
+
+
 machine.start()
 for name, port, version in [
     ("radarr", 7878, 3),
@@ -46,6 +87,9 @@ for name, port, version in [
             current.update(copyUsingHardlinks=name == "lidarr", recycleBinCleanupDays=18)
             request(path, current)
             seed_client(base)
+        else:
+            seed_indexer(base)
+            configure_indexer("initial-fixture-token")
         assert machine.execute(f"{name}-config-preview")[0] == 2
         assert not request(base + "/tag")
         machine.succeed(f"systemctl start {name}-config")
@@ -60,6 +104,11 @@ for name, port, version in [
         else:
             (profile,) = request(base + "/appprofile")
             assert profile["enableRss"] is False
+            check_indexer(base)
+            machine.succeed("prowlarr-config-preview")
+            configure_indexer("rotated-fixture-token")
+            machine.succeed("systemctl start prowlarr-config")
+            check_indexer(base)
         if name == "lidarr":
             assert request(base + "/config/metadataprovider")["writeAudioTags"] == "sync"
         machine.succeed(f"{name}-config-preview")

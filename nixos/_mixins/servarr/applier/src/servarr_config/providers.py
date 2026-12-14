@@ -1,12 +1,10 @@
 import hashlib
 import hmac
-import os
-from pathlib import Path
 
 from config_reconcile import Object
 
 from .api import indexed, record
-from .model import Target
+from .model import Target, credential
 
 
 def private(field: Object) -> bool:
@@ -39,11 +37,10 @@ def update_fields(
         field = fields.get(name)
         if field is None or not isinstance(source, str):
             raise ValueError(f"Invalid credential: {target.label}.{name}")
-        path = Path(source)
-        if directory := os.getenv("CREDENTIALS_DIRECTORY"):
-            path = Path(directory) / hashlib.sha256(source.encode()).hexdigest()
-        value = path.read_text().rstrip("\n")
+        value = source if target.private else credential(source).read_text().rstrip("\n")
         identity = f"{target.route}/{current['id']}/{name}"
+        if target.private:
+            identity = hmac.new(key, identity.encode(), hashlib.sha256).hexdigest()
         digest = hmac.new(key, value.encode(), hashlib.sha256).hexdigest()
         fingerprints[identity] = digest
         if previous.get(identity) != digest or not field.get("value"):

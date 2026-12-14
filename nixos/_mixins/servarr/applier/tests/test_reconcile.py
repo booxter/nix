@@ -1,3 +1,4 @@
+import json
 from copy import deepcopy
 from pathlib import Path
 
@@ -132,6 +133,43 @@ def test_secrets_and_export(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert not api.run(exported, previous=first.fingerprints).writes
     secret.write_text("changed")
     assert api.run(exported, previous=first.fingerprints).writes
+
+
+def test_private_provider_rotation(tmp_path: Path) -> None:
+    api = Server()
+    source = tmp_path / "providers"
+    previous: dict[str, str] = {}
+    for token in ("initial-key", "rotated-key"):
+        provider = {"implementation": "Sonarr", "secretValues": {"apiKey": token}}
+        source.write_text(json.dumps({"Sonarr": provider}))
+        config = Manifest(resourceFiles={"applications": str(source)})
+        config.load_collections(api.schema)
+        plan = api.run(config, previous=previous)
+        assert len(plan.writes) == 1
+        assert token in json.dumps(api.routes["applications"])
+        assert token not in json.dumps(plan.fingerprints)
+        previous = plan.fingerprints
+        assert not api.run(config, previous=previous).writes
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"unknown": True},
+        {"fields": ["wrong type"]},
+        {"secretFiles": {"apiKey": "/etc/passwd"}},
+        {"secretValues": {"apiKey": ""}},
+    ],
+)
+def test_invalid_private_collection(tmp_path: Path, invalid: Object) -> None:
+    api = Server()
+    api.schema.definitions["applications"].properties["fields"] = {"type": "object"}
+    source = tmp_path / "private"
+    source.write_text(json.dumps({"Hidden": invalid}))
+    config = Manifest(resourceFiles={"applications": str(source)})
+    with pytest.raises(ValueError, match="Invalid private collection") as error:
+        config.load_collections(api.schema)
+    assert "Hidden" not in str(error.value)
 
 
 @pytest.mark.parametrize(

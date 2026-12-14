@@ -37,9 +37,11 @@ def export_resource(
     return result
 
 
-def export_config(api: Api, schema: Schema) -> Manifest:
+def export_config(api: Api, schema: Schema, *, omit: frozenset[str] = frozenset()) -> Manifest:
     config = Manifest()
     for route in schema.resources:
+        if route in omit:
+            continue
         current = api.get(route)
         properties = schema.properties(route)
         if route.startswith("config/"):
