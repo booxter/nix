@@ -36,7 +36,7 @@ let
       models.default = "gpt-6.3-astra";
       models.implementer = "gpt-6.1-sol";
       models.specialist = "gpt-6.3-astra";
-      leadEffort = "high";
+      leadEffort = "medium";
       subagentEffort = "medium";
     };
   };
