@@ -15,10 +15,11 @@ from audiobookshelf_tools.api import (
     AudiobookshelfError,
     AuthenticationRejected,
     InvalidResponse,
+    ReadinessTimeout,
     UpdateFailed,
 )
 from audiobookshelf_tools.cli import run
-from audiobookshelf_tools.reconcile import LibraryConflict, ReadinessTimeout
+from audiobookshelf_tools.reconcile import LibraryConflict
 
 
 def oidc_settings() -> dict[str, object]:
@@ -150,13 +151,11 @@ def api_server(state: ApiState) -> Iterator[str]:
 class ManualTime:
     def __init__(self) -> None:
         self.now = 0.0
-        self.sleeps: list[float] = []
 
     def clock(self) -> float:
         return self.now
 
     def sleep(self, duration: float) -> None:
-        self.sleeps.append(duration)
         self.now += duration
 
 
@@ -336,7 +335,6 @@ def test_reconcile_waits_for_initial_and_restarted_service(tmp_path: Path) -> No
     state = ApiState(get_statuses={"/api/auth-settings": [503, 200, 503, 200]})
     timer = ManualTime()
     assert run_with_state(tmp_path, state, manual=timer) == (True, True, 1)
-    assert timer.sleeps == [2.0, 2.0]
 
 
 def test_reconcile_times_out_with_last_status(tmp_path: Path) -> None:
@@ -353,7 +351,7 @@ def test_reconcile_times_out_with_last_status(tmp_path: Path) -> None:
                 clock=timer.clock,
                 sleep=timer.sleep,
             )
-    assert timer.sleeps == [2.0]
+    assert timer.clock() == 2.0
 
 
 def test_reconcile_rejects_bad_automation_credential(tmp_path: Path) -> None:

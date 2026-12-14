@@ -55,15 +55,11 @@ def run(
     settings = read_settings(Path(str(args.settings_file)))
     with client(str(args.url), api_token) as http_client:
         return reconcile(
-            HttpAudiobookshelfApi(http_client),
+            HttpAudiobookshelfApi(http_client, timeout=args.wait_seconds, clock=clock, sleep=sleep),
             settings,
             client_secret,
             restarter,
             str(args.restart_unit),
-            timeout=float(args.wait_seconds),
-            interval=2.0,
-            clock=clock,
-            sleep=sleep,
         )
 
 

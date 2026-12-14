@@ -1,17 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 
-from .api import ApiNotReady, AudiobookshelfApi, AudiobookshelfError
-from .models import CurrentLibrary, CurrentSettings, DesiredLibrary, OidcSettings, ReconcileSettings
+from .api import AudiobookshelfApi, AudiobookshelfError
+from .models import CurrentLibrary, DesiredLibrary, OidcSettings, ReconcileSettings
 from .systemd import UnitRestarter
-
-
-class ReadinessTimeout(AudiobookshelfError):
-    def __init__(self, status_code: int | None) -> None:
-        status = str(status_code) if status_code is not None else "unreachable"
-        super().__init__(f"Audiobookshelf API did not become ready; last HTTP status: {status}")
 
 
 class LibraryConflict(AudiobookshelfError):
@@ -26,49 +19,22 @@ def read_settings(path: Path) -> ReconcileSettings:
     return ReconcileSettings.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-def wait_for_auth_settings(
-    api: AudiobookshelfApi,
-    *,
-    timeout: float,
-    interval: float,
-    clock: Callable[[], float],
-    sleep: Callable[[float], None],
-) -> CurrentSettings:
-    deadline = clock() + timeout
-    last_status: int | None = None
-    while True:
-        try:
-            return api.auth_settings()
-        except ApiNotReady as error:
-            last_status = error.status_code
-        if clock() >= deadline:
-            raise ReadinessTimeout(last_status)
-        sleep(interval)
-
-
 def reconcile_oidc(
     api: AudiobookshelfApi,
     settings: OidcSettings,
     client_secret: str,
     restarter: UnitRestarter,
     restart_unit: str,
-    *,
-    timeout: float,
-    interval: float,
-    clock: Callable[[], float],
-    sleep: Callable[[float], None],
 ) -> bool:
     desired_payload = settings.with_client_secret(client_secret).model_dump(
         mode="json", by_alias=True
     )
-    current = wait_for_auth_settings(
-        api, timeout=timeout, interval=interval, clock=clock, sleep=sleep
-    )
+    current = api.auth_settings()
     if all(current.root.get(key) == value for key, value in desired_payload.items()):
         return False
     api.update_auth_settings(desired_payload)
     restarter.try_restart(restart_unit)
-    wait_for_auth_settings(api, timeout=timeout, interval=interval, clock=clock, sleep=sleep)
+    api.auth_settings()
     return True
 
 
@@ -140,11 +106,6 @@ def reconcile(
     client_secret: str,
     restarter: UnitRestarter,
     restart_unit: str,
-    *,
-    timeout: float,
-    interval: float,
-    clock: Callable[[], float],
-    sleep: Callable[[float], None],
 ) -> tuple[bool, bool, int]:
     oidc_changed = reconcile_oidc(
         api,
@@ -152,10 +113,6 @@ def reconcile(
         client_secret,
         restarter,
         restart_unit,
-        timeout=timeout,
-        interval=interval,
-        clock=clock,
-        sleep=sleep,
     )
     backups_changed = reconcile_backups(api, settings)
     libraries_changed = reconcile_libraries(api, settings.libraries)

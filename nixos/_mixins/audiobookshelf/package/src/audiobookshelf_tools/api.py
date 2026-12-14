@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Protocol
 
 import httpx
+from config_reconcile.readiness import probe_get, wait_for
 
 from .models import CurrentLibraries, CurrentSettings
 
@@ -13,6 +14,10 @@ class AudiobookshelfError(RuntimeError):
 
 
 class AuthenticationRejected(AudiobookshelfError):
+    pass
+
+
+class ReadinessTimeout(AudiobookshelfError):
     pass
 
 
@@ -51,8 +56,18 @@ class AudiobookshelfApi(Protocol):
 
 
 class HttpAudiobookshelfApi:
-    def __init__(self, client: httpx.Client) -> None:
+    def __init__(
+        self,
+        client: httpx.Client,
+        *,
+        timeout: float,
+        clock: Callable[[], float],
+        sleep: Callable[[float], None],
+    ) -> None:
         self.client = client
+        self.timeout = timeout
+        self.clock = clock
+        self.sleep = sleep
 
     def _request_json(self, method: str, path: str, setting: str) -> object:
         try:
@@ -70,9 +85,19 @@ class HttpAudiobookshelfApi:
 
     def auth_settings(self) -> CurrentSettings:
         try:
-            return CurrentSettings.model_validate(
-                self._request_json("GET", "/api/auth-settings", "auth settings")
+            response = wait_for(
+                lambda budget: probe_get(self.client, "/api/auth-settings", budget),
+                timeout=self.timeout,
+                clock=self.clock,
+                sleep=self.sleep,
             )
+            return CurrentSettings.model_validate_json(response.content)
+        except TimeoutError as error:
+            raise ReadinessTimeout(f"Audiobookshelf {error}") from error
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code in (401, 403):
+                raise AuthenticationRejected("Audiobookshelf API token was rejected") from error
+            raise ApiNotReady(error.response.status_code) from error
         except ValueError as error:
             raise InvalidResponse("Audiobookshelf returned invalid auth settings") from error
 

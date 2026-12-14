@@ -24,7 +24,7 @@ def bootstrap_parser() -> argparse.ArgumentParser:
     parser.add_argument("--full-name", required=True)
     parser.add_argument("--email-file", required=True)
     parser.add_argument("--password-file", required=True)
-    parser.add_argument("--attempts", type=int, default=120)
+    parser.add_argument("--wait-seconds", type=float, default=240)
     return parser
 
 
@@ -52,8 +52,7 @@ def run_bootstrap(
         return bootstrap_admin(
             PinepodsApi(client),
             request,
-            attempts=int(args.attempts),
-            interval=2.0,
+            timeout=args.wait_seconds,
             sleep=sleep,
         )
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -131,8 +132,7 @@ def test_bootstrap_is_idempotent_when_admin_exists() -> None:
                     email="admin@example.test",
                     password="secret",
                 ),
-                attempts=1,
-                interval=2,
+                timeout=0.2,
                 sleep=lambda _: None,
             )
     assert user_id is None
@@ -152,9 +152,8 @@ def test_bootstrap_times_out_when_setup_api_stays_unavailable() -> None:
                     email="admin@example.test",
                     password="secret",
                 ),
-                attempts=2,
-                interval=2,
-                sleep=lambda _: None,
+                timeout=0.2,
+                sleep=time.sleep,
             )
 
 
@@ -163,4 +162,4 @@ def test_api_rejects_invalid_self_service_state() -> None:
     with api_server(state) as base_url:
         client, pinepods = api(base_url)
         with client, pytest.raises(PinepodsApiError, match="invalid self-service"):
-            pinepods.self_service_status()
+            pinepods.self_service_status(timeout=1)

@@ -7,7 +7,7 @@ name = "audiobookshelf-tools"
 version = "0.1.0"
 description = "Reconcile Audiobookshelf settings and libraries"
 requires-python = ">=3.13"
-dependencies = ["httpx", "pydantic", "pystemd"]
+dependencies = ["config-reconcile", "httpx", "pydantic", "pystemd"]
 
 [project.scripts]
 audiobookshelf-reconcile = "audiobookshelf_tools.cli:main"
