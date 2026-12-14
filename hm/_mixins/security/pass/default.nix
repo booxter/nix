@@ -8,8 +8,9 @@
 }:
 let
   cfg = config.host.hm.pass;
-  realmKeys = lib.mapAttrs (_: device: device.openpgp) (
-    lib.filterAttrs (_: device: device ? openpgp) fleetInventory.yubikeys.${osConfig.host.realm}
+  # Both realms share one password store encrypted to the home YubiKeys.
+  storeKeys = lib.mapAttrs (_: device: device.openpgp) (
+    lib.filterAttrs (_: device: device ? openpgp) fleetInventory.yubikeys.home
   );
   indicator = config.host.hm.authRequest.package;
   passPackage =
@@ -25,11 +26,11 @@ in
   options.host.hm.pass = {
     enable = lib.mkEnableOption "password-store environment";
     yubikey = lib.mkOption {
-      type = lib.types.nullOr (lib.types.enum (builtins.attrNames realmKeys));
+      type = lib.types.nullOr (lib.types.enum (builtins.attrNames storeKeys));
       default = null;
       description = ''
-        YubiKey inventory name within this host's realm to prefer for decryption.
-        Imports all OpenPGP public certificates from that realm for encryption.
+        Home YubiKey inventory name to prefer for decryption.
+        Imports all home OpenPGP public certificates for encryption.
         Other available secret keys can still decrypt if this device is absent.
       '';
     };
@@ -61,7 +62,7 @@ in
           map (key: {
             source = key.publicKey;
             trust = "ultimate";
-          }) (builtins.attrValues realmKeys)
+          }) (builtins.attrValues storeKeys)
         );
       };
 
@@ -99,7 +100,7 @@ in
           PASSWORD_STORE_DIR = "${config.xdg.dataHome}/password-store";
         }
         // lib.optionalAttrs (cfg.yubikey != null) {
-          PASSWORD_STORE_GPG_OPTS = "--try-secret-key ${realmKeys.${cfg.yubikey}.fingerprint}";
+          PASSWORD_STORE_GPG_OPTS = "--try-secret-key ${storeKeys.${cfg.yubikey}.fingerprint}";
         };
       };
     };
