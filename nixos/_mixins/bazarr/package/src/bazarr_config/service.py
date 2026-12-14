@@ -55,7 +55,9 @@ def main(argv: list[str] | None = None) -> int:
         with httpx.Client(
             base_url=args.url + "/api/system/",
             headers={"X-API-KEY": key},
-            transport=httpx.HTTPTransport(retries=5),
+            # Bazarr can take over 13 seconds to listen after systemd starts it.
+            # Seven connection retries give about 32 seconds of backoff.
+            transport=httpx.HTTPTransport(retries=7),
             timeout=60,
             trust_env=False,
         ) as http:
