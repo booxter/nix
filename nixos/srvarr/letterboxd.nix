@@ -15,7 +15,6 @@ in
   sops.secrets = {
     "letterboxd/account" = { };
     "letterboxd/cookies" = { };
-    "jellyfin/apiKey" = { };
   };
 
   systemd.services.letterboxd-sync = {

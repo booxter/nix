@@ -50,6 +50,7 @@ let
         };
         notification."Emby / Jellyfin" = {
           implementation = "MediaBrowser";
+          secretFiles.apiKey = config.sops.secrets."jellyfin/apiKey".path;
           onGrab = true;
           onUpgrade = true;
           onRename = true;

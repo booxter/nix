@@ -43,6 +43,8 @@ in
     };
   };
 
+  sops.secrets."jellyfin/apiKey" = { };
+
   # Arr stack
   host.houndarr = {
     enable = true;
