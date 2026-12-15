@@ -9,7 +9,7 @@ def connect_lidarr():
     providers = json.loads(machine.succeed(command + "/schema"))
     provider = next(p for p in providers if p["implementation"] == "MediaBrowser")
     provider.pop("id", None)
-    provider.update(name="Jellyfin", onReleaseImport=True)
+    provider.update(name="Jellyfin", onReleaseImport=True, onTrackRetag=True)
     settings = {
         "host": "127.0.0.1",
         "port": 18096,
@@ -27,8 +27,20 @@ def connect_lidarr():
 def make_track(path, seed):
     machine.succeed(
         f"ffmpeg -v error -f lavfi -i anoisesrc=r=44100:seed={seed} "
-        f"-t 10 -sample_fmt s16 -c:a flac {shlex.quote(path)}"
+        f"-t 10 -metadata title='Original {seed}' -sample_fmt s16 -c:a flac {shlex.quote(path)}"
     )
+
+
+def jellyfin_title(path):
+    items = api("Items?Recursive=true&IncludeItemTypes=Audio&Fields=Path")["Items"]
+    return next(item["Name"] for item in items if item["Path"] == path)
+
+
+def file_title(path):
+    return machine.succeed(
+        "ffprobe -v error -show_entries format_tags=title "
+        f"-of default=nk=1:nw=1 {shlex.quote(path)}"
+    ).strip()
 
 
 library = "/mnt/media/library/music"
@@ -51,7 +63,8 @@ with subtest("Only a notification can discover a new track"):
     connect_lidarr()
 
 with subtest("Lidarr imports a new release"):
-    make_track("/mnt/media/torrents/lidarr/Reflink Track.flac", 1)
+    source = "/mnt/media/torrents/lidarr/Reflink Track.flac"
+    make_track(source, 1)
     # Lidarr uses replaceExistingFiles to classify the import as a new download.
     destination = machine.succeed(
         "cd /etc && python3 -c 'from arr_import import import_track; "
@@ -60,8 +73,9 @@ with subtest("Lidarr imports a new release"):
     ).strip()
 
 with subtest("Jellyfin discovers the imported track without a manual scan"):
+    track = destination.replace(library, "/srv/music", 1)
     try:
-        wait_for_track(destination.replace(library, "/srv/music", 1))
+        wait_for_track(track)
     except AssertionError:
         print(machine.succeed("cat /run/nginx/updates.log"))
         raise
@@ -72,3 +86,23 @@ if populated:
         assert other not in tracks(), "The import also refreshed the other artist"
         scan()
         assert other in tracks(), "The control track was unreadable"
+
+    with subtest("Lidarr rewrites only the library copy's title"):
+        assert jellyfin_title(track) == "Original 1"
+        machine.succeed(
+            "cd /etc && python3 -c 'from arr_import import retag_artist; retag_artist()'"
+        )
+        assert file_title(destination) == "Reflink Track"
+        assert file_title(source) == "Original 1"
+
+    def title_updated(last_attempt):
+        title = jellyfin_title(track)
+        if title == "Reflink Track":
+            return True
+        if last_attempt:
+            print(machine.succeed("cat /run/nginx/updates.log"))
+            raise AssertionError(f"Jellyfin still shows {title!r} after Lidarr retagged {track}")
+        return False
+
+    with subtest("Jellyfin picks up the new title without a manual scan"):
+        retry(title_updated, timeout=timedelta(seconds=30))

@@ -156,6 +156,13 @@ def import_track(*, hardlinks: bool = True, replace_existing: bool = False) -> s
     )
 
 
+def retag_artist() -> None:
+    api = Arr(8686, version=1)
+    (artist,) = api.request("artist")
+    command = api.request("command", {"name": "RetagArtist", "artistIds": [artist["id"]]})
+    api.wait_for_command(command["id"])
+
+
 def import_copy(
     api: Arr,
     source: Path,
