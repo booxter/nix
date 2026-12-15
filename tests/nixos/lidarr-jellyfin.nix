@@ -46,5 +46,8 @@ pkgs.testers.runNixOSTest {
     ];
   };
 
-  testScript = builtins.readFile ./lib/jellyfin.py + builtins.readFile ./lidarr-jellyfin/test.py;
+  testScript =
+    builtins.readFile ./lib/jellyfin.py
+    + builtins.readFile ./lib/jellyfin-music.py
+    + builtins.readFile ./lidarr-jellyfin/test.py;
 }
