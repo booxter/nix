@@ -6,10 +6,7 @@ let
     inherit pkgs;
     serverName = "*.sonarr.tv";
   };
-  lidarrPki = import ../lib/tls-pki.nix {
-    inherit pkgs;
-    serverName = "api.lidarr.audio";
-  };
+  lidarr = import ../lib/lidarr-metadata.nix { inherit pkgs; };
 in
 {
   nodes.server = {
@@ -30,13 +27,7 @@ in
         locations."= /v2/tvdb/shows/eng/1/official".alias = ./sonarr-metadata.json;
         locations."= /v1/dailyseries".return = "200 '${builtins.toJSON [ ]}'";
       };
-      virtualHosts."api.lidarr.audio" = {
-        forceSSL = true;
-        sslCertificate = "${lidarrPki}/server.crt";
-        sslCertificateKey = "${lidarrPki}/server.key";
-        locations."= /api/v0.4/artist/11111111-1111-4111-8111-111111111111".alias = ./lidarr-artist.json;
-        locations."= /api/v0.4/album/22222222-2222-4222-8222-222222222222".alias = ./lidarr-album.json;
-      };
+      virtualHosts.${lidarr.serverName} = lidarr.virtualHost;
     };
   };
   nodes.client = { lib, nodes, ... }: {
@@ -44,12 +35,12 @@ in
       serverName
       "skyhook.sonarr.tv"
       "services.sonarr.tv"
-      "api.lidarr.audio"
+      lidarr.serverName
     ];
     security.pki.certificateFiles = [
       "${pki}/ca.crt"
       "${sonarrPki}/ca.crt"
-      "${lidarrPki}/ca.crt"
+      lidarr.ca
     ];
     virtualisation.memorySize = 2048;
     environment.etc."arr-import.py".source = ./arr-import.py;

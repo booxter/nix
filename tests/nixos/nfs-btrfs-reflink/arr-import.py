@@ -97,7 +97,7 @@ def import_episode() -> str:
     )
 
 
-def import_track() -> str:
+def import_track(*, hardlinks: bool = True, replace_existing: bool = False) -> str:
     api = Arr(8686, version=1)
     library = "/mnt/media/library/music"
     source = Path("/mnt/media/torrents/lidarr/Reflink Track.flac")
@@ -151,6 +151,8 @@ def import_track() -> str:
         },
         f"trackfile?artistId={artist['id']}",
         quality=6,
+        hardlinks=hardlinks,
+        replace_existing=replace_existing,
     )
 
 
@@ -162,10 +164,12 @@ def import_copy(
     *,
     permissions: bool = False,
     quality: int = 4,
+    hardlinks: bool = True,
+    replace_existing: bool = False,
 ) -> str:
     original = source.read_bytes()
     media_management = api.request("config/mediamanagement")
-    media_management["copyUsingHardlinks"] = True
+    media_management["copyUsingHardlinks"] = hardlinks
     media_management["setPermissionsLinux"] = permissions
     media_management["chmodFolder"] = "777"
     api.request("config/mediamanagement", media_management, method="PUT")
@@ -174,6 +178,7 @@ def import_copy(
         {
             "name": "ManualImport",
             "importMode": "copy",
+            **({"replaceExistingFiles": True} if replace_existing else {}),
             "files": [
                 {
                     "path": str(source),
