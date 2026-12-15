@@ -51,6 +51,14 @@
     lolek.enable = true;
     motion-captcha-bot.enable = true;
     watchstate = {
+      settings = {
+        import.enabled = true;
+        export.enabled = true;
+        options = {
+          DISABLE_MARK_UNPLAYED = true;
+          client.http_version = 1.1;
+        };
+      };
       backupStagingDirectory = "/volume2/backups/staging/watchstate";
     };
   };

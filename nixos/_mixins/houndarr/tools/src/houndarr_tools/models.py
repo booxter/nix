@@ -3,11 +3,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from config_reconcile import Object
+from jsonschema import Draft7Validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
+
+from .schema import settings_schema
 
 Interface = Literal["lidarr", "radarr", "readarr", "sonarr", "whisparr-v2", "whisparr-v3"]
-SearchMode = Literal["item", "context"]
-Value = str | int | bool
+SETTINGS = settings_schema()
+_validator = Draft7Validator(SETTINGS)
 
 
 class ActiveError(BaseModel):
@@ -46,35 +50,6 @@ class ApiKeyCredential(BaseModel):
     name: str = Field(min_length=1)
 
 
-class ManagedPolicy(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    missing_enabled: bool | None = None
-    batch_size: int | None = Field(default=None, ge=1)
-    sleep_interval_mins: int | None = Field(default=None, ge=1)
-    hourly_cap: int | None = Field(default=None, ge=0)
-    cooldown_days: int | None = Field(default=None, ge=0)
-    post_release_grace_hrs: int | None = Field(default=None, ge=0)
-    missing_hot_retry_window_hrs: int | None = Field(default=None, ge=0)
-    missing_hot_retry_interval_hrs: int | None = Field(default=None, ge=1)
-    queue_limit: int | None = Field(default=None, ge=0)
-    missing_search_mode: SearchMode | None = None
-    cutoff_enabled: bool | None = None
-    cutoff_batch_size: int | None = Field(default=None, ge=1)
-    cutoff_cooldown_days: int | None = Field(default=None, ge=0)
-    cutoff_hourly_cap: int | None = Field(default=None, ge=0)
-    upgrade_enabled: bool | None = None
-    upgrade_batch_size: int | None = Field(default=None, ge=1)
-    upgrade_cooldown_days: int | None = Field(default=None, ge=7)
-    upgrade_hourly_cap: int | None = Field(default=None, ge=0)
-    upgrade_search_mode: SearchMode | None = None
-    upgrade_series_window_size: int | None = Field(default=None, ge=1)
-    allowed_time_window: str | None = None
-    search_order: Literal["chronological", "random"] | None = None
-    tag_filter_include: tuple[str, ...] | None = None
-    tag_filter_exclude: tuple[str, ...] | None = None
-
-
 class DesiredInstance(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -84,7 +59,20 @@ class DesiredInstance(BaseModel):
     url: str = Field(min_length=1)
     enabled: bool
     credential: ApiKeyCredential
-    policy: ManagedPolicy | None
+    settings: dict[str, str | StrictInt | StrictBool | list[str]]
+
+    @model_validator(mode="after")
+    def validate_settings(self) -> DesiredInstance:
+        if error := next(_validator.iter_errors(self.settings), None):
+            raise ValueError(f"Invalid Houndarr setting at {error.json_path}: {error.message}")
+        interface = self.interface.replace("-", "_")
+        for name in self.settings:
+            if (
+                name.endswith("_search_mode")
+                and name.removeprefix("upgrade_") != f"{interface}_search_mode"
+            ):
+                raise ValueError(f"{name} does not apply to {self.interface}")
+        return self
 
 
 class ReconcileConfiguration(BaseModel):
@@ -101,4 +89,4 @@ class CurrentInstance:
     url: str
     api_key: str
     enabled: bool
-    values: dict[str, Value]
+    values: Object

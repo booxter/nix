@@ -1,4 +1,5 @@
 {
+  callPackage,
   houndarr,
   lib,
   python3Packages,
@@ -13,10 +14,12 @@ python3Packages.buildPythonApplication {
 
   build-system = [ python3Packages.setuptools ];
   dependencies = [
+    (callPackage ../../../../pkgs/config-reconcile { })
     houndarr
   ]
   ++ (with python3Packages; [
     httpx
+    jsonschema
     prometheus-client
     pydantic
   ]);
@@ -25,6 +28,7 @@ python3Packages.buildPythonApplication {
     mypy
     pytestCheckHook
     pytest-cov
+    types-jsonschema
     pythonRuffCheckHook
   ];
 

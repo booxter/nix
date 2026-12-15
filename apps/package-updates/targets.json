@@ -109,6 +109,13 @@
       "system": "x86_64-linux"
     },
     {
+      "attr": "pinepods-yt-dlp",
+      "nixUpdateArgs": [
+        "--use-github-releases"
+      ],
+      "system": "x86_64-linux"
+    },
+    {
       "attr": "prometheus-paperless-exporter",
       "nixUpdateArgs": [
         "--use-github-releases"

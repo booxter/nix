@@ -9,12 +9,14 @@ from pathlib import Path
 import httpx
 
 from .api import PinepodsApi, PinepodsApiError
-from .models import CreateAdminRequest
+from .credentials import prepare_key
+from .generated import CreateFirstAdminRequest
 from .service import (
     PinepodsServiceError,
     bootstrap_admin,
     read_secret,
 )
+from .settings import HttpSettingsApi, ServerSettings, reconcile
 
 
 def bootstrap_parser() -> argparse.ArgumentParser:
@@ -24,7 +26,10 @@ def bootstrap_parser() -> argparse.ArgumentParser:
     parser.add_argument("--full-name", required=True)
     parser.add_argument("--email-file", required=True)
     parser.add_argument("--password-file", required=True)
-    parser.add_argument("--attempts", type=int, default=120)
+    parser.add_argument("--api-key-file", type=Path, required=True)
+    parser.add_argument("--generated-key-file", type=Path, required=True)
+    parser.add_argument("--active-key-file", type=Path, required=True)
+    parser.add_argument("--wait-seconds", type=float, default=240)
     return parser
 
 
@@ -40,22 +45,45 @@ def run_bootstrap(
     arguments: Sequence[str],
     *,
     sleep: Callable[[float], None],
-) -> int | str | None:
+) -> int | None:
     args = bootstrap_parser().parse_args(arguments)
-    request = CreateAdminRequest(
+    request = CreateFirstAdminRequest(
         username=str(args.username),
         fullname=str(args.full_name),
         email=read_secret(Path(str(args.email_file))),
         password=read_secret(Path(str(args.password_file))),
     )
     with api_client(str(args.url)) as client:
-        return bootstrap_admin(
+        user_id = bootstrap_admin(
             PinepodsApi(client),
             request,
-            attempts=int(args.attempts),
-            interval=2.0,
+            timeout=args.wait_seconds,
             sleep=sleep,
         )
+        prepare_key(
+            client,
+            request,
+            read_secret(args.api_key_file),
+            args.generated_key_file,
+            args.active_key_file,
+        )
+        return user_id
+
+
+def settings_main() -> None:
+    parser = argparse.ArgumentParser(description="Apply PinePods server settings")
+    parser.add_argument("--url", required=True)
+    parser.add_argument("--api-key-file", type=Path, required=True)
+    parser.add_argument("--settings-file", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        settings = ServerSettings.model_validate_json(args.settings_file.read_bytes())
+        with api_client(args.url) as client:
+            changed = reconcile(HttpSettingsApi(client, read_secret(args.api_key_file)), settings)
+    except (PinepodsApiError, ValueError, OSError) as error:
+        print(error, file=sys.stderr)
+        raise SystemExit(1) from error
+    print("PinePods server settings " + ("updated" if changed else "unchanged"))
 
 
 def bootstrap_main() -> None:

@@ -178,6 +178,12 @@
           # Reject unidentified queue removal without crashing or reporting success.
           # https://github.com/Lidarr/Lidarr/issues/5732
           ../patches/lidarr-reject-unidentified-queue-removal.patch
+          # Jellyfin 12 dropped /mediabrowser and legacy authentication. Fixed in Lidarr 3.2.1.
+          (prev.fetchpatch {
+            url = "https://github.com/Lidarr/Lidarr/pull/6101.diff";
+            hash = "sha256-DUOjB4pQIZoiOEJtEKUZCz1gFkiMYzsociNbKaVrF8A=";
+          })
+          ../patches/lidarr-refresh-music-libraries.patch
         ];
       });
 
@@ -309,6 +315,7 @@
         patches = (old.patches or [ ]) ++ [
           ../patches/jellyfin-transliterate-before-diacritics.patch
           ../patches/jellyfin-russian-bgn.patch
+          ../patches/jellyfin-refresh-artist-directory.patch
           ../patches/jellyfin-refresh-artwork-on-media-change.patch
           ../patches/jellyfin-refresh-missing-artwork-periodically.patch
           # Jellyfin 12 still leaves disposed-session errors unhandled in the close callback.

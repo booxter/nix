@@ -17,7 +17,11 @@ pkgs.testers.runNixOSTest {
           ];
           movie_default_enabled = true;
         };
-        secretFiles.sonarr.apikey = toString (pkgs.writeText "test-api-key" "bazarr-test-key");
+        secretFiles = {
+          sonarr.apikey = toString (pkgs.writeText "test-api-key" "bazarr-test-key");
+          opensubtitlescom.username = toString (pkgs.writeText "username" "fixture-user");
+          opensubtitlescom.password = "/run/subtitle-password";
+        };
         languages = [
           "en"
           "cs"

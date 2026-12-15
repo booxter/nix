@@ -64,6 +64,30 @@ let
       '';
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
       settings-schema = pkgs.callPackage ./settings-schema.nix { };
+      aurral-schema = pkgs.runCommand "aurral-schema-current" { } ''
+        diff -u ${../../nixos/_mixins/aurral/schema.json} ${
+          pkgs.callPackage ../../nixos/_mixins/aurral/schema.nix { }
+        }
+        touch "$out"
+      '';
+      pinepods-schema = pkgs.runCommand "pinepods-schema-current" { } ''
+        diff -u ${../../nixos/_mixins/pinepods/schema.json} ${
+          pkgs.callPackage ../../nixos/_mixins/pinepods/schema.nix { }
+        }
+        touch "$out"
+      '';
+      houndarr-schema = pkgs.runCommand "houndarr-schema-current" { } ''
+        diff -u ${../../nixos/_mixins/houndarr/schema.json} ${
+          pkgs.callPackage ../../nixos/_mixins/houndarr/schema.nix { }
+        }
+        touch "$out"
+      '';
+      audiobookshelf-schema = pkgs.runCommand "audiobookshelf-schema-current" { } ''
+        diff -u ${../../nixos/_mixins/audiobookshelf/schema.json} ${
+          pkgs.callPackage ../../nixos/_mixins/audiobookshelf/schema { }
+        }
+        touch "$out"
+      '';
       servarr-schemas = pkgs.runCommand "servarr-schemas-current" { } ''
         for schema in ${pkgs.callPackage ../../nixos/_mixins/servarr/schema { }}/*.json; do
           diff -u "${../../nixos/_mixins/servarr/schema}/$(basename "$schema")" "$schema"
@@ -89,6 +113,8 @@ let
       sudo-agent = import ./sudo-agent { inherit pkgs; };
     }
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+      pinepods-config-package = pkgs.callPackage ../../nixos/_mixins/pinepods/package { };
+      aurral-config-package = pkgs.callPackage ../../nixos/_mixins/aurral/package { };
       oomd = pkgs.oomd;
       memory-reclaim-metrics = pkgs.memory-reclaim-metrics;
       repairr-package = pkgs.repairr;

@@ -1,13 +1,18 @@
 # ruff: noqa: F821
 # NixOS test-driver globals and Nix-generated constants are prepended at evaluation.
+import json
 
 
 def reconcile(expected_changes):
     reconciler.succeed("systemctl start houndarr-reconcile.service")
     reconciler.succeed(
-        "journalctl -u houndarr-reconcile.service -n 20 -o cat "
+        "journalctl -u houndarr-reconcile.service -o cat -g 'Reconciled Houndarr instances' -n 1 "
         f"| grep -F 'Reconciled Houndarr instances: {expected_changes} changed.'"
     )
+
+
+def saved_instance():
+    return json.loads(reconciler.succeed("saved-instance"))
 
 
 start_all()
@@ -17,10 +22,20 @@ reconciler.wait_for_unit("multi-user.target")
 
 with subtest("declaration creates the instance"):
     reconcile(1)
+    initial = saved_instance()
+    assert initial["search_order"] == "random"
+    assert initial["lidarr_search_mode"] == "artist_context"
 
 with subtest("changed declaration updates the instance"):
     reconciler.succeed(f"{UPDATED_SYSTEM}/bin/switch-to-configuration test")
     reconcile(1)
+    assert saved_instance() == {
+        **initial,
+        "name": "Music catalog",
+        "batch_size": 7,
+        "cooldown_days": 5,
+        "tag_filter_upgrade_exclude": ["archive"],
+    }
 
 with subtest("unchanged declaration is idempotent"):
     reconcile(0)

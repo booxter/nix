@@ -1,44 +1,26 @@
 from __future__ import annotations
 
+import json
+from importlib.resources import files
 from typing import Annotated
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, JsonValue, RootModel, StrictBool
+from config_reconcile import Object
+from jsonschema import Draft7Validator
+from pydantic import AfterValidator, AliasChoices, BaseModel, ConfigDict, Field, RootModel
 
-NonNegativeInt = Annotated[int, Field(ge=0)]
-
-
-class OidcSettings(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    active_auth_methods: tuple[str, ...] = Field(alias="authActiveAuthMethods")
-    issuer_url: str = Field(alias="authOpenIDIssuerURL")
-    authorization_url: str = Field(alias="authOpenIDAuthorizationURL")
-    token_url: str = Field(alias="authOpenIDTokenURL")
-    user_info_url: str = Field(alias="authOpenIDUserInfoURL")
-    jwks_url: str = Field(alias="authOpenIDJwksURL")
-    logout_url: str | None = Field(alias="authOpenIDLogoutURL")
-    client_id: str = Field(alias="authOpenIDClientID")
-    client_secret: str | None = Field(alias="authOpenIDClientSecret")
-    token_signing_algorithm: str = Field(alias="authOpenIDTokenSigningAlgorithm")
-    button_text: str = Field(alias="authOpenIDButtonText")
-    auto_launch: StrictBool = Field(alias="authOpenIDAutoLaunch")
-    auto_register: StrictBool = Field(alias="authOpenIDAutoRegister")
-    match_existing_by: str = Field(alias="authOpenIDMatchExistingBy")
-    mobile_redirect_uris: tuple[str, ...] = Field(alias="authOpenIDMobileRedirectURIs")
-    group_claim: str = Field(alias="authOpenIDGroupClaim")
-    advanced_permissions_claim: str = Field(alias="authOpenIDAdvancedPermsClaim")
-    redirect_subfolder: str = Field(alias="authOpenIDSubfolderForRedirectURLs")
-
-    def with_client_secret(self, secret: str) -> OidcSettings:
-        return self.model_copy(update={"client_secret": secret})
+_definitions = json.loads(files(__package__).joinpath("schema.json").read_text())["definitions"]
 
 
-class BackupSettings(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+def section(name: str) -> AfterValidator:
+    validator = Draft7Validator(_definitions[name])
 
-    schedule: str = Field(alias="backupSchedule", min_length=1)
-    backups_to_keep: NonNegativeInt = Field(alias="backupsToKeep")
-    max_backup_size: NonNegativeInt = Field(alias="maxBackupSize")
+    def validate(value: Object) -> Object:
+        if error := next(validator.iter_errors(value), None):
+            # Never include input values from the mail credential in errors.
+            raise ValueError(f"Invalid Audiobookshelf {name} setting at {error.json_path}")
+        return value
+
+    return AfterValidator(validate)
 
 
 class DesiredLibrary(BaseModel):
@@ -49,37 +31,28 @@ class DesiredLibrary(BaseModel):
     media_type: str = Field(alias="mediaType", pattern="^book$")
     provider: str = Field(min_length=1)
     icon: str = Field(min_length=1)
-    audiobooks_only: StrictBool = Field(alias="audiobooksOnly")
+    settings: Annotated[Object, section("library")]
 
-    def creation_payload(self) -> dict[str, object]:
-        payload: dict[str, object] = {
-            "name": self.name,
+    def safe_update_payload(self) -> Object:
+        return self.model_dump(mode="json", exclude={"path", "media_type"})
+
+    def creation_payload(self) -> Object:
+        return {
+            **self.safe_update_payload(),
             "folders": [{"fullPath": self.path}],
             "mediaType": self.media_type,
-            "provider": self.provider,
-            "icon": self.icon,
-            "settings": {"audiobooksOnly": self.audiobooks_only},
-        }
-        return payload
-
-    def safe_update_payload(self) -> dict[str, object]:
-        return {
-            "name": self.name,
-            "provider": self.provider,
-            "icon": self.icon,
-            "settings": {"audiobooksOnly": self.audiobooks_only},
         }
 
 
 class ReconcileSettings(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
-    oidc: OidcSettings
-    backups: BackupSettings | None
+    oidc: Annotated[Object, section("oidc")]
+    settings: Annotated[Object, section("server")]
     libraries: tuple[DesiredLibrary, ...]
 
 
-class CurrentSettings(RootModel[dict[str, JsonValue]]):
+class CurrentSettings(RootModel[Object]):
     pass
 
 
@@ -87,12 +60,6 @@ class LibraryFolder(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
     full_path: str = Field(validation_alias=AliasChoices("fullPath", "path"))
-
-
-class LibrarySettings(BaseModel):
-    model_config = ConfigDict(extra="ignore", frozen=True)
-
-    audiobooks_only: StrictBool = Field(alias="audiobooksOnly")
 
 
 class CurrentLibrary(BaseModel):
@@ -104,10 +71,23 @@ class CurrentLibrary(BaseModel):
     media_type: str = Field(alias="mediaType")
     provider: str | None = None
     icon: str | None = None
-    settings: LibrarySettings
+    settings: Object
 
 
 class CurrentLibraries(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
     libraries: tuple[CurrentLibrary, ...]
+
+
+class User(BaseModel):
+    id: str
+    username: str
+
+
+class Users(BaseModel):
+    users: tuple[User, ...]
+
+
+class MailSettings(RootModel[Annotated[Object, section("mail")]]):
+    model_config = ConfigDict(hide_input_in_errors=True)

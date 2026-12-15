@@ -16,6 +16,7 @@ python3.pkgs.buildPythonApplication {
   dependencies = with python3.pkgs; [
     (callPackage ../../../../pkgs/config-reconcile { })
     httpx
+    jsonschema
     pydantic
   ];
   __darwinAllowLocalNetworking = true;
@@ -23,6 +24,7 @@ python3.pkgs.buildPythonApplication {
     mypy
     pytestCheckHook
     pytest-cov
+    types-jsonschema
     pythonRuffCheckHook
   ];
   preCheck = "mypy src/servarr_config";

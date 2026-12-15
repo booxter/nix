@@ -30,6 +30,7 @@ class TestServer(ThreadingHTTPServer):
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), Handler)
         self.backend = MemoryVikunja()
+        self.archived_projects: set[int] = set()
         self.status = 200
         self.malformed = False
         self.wrong_page = False
@@ -109,7 +110,14 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/v2/user/bots":
             self.paginated(list(backend.bots()))
         elif parsed.path == "/api/v2/projects":
-            self.paginated(list(backend.projects()))
+            self.paginated(
+                [
+                    project
+                    for project in backend.projects()
+                    if project.id not in self.server.archived_projects
+                    or query.get("is_archived") == ["true"]
+                ]
+            )
         elif parsed.path == "/api/v2/tokens":
             self.paginated(list(backend.tokens(int(query["owner_id"][0]))))
         elif parsed.path.startswith("/api/v2/projects/"):

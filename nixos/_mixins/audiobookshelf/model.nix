@@ -9,6 +9,7 @@ let
       displayName
       icon
       provider
+      settings
       ;
     media = mediaLibraries.${source} or null;
   };

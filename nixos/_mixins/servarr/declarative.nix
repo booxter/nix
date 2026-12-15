@@ -14,7 +14,7 @@ let
   options = import ./schema/types.nix { inherit lib schema; };
   package = pkgs.callPackage ./applier { };
   manifest = (pkgs.formats.json { }).generate "${unit}.json" {
-    inherit (cfg) settings resources;
+    inherit (cfg) settings resources resourceFiles;
   };
   credentials = lib.unique (
     lib.concatMap (
@@ -23,6 +23,7 @@ let
         builtins.attrValues entries
       )
     ) (builtins.attrValues cfg.resources)
+    ++ builtins.attrValues cfg.resourceFiles
   );
   command = lib.escapeShellArgs [
     (lib.getExe package)
@@ -45,6 +46,14 @@ in
   options.services.${name}.declarative = {
     enable = lib.mkEnableOption "declarative settings for ${name}";
     apiKeyFile = lib.mkOption { type = lib.types.strMatching "^/.*"; };
+    resourceFiles = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.strMatching "^/.*");
+      default = { };
+      description = ''
+        Private JSON collections keyed by resource type. Each file maps names
+        to resource settings, with credential values in secretValues.
+      '';
+    };
     inherit (options) settings resources;
   };
 
@@ -53,6 +62,12 @@ in
       {
         assertion = server.enable && server.package.version == schema.version;
         message = "Enable ${name} and refresh its schema with nix run .#update-servarr-schemas.";
+      }
+      {
+        assertion = lib.all (
+          route: schema.resources ? ${route} && !lib.hasPrefix "config/" route && !(cfg.resources ? ${route})
+        ) (builtins.attrNames cfg.resourceFiles);
+        message = "${name} resourceFiles must use supported collections absent from resources.";
       }
     ];
     environment.systemPackages = [

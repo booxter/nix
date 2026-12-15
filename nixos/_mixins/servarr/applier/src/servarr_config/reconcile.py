@@ -21,7 +21,7 @@ def targets(config: Manifest) -> list[Target]:
         for section, values in config.settings.items()
         if values
     ] + [
-        Target(route, name, values)
+        Target(route, name, values, private=route in config.resourceFiles)
         for route, entries in config.resources.items()
         for name, values in entries.items()
     ]
@@ -57,7 +57,7 @@ def prepare(
             target,
             body,
             record(desired.pop("fields", {})),
-            record(desired.pop("secretFiles", {})),
+            record(desired.pop("secretValues" if target.private else "secretFiles", {})),
             previous,
             plan.fingerprints,
             key,
@@ -88,7 +88,7 @@ def reconcile(
         properties = schema.properties(target.route)
         allowed = set(properties)
         if "implementation" in allowed:
-            allowed.add("secretFiles")
+            allowed.add("secretValues" if target.private else "secretFiles")
         if target.desired.keys() - allowed:
             raise ValueError(f"Unsupported settings for {target.label}")
         if target.route not in snapshots:

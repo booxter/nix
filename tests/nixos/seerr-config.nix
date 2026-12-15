@@ -30,6 +30,7 @@ pkgs.testers.runNixOSTest {
     security.pki.certificateFiles = [ "${tvdbPki}/ca.crt" ];
 
     systemd.tmpfiles.rules = [
+      "f /run/jellyfin-key 0400 root root - managed-jellyfin-key"
       "f /run/telegram-token 0400 root root - initial-telegram-token"
       "f /run/telegram-chat-id 0400 root root - 12345"
     ];
@@ -56,6 +57,7 @@ pkgs.testers.runNixOSTest {
         interval = "3s";
         url = "http://127.0.0.1:5056";
         secretFiles = {
+          "jellyfin.apiKey" = "/run/jellyfin-key";
           "telegram.options.botAPI" = "/run/telegram-token";
           "telegram.options.chatId" = "/run/telegram-chat-id";
         };

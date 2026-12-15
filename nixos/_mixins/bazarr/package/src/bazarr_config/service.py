@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import httpx
+from config_reconcile.readiness import NotReady, probe_get, wait_for
 from pydantic import JsonValue, TypeAdapter
 from ruamel.yaml.error import YAMLError
 
@@ -12,11 +13,28 @@ from .configuration import load_configuration, yaml_codec
 
 
 class Client:
-    def __init__(self, http: httpx.Client) -> None:
+    def __init__(self, http: httpx.Client, yaml: Path) -> None:
         self.http = http
+        self.yaml = yaml
+
+    def startup(self, route: str, timeout: float) -> httpx.Response:
+        # Bazarr generates the API key on its first run.
+        auth = load_configuration(self.yaml, yaml_codec()).get("auth", {})
+        if not isinstance(auth, dict):
+            raise ValueError("Invalid Bazarr authentication settings")
+        key = auth.get("apikey")
+        if not key:
+            raise NotReady("waiting for Bazarr API key")
+        if not isinstance(key, str):
+            raise ValueError("Invalid Bazarr API key")
+        self.http.headers["X-API-KEY"] = key
+        return probe_get(self.http, route, timeout)
 
     def get(self, route: str) -> JsonValue:
-        response = self.http.get(route).raise_for_status()
+        if "X-API-KEY" in self.http.headers:
+            response = self.http.get(route).raise_for_status()
+        else:
+            response = wait_for(lambda timeout: self.startup(route, timeout))
         return TypeAdapter(JsonValue).validate_json(response.content)
 
     def save(self, form: Form) -> None:
@@ -49,17 +67,12 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--export", action="store_true")
     args = parser.parse_args(argv)
     try:
-        key = load_configuration(args.yaml, yaml_codec())["auth"]["apikey"]
-        if not isinstance(key, str) or not key:
-            raise ValueError("Missing Bazarr API key")
         with httpx.Client(
             base_url=args.url + "/api/system/",
-            headers={"X-API-KEY": key},
-            transport=httpx.HTTPTransport(retries=5),
             timeout=60,
             trust_env=False,
         ) as http:
-            api = Client(http)
+            api = Client(http, args.yaml)
             if args.export:
                 print(export(api).model_dump_json(indent=2, exclude_none=True))
                 return 0

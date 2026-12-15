@@ -2,6 +2,7 @@ from typing import Protocol
 
 import httpx
 from config_reconcile import Object
+from config_reconcile.readiness import ready_get
 from pydantic import JsonValue, TypeAdapter
 
 
@@ -14,9 +15,14 @@ class Api(Protocol):
 class Client:
     def __init__(self, http: httpx.Client) -> None:
         self.http = http
+        self.ready = False
 
     def get(self, route: str) -> JsonValue:
-        response = self.http.get(route).raise_for_status()
+        if self.ready:
+            response = self.http.get(route).raise_for_status()
+        else:
+            response = ready_get(self.http, route)
+            self.ready = True
         return TypeAdapter(JsonValue).validate_json(response.content)
 
     def save(self, route: str, body: Object) -> None:

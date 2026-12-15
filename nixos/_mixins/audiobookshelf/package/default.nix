@@ -1,4 +1,5 @@
 {
+  callPackage,
   lib,
   python3,
   pythonRuffCheckHook,
@@ -14,8 +15,13 @@ pythonPackages.buildPythonApplication {
   src = ./.;
 
   build-system = [ pythonPackages.setuptools ];
+  preBuild = ''
+    cp ${../schema.json} src/audiobookshelf_tools/schema.json
+  '';
   dependencies = with pythonPackages; [
+    (callPackage ../../../../pkgs/config-reconcile { })
     httpx
+    jsonschema
     pydantic
     pystemd
   ];
@@ -24,6 +30,7 @@ pythonPackages.buildPythonApplication {
     mypy
     pytestCheckHook
     pytest-cov
+    types-jsonschema
     pythonRuffCheckHook
   ];
 

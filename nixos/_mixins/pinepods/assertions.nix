@@ -15,6 +15,10 @@ in
 {
   config.assertions = lib.optionals (cfg != null) [
     {
+      assertion = !cfg.subscriptions.autoDownload || cfg.settings.downloadsEnabled;
+      message = "PinePods automatic downloads require server downloads to be enabled.";
+    }
+    {
       assertion = claim != null;
       message = "PinePods requires the host's 'media' storage claim";
     }

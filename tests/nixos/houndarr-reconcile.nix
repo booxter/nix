@@ -36,7 +36,11 @@ pkgs.testers.runNixOSTest {
     };
 
     reconciler =
-      { lib, ... }:
+      { config, lib, ... }:
+      let
+        cfg = config.host.houndarr;
+        python = pkgs.python3.withPackages (_: cfg.package.dependencies);
+      in
       {
         imports = [
           ../../nixos/_mixins/houndarr/reconciliation.nix
@@ -47,6 +51,12 @@ pkgs.testers.runNixOSTest {
         networking.hosts.${arrAddress} = [ serverName ];
         security.pki.certificateFiles = [ "${testPki}/ca.crt" ];
         services.nginx.enable = true;
+        environment.systemPackages = [
+          (pkgs.writeShellScriptBin "saved-instance" ''
+            export PYTHONPATH=${cfg.package}/${pkgs.python3.sitePackages}
+            exec ${python}/bin/python ${fixtures}/saved-instance.py ${lib.escapeShellArg cfg.stateDir}
+          '')
+        ];
 
         host = {
           houndarr = {
@@ -54,6 +64,10 @@ pkgs.testers.runNixOSTest {
             instances.catalog = {
               api = "catalog";
               displayName = "Initial catalog";
+              settings = {
+                search_order = "random";
+                lidarr_search_mode = "artist_context";
+              };
             };
           };
           web = {
@@ -72,11 +86,10 @@ pkgs.testers.runNixOSTest {
 
         specialisation.updated.configuration.host.houndarr.instances.catalog = {
           displayName = lib.mkForce "Music catalog";
-          policy = lib.mkForce {
-            missing = {
-              batchSize = 7;
-              cooldownDays = 5;
-            };
+          settings = lib.mkForce {
+            batch_size = 7;
+            cooldown_days = 5;
+            tag_filter_upgrade_exclude = [ "Archive" ];
           };
         };
       };

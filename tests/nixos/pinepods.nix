@@ -1,7 +1,15 @@
 { inputs, pkgs, ... }:
 let
   fixtures = ./pinepods;
+  ytDlp = pkgs.callPackage ../../nixos/_mixins/pinepods/yt-dlp.nix { };
   inherit (pkgs) lib;
+  localMedia = pkgs.runCommand "pinepods-test-media" { } ''
+    mkdir -p "$out/_artwork"
+    for name in first later other; do
+      mkdir -p "$out/$name"
+      ${lib.getExe' pkgs.sox "sox"} -n -r 8000 -c 1 "$out/$name/episode.wav" trim 0 1
+    done
+  '';
   testPki = import ./lib/tls-pki.nix {
     inherit pkgs;
     serverName = "ollama";
@@ -29,6 +37,9 @@ pkgs.testers.runNixOSTest {
       memorySize = 4096;
       # Podman unpacks both images into the VM's writable root filesystem.
       diskSize = 8192;
+      oci-containers.containers.pinepods.volumes = [
+        "${localMedia}:/opt/pinepods/local-media:ro"
+      ];
     };
 
     networking.hostName = "podcast-node";
@@ -38,6 +49,28 @@ pkgs.testers.runNixOSTest {
       pinepods = {
         ollamaHost = "ollama";
         adDetectionModel = "test-model";
+        settings = {
+          downloadsEnabled = true;
+          selfServiceEnabled = false;
+          podping.enabled = false;
+          ytDlp = {
+            auto_update = false;
+            channel = "stable";
+          };
+          downloadMetadata = {
+            folder_cover = false;
+            episode_cover = false;
+            metadata_sidecar = false;
+            metadata_format = "both";
+            metadata_subfolder = true;
+          };
+        };
+        subscriptions = {
+          autoDownload = true;
+          autoTranscribe = true;
+          autoAdDetect = true;
+          adSkipAutoActivate = false;
+        };
       };
       pki.authority = {
         hostName = "ollama";
@@ -97,7 +130,7 @@ pkgs.testers.runNixOSTest {
     };
 
     testSupport.sops.values = {
-      "pinepods/subscriptions/api_key" = "subscription-test-key";
+      "pinepods/subscriptions/api_key" = "stale-test-key";
       "pinepods/postgresql/password" = "database-password";
       "pinepods/valkey/password" = "cache-password";
       "pinepods/bootstrap/password" = "test-password";
@@ -144,7 +177,7 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     JQ = ${builtins.toJSON (lib.getExe pkgs.jq)}
-    SUBSCRIPTIONS_FIXTURE = ${builtins.toJSON "${fixtures}/subscriptions.sql"}
+    YT_DLP_VERSION = ${builtins.toJSON ytDlp.version}
   ''
   + builtins.readFile (fixtures + "/test.py");
 }

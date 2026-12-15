@@ -8,6 +8,7 @@ let
   library = "${config.host.storage.claims.media.mountPoint}/library";
   folders = names: lib.genAttrs (map (name: "${library}/${name}") names) (_: { });
   localUrl = name: "http://localhost:${toString config.services.${name}.settings.server.port}";
+  apiKeyFile = name: config.sops.secrets."${name}/apiKey".path;
 
   manager =
     name: categoryKey: policy:
@@ -45,11 +46,16 @@ let
       };
       resources = {
         downloadclient = {
-          SABnzbd = client "Sabnzbd" sabnzbdModel.port config.host.downloads.routes."${name}-usenet".category;
+          SABnzbd =
+            client "Sabnzbd" sabnzbdModel.port config.host.downloads.routes."${name}-usenet".category
+            // {
+              secretFiles.apiKey = apiKeyFile "sabnzbd";
+            };
           Transmission = client "Transmission" config.services.transmission.settings.rpc-port name;
         };
         notification."Emby / Jellyfin" = {
           implementation = "MediaBrowser";
+          secretFiles.apiKey = apiKeyFile "jellyfin";
           onGrab = true;
           onUpgrade = true;
           onRename = true;
@@ -142,23 +148,33 @@ in
     };
   };
 
+  sops.secrets."prowlarr/indexers" = { };
+
   # Prowlarr owns the downstream indexers through full sync.
   services.prowlarr.declarative = {
     enable = true;
+    resourceFiles.indexer = config.sops.secrets."prowlarr/indexers".path;
     resources = {
       appprofile.Standard = {
         enableRss = true;
         enableAutomaticSearch = true;
         enableInteractiveSearch = true;
       };
-      applications = lib.genAttrs [ "Radarr" "Sonarr" "Lidarr" ] (implementation: {
-        inherit implementation;
-        syncLevel = "fullSync";
-        fields = {
-          prowlarrUrl = localUrl "prowlarr";
-          baseUrl = localUrl (lib.toLower implementation);
-        };
-      });
+      applications = lib.genAttrs [ "Radarr" "Sonarr" "Lidarr" ] (
+        implementation:
+        let
+          name = lib.toLower implementation;
+        in
+        {
+          inherit implementation;
+          syncLevel = "fullSync";
+          secretFiles.apiKey = apiKeyFile name;
+          fields = {
+            prowlarrUrl = localUrl "prowlarr";
+            baseUrl = localUrl name;
+          };
+        }
+      );
     };
   };
 }

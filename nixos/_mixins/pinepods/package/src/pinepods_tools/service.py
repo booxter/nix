@@ -3,8 +3,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from .api import PinepodsApi, PinepodsApiError
-from .models import CreateAdminRequest
+from config_reconcile.readiness import wait_for
+
+from .api import PinepodsApi
+from .generated import CreateFirstAdminRequest
 
 
 class PinepodsServiceError(RuntimeError):
@@ -17,22 +19,15 @@ def read_secret(path: Path) -> str:
 
 def bootstrap_admin(
     api: PinepodsApi,
-    request: CreateAdminRequest,
+    request: CreateFirstAdminRequest,
     *,
-    attempts: int,
-    interval: float,
+    timeout: float,
     sleep: Callable[[float], None],
-) -> int | str | None:
-    for attempt in range(attempts):
-        try:
-            status = api.self_service_status()
-        except PinepodsApiError:
-            status = None
-        if status is not None:
-            if status.first_admin_created:
-                return None
-            return api.create_admin(request).user_id
-        if attempt == attempts - 1:
-            raise PinepodsServiceError("Timed out waiting for the PinePods setup API")
-        sleep(interval)
-    raise PinepodsServiceError("PinePods setup attempts must be positive")
+) -> int | None:
+    try:
+        status = wait_for(api.self_service_status, timeout=timeout, sleep=sleep)
+    except TimeoutError as error:
+        raise PinepodsServiceError("Timed out waiting for the PinePods setup API") from error
+    if status.first_admin_created:
+        return None
+    return api.create_admin(request).user_id

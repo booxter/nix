@@ -20,6 +20,9 @@ pkgs.testers.runNixOSTest {
       declarative = {
         enable = true;
         apiKeyFile = toString (pkgs.writeText "test-key" key);
+        resourceFiles = lib.optionalAttrs (name == "prowlarr") {
+          indexer = "/run/private-indexers";
+        };
         resources = {
           tag.managed = { };
         }

@@ -1,0 +1,94 @@
+Lidarr and Jellyfin mount the same music at different paths. Our artist
+folders are direct children of the music root. Jellyfin walks up to the
+indexed root for a new artist. An empty library has no indexed root yet,
+so keep Lidarr's full scan fallback for the first import.
+
+--- a/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowser.cs
++++ b/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowser.cs
+@@ -108,6 +108,11 @@
+             {
+                 _mediaBrowserService.Notify(Settings, TRACK_RETAGGED_TITLE_BRANDED, message.Message);
+             }
++
++            if (Settings.UpdateLibrary)
++            {
++                _mediaBrowserService.Update(Settings, message.Artist);
++            }
+         }
+ 
+         public override void OnApplicationUpdate(ApplicationUpdateMessage updateMessage)
+--- a/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserProxy.cs
++++ b/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserProxy.cs
+@@ -78,12 +78,23 @@
+             ProcessRequest(request);
+         }
+ 
+-        public List<EmbyMediaFolder> GetArtist(MediaBrowserSettings settings)
++        public List<EmbyMediaFolder> GetVirtualFolders(MediaBrowserSettings settings)
+         {
+-            var path = "/Library/MediaFolders";
++            var path = "/Library/VirtualFolders";
+             var request = BuildRequest(path, settings).Build();
+ 
+-            return ProcessGetRequest<EmbyMediaFoldersResponse>(request).Items;
++            return ProcessGetRequest<List<EmbyMediaFolder>>(request);
+         }
+ 
++        public bool HasItems(MediaBrowserSettings settings, string folderId)
++        {
++            var request = BuildRequest("/Items", settings)
++                .AddQueryParam("ParentId", folderId)
++                .AddQueryParam("Limit", "1")
++                .AddQueryParam("EnableTotalRecordCount", "false")
++                .Build();
++
++            return ProcessGetRequest<EmbyMediaFoldersResponse>(request).Items.Any();
++        }
++
+         private T ProcessGetRequest<T>(HttpRequest request)
+--- a/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserService.cs
++++ b/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserService.cs
+@@ -1,4 +1,5 @@
+ using System;
++using System.IO;
+ using System.Linq;
+ using System.Net;
+ using FluentValidation.Results;
+@@ -33,9 +34,22 @@
+ 
+         public void Update(MediaBrowserSettings settings, Artist artist)
+         {
+-            var folders = _proxy.GetArtist(settings);
+-
+-            var musicPaths = folders.Select(e => e.CollectionType = "music").ToList();
++            var folders = _proxy.GetVirtualFolders(settings)
++                .Where(folder => string.Equals(folder.CollectionType, "music", StringComparison.OrdinalIgnoreCase))
++                .ToList();
++
++            if (!folders.Any())
++            {
++                return;
++            }
++
++            var musicPaths = folders
++                .Where(folder => _proxy.HasItems(settings, folder.ItemId))
++                .SelectMany(folder => folder.Locations ?? Array.Empty<string>())
++                .Where(path => !string.IsNullOrWhiteSpace(path))
++                .Select(path => Path.Combine(path, Path.GetFileName(artist.Path)))
++                .Distinct()
++                .ToList();
+ 
+             _proxy.Update(settings, musicPaths);
+         }
+--- a/src/NzbDrone.Core/Notifications/MediaBrowser/Model/EmbyMediaFolder.cs
++++ b/src/NzbDrone.Core/Notifications/MediaBrowser/Model/EmbyMediaFolder.cs
+@@ -2,7 +2,8 @@
+ {
+     public class EmbyMediaFolder
+     {
+-        public string Path { get; set; }
++        public string ItemId { get; set; }
++        public string[] Locations { get; set; }
+         public string CollectionType { get; set; }
+     }
+ }

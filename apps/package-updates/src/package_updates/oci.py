@@ -5,12 +5,13 @@ import json
 import os
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Protocol, TextIO
 
-from atomic_file_writes import write_text_atomic
+from atomic_file_writes import atomic_path, write_text_atomic
 from natsort import natsorted
 from package_updates.common import (
     Runner,
@@ -25,7 +26,9 @@ from package_updates.models import (
     ImageConfig,
     OciPin,
     OciPins,
+    OciTarget,
     OciTargets,
+    PrefetchedFile,
     PrefetchedImage,
     SkopeoTags,
 )
@@ -72,12 +75,32 @@ class OciPinStore(Protocol):
     def save(self, name: str, pin: OciPin) -> None: ...
 
 
+@dataclass(frozen=True)
+class OpenApiGenerator:
+    fetch: Callable[[str], PrefetchedFile]
+    runner: Runner
+
+    def generate(self, directory: Path, tag: str, url: str) -> tuple[str, str]:
+        source = self.fetch(url.replace("{tag}", tag))
+        schema = checked(
+            self.runner.run(
+                ["jq", "-eS", "--arg", "tag", tag, "-f", "schema.jq", source.store_path],
+                cwd=directory,
+            ),
+            f"OpenAPI schema generation for {directory.name} {tag}",
+        )
+        return source.hash, schema
+
+
 class NixModuleOciPinStore:
-    def __init__(self, repo_root: Path, nix: str, runner: Runner) -> None:
+    def __init__(
+        self, repo_root: Path, nix: str, runner: Runner, schemas: OpenApiGenerator
+    ) -> None:
         self.repo_root = repo_root
         self.nix = nix
         self.runner = runner
-        self.paths: dict[str, Path] = {}
+        self.schemas = schemas
+        self.targets: dict[str, OciTarget] = {}
 
     def load(self) -> OciPins:
         output = checked(
@@ -88,13 +111,26 @@ class NixModuleOciPinStore:
             "OCI image target lookup",
         )
         targets = OciTargets.model_validate_json(output)
-        self.paths = {name: Path(target.path) for name, target in targets.root.items()}
+        self.targets = targets.root
         return targets.editable()
 
     def save(self, name: str, pin: OciPin) -> None:
-        path = self.paths.get(name)
-        if path is None:
+        target = self.targets.get(name)
+        if target is None:
             raise UpdateError(f"OCI image target has no module path: {name}")
+        path = self.repo_root / target.path
+        schema = None
+        if pin.openapi is not None and pin.tag != target.tag:
+            pin.openapi.hash, schema = self.schemas.generate(path.parent, pin.tag, pin.openapi.url)
+
+        # Prepare both outputs before publishing the new image pin.
+        rendered = self.render(pin)
+        with atomic_path(path, create_mode=0o644) as staged:
+            staged.write_text(rendered)
+            if schema is not None:
+                write_text_atomic(path.with_name("schema.json"), schema, create_mode=0o644)
+
+    def render(self, pin: OciPin) -> str:
         with NamedTemporaryFile(
             mode="w",
             prefix="oci-image-pins-",
@@ -102,7 +138,7 @@ class NixModuleOciPinStore:
             encoding="utf-8",
             delete=False,
         ) as temporary:
-            json.dump(pin.model_dump(mode="json", by_alias=True), temporary)
+            json.dump(pin.model_dump(mode="json", by_alias=True, exclude_none=True), temporary)
             temporary_path = Path(temporary.name)
         try:
             output = checked(
@@ -125,11 +161,7 @@ class NixModuleOciPinStore:
             )
         finally:
             temporary_path.unlink()
-        write_text_atomic(
-            self.repo_root / path,
-            output.rstrip() + "\n",
-            create_mode=0o644,
-        )
+        return output.rstrip() + "\n"
 
 
 class CommandOciBackend:
@@ -137,6 +169,15 @@ class CommandOciBackend:
         self.repo_root = repo_root
         self.tools = tools
         self.runner = runner
+
+    def prefetch_file(self, url: str) -> PrefetchedFile:
+        output = checked(
+            self.runner.run(
+                [self.tools.nix, "store", "prefetch-file", "--json", url], cwd=self.repo_root
+            ),
+            f"OpenAPI prefetch for {url}",
+        )
+        return PrefetchedFile.model_validate_json(output)
 
     def list_tags(self, image: str) -> tuple[str, ...]:
         output = checked(
@@ -332,7 +373,9 @@ def run(
     command_stderr = stderr or sys.stderr
     try:
         repo_root = find_repo_root(cwd or Path.cwd())
-        pin_store = NixModuleOciPinStore(repo_root, command_tools.nix, command_runner)
+        backend = CommandOciBackend(repo_root, command_tools, command_runner)
+        schemas = OpenApiGenerator(backend.prefetch_file, command_runner)
+        pin_store = NixModuleOciPinStore(repo_root, command_tools.nix, command_runner, schemas)
         pins = pin_store.load()
         if arguments.list_targets:
             for name, pin in pins.root.items():
@@ -345,7 +388,6 @@ def run(
             )
         )
         selected = selected_pins(pins, arguments.target)
-        backend = CommandOciBackend(repo_root, command_tools, command_runner)
         update_oci_images(
             pins,
             selected,

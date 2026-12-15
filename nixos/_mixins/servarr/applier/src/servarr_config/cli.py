@@ -26,30 +26,33 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         schema = Schema.model_validate_json(args.schema.read_bytes())
+        config = Manifest.model_validate_json(args.config.read_bytes())
         key = args.api_key.read_text().strip()
         with httpx.Client(
             base_url=args.url + schema.prefix,
             headers={"X-Api-Key": key},
-            # The systemd unit starts before database migrations finish.
-            transport=httpx.HTTPTransport(retries=6),
             timeout=60,
             trust_env=False,
         ) as http:
             api = Client(http)
             if args.export:
-                print(export_config(api, schema).model_dump_json(indent=2))
+                exported = export_config(api, schema, omit=frozenset(config.resourceFiles))
+                print(exported.model_dump_json(indent=2, exclude={"resourceFiles"}))
                 return 0
 
             state: Path = args.state
             previous = {}
             if state.exists():
                 previous = TypeAdapter(dict[str, str]).validate_json(state.read_bytes())
-            config = Manifest.model_validate_json(args.config.read_bytes())
+            config.load_collections(schema)
             plan = reconcile(
                 api, schema, config, check=args.check, previous=previous, key=key.encode()
             )
             for target, _ in plan.writes:
-                print(target.label)
+                if args.check and target.private:
+                    print(f"{target.route}/{target.name}")
+                else:
+                    print(target.label)
             if args.check:
                 return 2 if plan.writes else 0
             if previous != plan.fingerprints:

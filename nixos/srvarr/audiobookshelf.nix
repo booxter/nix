@@ -20,6 +20,11 @@
   host.audiobookshelf = {
     stateDir = "/data/.state/nixarr/audiobookshelf";
     publicHostName = "au.${config.host.network.publicDomain}";
+    settings = {
+      backupSchedule = "15 4 * * *";
+      backupsToKeep = 2;
+      maxBackupSize = 1;
+    };
     libraries = {
       audiobooks = {
         displayName = "Audiobooks";

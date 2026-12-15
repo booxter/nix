@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aurral-config"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = ["config-reconcile", "httpx", "jsonschema", "pydantic"]
+
+[project.scripts]
+aurral-config = "aurral_config.cli:main"
+
+[tool.setuptools.package-data]
+aurral_config = ["schema.json"]
+
+[tool.pytest.ini_options]
+addopts = "-q --cov=aurral_config --cov-report=term-missing --cov-fail-under=90"
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]

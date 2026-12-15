@@ -5,17 +5,17 @@ a scoped MCP token against Vikunja's v2 API. Use Vikunja 2.7.1 or newer for the
 corrected API-token permission checks.
 
 Declarations live in the service host's Nix configuration under
-`host.vikunja.bots`. The initial declaration is
-[`org/agents`](../../nixos/org/default.nix): `bot-agents`, with read/write access
-to `Homelab` and token permissions for reading projects, reading/creating/updating
-tasks, and reading/creating comments. Its token expires on November 1, 2027.
-Its declared seats are `mair`, `frame`, and `mmini`.
+`host.vikunja.bots`. The [`org/agents`](../../nixos/org/default.nix) bot has
+read/write grants for selected top-level projects and their descendants.
+Keep `Work` outside those trees. Any future access to it requires a separate
+bot with work-realm seats only.
 
 Each bot declares its display name, project grants, and token permissions and
 expiry. The username defaults to `bot-<declaration name>` and the token title to
 the declaration name. Project grants are keyed by exact title, with permission
 `read`, `read-write`, or `admin`. Titles must identify exactly one accessible
-project; missing or ambiguous names fail before any provisioning writes.
+project, including archived projects. Missing or ambiguous names fail before
+any provisioning writes.
 Token permission names come from the instance's `/api/v2/routes` endpoint.
 
 The bot's `seats` list controls both token distribution and agent configuration.

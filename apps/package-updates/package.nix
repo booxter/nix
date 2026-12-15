@@ -29,6 +29,7 @@ pythonPackages.buildPythonApplication {
 
   nativeCheckInputs = with pythonPackages; [
     pkgs.git
+    pkgs.jq
     pkgs.nix
     pkgs.nix-update
     pkgs.go

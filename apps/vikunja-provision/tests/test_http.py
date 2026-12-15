@@ -28,6 +28,8 @@ def test_http_reconciliation_and_rotation_with_paginated_lists(declaration: Decl
             Bot(id=1, username="bot-other", name="Other", status=0),
             Bot(id=2, username="bot-agents", name="Old name", status=2),
         ]
+        # The declared project is archived and appears on the second page.
+        server.archived_projects.add(10)
         server.backend.project_shares[10] = [
             Share(username="human", permission=2),
             Share(username="bot-agents", permission=0),
