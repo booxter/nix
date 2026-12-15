@@ -114,6 +114,7 @@ let
     }
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
       pinepods-config-package = pkgs.callPackage ../../nixos/_mixins/pinepods/package { };
+      aurral-config-package = pkgs.callPackage ../../nixos/_mixins/aurral/package { };
       oomd = pkgs.oomd;
       memory-reclaim-metrics = pkgs.memory-reclaim-metrics;
       repairr-package = pkgs.repairr;
