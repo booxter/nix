@@ -1,9 +1,13 @@
-{ pkgs, ... }:
+{
+  pkgs,
+  populated ? false,
+  ...
+}:
 let
   metadata = import ./lib/lidarr-metadata.nix { inherit pkgs; };
 in
 pkgs.testers.runNixOSTest {
-  name = "lidarr-jellyfin";
+  name = "lidarr-jellyfin" + pkgs.lib.optionalString populated "-artist";
   containers.machine = {
     services.lidarr = {
       enable = true;
@@ -11,6 +15,11 @@ pkgs.testers.runNixOSTest {
       settings.auth.apiKey = "reflink-test-api-key";
     };
     services.jellyfin.enable = true;
+    # The two hosts mount the same music at different paths.
+    systemd.services.jellyfin.serviceConfig.BindReadOnlyPaths = [
+      "/mnt/media/library/music:/srv/music"
+    ];
+    environment.etc."artist.nfo".text = "<artist><name>Reflink Artist</name></artist>";
 
     networking.hosts."127.0.0.1" = [ metadata.serverName ];
     security.pki.certificateFiles = [ metadata.ca ];
@@ -49,5 +58,6 @@ pkgs.testers.runNixOSTest {
   testScript =
     builtins.readFile ./lib/jellyfin.py
     + builtins.readFile ./lib/jellyfin-music.py
+    + "populated = ${if populated then "True" else "False"}\n"
     + builtins.readFile ./lidarr-jellyfin/test.py;
 }

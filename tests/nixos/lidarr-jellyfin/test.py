@@ -24,17 +24,34 @@ def connect_lidarr():
     machine.succeed(command + " --json " + shlex.quote(json.dumps(provider)))
 
 
+def make_track(path, seed):
+    machine.succeed(
+        f"ffmpeg -v error -f lavfi -i anoisesrc=r=44100:seed={seed} "
+        f"-t 10 -sample_fmt s16 -c:a flac {shlex.quote(path)}"
+    )
+
+
+library = "/mnt/media/library/music"
 with subtest("Only a notification can discover a new track"):
     machine.wait_for_unit("nginx.service")
-    setup_music_library("/mnt/media/library/music")
-    assert not tracks()
+    if populated:
+        machine.succeed(
+            f"cd {library} && mkdir 'Reflink Artist' Other && "
+            "cp /etc/artist.nfo 'Reflink Artist/' && chown lidarr:lidarr 'Reflink Artist'"
+        )
+        make_track(f"{library}/Other/first.flac", 2)
+
+    setup_music_library("/srv/music")
+    if populated:
+        assert tracks() == ["/srv/music/Other/first.flac"]
+        # A refresh of the entire music root would pick this up too.
+        make_track(f"{library}/Other/second.flac", 3)
+    else:
+        assert not tracks()
     connect_lidarr()
 
 with subtest("Lidarr imports a new release"):
-    machine.succeed(
-        "ffmpeg -v error -f lavfi -i anoisesrc=r=44100:seed=1 "
-        "-t 10 -sample_fmt s16 -c:a flac '/mnt/media/torrents/lidarr/Reflink Track.flac'"
-    )
+    make_track("/mnt/media/torrents/lidarr/Reflink Track.flac", 1)
     # Lidarr uses replaceExistingFiles to classify the import as a new download.
     destination = machine.succeed(
         "cd /etc && python3 -c 'from arr_import import import_track; "
@@ -44,7 +61,14 @@ with subtest("Lidarr imports a new release"):
 
 with subtest("Jellyfin discovers the imported track without a manual scan"):
     try:
-        wait_for_track(destination)
+        wait_for_track(destination.replace(library, "/srv/music", 1))
     except AssertionError:
         print(machine.succeed("cat /run/nginx/updates.log"))
         raise
+
+if populated:
+    with subtest("The import leaves the other artist untouched"):
+        other = "/srv/music/Other/second.flac"
+        assert other not in tracks(), "The import also refreshed the other artist"
+        scan()
+        assert other in tracks(), "The control track was unreadable"

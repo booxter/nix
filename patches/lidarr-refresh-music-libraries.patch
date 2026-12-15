@@ -1,7 +1,7 @@
-Jellyfin needs its own physical music paths. Refreshing an artist directly
-can miss new releases when Jellyfin has no albums linked to that artist.
-An empty library has no indexed physical root yet, so pass an empty path
-list to use Lidarr's full scan fallback for the first import.
+Lidarr and Jellyfin mount the same music at different paths. Our artist
+folders are direct children of the music root. Jellyfin walks up to the
+indexed root for a new artist. An empty library has no indexed root yet,
+so keep Lidarr's full scan fallback for the first import.
 
 --- a/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserProxy.cs
 +++ b/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserProxy.cs
@@ -34,7 +34,13 @@ list to use Lidarr's full scan fallback for the first import.
          private T ProcessGetRequest<T>(HttpRequest request)
 --- a/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserService.cs
 +++ b/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserService.cs
-@@ -33,9 +33,21 @@
+@@ -1,4 +1,5 @@
+ using System;
++using System.IO;
+ using System.Linq;
+ using System.Net;
+ using FluentValidation.Results;
+@@ -33,9 +34,22 @@
  
          public void Update(MediaBrowserSettings settings, Artist artist)
          {
@@ -54,6 +60,7 @@ list to use Lidarr's full scan fallback for the first import.
 +                .Where(folder => _proxy.HasItems(settings, folder.ItemId))
 +                .SelectMany(folder => folder.Locations ?? Array.Empty<string>())
 +                .Where(path => !string.IsNullOrWhiteSpace(path))
++                .Select(path => Path.Combine(path, Path.GetFileName(artist.Path)))
 +                .Distinct()
 +                .ToList();
  
