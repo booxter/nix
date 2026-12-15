@@ -315,6 +315,7 @@
         patches = (old.patches or [ ]) ++ [
           ../patches/jellyfin-transliterate-before-diacritics.patch
           ../patches/jellyfin-russian-bgn.patch
+          ../patches/jellyfin-refresh-artist-directory.patch
           ../patches/jellyfin-refresh-artwork-on-media-change.patch
           ../patches/jellyfin-refresh-missing-artwork-periodically.patch
           # Jellyfin 12 still leaves disposed-session errors unhandled in the close callback.

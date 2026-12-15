@@ -1,0 +1,14 @@
+An artist directory can be indexed before its first album. Include the
+artist itself so a filesystem notification can discover that album even
+when the album query returns nothing.
+
+--- a/MediaBrowser.Providers/Manager/ProviderManager.cs
++++ b/MediaBrowser.Providers/Manager/ProviderManager.cs
+@@ -1273,6 +1273,7 @@
+             var musicArtists = albums
+                 .Select(i => i.MusicArtist)
+                 .Where(i => i is not null)
++                .Append(item)
+                 .Distinct();
+ 
+             var musicArtistRefreshTasks = musicArtists.Select(i => i.ValidateChildren(new Progress<double>(), options, true, false, cancellationToken));
