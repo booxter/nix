@@ -5,151 +5,10 @@
   ...
 }:
 let
-  optional = type: lib.types.nullOr type;
-  optionalBool = optional lib.types.bool;
-  optionalUnsigned = optional lib.types.ints.unsigned;
-  optionalPositive = optional lib.types.ints.positive;
-  optionalAtLeastSeven = optional (lib.types.addCheck lib.types.ints.positive (value: value >= 7));
-  passPolicyType = lib.types.submodule {
-    options = {
-      enable = lib.mkOption {
-        type = optionalBool;
-        default = null;
-      };
-      batchSize = lib.mkOption {
-        type = optionalPositive;
-        default = null;
-      };
-      cooldownDays = lib.mkOption {
-        type = optionalUnsigned;
-        default = null;
-      };
-      hourlyCap = lib.mkOption {
-        type = optionalUnsigned;
-        default = null;
-      };
-    };
-  };
-  policyType = lib.types.submodule {
-    options = {
-      missing = {
-        enable = lib.mkOption {
-          type = optionalBool;
-          default = null;
-        };
-        batchSize = lib.mkOption {
-          type = optionalPositive;
-          default = null;
-        };
-        intervalMinutes = lib.mkOption {
-          type = optionalPositive;
-          default = null;
-        };
-        hourlyCap = lib.mkOption {
-          type = optionalUnsigned;
-          default = null;
-        };
-        cooldownDays = lib.mkOption {
-          type = optionalUnsigned;
-          default = null;
-        };
-        postReleaseGraceHours = lib.mkOption {
-          type = optionalUnsigned;
-          default = null;
-        };
-        hotRetryWindowHours = lib.mkOption {
-          type = optionalUnsigned;
-          default = null;
-        };
-        hotRetryIntervalHours = lib.mkOption {
-          type = optionalPositive;
-          default = null;
-        };
-        queueLimit = lib.mkOption {
-          type = optionalUnsigned;
-          default = null;
-        };
-        searchMode = lib.mkOption {
-          type = optional (
-            lib.types.enum [
-              "item"
-              "context"
-            ]
-          );
-          default = null;
-        };
-      };
-
-      cutoff = lib.mkOption {
-        type = passPolicyType;
-        default = { };
-      };
-
-      upgrades = lib.mkOption {
-        type = lib.types.submodule {
-          options = {
-            enable = lib.mkOption {
-              type = optionalBool;
-              default = null;
-            };
-            batchSize = lib.mkOption {
-              type = optionalPositive;
-              default = null;
-            };
-            cooldownDays = lib.mkOption {
-              type = optionalAtLeastSeven;
-              default = null;
-            };
-            hourlyCap = lib.mkOption {
-              type = optionalUnsigned;
-              default = null;
-            };
-            searchMode = lib.mkOption {
-              type = optional (
-                lib.types.enum [
-                  "item"
-                  "context"
-                ]
-              );
-              default = null;
-            };
-            contextWindowSize = lib.mkOption {
-              type = optionalPositive;
-              default = null;
-            };
-          };
-        };
-        default = { };
-      };
-
-      schedule = {
-        allowedTimeWindow = lib.mkOption {
-          type = optional lib.types.str;
-          default = null;
-          description = "Houndarr time-window expression, or an empty string for all day.";
-        };
-        order = lib.mkOption {
-          type = optional (
-            lib.types.enum [
-              "chronological"
-              "random"
-            ]
-          );
-          default = null;
-        };
-      };
-
-      tags = {
-        include = lib.mkOption {
-          type = optional (lib.types.listOf lib.types.nonEmptyStr);
-          default = null;
-        };
-        exclude = lib.mkOption {
-          type = optional (lib.types.listOf lib.types.nonEmptyStr);
-          default = null;
-        };
-      };
-    };
+  schema = builtins.fromJSON (builtins.readFile ./schema.json);
+  converter = import ../../../lib/settings-schema.nix {
+    inherit lib;
+    description = "Houndarr search setting.";
   };
   instanceType = lib.types.submodule (
     { name, ... }:
@@ -168,10 +27,11 @@ let
           type = lib.types.bool;
           default = true;
         };
-        policy = lib.mkOption {
-          type = optional policyType;
-          default = null;
-          description = "Selectively managed search policy, or null to preserve mutable policy.";
+        settings = lib.mkOption {
+          type = converter.convert schema;
+          default = { };
+          apply = converter.pruneNulls;
+          description = "Search settings to manage. Omitted settings remain under Houndarr's control.";
         };
       };
     }

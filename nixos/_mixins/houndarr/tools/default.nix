@@ -19,6 +19,7 @@ python3Packages.buildPythonApplication {
   ]
   ++ (with python3Packages; [
     httpx
+    jsonschema
     prometheus-client
     pydantic
   ]);
@@ -27,6 +28,7 @@ python3Packages.buildPythonApplication {
     mypy
     pytestCheckHook
     pytest-cov
+    types-jsonschema
     pythonRuffCheckHook
   ];
 

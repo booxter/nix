@@ -7,9 +7,10 @@ name = "houndarr-tools"
 version = "0.1.0"
 description = "Reconciliation and status helpers for Houndarr"
 requires-python = ">=3.13"
-dependencies = ["config-reconcile", "httpx", "prometheus-client", "pydantic"]
+dependencies = ["config-reconcile", "httpx", "jsonschema", "prometheus-client", "pydantic"]
 
 [project.scripts]
+houndarr-schema = "houndarr_tools.schema:main"
 houndarr-status-collector = "houndarr_tools.cli:status_main"
 houndarr-reconcile = "houndarr_tools.cli:reconcile_main"
 

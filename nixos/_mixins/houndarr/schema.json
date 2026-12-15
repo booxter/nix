@@ -1,0 +1,186 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "allowed_time_window": {
+      "type": "string"
+    },
+    "batch_size": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "cooldown_days": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "cutoff_batch_size": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "cutoff_cooldown_days": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "cutoff_enabled": {
+      "type": "boolean"
+    },
+    "cutoff_hourly_cap": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "hourly_cap": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "lidarr_search_mode": {
+      "description": "Supported Lidarr missing-search strategies.",
+      "enum": [
+        "album",
+        "artist_context"
+      ],
+      "type": "string"
+    },
+    "missing_enabled": {
+      "type": "boolean"
+    },
+    "missing_hot_retry_interval_hrs": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "missing_hot_retry_window_hrs": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "post_release_grace_hrs": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "queue_limit": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "readarr_search_mode": {
+      "description": "Supported Readarr missing-search strategies.",
+      "enum": [
+        "book",
+        "author_context"
+      ],
+      "type": "string"
+    },
+    "search_order": {
+      "description": "Order in which the engine iterates items within a search pass.",
+      "enum": [
+        "chronological",
+        "random"
+      ],
+      "type": "string"
+    },
+    "sleep_interval_mins": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "sonarr_search_mode": {
+      "description": "Supported Sonarr missing-search strategies.",
+      "enum": [
+        "episode",
+        "season_context"
+      ],
+      "type": "string"
+    },
+    "tag_filter_cutoff_exclude": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "tag_filter_exclude": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "tag_filter_include": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "tag_filter_missing_exclude": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "tag_filter_upgrade_exclude": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "upgrade_batch_size": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "upgrade_cooldown_days": {
+      "minimum": 7,
+      "type": "integer"
+    },
+    "upgrade_enabled": {
+      "type": "boolean"
+    },
+    "upgrade_hourly_cap": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "upgrade_lidarr_search_mode": {
+      "description": "Supported Lidarr missing-search strategies.",
+      "enum": [
+        "album",
+        "artist_context"
+      ],
+      "type": "string"
+    },
+    "upgrade_readarr_search_mode": {
+      "description": "Supported Readarr missing-search strategies.",
+      "enum": [
+        "book",
+        "author_context"
+      ],
+      "type": "string"
+    },
+    "upgrade_series_window_size": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "upgrade_sonarr_search_mode": {
+      "description": "Supported Sonarr missing-search strategies.",
+      "enum": [
+        "episode",
+        "season_context"
+      ],
+      "type": "string"
+    },
+    "upgrade_whisparr_v2_search_mode": {
+      "description": "Supported Whisparr v2 missing-search strategies.",
+      "enum": [
+        "episode",
+        "season_context"
+      ],
+      "type": "string"
+    },
+    "whisparr_v2_search_mode": {
+      "description": "Supported Whisparr v2 missing-search strategies.",
+      "enum": [
+        "episode",
+        "season_context"
+      ],
+      "type": "string"
+    }
+  },
+  "type": "object",
+  "version": "1.14.0"
+}

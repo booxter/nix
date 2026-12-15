@@ -64,6 +64,12 @@ let
       '';
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
       settings-schema = pkgs.callPackage ./settings-schema.nix { };
+      houndarr-schema = pkgs.runCommand "houndarr-schema-current" { } ''
+        diff -u ${../../nixos/_mixins/houndarr/schema.json} ${
+          pkgs.callPackage ../../nixos/_mixins/houndarr/schema.nix { }
+        }
+        touch "$out"
+      '';
       audiobookshelf-schema = pkgs.runCommand "audiobookshelf-schema-current" { } ''
         diff -u ${../../nixos/_mixins/audiobookshelf/schema.json} ${
           pkgs.callPackage ../../nixos/_mixins/audiobookshelf/schema { }

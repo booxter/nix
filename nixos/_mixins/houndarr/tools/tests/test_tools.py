@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,26 +12,14 @@ from urllib.parse import urlsplit
 
 import httpx
 import pytest
-from houndarr.services.instances import (
-    CutoffPolicy,
-    Instance,
-    InstanceCore,
-    InstanceTimestamps,
-    InstanceType,
-    MissingPolicy,
-    RuntimeSnapshot,
-    SchedulePolicy,
-    TagFilterPolicy,
-    UpgradePolicy,
-)
+from config_reconcile import Object
 from houndarr_tools.cli import run_reconcile, run_status
-from houndarr_tools.houndarr_store import HoundarrStore, UpstreamBackend
+from houndarr_tools.houndarr_store import HoundarrStore, verify_backend
 from houndarr_tools.models import (
     CurrentInstance,
     DesiredInstance,
     Interface,
     ReconcileConfiguration,
-    Value,
 )
 from houndarr_tools.reconcile import (
     BackendUnavailable,
@@ -138,8 +126,8 @@ def test_status_failure_writes_zero_metrics_and_returns_failure(tmp_path: Path) 
 class FakeStore:
     current: tuple[CurrentInstance, ...] = ()
     reachable: bool = True
-    created: list[tuple[DesiredInstance, str, dict[str, Value]]] = field(default_factory=list)
-    updated: list[tuple[int, dict[str, Value]]] = field(default_factory=list)
+    created: list[tuple[DesiredInstance, str, Object]] = field(default_factory=list)
+    updated: list[tuple[int, Object]] = field(default_factory=list)
     closed: bool = False
 
     async def list(self) -> tuple[CurrentInstance, ...]:
@@ -149,19 +137,17 @@ class FakeStore:
         del interface, url, api_key
         return self.reachable
 
-    async def create(
-        self, desired: DesiredInstance, api_key: str, fields: Mapping[str, Value]
-    ) -> None:
+    async def create(self, desired: DesiredInstance, api_key: str, fields: Object) -> None:
         self.created.append((desired, api_key, dict(fields)))
 
-    async def update(self, instance_id: int, fields: Mapping[str, Value]) -> None:
+    async def update(self, instance_id: int, fields: Object) -> None:
         self.updated.append((instance_id, dict(fields)))
 
     async def close(self) -> None:
         self.closed = True
 
 
-def desired(*, policy: object = None) -> DesiredInstance:
+def desired(**settings: object) -> DesiredInstance:
     return DesiredInstance.model_validate(
         {
             "key": "catalog",
@@ -170,7 +156,7 @@ def desired(*, policy: object = None) -> DesiredInstance:
             "url": "https://lidarr.services.example:9443",
             "enabled": True,
             "credential": {"name": "api-catalog"},
-            "policy": policy,
+            "settings": settings,
         }
     )
 
@@ -185,11 +171,21 @@ def run(store: FakeStore, item: DesiredInstance, credentials: Path) -> int:
 
 def test_create_with_search_order_and_mode(tmp_path: Path) -> None:
     write_credential(tmp_path)
-    item = desired(policy={"search_order": "random", "missing_search_mode": "context"})
+    item = desired(search_order="random", lidarr_search_mode="artist_context")
     with api_server({"/api/v1/system/status": [(200, {"appName": "Lidarr"})]}) as (url, _):
         item = item.model_copy(update={"url": url})
         store = HoundarrStore(str(tmp_path))
         assert asyncio.run(reconcile_instances(store, (item,), tmp_path)) == 1
+        assert asyncio.run(reconcile_instances(store, (item,), tmp_path)) == 0
+
+        changed = desired(
+            tag_filter_missing_exclude=["Books", "books"],
+            tag_filter_cutoff_exclude=["Music"],
+            tag_filter_upgrade_exclude=["Archive"],
+            allowed_time_window="22:00-06:00",
+        ).model_copy(update={"url": url})
+        assert asyncio.run(reconcile_instances(store, (changed,), tmp_path)) == 1
+        assert asyncio.run(reconcile_instances(store, (changed,), tmp_path)) == 0
         assert asyncio.run(reconcile_instances(store, (item,), tmp_path)) == 0
 
 
@@ -222,7 +218,7 @@ def test_reconcile_adopts_endpoint_and_updates_only_owned_fields(tmp_path: Path)
         values={"batch_size": 50, "cooldown_days": 9},
     )
     store = FakeStore(current=(current,))
-    item = desired(policy={"batch_size": 25, "missing_search_mode": "context"})
+    item = desired(batch_size=25, lidarr_search_mode="artist_context")
 
     assert run(store, item, tmp_path) == 1
     assert store.updated == [
@@ -260,7 +256,7 @@ def test_reconcile_rejects_ambiguous_adoption(tmp_path: Path) -> None:
 def test_backend_waits_for_status() -> None:
     responses = {"/api/v1/system/status": [(503, {}), (200, {"appName": "Lidarr"})]}
     with api_server(responses) as (url, _):
-        assert asyncio.run(UpstreamBackend().verify("lidarr", url, "key"))
+        assert verify_backend("lidarr", url, "key")
 
 
 @pytest.mark.parametrize("status, message", [(401, "HTTP 401"), (200, "Unexpected application")])
@@ -269,7 +265,7 @@ def test_backend_rejects_bad_credentials_and_wrong_app(status: int, message: str
         "/api/v3/system/status": [(status, {"appName": "Sonarr"}), (200, {"appName": "Radarr"})]
     }
     with api_server(responses) as (url, _), pytest.raises(BackendUnavailable, match=message):
-        asyncio.run(UpstreamBackend().verify("radarr", url, "key"))
+        verify_backend("radarr", url, "key")
 
 
 def test_reconcile_reports_unavailable_backend_and_bad_credential(tmp_path: Path) -> None:
@@ -307,65 +303,64 @@ def test_run_reconcile_requires_systemd_credentials(tmp_path: Path) -> None:
         run_reconcile(["--data-dir", str(tmp_path), "--config", "missing"], {})
 
 
-def test_store_converts_instances_and_delegates_writes() -> None:
-    item = desired()
-    instance = Instance(
-        core=InstanceCore(3, "Lidarr", InstanceType.lidarr, item.url, "secret-key"),
-        missing=MissingPolicy(batch_size=25),
-        cutoff=CutoffPolicy(),
-        upgrade=UpgradePolicy(),
-        schedule=SchedulePolicy(),
-        tag_filter=TagFilterPolicy(),
-        snapshot=RuntimeSnapshot(),
-        timestamps=InstanceTimestamps("created", "updated"),
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"api_key": "key"},
+        {"missing_page_offset": 2},
+        {"search_order": "invalid"},
+        {"batch_size": True},
+        {"upgrade_cooldown_days": 6},
+        {"sonarr_search_mode": "episode"},
+        {"tag_filter_include": "not a list"},
+    ],
+)
+def test_rejects_invalid_settings(settings: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        desired(**settings)
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"batch_size": 251},
+        {"upgrade_series_window_size": 101},
+        {"allowed_time_window": "24:00-25:00"},
+        {"tag_filter_include": ["two,labels"]},
+        {"tag_filter_exclude": ["x" * 65]},
+    ],
+)
+def test_rejects_invalid_controls_before_create(
+    tmp_path: Path, settings: dict[str, object]
+) -> None:
+    write_credential(tmp_path)
+    store = FakeStore()
+    with pytest.raises(ValueError):
+        run(store, desired(**settings), tmp_path)
+    assert not store.created
+
+
+def test_partial_retry_settings_use_existing_interval(tmp_path: Path) -> None:
+    write_credential(tmp_path)
+    item = desired(missing_hot_retry_window_hrs=12)
+    current = CurrentInstance(
+        4,
+        "Lidarr",
+        "lidarr",
+        item.url,
+        "secret-key",
+        True,
+        {"missing_hot_retry_interval_hrs": 0},
     )
-
-    @dataclass
-    class FakeBackend:
-        creations: list[tuple[str, bytes]] = field(default_factory=list)
-        updates: list[tuple[int, bytes]] = field(default_factory=list)
-
-        async def list(self, master_key: bytes) -> tuple[Instance, ...]:
-            assert master_key == b"master-key"
-            return (instance,)
-
-        async def verify(self, interface: Interface, url: str, api_key: str) -> bool:
-            return interface == "lidarr" and url == item.url and api_key == "secret-key"
-
-        async def create(
-            self,
-            desired: DesiredInstance,
-            api_key: str,
-            fields: Mapping[str, Value],
-            master_key: bytes,
-        ) -> None:
-            del desired, fields
-            self.creations.append((api_key, master_key))
-
-        async def update(
-            self, instance_id: int, fields: Mapping[str, Value], master_key: bytes
-        ) -> None:
-            del fields
-            self.updates.append((instance_id, master_key))
-
-    backend = FakeBackend()
-    store = HoundarrStore(
-        "/state",
-        backend,
-        bootstrap=lambda _: (object(), object(), b"master-key"),
+    store = FakeStore(current=(current,))
+    with pytest.raises(ValueError, match="Hot Retry Interval"):
+        run(store, item, tmp_path)
+    assert not store.updated
+    assert (
+        run(
+            store,
+            desired(missing_hot_retry_window_hrs=12, missing_hot_retry_interval_hrs=2),
+            tmp_path,
+        )
+        == 1
     )
-
-    async def exercise() -> CurrentInstance:
-        assert await store.verify("lidarr", item.url, "secret-key")
-        await store.create(item, "secret-key", {"batch_size": 25})
-        created = (await store.list())[0]
-        await store.update(created.id, {"name": "Music catalog"})
-        await store.close()
-        return created
-
-    created = asyncio.run(exercise())
-
-    assert created.name == "Lidarr"
-    assert created.values["batch_size"] == 25
-    assert backend.creations == [("secret-key", b"master-key")]
-    assert backend.updates == [(3, b"master-key")]

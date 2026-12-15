@@ -11,38 +11,6 @@ let
   instances = builtins.filter (instance: instance.apiRegistration != null) (
     builtins.attrValues model.instances
   );
-  compact = lib.filterAttrs (_: value: value != null);
-  policyFor =
-    policy:
-    if policy == null then
-      null
-    else
-      compact {
-        missing_enabled = policy.missing.enable;
-        batch_size = policy.missing.batchSize;
-        sleep_interval_mins = policy.missing.intervalMinutes;
-        hourly_cap = policy.missing.hourlyCap;
-        cooldown_days = policy.missing.cooldownDays;
-        post_release_grace_hrs = policy.missing.postReleaseGraceHours;
-        missing_hot_retry_window_hrs = policy.missing.hotRetryWindowHours;
-        missing_hot_retry_interval_hrs = policy.missing.hotRetryIntervalHours;
-        queue_limit = policy.missing.queueLimit;
-        missing_search_mode = policy.missing.searchMode;
-        cutoff_enabled = policy.cutoff.enable;
-        cutoff_batch_size = policy.cutoff.batchSize;
-        cutoff_cooldown_days = policy.cutoff.cooldownDays;
-        cutoff_hourly_cap = policy.cutoff.hourlyCap;
-        upgrade_enabled = policy.upgrades.enable;
-        upgrade_batch_size = policy.upgrades.batchSize;
-        upgrade_cooldown_days = policy.upgrades.cooldownDays;
-        upgrade_hourly_cap = policy.upgrades.hourlyCap;
-        upgrade_search_mode = policy.upgrades.searchMode;
-        upgrade_series_window_size = policy.upgrades.contextWindowSize;
-        allowed_time_window = policy.schedule.allowedTimeWindow;
-        search_order = policy.schedule.order;
-        tag_filter_include = policy.tags.include;
-        tag_filter_exclude = policy.tags.exclude;
-      };
   credentialName = instance: "api-${instance.name}";
   desiredFor =
     instance:
@@ -56,7 +24,7 @@ let
       enabled = instance.enable;
       inherit (api) url;
       credential.name = credentialName instance;
-      policy = policyFor instance.policy;
+      inherit (instance) settings;
     };
   configuration = pkgs.writeText "houndarr-reconcile.json" (
     builtins.toJSON { instances = map desiredFor instances; }
