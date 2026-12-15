@@ -6,6 +6,7 @@ if .info.version != $tag then error("PinePods OpenAPI version differs from the i
   "CreateFirstAdminRequest", "CreateFirstAdminResponse", "SelfServiceStatusResponse",
   "LoginResponse", "CreateApiKeyRequest", "GetUserResponse", "UserDetails",
   "AiSettingsUpdate", "PodcastListResponse", "PodcastResponse",
+  "SetPodping", "DownloadMetadataSettings", "YtDlpSettingsUpdate",
   "AutoDownloadRequest", "AutoDownloadStatusRequest", "AutoDownloadStatusResponse",
   "AdSkipAutoActivateRequest", "AutoTranscribeRequest", "AutoAdDetectRequest"
 ] as $models |

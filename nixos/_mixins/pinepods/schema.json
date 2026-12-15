@@ -224,6 +224,33 @@
         ],
         "type": "object"
       },
+      "DownloadMetadataSettings": {
+        "properties": {
+          "episode_cover": {
+            "type": "boolean"
+          },
+          "folder_cover": {
+            "type": "boolean"
+          },
+          "metadata_format": {
+            "type": "string"
+          },
+          "metadata_sidecar": {
+            "type": "boolean"
+          },
+          "metadata_subfolder": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "folder_cover",
+          "episode_cover",
+          "metadata_sidecar",
+          "metadata_format",
+          "metadata_subfolder"
+        ],
+        "type": "object"
+      },
       "GetUserResponse": {
         "properties": {
           "retrieved_id": {
@@ -404,6 +431,17 @@
         ],
         "type": "object"
       },
+      "SetPodping": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
       "UserDetails": {
         "properties": {
           "Email": {
@@ -450,6 +488,22 @@
         "required": [
           "UserID",
           "UseGravatar"
+        ],
+        "type": "object"
+      },
+      "YtDlpSettingsUpdate": {
+        "description": "Update payload from the settings page (only the two user-editable fields).",
+        "properties": {
+          "auto_update": {
+            "type": "boolean"
+          },
+          "channel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "auto_update",
+          "channel"
         ],
         "type": "object"
       }
