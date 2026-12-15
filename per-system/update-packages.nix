@@ -39,6 +39,7 @@ lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
   paperless-llm-ocr =
     plainPkgs.paperless-ngx.python.pkgs.callPackage ../nixos/_mixins/paperless/pkgs/paperless-llm-ocr
       { };
+  pinepods-yt-dlp = plainPkgs.callPackage ../nixos/_mixins/pinepods/yt-dlp.nix { };
   prometheus-paperless-exporter =
     plainPkgs.callPackage ../nixos/_mixins/paperless/pkgs/prometheus-paperless-exporter
       { };
