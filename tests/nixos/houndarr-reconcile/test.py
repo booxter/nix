@@ -12,13 +12,7 @@ def reconcile(expected_changes):
 
 
 def saved_instance():
-    rows = reconciler.succeed(
-        "sqlite3 -readonly -json /var/lib/houndarr/houndarr.db "
-        "'SELECT id, name, search_order, lidarr_search_mode, batch_size, cooldown_days, "
-        "tag_filter_upgrade_exclude FROM instances'"
-    )
-    (instance,) = json.loads(rows)
-    return instance
+    return json.loads(reconciler.succeed("saved-instance"))
 
 
 start_all()
@@ -40,7 +34,7 @@ with subtest("changed declaration updates the instance"):
         "name": "Music catalog",
         "batch_size": 7,
         "cooldown_days": 5,
-        "tag_filter_upgrade_exclude": "archive",
+        "tag_filter_upgrade_exclude": ["archive"],
     }
 
 with subtest("unchanged declaration is idempotent"):

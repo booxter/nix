@@ -36,7 +36,11 @@ pkgs.testers.runNixOSTest {
     };
 
     reconciler =
-      { lib, ... }:
+      { config, lib, ... }:
+      let
+        cfg = config.host.houndarr;
+        python = pkgs.python3.withPackages (_: cfg.package.dependencies);
+      in
       {
         imports = [
           ../../nixos/_mixins/houndarr/reconciliation.nix
@@ -47,7 +51,12 @@ pkgs.testers.runNixOSTest {
         networking.hosts.${arrAddress} = [ serverName ];
         security.pki.certificateFiles = [ "${testPki}/ca.crt" ];
         services.nginx.enable = true;
-        environment.systemPackages = [ pkgs.sqlite ];
+        environment.systemPackages = [
+          (pkgs.writeShellScriptBin "saved-instance" ''
+            export PYTHONPATH=${cfg.package}/${pkgs.python3.sitePackages}
+            exec ${python}/bin/python ${fixtures}/saved-instance.py ${lib.escapeShellArg cfg.stateDir}
+          '')
+        ];
 
         host = {
           houndarr = {
