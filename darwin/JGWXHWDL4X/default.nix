@@ -85,6 +85,8 @@ in
       secretive.publicKey = sshKeys.keys.workLaptopSecretive;
     };
   home-manager.users.${username}.host.hm = {
+    pass.yubikey = "main";
+
     dev.agents.mcp.httpServers = {
       maas_artifactory = maasServer "maas_artifactory";
       maas_confluence = maasServer "maas_confluence";
