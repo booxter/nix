@@ -89,6 +89,7 @@ let
 in
 {
   services.radarr.declarative = manager "radarr" "movieCategory" {
+    resources.importlist = import ./radarr-lists.nix { inherit lib library; };
     movieProfiles = {
       root = "${library}/family";
       variants = {

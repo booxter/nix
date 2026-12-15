@@ -18,6 +18,11 @@ def request(url, body=None):
 
 
 def check_family(base, profiles):
+    (shorts,) = request(base + "/importlist")
+    assert shorts["qualityProfileId"] == profiles["Family HD or Worse"]["id"]
+    assert shorts["rootFolderPath"] == "/srv/family"
+    tags = {tag["id"]: tag["label"] for tag in request(base + "/tag")}
+    assert [tags[tag] for tag in shorts["tags"]] == ["shorts"]
     for suffix in ("HD", "HD or Worse"):
         regular = profiles[f"Default {suffix}"]
         family = profiles[f"Family {suffix}"]
@@ -129,7 +134,7 @@ for name, port, version in [
         assert machine.execute(f"{name}-config-preview")[0] == 2
         assert not request(base + "/tag")
         machine.succeed(f"systemctl start {name}-config")
-        assert [tag["label"] for tag in request(base + "/tag")] == ["managed"]
+        assert "managed" in [tag["label"] for tag in request(base + "/tag")]
         if name != "prowlarr":
             actual = request(path)
             assert actual["copyUsingHardlinks"] == (name != "lidarr")

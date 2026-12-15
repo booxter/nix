@@ -8,6 +8,10 @@ let
     "prowlarr"
   ];
   key = "servarr-config-test-key";
+  lists = import ../../nixos/srvarr/radarr-lists.nix {
+    inherit lib;
+    library = "/srv";
+  };
   serverName = "api.radarr.video";
   pki = import ./lib/tls-pki.nix { inherit pkgs serverName; };
 in
@@ -49,6 +53,12 @@ pkgs.testers.runNixOSTest {
           tag.managed = { };
         }
         // lib.optionalAttrs (name == "radarr") {
+          importlist.Shorts = lists."alegna94/pixar-shorts" // {
+            enabled = false;
+            enableAuto = false;
+            tagNames = [ "shorts" ];
+            fields.url = "https://example.test/shorts";
+          };
           rootfolder = {
             "/srv/family" = { };
             "/srv/movies" = { };
