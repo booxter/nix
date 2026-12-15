@@ -26,10 +26,18 @@ class Client:
         return TypeAdapter(JsonValue).validate_json(response.content)
 
     def save(self, route: str, body: Object) -> None:
-        if "id" in body:
+        if route == "movie/editor":
+            self.http.put(route, json=body).raise_for_status()
+        elif "id" in body:
             self.http.put(f"{route}/{body['id']}", json=body).raise_for_status()
         else:
             self.http.post(route, json=body).raise_for_status()
+
+
+def identifier(value: JsonValue) -> int:
+    if type(value) is not int:
+        raise ValueError("Expected a Servarr ID")
+    return value
 
 
 def record(value: JsonValue) -> Object:

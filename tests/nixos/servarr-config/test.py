@@ -17,6 +17,41 @@ def request(url, body=None):
     return None
 
 
+def check_family(base, profiles):
+    for suffix in ("HD", "HD or Worse"):
+        regular = profiles[f"Default {suffix}"]
+        family = profiles[f"Family {suffix}"]
+        assert family["items"] == regular["items"]
+        assert family["cutoffFormatScore"] == 50
+        scores = {item["name"]: item["score"] for item in family["formatItems"]}
+        assert scores["Prefer with Russian"] == 0
+        assert scores["Original English with voice-over markers"] == 0
+        assert scores["Prefer with English"] == 50
+
+    request(
+        base + "/movie",
+        {
+            "title": "Reflink Movie",
+            "tmdbId": 1,
+            "qualityProfileId": profiles["Default HD or Worse"]["id"],
+            "rootFolderPath": "/srv/family",
+            "monitored": True,
+            "minimumAvailability": "released",
+            "addOptions": {"searchForMovie": False},
+        },
+    )
+    machine.succeed("systemctl start radarr-config")
+    (movie,) = request(base + "/movie")
+    assert movie["qualityProfileId"] == profiles["Family HD or Worse"]["id"]
+    assert movie["monitored"]
+    movie["path"] = "/srv/movies/Reflink Movie"
+    request(base + "/movie", movie)
+    machine.succeed("systemctl start radarr-config")
+    (moved,) = request(base + "/movie")
+    assert moved["qualityProfileId"] == profiles["Default HD or Worse"]["id"]
+    machine.succeed("radarr-config-preview")
+
+
 def seed_client(base):
     schemas = request(base + "/downloadclient/schema")
     client = next(row for row in schemas if row["implementation"] == "Transmission")
@@ -114,6 +149,8 @@ for name, port, version in [
         machine.succeed(f"{name}-config-preview")
         if name in ("radarr", "sonarr"):
             profiles = {p["name"]: p for p in request(base + "/qualityprofile")}
+            if name == "radarr":
+                check_family(base, profiles)
             hd = profiles["Default HD"]
             assert hd["cutoff"] == (30 if name == "radarr" else 20)
             assert any(f["score"] == 17 for f in hd["formatItems"])

@@ -13,9 +13,12 @@ let
   schema = builtins.fromJSON (builtins.readFile schemaFile);
   options = import ./schema/types.nix { inherit lib schema; };
   package = pkgs.callPackage ./applier { };
-  manifest = (pkgs.formats.json { }).generate "${unit}.json" {
-    inherit (cfg) settings resources resourceFiles;
-  };
+  manifest = (pkgs.formats.json { }).generate "${unit}.json" (
+    {
+      inherit (cfg) settings resources resourceFiles;
+    }
+    // lib.optionalAttrs (name == "radarr") { inherit (cfg) movieProfiles; }
+  );
   credentials = lib.unique (
     lib.concatMap (
       entries:
@@ -55,6 +58,20 @@ in
       '';
     };
     inherit (options) settings resources;
+  }
+  // lib.optionalAttrs (name == "radarr") {
+    movieProfiles = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            root = lib.mkOption { type = lib.types.strMatching "^/.*"; };
+            variants = lib.mkOption { type = lib.types.attrsOf lib.types.nonEmptyStr; };
+          };
+        }
+      );
+      default = null;
+      description = "Profile pairs to switch when movies enter or leave this root.";
+    };
   };
 
   config = lib.mkIf cfg.enable {

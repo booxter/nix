@@ -38,6 +38,13 @@ let
         }
         // lib.optionalAttrs movies { ${markers} = 16; };
       };
+      family = hd // {
+        cutoffFormatScore = 50;
+        scores = hd.scores // {
+          "Prefer with Russian" = 0;
+          ${markers} = 0;
+        };
+      };
     in
     {
       customformat = lib.mapAttrs (_: label: {
@@ -58,6 +65,8 @@ let
       // (
         if movies then
           {
+            "Family HD" = family;
+            "Family HD or Worse" = family // qualities.radarr { sd = true; };
             "Default HD - Russian Audio" =
               hd
               // qualities.radarr { russian = true; }

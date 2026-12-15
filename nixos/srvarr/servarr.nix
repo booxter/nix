@@ -89,6 +89,13 @@ let
 in
 {
   services.radarr.declarative = manager "radarr" "movieCategory" {
+    movieProfiles = {
+      root = "${library}/family";
+      variants = {
+        "Default HD" = "Family HD";
+        "Default HD or Worse" = "Family HD or Worse";
+      };
+    };
     settings.naming = {
       renameMovies = true;
       colonReplacementFormat = "smart";
