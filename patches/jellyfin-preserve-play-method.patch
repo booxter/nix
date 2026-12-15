@@ -1,0 +1,140 @@
+From 666627baae8c76319b946ce0e2bf2dda14c157e8 Mon Sep 17 00:00:00 2001
+From: Ihar Hrachyshka <ihar.hrachyshka@gmail.com>
+Date: Wed, 2 Dec 2026 21:55:20 -0500
+Subject: [PATCH 3/3] Preserve the reported playback method
+
+Playback reports can arrive before the first HLS request starts an
+encoder. A missing job provides no evidence of direct playback.
+Keep the reported method on both current and legacy routes.
+---
+ .../Session/SessionManager.cs                 |  4 +++-
+ .../Controllers/PlaystateController.cs        | 22 ++-----------------
+ .../Session/SessionInfo.cs                    |  2 +-
+ .../Session/PlaybackProgressInfo.cs           | 11 +++++++++-
+ 4 files changed, 16 insertions(+), 23 deletions(-)
+
+diff --git a/Emby.Server.Implementations/Session/SessionManager.cs b/Emby.Server.Implementations/Session/SessionManager.cs
+index 1b47872..31eccec 100644
+--- a/Emby.Server.Implementations/Session/SessionManager.cs
++++ b/Emby.Server.Implementations/Session/SessionManager.cs
+@@ -460,7 +460,9 @@ namespace Emby.Server.Implementations.Session
+             session.PlayState.VolumeLevel = info.VolumeLevel;
+             session.PlayState.AudioStreamIndex = info.AudioStreamIndex;
+             session.PlayState.SubtitleStreamIndex = info.SubtitleStreamIndex;
+-            session.PlayState.PlayMethod = info.PlayMethod;
++            // A progress report can omit the method previously supplied at start.
++            session.PlayState.PlayMethod = info.ReportedPlayMethod
++                ?? (info is PlaybackStartInfo ? null : session.PlayState.PlayMethod);
+             session.PlayState.RepeatMode = info.RepeatMode;
+             session.PlayState.PlaybackOrder = info.PlaybackOrder;
+             session.PlaylistItemId = info.PlaylistItemId;
+diff --git a/Jellyfin.Api/Controllers/PlaystateController.cs b/Jellyfin.Api/Controllers/PlaystateController.cs
+index 4ff1eef..d933b0e 100644
+--- a/Jellyfin.Api/Controllers/PlaystateController.cs
++++ b/Jellyfin.Api/Controllers/PlaystateController.cs
+@@ -202,7 +202,6 @@ public class PlaystateController : BaseJellyfinApiController
+     [ProducesResponseType(StatusCodes.Status204NoContent)]
+     public async Task<ActionResult> ReportPlaybackStart([FromBody] PlaybackStartInfo playbackStartInfo)
+     {
+-        playbackStartInfo.PlayMethod = ValidatePlayMethod(playbackStartInfo.PlayMethod, playbackStartInfo.PlaySessionId);
+         playbackStartInfo.SessionId = await RequestHelpers.GetSessionId(_sessionManager, _userManager, HttpContext).ConfigureAwait(false);
+         await _sessionManager.OnPlaybackStart(playbackStartInfo).ConfigureAwait(false);
+         return NoContent();
+@@ -218,7 +217,6 @@ public class PlaystateController : BaseJellyfinApiController
+     [ProducesResponseType(StatusCodes.Status204NoContent)]
+     public async Task<ActionResult> ReportPlaybackProgress([FromBody] PlaybackProgressInfo playbackProgressInfo)
+     {
+-        playbackProgressInfo.PlayMethod = ValidatePlayMethod(playbackProgressInfo.PlayMethod, playbackProgressInfo.PlaySessionId);
+         playbackProgressInfo.SessionId = await RequestHelpers.GetSessionId(_sessionManager, _userManager, HttpContext).ConfigureAwait(false);
+         await _sessionManager.OnPlaybackProgress(playbackProgressInfo).ConfigureAwait(false);
+         return NoContent();
+@@ -293,12 +291,11 @@ public class PlaystateController : BaseJellyfinApiController
+             MediaSourceId = mediaSourceId,
+             AudioStreamIndex = audioStreamIndex,
+             SubtitleStreamIndex = subtitleStreamIndex,
+-            PlayMethod = playMethod ?? PlayMethod.Transcode,
++            ReportedPlayMethod = playMethod,
+             PlaySessionId = playSessionId,
+             LiveStreamId = liveStreamId
+         };
+ 
+-        playbackStartInfo.PlayMethod = ValidatePlayMethod(playbackStartInfo.PlayMethod, playbackStartInfo.PlaySessionId);
+         playbackStartInfo.SessionId = await RequestHelpers.GetSessionId(_sessionManager, _userManager, HttpContext).ConfigureAwait(false);
+         await _sessionManager.OnPlaybackStart(playbackStartInfo).ConfigureAwait(false);
+         return NoContent();
+@@ -380,13 +377,12 @@ public class PlaystateController : BaseJellyfinApiController
+             AudioStreamIndex = audioStreamIndex,
+             SubtitleStreamIndex = subtitleStreamIndex,
+             VolumeLevel = volumeLevel,
+-            PlayMethod = playMethod ?? PlayMethod.Transcode,
++            ReportedPlayMethod = playMethod,
+             PlaySessionId = playSessionId,
+             LiveStreamId = liveStreamId,
+             RepeatMode = repeatMode ?? RepeatMode.RepeatNone
+         };
+ 
+-        playbackProgressInfo.PlayMethod = ValidatePlayMethod(playbackProgressInfo.PlayMethod, playbackProgressInfo.PlaySessionId);
+         playbackProgressInfo.SessionId = await RequestHelpers.GetSessionId(_sessionManager, _userManager, HttpContext).ConfigureAwait(false);
+         await _sessionManager.OnPlaybackProgress(playbackProgressInfo).ConfigureAwait(false);
+         return NoContent();
+@@ -523,18 +519,4 @@ public class PlaystateController : BaseJellyfinApiController
+ 
+         return _userDataRepository.GetUserDataDto(item, user);
+     }
+-
+-    private PlayMethod ValidatePlayMethod(PlayMethod method, string? playSessionId)
+-    {
+-        if (method == PlayMethod.Transcode)
+-        {
+-            var job = string.IsNullOrWhiteSpace(playSessionId) ? null : _transcodeManager.GetTranscodingJob(playSessionId);
+-            if (job is null)
+-            {
+-                return PlayMethod.DirectPlay;
+-            }
+-        }
+-
+-        return method;
+-    }
+ }
+diff --git a/MediaBrowser.Controller/Session/SessionInfo.cs b/MediaBrowser.Controller/Session/SessionInfo.cs
+index eba5597..0bbbbe4 100644
+--- a/MediaBrowser.Controller/Session/SessionInfo.cs
++++ b/MediaBrowser.Controller/Session/SessionInfo.cs
+@@ -225,7 +225,7 @@ namespace MediaBrowser.Controller.Session
+         {
+             get
+             {
+-                if (PlayState.PlayMethod == PlayMethod.Transcode && NowPlayingItem is { } item)
++                if (PlayState.PlayMethod is null or PlayMethod.Transcode && NowPlayingItem is { } item)
+                 {
+                     return _transcodeManager?.Value.GetTranscodingInfo(UserId, DeviceId, item.Id, PlaySessionId) ?? field;
+                 }
+diff --git a/MediaBrowser.Model/Session/PlaybackProgressInfo.cs b/MediaBrowser.Model/Session/PlaybackProgressInfo.cs
+index 04a9d68..003d37d 100644
+--- a/MediaBrowser.Model/Session/PlaybackProgressInfo.cs
++++ b/MediaBrowser.Model/Session/PlaybackProgressInfo.cs
+@@ -2,6 +2,7 @@
+ #pragma warning disable CS1591
+ 
+ using System;
++using System.Text.Json.Serialization;
+ using MediaBrowser.Model.Dto;
+ 
+ namespace MediaBrowser.Model.Session
+@@ -87,7 +88,15 @@ namespace MediaBrowser.Model.Session
+         /// Gets or sets the play method.
+         /// </summary>
+         /// <value>The play method.</value>
+-        public PlayMethod PlayMethod { get; set; }
++        public PlayMethod PlayMethod
++        {
++            get => ReportedPlayMethod.GetValueOrDefault();
++            set => ReportedPlayMethod = value;
++        }
++
++        /// <summary>Gets or sets the method if the client included it in this report.</summary>
++        [JsonIgnore]
++        public PlayMethod? ReportedPlayMethod { get; set; }
+ 
+         /// <summary>
+         /// Gets or sets the live stream identifier.

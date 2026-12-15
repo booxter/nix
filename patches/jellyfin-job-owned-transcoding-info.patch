@@ -1,0 +1,572 @@
+From 82c251ba52ec9ff2c71befc6ad550e145a673795 Mon Sep 17 00:00:00 2001
+From: Ihar Hrachyshka <ihar.hrachyshka@gmail.com>
+Date: Wed, 2 Dec 2026 21:54:47 -0500
+Subject: [PATCH 2/3] Keep encoder output on the transcoding job
+
+Let session readers select output by playback, item, user and device.
+A new encoder can start before its playback report, and an old encoder
+can exit after a newer one starts. Neither should write into a shared
+device slot. Keep finished HLS output visible for the job lifetime.
+
+Redact hardware information on a response copy so a non-admin read
+cannot mutate the encoder snapshot.
+---
+ .../ApplicationHost.cs                        |  1 +
+ .../Session/SessionManager.cs                 | 50 ++++------
+ .../MediaEncoding/ITranscodeManager.cs        |  9 ++
+ .../MediaEncoding/TranscodingJob.cs           | 10 ++
+ .../Session/SessionInfo.cs                    | 29 +++++-
+ .../Transcoding/TranscodeManager.cs           | 96 +++++++++----------
+ MediaBrowser.Model/Session/TranscodingInfo.cs |  9 ++
+ .../SessionManager/IdlePlaybackTests.cs       |  4 +-
+ .../SessionManager/PlayCommandQueueTests.cs   |  4 +-
+ .../SessionManager/RewatchPlayStateTests.cs   |  4 +-
+ .../SessionManager/SessionManagerTests.cs     | 10 +-
+ 11 files changed, 136 insertions(+), 90 deletions(-)
+
+diff --git a/Emby.Server.Implementations/ApplicationHost.cs b/Emby.Server.Implementations/ApplicationHost.cs
+index 1a54565..be26b97 100644
+--- a/Emby.Server.Implementations/ApplicationHost.cs
++++ b/Emby.Server.Implementations/ApplicationHost.cs
+@@ -628,6 +628,7 @@ namespace Emby.Server.Implementations
+             serviceCollection.AddSingleton<IAttachmentExtractor, MediaBrowser.MediaEncoding.Attachments.AttachmentExtractor>();
+ 
+             serviceCollection.AddSingleton<ITranscodeManager, TranscodeManager>();
++            serviceCollection.AddTransient(provider => new Lazy<ITranscodeManager>(provider.GetRequiredService<ITranscodeManager>));
+             serviceCollection.AddScoped<MediaInfoHelper>();
+             serviceCollection.AddScoped<AudioHelper>();
+             serviceCollection.AddScoped<DynamicHlsHelper>();
+diff --git a/Emby.Server.Implementations/Session/SessionManager.cs b/Emby.Server.Implementations/Session/SessionManager.cs
+index 7bd6535..1b47872 100644
+--- a/Emby.Server.Implementations/Session/SessionManager.cs
++++ b/Emby.Server.Implementations/Session/SessionManager.cs
+@@ -29,6 +29,7 @@ using MediaBrowser.Controller.Events;
+ using MediaBrowser.Controller.Events.Authentication;
+ using MediaBrowser.Controller.Events.Session;
+ using MediaBrowser.Controller.Library;
++using MediaBrowser.Controller.MediaEncoding;
+ using MediaBrowser.Controller.Net;
+ using MediaBrowser.Controller.Session;
+ using MediaBrowser.Model.Dto;
+@@ -59,6 +60,7 @@ namespace Emby.Server.Implementations.Session
+         private readonly IDtoService _dtoService;
+         private readonly IImageProcessor _imageProcessor;
+         private readonly IMediaSourceManager _mediaSourceManager;
++        private readonly Lazy<ITranscodeManager> _transcodeManager;
+         private readonly IServerApplicationHost _appHost;
+         private readonly IDeviceManager _deviceManager;
+         private readonly CancellationTokenRegistration _shutdownCallback;
+@@ -91,6 +93,7 @@ namespace Emby.Server.Implementations.Session
+         /// <param name="deviceManager">Instance of <see cref="IDeviceManager"/> interface.</param>
+         /// <param name="mediaSourceManager">Instance of <see cref="IMediaSourceManager"/> interface.</param>
+         /// <param name="hostApplicationLifetime">Instance of <see cref="IHostApplicationLifetime"/> interface.</param>
++        /// <param name="transcodeManager">The provider of playback-scoped encoder output.</param>
+         public SessionManager(
+             ILogger<SessionManager> logger,
+             IEventManager eventManager,
+@@ -104,7 +107,8 @@ namespace Emby.Server.Implementations.Session
+             IServerApplicationHost appHost,
+             IDeviceManager deviceManager,
+             IMediaSourceManager mediaSourceManager,
+-            IHostApplicationLifetime hostApplicationLifetime)
++            IHostApplicationLifetime hostApplicationLifetime,
++            Lazy<ITranscodeManager> transcodeManager)
+         {
+             _logger = logger;
+             _eventManager = eventManager;
+@@ -118,6 +122,7 @@ namespace Emby.Server.Implementations.Session
+             _appHost = appHost;
+             _deviceManager = deviceManager;
+             _mediaSourceManager = mediaSourceManager;
++            _transcodeManager = transcodeManager;
+             _shutdownCallback = hostApplicationLifetime.ApplicationStopping.Register(OnApplicationStopping);
+ 
+             _deviceManager.DeviceOptionsUpdated += OnDeviceManagerDeviceOptionsUpdated;
+@@ -472,10 +477,7 @@ namespace Emby.Server.Implementations.Session
+             session.FullNowPlayingItem = null;
+             session.PlayState = new PlayerStateInfo();
+ 
+-            if (!string.IsNullOrEmpty(session.DeviceId))
+-            {
+-                ClearTranscodingInfo(session.DeviceId);
+-            }
++            session.TranscodingInfo = null;
+         }
+ 
+         // The user is part of the key because the client name and the device id are taken from the
+@@ -544,7 +546,7 @@ namespace Emby.Server.Implementations.Session
+             string remoteEndPoint,
+             User user)
+         {
+-            var sessionInfo = new SessionInfo(this, _logger)
++            var sessionInfo = new SessionInfo(this, _logger, _transcodeManager)
+             {
+                 Client = appName,
+                 DeviceId = deviceId,
+@@ -793,11 +795,7 @@ namespace Emby.Server.Implementations.Session
+ 
+             await UpdateNowPlayingItem(session, info, libraryItem, true).ConfigureAwait(false);
+             session.PlaySessionId = info.PlaySessionId;
+-
+-            if (!string.IsNullOrEmpty(session.DeviceId) && info.PlayMethod != PlayMethod.Transcode)
+-            {
+-                ClearTranscodingInfo(session.DeviceId);
+-            }
++            session.TranscodingInfo = null;
+ 
+             session.StartAutomaticProgress(info);
+ 
+@@ -959,11 +957,6 @@ namespace Emby.Server.Implementations.Session
+ 
+             await UpdateNowPlayingItem(session, info, libraryItem, !isAutomated).ConfigureAwait(false);
+ 
+-            if (!string.IsNullOrEmpty(session.DeviceId) && info.PlayMethod != PlayMethod.Transcode)
+-            {
+-                ClearTranscodingInfo(session.DeviceId);
+-            }
+-
+             var users = GetUsers(session);
+ 
+             // only update saved user data on actual check-ins, not automated ones
+@@ -2210,27 +2203,22 @@ namespace Emby.Server.Implementations.Session
+                 result = result.Where(i => i.UserId.IsEmpty() || i.ContainsUser(userId));
+             }
+ 
+-            if (!userIsAdmin)
+-            {
+-                // Don't report acceleration type for non-admin users.
+-                result = result.Select(r =>
+-                {
+-                    if (r.TranscodingInfo is not null)
+-                    {
+-                        r.TranscodingInfo.HardwareAccelerationType = HardwareAccelerationType.none;
+-                    }
+-
+-                    return r;
+-                });
+-            }
+-
+             if (activeWithinSeconds.HasValue && activeWithinSeconds.Value > 0)
+             {
+                 var minActiveDate = DateTime.UtcNow.AddSeconds(0 - activeWithinSeconds.Value);
+                 result = result.Where(i => i.LastActivityDate >= minActiveDate);
+             }
+ 
+-            return result.Select(ToSessionInfoDto).ToList();
++            var sessions = result.Select(ToSessionInfoDto).ToList();
++            if (!userIsAdmin)
++            {
++                foreach (var session in sessions)
++                {
++                    session.TranscodingInfo = session.TranscodingInfo?.WithoutHardwareAccelerationType();
++                }
++            }
++
++            return sessions;
+         }
+ 
+         /// <inheritdoc />
+diff --git a/MediaBrowser.Controller/MediaEncoding/ITranscodeManager.cs b/MediaBrowser.Controller/MediaEncoding/ITranscodeManager.cs
+index 09bc01f..1447eaa 100644
+--- a/MediaBrowser.Controller/MediaEncoding/ITranscodeManager.cs
++++ b/MediaBrowser.Controller/MediaEncoding/ITranscodeManager.cs
+@@ -2,6 +2,7 @@ using System;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using MediaBrowser.Controller.Streaming;
++using MediaBrowser.Model.Session;
+ 
+ namespace MediaBrowser.Controller.MediaEncoding;
+ 
+@@ -17,6 +18,14 @@ public interface ITranscodeManager
+     /// <returns>The transcoding job.</returns>
+     public TranscodingJob? GetTranscodingJob(string playSessionId);
+ 
++    /// <summary>Gets the output description for the specified playback.</summary>
++    /// <param name="userId">The streaming user.</param>
++    /// <param name="deviceId">The streaming device.</param>
++    /// <param name="itemId">The playing item.</param>
++    /// <param name="playSessionId">The playback id, when supplied by the client.</param>
++    /// <returns>The matching encoder's output description, if available.</returns>
++    TranscodingInfo? GetTranscodingInfo(Guid userId, string deviceId, Guid itemId, string? playSessionId);
++
+     /// <summary>
+     /// Get transcoding job.
+     /// </summary>
+diff --git a/MediaBrowser.Controller/MediaEncoding/TranscodingJob.cs b/MediaBrowser.Controller/MediaEncoding/TranscodingJob.cs
+index 12600af..88355f5 100644
+--- a/MediaBrowser.Controller/MediaEncoding/TranscodingJob.cs
++++ b/MediaBrowser.Controller/MediaEncoding/TranscodingJob.cs
+@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
+ using System.Diagnostics;
+ using System.Threading;
+ using MediaBrowser.Model.Dto;
++using MediaBrowser.Model.Session;
+ using Microsoft.Extensions.Logging;
+ 
+ namespace MediaBrowser.Controller.MediaEncoding;
+@@ -34,6 +35,15 @@ public sealed class TranscodingJob : IDisposable
+     /// </summary>
+     public string? PlaySessionId { get; set; }
+ 
++    /// <summary>Gets the user that requested the stream.</summary>
++    public Guid UserId { get; init; }
++
++    /// <summary>Gets the item that was requested.</summary>
++    public Guid ItemId { get; init; }
++
++    /// <summary>Gets or sets the latest output description from this encoder.</summary>
++    public TranscodingInfo? TranscodingInfo { get; set; }
++
+     /// <summary>
+     /// Gets or sets the live stream identifier.
+     /// </summary>
+diff --git a/MediaBrowser.Controller/Session/SessionInfo.cs b/MediaBrowser.Controller/Session/SessionInfo.cs
+index 011fffa..eba5597 100644
+--- a/MediaBrowser.Controller/Session/SessionInfo.cs
++++ b/MediaBrowser.Controller/Session/SessionInfo.cs
+@@ -8,6 +8,7 @@ using System.Threading;
+ using System.Threading.Tasks;
+ using Jellyfin.Data.Enums;
+ using MediaBrowser.Controller.Entities;
++using MediaBrowser.Controller.MediaEncoding;
+ using MediaBrowser.Model.Dto;
+ using MediaBrowser.Model.Session;
+ using Microsoft.Extensions.Logging;
+@@ -24,6 +25,7 @@ namespace MediaBrowser.Controller.Session
+ 
+         private readonly ISessionManager _sessionManager;
+         private readonly ILogger _logger;
++        private readonly Lazy<ITranscodeManager> _transcodeManager;
+ 
+         private readonly Lock _progressLock = new();
+         private Timer _progressTimer;
+@@ -38,9 +40,21 @@ namespace MediaBrowser.Controller.Session
+         /// <param name="sessionManager">Instance of <see cref="ISessionManager"/> interface.</param>
+         /// <param name="logger">Instance of <see cref="ILogger"/> interface.</param>
+         public SessionInfo(ISessionManager sessionManager, ILogger logger)
++            : this(sessionManager, logger, null)
++        {
++        }
++
++        /// <summary>
++        /// Initializes a new instance of the <see cref="SessionInfo"/> class with access to encoder output.
++        /// </summary>
++        /// <param name="sessionManager">The session manager.</param>
++        /// <param name="logger">The logger.</param>
++        /// <param name="transcodeManager">The provider of encoder output.</param>
++        public SessionInfo(ISessionManager sessionManager, ILogger logger, Lazy<ITranscodeManager> transcodeManager)
+         {
+             _sessionManager = sessionManager;
+             _logger = logger;
++            _transcodeManager = transcodeManager;
+ 
+             AdditionalUsers = [];
+             PlayState = new PlayerStateInfo();
+@@ -207,7 +221,20 @@ namespace MediaBrowser.Controller.Session
+         /// Gets or sets the transcoding info.
+         /// </summary>
+         /// <value>The transcoding info.</value>
+-        public TranscodingInfo TranscodingInfo { get; set; }
++        public TranscodingInfo TranscodingInfo
++        {
++            get
++            {
++                if (PlayState.PlayMethod == PlayMethod.Transcode && NowPlayingItem is { } item)
++                {
++                    return _transcodeManager?.Value.GetTranscodingInfo(UserId, DeviceId, item.Id, PlaySessionId) ?? field;
++                }
++
++                return field;
++            }
++
++            set;
++        }
+ 
+         /// <summary>
+         /// Gets a value indicating whether this instance is active.
+diff --git a/MediaBrowser.MediaEncoding/Transcoding/TranscodeManager.cs b/MediaBrowser.MediaEncoding/Transcoding/TranscodeManager.cs
+index dfc057f..701d3d5 100644
+--- a/MediaBrowser.MediaEncoding/Transcoding/TranscodeManager.cs
++++ b/MediaBrowser.MediaEncoding/Transcoding/TranscodeManager.cs
+@@ -105,6 +105,19 @@ public sealed class TranscodeManager : ITranscodeManager, IDisposable
+         }
+     }
+ 
++    /// <inheritdoc />
++    public TranscodingInfo? GetTranscodingInfo(Guid userId, string deviceId, Guid itemId, string? playSessionId)
++    {
++        lock (_activeTranscodingJobs)
++        {
++            // A seek can start a replacement encoder for the same playback.
++            return _activeTranscodingJobs.LastOrDefault(job =>
++                job.UserId.Equals(userId) && job.ItemId.Equals(itemId)
++                && string.Equals(job.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase)
++                && string.Equals(job.PlaySessionId, playSessionId, StringComparison.OrdinalIgnoreCase))?.TranscodingInfo;
++        }
++    }
++
+     /// <inheritdoc />
+     public TranscodingJob? GetTranscodingJob(string path, TranscodingJobType type)
+     {
+@@ -331,40 +344,32 @@ public sealed class TranscodeManager : ITranscodeManager, IDisposable
+     {
+         var ticks = transcodingPosition?.Ticks;
+ 
+-        if (job is not null)
++        if (job is null)
+         {
+-            job.Framerate = framerate;
+-            job.CompletionPercentage = percentComplete;
+-            job.TranscodingPositionTicks = ticks;
+-            job.BytesTranscoded = bytesTranscoded;
+-            job.BitRate = bitRate;
++            return;
+         }
+ 
+-        var deviceId = state.Request.DeviceId;
+-
+-        if (!string.IsNullOrWhiteSpace(deviceId))
+-        {
+-            var audioCodec = state.ActualOutputAudioCodec;
+-            var videoCodec = state.ActualOutputVideoCodec;
+-            var hardwareAccelerationType = _serverConfigurationManager.GetEncodingOptions().HardwareAccelerationType;
+-
+-            _sessionManager.ReportTranscodingInfo(deviceId, new TranscodingInfo
+-            {
+-                Bitrate = bitRate ?? state.TotalOutputBitrate,
+-                AudioCodec = audioCodec,
+-                VideoCodec = videoCodec,
+-                Container = state.OutputContainer,
+-                Framerate = framerate,
+-                CompletionPercentage = percentComplete,
+-                Width = state.OutputWidth,
+-                Height = state.OutputHeight,
+-                AudioChannels = state.OutputAudioChannels,
+-                IsAudioDirect = EncodingHelper.IsCopyCodec(state.OutputAudioCodec),
+-                IsVideoDirect = EncodingHelper.IsCopyCodec(state.OutputVideoCodec),
+-                HardwareAccelerationType = hardwareAccelerationType,
+-                TranscodeReasons = state.TranscodeReasons
+-            });
+-        }
++        job.Framerate = framerate;
++        job.CompletionPercentage = percentComplete;
++        job.TranscodingPositionTicks = ticks;
++        job.BytesTranscoded = bytesTranscoded;
++        job.BitRate = bitRate;
++        job.TranscodingInfo = new TranscodingInfo
++        {
++            Bitrate = bitRate ?? state.TotalOutputBitrate,
++            AudioCodec = state.ActualOutputAudioCodec,
++            VideoCodec = state.ActualOutputVideoCodec,
++            Container = state.OutputContainer,
++            Framerate = framerate,
++            CompletionPercentage = percentComplete,
++            Width = state.OutputWidth,
++            Height = state.OutputHeight,
++            AudioChannels = state.OutputAudioChannels,
++            IsAudioDirect = EncodingHelper.IsCopyCodec(state.OutputAudioCodec),
++            IsVideoDirect = EncodingHelper.IsCopyCodec(state.OutputVideoCodec),
++            HardwareAccelerationType = _serverConfigurationManager.GetEncodingOptions().HardwareAccelerationType,
++            TranscodeReasons = state.TranscodeReasons
++        };
+     }
+ 
+     /// <inheritdoc />
+@@ -387,8 +392,6 @@ public sealed class TranscodeManager : ITranscodeManager, IDisposable
+             var user = userId.IsEmpty() ? null : _userManager.GetUserById(userId);
+             if (user is not null && !user.HasPermission(PermissionKind.EnableVideoPlaybackTranscoding))
+             {
+-                OnTranscodeFailedToStart(outputPath, transcodingJobType, state);
+-
+                 throw new ArgumentException("User does not have access to video transcoding.");
+             }
+         }
+@@ -443,6 +446,7 @@ public sealed class TranscodeManager : ITranscodeManager, IDisposable
+             transcodingJobType,
+             process,
+             state.Request.DeviceId,
++            userId,
+             state,
+             cancellationTokenSource);
+ 
+@@ -494,7 +498,10 @@ public sealed class TranscodeManager : ITranscodeManager, IDisposable
+         catch (Exception ex)
+         {
+             _logger.LogError(ex, "Error starting FFmpeg");
+-            OnTranscodeFailedToStart(outputPath, transcodingJobType, state);
++            lock (_activeTranscodingJobs)
++            {
++                _activeTranscodingJobs.Remove(transcodingJob);
++            }
+ 
+             throw;
+         }
+@@ -582,6 +589,7 @@ public sealed class TranscodeManager : ITranscodeManager, IDisposable
+         TranscodingJobType type,
+         Process process,
+         string? deviceId,
++        Guid userId,
+         StreamState state,
+         CancellationTokenSource cancellationTokenSource)
+     {
+@@ -594,6 +602,8 @@ public sealed class TranscodeManager : ITranscodeManager, IDisposable
+                 Process = process,
+                 ActiveRequestCount = 1,
+                 DeviceId = deviceId,
++                UserId = userId,
++                ItemId = state.Request.Id,
+                 CancellationTokenSource = cancellationTokenSource,
+                 Id = transcodingJobId,
+                 PlaySessionId = playSessionId,
+@@ -620,24 +630,6 @@ public sealed class TranscodeManager : ITranscodeManager, IDisposable
+         }
+     }
+ 
+-    private void OnTranscodeFailedToStart(string path, TranscodingJobType type, StreamState state)
+-    {
+-        lock (_activeTranscodingJobs)
+-        {
+-            var job = _activeTranscodingJobs.FirstOrDefault(j => j.Type == type && string.Equals(j.Path, path, StringComparison.OrdinalIgnoreCase));
+-
+-            if (job is not null)
+-            {
+-                _activeTranscodingJobs.Remove(job);
+-            }
+-        }
+-
+-        if (!string.IsNullOrWhiteSpace(state.Request.DeviceId))
+-        {
+-            _sessionManager.ClearTranscodingInfo(state.Request.DeviceId);
+-        }
+-    }
+-
+     private void OnFfMpegProcessExited(Process process, TranscodingJob job, StreamState state)
+     {
+         job.HasExited = true;
+diff --git a/MediaBrowser.Model/Session/TranscodingInfo.cs b/MediaBrowser.Model/Session/TranscodingInfo.cs
+index 11e8384..4d76876 100644
+--- a/MediaBrowser.Model/Session/TranscodingInfo.cs
++++ b/MediaBrowser.Model/Session/TranscodingInfo.cs
+@@ -73,4 +73,13 @@ public class TranscodingInfo
+     /// Gets or sets the transcode reasons.
+     /// </summary>
+     public TranscodeReason TranscodeReasons { get; set; }
++
++    /// <summary>Returns a copy suitable for viewers without access to encoder hardware details.</summary>
++    /// <returns>A redacted copy of this description.</returns>
++    public TranscodingInfo WithoutHardwareAccelerationType()
++    {
++        var copy = (TranscodingInfo)MemberwiseClone();
++        copy.HardwareAccelerationType = Entities.HardwareAccelerationType.none;
++        return copy;
++    }
+ }
+diff --git a/tests/Jellyfin.Server.Implementations.Tests/SessionManager/IdlePlaybackTests.cs b/tests/Jellyfin.Server.Implementations.Tests/SessionManager/IdlePlaybackTests.cs
+index 7722707..390900e 100644
+--- a/tests/Jellyfin.Server.Implementations.Tests/SessionManager/IdlePlaybackTests.cs
++++ b/tests/Jellyfin.Server.Implementations.Tests/SessionManager/IdlePlaybackTests.cs
+@@ -8,6 +8,7 @@ using MediaBrowser.Controller.Drawing;
+ using MediaBrowser.Controller.Dto;
+ using MediaBrowser.Controller.Events;
+ using MediaBrowser.Controller.Library;
++using MediaBrowser.Controller.MediaEncoding;
+ using MediaBrowser.Controller.Session;
+ using MediaBrowser.Model.Dto;
+ using MediaBrowser.Model.Session;
+@@ -44,7 +45,8 @@ public class IdlePlaybackTests
+             Mock.Of<IServerApplicationHost>(),
+             Mock.Of<IDeviceManager>(),
+             Mock.Of<IMediaSourceManager>(),
+-            Mock.Of<IHostApplicationLifetime>());
++            Mock.Of<IHostApplicationLifetime>(),
++            new Lazy<ITranscodeManager>(() => Mock.Of<ITranscodeManager>()));
+         var session = await sessionManager.LogSessionActivity(
+             "Test Client",
+             "1.0.0",
+diff --git a/tests/Jellyfin.Server.Implementations.Tests/SessionManager/PlayCommandQueueTests.cs b/tests/Jellyfin.Server.Implementations.Tests/SessionManager/PlayCommandQueueTests.cs
+index 13081dc..32ef04f 100644
+--- a/tests/Jellyfin.Server.Implementations.Tests/SessionManager/PlayCommandQueueTests.cs
++++ b/tests/Jellyfin.Server.Implementations.Tests/SessionManager/PlayCommandQueueTests.cs
+@@ -11,6 +11,7 @@ using MediaBrowser.Controller.Entities;
+ using MediaBrowser.Controller.Entities.Audio;
+ using MediaBrowser.Controller.Events;
+ using MediaBrowser.Controller.Library;
++using MediaBrowser.Controller.MediaEncoding;
+ using MediaBrowser.Controller.Session;
+ using MediaBrowser.Model.Session;
+ using Microsoft.Extensions.Hosting;
+@@ -62,7 +63,8 @@ public class PlayCommandQueueTests : IDisposable
+             Mock.Of<IServerApplicationHost>(),
+             Mock.Of<IDeviceManager>(),
+             Mock.Of<IMediaSourceManager>(),
+-            Mock.Of<IHostApplicationLifetime>());
++            Mock.Of<IHostApplicationLifetime>(),
++            new Lazy<ITranscodeManager>(() => Mock.Of<ITranscodeManager>()));
+ 
+         var session = await sessionManager.LogSessionActivity("app_name", "0.0.0", "device_id", "device_name", "127.0.0.1", null);
+ 
+diff --git a/tests/Jellyfin.Server.Implementations.Tests/SessionManager/RewatchPlayStateTests.cs b/tests/Jellyfin.Server.Implementations.Tests/SessionManager/RewatchPlayStateTests.cs
+index dd2e935..6273010 100644
+--- a/tests/Jellyfin.Server.Implementations.Tests/SessionManager/RewatchPlayStateTests.cs
++++ b/tests/Jellyfin.Server.Implementations.Tests/SessionManager/RewatchPlayStateTests.cs
+@@ -11,6 +11,7 @@ using MediaBrowser.Controller.Entities;
+ using MediaBrowser.Controller.Entities.TV;
+ using MediaBrowser.Controller.Events;
+ using MediaBrowser.Controller.Library;
++using MediaBrowser.Controller.MediaEncoding;
+ using Microsoft.Extensions.Hosting;
+ using Microsoft.Extensions.Logging.Abstractions;
+ using Moq;
+@@ -93,7 +94,8 @@ public sealed class RewatchPlayStateTests : IDisposable
+             Mock.Of<IServerApplicationHost>(),
+             Mock.Of<IDeviceManager>(),
+             Mock.Of<IMediaSourceManager>(),
+-            Mock.Of<IHostApplicationLifetime>());
++            Mock.Of<IHostApplicationLifetime>(),
++            new Lazy<ITranscodeManager>(() => Mock.Of<ITranscodeManager>()));
+     }
+ 
+     private static void Invoke(Emby.Server.Implementations.Session.SessionManager sessionManager, string name, params object?[] args)
+diff --git a/tests/Jellyfin.Server.Implementations.Tests/SessionManager/SessionManagerTests.cs b/tests/Jellyfin.Server.Implementations.Tests/SessionManager/SessionManagerTests.cs
+index f7815f2..80c033b 100644
+--- a/tests/Jellyfin.Server.Implementations.Tests/SessionManager/SessionManagerTests.cs
++++ b/tests/Jellyfin.Server.Implementations.Tests/SessionManager/SessionManagerTests.cs
+@@ -11,6 +11,7 @@ using MediaBrowser.Controller.Drawing;
+ using MediaBrowser.Controller.Dto;
+ using MediaBrowser.Controller.Events;
+ using MediaBrowser.Controller.Library;
++using MediaBrowser.Controller.MediaEncoding;
+ using MediaBrowser.Controller.Net;
+ using MediaBrowser.Controller.Session;
+ using MediaBrowser.Model.Configuration;
+@@ -43,7 +44,8 @@ public class SessionManagerTests
+             Mock.Of<IServerApplicationHost>(),
+             Mock.Of<IDeviceManager>(),
+             Mock.Of<IMediaSourceManager>(),
+-            Mock.Of<IHostApplicationLifetime>());
++            Mock.Of<IHostApplicationLifetime>(),
++            new Lazy<ITranscodeManager>(() => Mock.Of<ITranscodeManager>()));
+ 
+         await Assert.ThrowsAsync(exceptionType, () => sessionManager.GetAuthorizationToken(
+             new User("test", "default", "default"),
+@@ -70,7 +72,8 @@ public class SessionManagerTests
+             Mock.Of<IServerApplicationHost>(),
+             Mock.Of<IDeviceManager>(),
+             Mock.Of<IMediaSourceManager>(),
+-            Mock.Of<IHostApplicationLifetime>());
++            Mock.Of<IHostApplicationLifetime>(),
++            new Lazy<ITranscodeManager>(() => Mock.Of<ITranscodeManager>()));
+ 
+         await Assert.ThrowsAsync(exceptionType, () => sessionManager.AuthenticateNewSessionInternal(authenticationRequest, false));
+     }
+@@ -281,7 +284,8 @@ public class SessionManagerTests
+             Mock.Of<IServerApplicationHost>(),
+             Mock.Of<IDeviceManager>(),
+             Mock.Of<IMediaSourceManager>(),
+-            Mock.Of<IHostApplicationLifetime>());
++            Mock.Of<IHostApplicationLifetime>(),
++            new Lazy<ITranscodeManager>(() => Mock.Of<ITranscodeManager>()));
+     }
+ 
+     // All sessions are logged with the same client and device id on purpose, those values are taken
