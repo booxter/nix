@@ -5,6 +5,47 @@ const path = require("node:path");
 const failedInputs = require("./tack-report.cjs");
 const codeBlock = require("./markdown.cjs");
 
+const schemaGlobs = [
+  "nixos/_mixins/*/schema.json",
+  "nixos/_mixins/*/schema/*.json",
+];
+
+async function schemaVersion(root, file) {
+  const schema = JSON.parse(await fs.readFile(path.join(root, file), "utf8"));
+  return schema.version ?? schema.info?.version ?? schema["x-shelfmark-version"];
+}
+
+function serviceName(file) {
+  const mixin = file.split("/")[2];
+  const name = mixin === "servarr" ? path.basename(file, ".json") : mixin;
+  if (name === "pinepods") {
+    return "PinePods";
+  }
+  return name[0].toUpperCase() + name.slice(1);
+}
+
+async function appendSchemaChanges(body, root, files, previousVersions) {
+  const changes = [];
+  for (const file of files) {
+    if (!file.startsWith("nixos/_mixins/")) {
+      continue;
+    }
+
+    const before = previousVersions.get(file);
+    const after = await schemaVersion(root, file);
+    const version =
+      before && after && before !== after ? ` ${before} → ${after}` : "";
+    changes.push(`- ${serviceName(file)}${version}`);
+  }
+
+  if (changes.length) {
+    await fs.appendFile(
+      body,
+      `\n**Updated settings schemas**\n\n${changes.join("\n")}\n`,
+    );
+  }
+}
+
 module.exports = async function prepare({
   exec,
   core,
@@ -27,17 +68,19 @@ module.exports = async function prepare({
     return;
   }
 
+  const previousVersions = new Map();
   const schemaPaths = [];
   if (
     ["nixpkgs", "nixpkgs-unstable"].some(
       (name) => oldLock[name]?.narHash !== newLock[name]?.narHash,
     )
   ) {
+    for await (const file of fs.glob(schemaGlobs, { cwd: root })) {
+      previousVersions.set(file, await schemaVersion(root, file));
+    }
+
     await exec.exec("nix", ["run", ".#update-schemas"], { cwd: root });
-    schemaPaths.push(
-      ":(glob)nixos/_mixins/*/schema.json",
-      ":(glob)nixos/_mixins/*/schema/*.json",
-    );
+    schemaPaths.push(...schemaGlobs.map((glob) => `:(glob)${glob}`));
   }
 
   const { stdout } = await exec.getExecOutput(
@@ -84,6 +127,8 @@ module.exports = async function prepare({
     ],
     { cwd: root },
   );
+
+  await appendSchemaChanges(body, root, files, previousVersions);
 
   if (outcome === "failure") {
     const report = JSON.parse(

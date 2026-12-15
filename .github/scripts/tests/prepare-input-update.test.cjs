@@ -82,18 +82,34 @@ async function fixture(
   };
 }
 
-test("a partial nixpkgs update includes refreshed schemas but excludes unrelated files", async (t) => {
-  const { options, outputs } = await fixture(t, {
+async function writeSchemas(root, schemas) {
+  for (const [file, schema] of Object.entries(schemas)) {
+    const target = path.join(root, "nixos/_mixins", file);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, JSON.stringify(schema));
+  }
+}
+
+test("a partial nixpkgs update reports only changed schemas and their version bumps", async (t) => {
+  const { options, outputs, body } = await fixture(t, {
     updatedPin: "nixpkgs",
-    async refreshSchemas(root) {
-      const service = path.join(root, "nixos/_mixins/example");
-      await fs.mkdir(path.join(service, "schema"), { recursive: true });
-      await fs.writeFile(path.join(service, "schema.json"), "{}");
-      await fs.writeFile(path.join(service, "schema/settings.json"), "{}");
-      await fs.writeFile(path.join(service, "resources.json"), "{}");
+    refreshSchemas(root) {
+      return writeSchemas(root, {
+        "bazarr/schema.json": { version: "1.6.3" },
+        "seerr/schema/settings.json": { type: "object" },
+        "seerr/resources.json": {},
+        "servarr/schema/sonarr.json": { version: "5", definitions: {} },
+      });
     },
   });
+  await writeSchemas(options.root, {
+    "bazarr/schema.json": { version: "1.6.2" },
+    "jellyfin/schema/settings.json": {},
+    "seerr/schema/settings.json": {},
+    "servarr/schema/sonarr.json": { version: "5" },
+  });
   execFileSync("git", ["init", "-q"], { cwd: options.root });
+  execFileSync("git", ["add", "nixos"], { cwd: options.root });
   options.exec.getExecOutput = async (command, args, settings) => ({
     stdout: execFileSync(command, args, { ...settings, encoding: "utf8" }),
   });
@@ -101,9 +117,25 @@ test("a partial nixpkgs update includes refreshed schemas but excludes unrelated
   await prepare(options);
   assert.deepEqual(outputs["add-paths"].split("\n"), [
     ":(literal).tack/pins.lock.json",
-    ":(literal)nixos/_mixins/example/schema.json",
-    ":(literal)nixos/_mixins/example/schema/settings.json",
+    ":(literal)nixos/_mixins/bazarr/schema.json",
+    ":(literal)nixos/_mixins/seerr/schema/settings.json",
+    ":(literal)nixos/_mixins/servarr/schema/sonarr.json",
   ]);
+  assert.ok(
+    (await body()).includes(
+      "**Updated settings schemas**\n\n- Bazarr 1.6.2 → 1.6.3\n- Seerr\n- Sonarr\n\n",
+    ),
+  );
+});
+
+test("a nixpkgs bump without schema changes omits the section", async (t) => {
+  const { options, body } = await fixture(t, {
+    updatedPin: "nixpkgs",
+    refreshSchemas() {},
+  });
+  options.outcome = "success";
+  await prepare(options);
+  assert.doesNotMatch(await body(), /Updated settings schemas/);
 });
 
 test("failed schema generation blocks publication", async (t) => {
