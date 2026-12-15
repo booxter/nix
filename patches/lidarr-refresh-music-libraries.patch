@@ -3,6 +3,20 @@ folders are direct children of the music root. Jellyfin walks up to the
 indexed root for a new artist. An empty library has no indexed root yet,
 so keep Lidarr's full scan fallback for the first import.
 
+--- a/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowser.cs
++++ b/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowser.cs
+@@ -108,6 +108,11 @@
+             {
+                 _mediaBrowserService.Notify(Settings, TRACK_RETAGGED_TITLE_BRANDED, message.Message);
+             }
++
++            if (Settings.UpdateLibrary)
++            {
++                _mediaBrowserService.Update(Settings, message.Artist);
++            }
+         }
+ 
+         public override void OnApplicationUpdate(ApplicationUpdateMessage updateMessage)
 --- a/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserProxy.cs
 +++ b/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserProxy.cs
 @@ -78,12 +78,23 @@
