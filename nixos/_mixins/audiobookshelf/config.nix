@@ -113,6 +113,11 @@ in
       restartUnits = [ "audiobookshelf-reconcile.service" ];
     };
 
+    sops.secrets."audiobookshelf/mail" = {
+      mode = "0400";
+      restartUnits = [ "audiobookshelf-reconcile.service" ];
+    };
+
     systemd.services = {
       # Upstream assumes dataDir lives under /var/lib. An absolute
       # StateDirectory is ignored by systemd, so retain only settings that work
@@ -158,6 +163,7 @@ in
         inherit (cfg) settings;
         libraries = validLibraries;
         apiTokenFile = config.sops.secrets."audiobookshelf/bootstrap/api_token".path;
+        mailFile = config.sops.secrets."audiobookshelf/mail".path;
       };
     };
   };
