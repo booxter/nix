@@ -84,12 +84,12 @@
     "type": "github",
     "owner": "homebrew",
     "repo": "homebrew-cask",
-    "rev": "0ded3bbddb382537b574417e55727b5730642bcc",
-    "narHash": "sha256-hku21l+U1VWg2N0OqflhN6TVE1UdFxCHAZj5yzV8WHQ=",
-    "lastModified": 1797238539,
+    "rev": "ae584e39c52eb60b3bb6014505a483e98c97344d",
+    "narHash": "sha256-DMX2DzH5shpjbBTgC9T8CguSBxtovxdZyLLYO/nu9Rw=",
+    "lastModified": 1797330920,
     "archive": {
-      "hash": "sha256-Hsx0yFIA+Mil5IY5zx7kfz1cmy8ZWxGxh04tuPyJsu4=",
-      "outHash": "sha256-tyAULwqVRVMm2BrXwavTUTf5uFgrO+W3bqzp1auEYRk="
+      "hash": "sha256-OQ0slQUgp6gtk1vSWJoidI556vGbrcI6c8iROuK8bao=",
+      "outHash": "sha256-F0108BMSF5RC3OPb1XefqxxIvj1Z/5JyBeUD3PzZtOE="
     },
     "public": true
   },
@@ -97,12 +97,12 @@
     "type": "github",
     "owner": "homebrew",
     "repo": "homebrew-core",
-    "rev": "1b2ef2f41754043c2744725638980760700e8727",
-    "narHash": "sha256-WS5vZ353RaJaXC5Y1cb+dBNB27glgmLKsDtcrHfg2M0=",
-    "lastModified": 1797240389,
+    "rev": "ad298cafc2e3ded02667edb14099da1e3c1f403d",
+    "narHash": "sha256-g+R6YXy0xExxwRX2rHSuDWFlDu78vg1Q6SpDk4+VamU=",
+    "lastModified": 1797331666,
     "archive": {
-      "hash": "sha256-LyB2kkTqQgUvRpDaoiygPPjNYOaktZXbDp0pCdXb+Pc=",
-      "outHash": "sha256-qv1L49JTgkRpHZq7iK7xtrL7D0QTocTr+zB7GicH/wU="
+      "hash": "sha256-banBvD3rTLo6RA/+H6yIwPce443y/BmMQcnPd6QjuSs=",
+      "outHash": "sha256-0c77Um8JWDRCDfTki2nxcyZ1LbhoDfaTRxopv1LGr9w="
     },
     "public": true
   },
@@ -141,9 +141,9 @@
     "type": "github",
     "owner": "nix-darwin",
     "repo": "nix-darwin",
-    "rev": "90450f8d2603387ac9b59e1c967ff6074d42a087",
-    "narHash": "sha256-ZhNMA0s3tq73tuDASYMTegvYR+zJB1pEtjI2YOn+t1Y=",
-    "lastModified": 1796951616,
+    "rev": "4748a9b01d0df23ea74e42fe300c51a1900a5c20",
+    "narHash": "sha256-Kk6j555cr76dbVRIRdRYcKkTnH5orhqD5E0QyCmSTmA=",
+    "lastModified": 1797297802,
     "public": true
   },
   "nix-darwin-launchd": {
@@ -191,10 +191,10 @@
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixpkgs/26.11/nixpkgs-26.11pre1131844.58e53358af19/nixexprs.tar.zst?lastModified=1797080969&rev=58e53358af19e473a0a55e705e06bcd553336db3",
-    "rev": "58e53358af19e473a0a55e705e06bcd553336db3",
-    "narHash": "sha256-e75gZ8mhV54TgxqveNHdbWjm2ImycscuYqIEdrrK/u4=",
-    "lastModified": 1797080969
+    "url": "https://releases.nixos.org/nixpkgs/26.11/nixpkgs-26.11pre1132125.da57f36d005d/nixexprs.tar.zst?lastModified=1797272452&rev=da57f36d005d2c10d13da6eb82d9f3a07c9b3e82",
+    "rev": "da57f36d005d2c10d13da6eb82d9f3a07c9b3e82",
+    "narHash": "sha256-rpYH5MmT/YNdPMkFht7qY0vkQ3Teqd+wjfNMAIuU64s=",
+    "lastModified": 1797272452
   },
   "nixpkgs-unstable": {
     "type": "tarball",
@@ -216,18 +216,18 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "NUR",
-    "rev": "95ef771e7ef078c6071bd3bf4e457378d9942527",
-    "narHash": "sha256-s8w8NCgh45GZ02hN6IB/T6/j3LiAN8HVSF7ypuiIn7Y=",
-    "lastModified": 1797245866,
+    "rev": "2279ea5724b7a59c8eda434c5d22f79910ddb1d3",
+    "narHash": "sha256-jIvSA4gPNgb4IejnTaLKDEoA6dWd6+b8nJqRm2HGnlY=",
+    "lastModified": 1797332423,
     "public": true
   },
   "proxmox-nixos": {
     "type": "github",
     "owner": "SaumonNet",
     "repo": "proxmox-nixos",
-    "rev": "1734160906c5eef8e5190e00c579d51bc603dfaa",
-    "narHash": "sha256-hWDkJlMxLPXIwKudvWtGF7bNee+0wti2dOzs+s0TcDA=",
-    "lastModified": 1796935930,
+    "rev": "e3b9fdd1fb56298fbd7a97852f37798efe61d88e",
+    "narHash": "sha256-owWE5teujE008YA9l6zr8ucMSO1BdMUL+yzEFRNpKls=",
+    "lastModified": 1797258427,
     "public": true
   },
   "sops-nix": {
@@ -243,9 +243,9 @@
     "type": "github",
     "owner": "Gerg-L",
     "repo": "spicetify-nix",
-    "rev": "a14e0837b28bfcb8ba2fffde0f8d74a114a54cc9",
-    "narHash": "sha256-0k9qDhBBmtW00gO8/4ad3su0YPDkk+fj4J8Dkh0DV+M=",
-    "lastModified": 1796562189,
+    "rev": "3f1de6e16cf7dced099c9d011cd1f00e4ce5eb4a",
+    "narHash": "sha256-xux4PnqXHsPaSGIo/3b+VozEPooAhzmcZc783TJl9wg=",
+    "lastModified": 1797276068,
     "public": true
   },
   "stylix": {
