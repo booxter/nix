@@ -16,7 +16,7 @@ import pytest
 from argon2 import PasswordHasher
 from pinepods_tools.api import PinepodsApi, PinepodsApiError
 from pinepods_tools.cli import run_bootstrap
-from pinepods_tools.models import CreateAdminRequest
+from pinepods_tools.generated import CreateFirstAdminRequest
 from pinepods_tools.service import PinepodsServiceError, bootstrap_admin
 
 Response = tuple[int, object]
@@ -25,9 +25,9 @@ Response = tuple[int, object]
 @dataclass
 class ApiState:
     self_service: list[Response] = field(
-        default_factory=lambda: [(200, {"first_admin_created": False})]
+        default_factory=lambda: [(200, {"status": False, "first_admin_created": False})]
     )
-    create_response: Response = (200, {"user_id": 42})
+    create_response: Response = (200, {"message": "created", "user_id": 42})
     created_admins: list[dict[str, object]] = field(default_factory=list)
 
     def next_status(self) -> Response:
@@ -84,7 +84,9 @@ def api(base_url: str) -> tuple[httpx.Client, PinepodsApi]:
 
 
 def test_bootstrap_waits_then_creates_typed_admin(tmp_path: Path) -> None:
-    state = ApiState(self_service=[(503, {}), (200, {"first_admin_created": False})])
+    state = ApiState(
+        self_service=[(503, {}), (200, {"status": False, "first_admin_created": False})]
+    )
     email = tmp_path / "email"
     password = tmp_path / "password"
     email.write_text("admin@example.test\n", encoding="utf-8")
@@ -120,13 +122,13 @@ def test_bootstrap_waits_then_creates_typed_admin(tmp_path: Path) -> None:
 
 
 def test_bootstrap_is_idempotent_when_admin_exists() -> None:
-    state = ApiState(self_service=[(200, {"first_admin_created": True})])
+    state = ApiState(self_service=[(200, {"status": False, "first_admin_created": True})])
     with api_server(state) as base_url:
         client, pinepods = api(base_url)
         with client:
             user_id = bootstrap_admin(
                 pinepods,
-                CreateAdminRequest(
+                CreateFirstAdminRequest(
                     username="admin",
                     fullname="Admin User",
                     email="admin@example.test",
@@ -146,7 +148,7 @@ def test_bootstrap_times_out_when_setup_api_stays_unavailable() -> None:
         with client, pytest.raises(PinepodsServiceError, match="Timed out"):
             bootstrap_admin(
                 pinepods,
-                CreateAdminRequest(
+                CreateFirstAdminRequest(
                     username="admin",
                     fullname="Admin User",
                     email="admin@example.test",
@@ -158,7 +160,7 @@ def test_bootstrap_times_out_when_setup_api_stays_unavailable() -> None:
 
 
 def test_api_rejects_invalid_self_service_state() -> None:
-    state = ApiState(self_service=[(200, {"first_admin_created": "invalid"})])
+    state = ApiState(self_service=[(200, {"status": False, "first_admin_created": "invalid"})])
     with api_server(state) as base_url:
         client, pinepods = api(base_url)
         with client, pytest.raises(PinepodsApiError, match="invalid self-service"):

@@ -6,7 +6,7 @@ from pathlib import Path
 from config_reconcile.readiness import wait_for
 
 from .api import PinepodsApi
-from .models import CreateAdminRequest
+from .generated import CreateFirstAdminRequest
 
 
 class PinepodsServiceError(RuntimeError):
@@ -19,11 +19,11 @@ def read_secret(path: Path) -> str:
 
 def bootstrap_admin(
     api: PinepodsApi,
-    request: CreateAdminRequest,
+    request: CreateFirstAdminRequest,
     *,
     timeout: float,
     sleep: Callable[[float], None],
-) -> int | str | None:
+) -> int | None:
     try:
         status = wait_for(api.self_service_status, timeout=timeout, sleep=sleep)
     except TimeoutError as error:

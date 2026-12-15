@@ -1,0 +1,464 @@
+{
+  "components": {
+    "schemas": {
+      "AdSkipAutoActivateRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "podcast_id": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "podcast_id",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "AiSettingsUpdate": {
+        "description": "Update payload from the settings page. `llm_api_key` is only written when `Some(non-empty)`,\nso leaving the field blank preserves the stored key; `clear_api_key` removes it.",
+        "properties": {
+          "clear_api_key": {
+            "type": "boolean"
+          },
+          "llm_api_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "llm_backend": {
+            "type": "string"
+          },
+          "llm_model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "llm_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcription_model": {
+            "type": "string"
+          },
+          "whisper_compute_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whisper_device": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "transcription_model",
+          "llm_backend"
+        ],
+        "type": "object"
+      },
+      "AutoAdDetectRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "podcast_id": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "podcast_id",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "AutoDownloadRequest": {
+        "properties": {
+          "auto_download": {
+            "type": "boolean"
+          },
+          "podcast_id": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "podcast_id",
+          "auto_download",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "AutoDownloadStatusRequest": {
+        "properties": {
+          "podcast_id": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "podcast_id",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "AutoDownloadStatusResponse": {
+        "properties": {
+          "auto_download": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auto_download"
+        ],
+        "type": "object"
+      },
+      "AutoTranscribeRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "podcast_id": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "podcast_id",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "CreateApiKeyRequest": {
+        "properties": {
+          "podcast_ids": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rssonly": {
+            "type": "boolean"
+          },
+          "user_id": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "rssonly"
+        ],
+        "type": "object"
+      },
+      "CreateFirstAdminRequest": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "fullname": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password",
+          "email",
+          "fullname"
+        ],
+        "type": "object"
+      },
+      "CreateFirstAdminResponse": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "user_id": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "GetUserResponse": {
+        "properties": {
+          "retrieved_id": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "retrieved_id"
+        ],
+        "type": "object"
+      },
+      "LoginResponse": {
+        "properties": {
+          "mfa_required": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "mfa_session_token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "retrieved_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "user_id": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "PodcastListResponse": {
+        "properties": {
+          "pods": {
+            "items": {
+              "$ref": "#/components/schemas/PodcastResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pods"
+        ],
+        "type": "object"
+      },
+      "PodcastResponse": {
+        "properties": {
+          "artworkurl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "categories": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "episodecount": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "explicit": {
+            "type": "boolean"
+          },
+          "feedurl": {
+            "type": "string"
+          },
+          "is_favorite": {
+            "type": "boolean"
+          },
+          "is_video": {
+            "type": "boolean"
+          },
+          "newest_episode_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "oldest_episode_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "play_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "podcastid": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "podcastindexid": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "podcastname": {
+            "type": "string"
+          },
+          "websiteurl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "podcastid",
+          "podcastname",
+          "feedurl",
+          "explicit",
+          "is_favorite",
+          "is_video",
+          "play_count"
+        ],
+        "type": "object"
+      },
+      "SelfServiceStatusResponse": {
+        "properties": {
+          "first_admin_created": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "first_admin_created"
+        ],
+        "type": "object"
+      },
+      "UserDetails": {
+        "properties": {
+          "Email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "Fullname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "Hashed_PW": {
+            "description": "Always null: the password hash is never sent to clients. Kept for response compatibility.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "Salt": {
+            "description": "Always null; kept for response compatibility.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "UseGravatar": {
+            "description": "Whether the clients show the user's Gravatar. Off by default.",
+            "type": "boolean"
+          },
+          "UserID": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "Username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "UserID",
+          "UseGravatar"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "PinePods API",
+    "version": "0.9.2"
+  },
+  "openapi": "3.1.0",
+  "paths": {}
+}

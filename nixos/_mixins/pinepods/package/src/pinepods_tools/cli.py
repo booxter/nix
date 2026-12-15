@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 
 from .api import PinepodsApi, PinepodsApiError
-from .models import CreateAdminRequest
+from .generated import CreateFirstAdminRequest
 from .service import (
     PinepodsServiceError,
     bootstrap_admin,
@@ -40,9 +40,9 @@ def run_bootstrap(
     arguments: Sequence[str],
     *,
     sleep: Callable[[float], None],
-) -> int | str | None:
+) -> int | None:
     args = bootstrap_parser().parse_args(arguments)
-    request = CreateAdminRequest(
+    request = CreateFirstAdminRequest(
         username=str(args.username),
         fullname=str(args.full_name),
         email=read_secret(Path(str(args.email_file))),
