@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Protocol
 
 import httpx
-from pydantic import BaseModel, Field, StrictBool, TypeAdapter
+from pydantic import BaseModel, Field, StrictBool
 
-from .api import PinepodsApiError
+from .api import PinepodsApi, PinepodsApiError
 from .cli import api_client
 from .service import read_secret
 
@@ -41,49 +40,14 @@ class SubscriptionApi(Protocol):
     def ensure_settings(self, user_id: int, podcast_id: int) -> None: ...
 
 
-class HttpSubscriptionApi:
-    def __init__(self, client: httpx.Client, api_key: str) -> None:
-        self.client = client
-        self.headers = {"Api-Key": api_key}
-
-    def request(
-        self,
-        method: str,
-        endpoint: str,
-        *,
-        params: dict[str, int] | None = None,
-        json: Mapping[str, int | bool] | None = None,
-    ) -> object:
-        try:
-            response = self.client.request(
-                method, f"/api/data/{endpoint}", headers=self.headers, params=params, json=json
-            )
-            response.raise_for_status()
-            return response.json()
-        except (httpx.HTTPError, ValueError) as error:
-            raise PinepodsApiError(f"PinePods API request failed: {endpoint}") from error
-
+class HttpSubscriptionApi(PinepodsApi):
     def user_id(self) -> int:
         return self.parse(User, self.request("GET", "get_user"), "get_user").retrieved_id
-
-    def downloads_enabled(self) -> bool:
-        result = self.request("GET", "download_status")
-        try:
-            return TypeAdapter(StrictBool).validate_python(result)
-        except ValueError as error:
-            raise PinepodsApiError("Invalid PinePods download status") from error
 
     def podcasts(self, user_id: int) -> list[int]:
         endpoint = f"return_pods/{user_id}"
         result = self.parse(Podcasts, self.request("GET", endpoint), endpoint)
         return [podcast.podcastid for podcast in result.pods]
-
-    @staticmethod
-    def parse[T: BaseModel](model: type[T], value: object, endpoint: str) -> T:
-        try:
-            return model.model_validate(value)
-        except ValueError as error:
-            raise PinepodsApiError(f"Invalid PinePods response: {endpoint}") from error
 
     def ensure_settings(self, user_id: int, podcast_id: int) -> None:
         ids = {"user_id": user_id, "podcast_id": podcast_id}

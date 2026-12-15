@@ -11,16 +11,46 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 from pinepods_tools.api import PinepodsApiError
+from pinepods_tools.settings import HttpSettingsApi, ServerSettings, reconcile
 from pinepods_tools.subscriptions import HttpSubscriptionApi, enforce
 
 
 @dataclass
 class State:
+    ai: dict[str, object] = field(
+        default_factory=lambda: {
+            "transcription_model": "tiny",
+            "whisper_device": "cuda",
+            "whisper_compute_type": "float16",
+            "llm_backend": "local",
+            "llm_model": None,
+            "llm_url": None,
+            "has_api_key": True,
+        }
+    )
+    ignored: str | None = None
     podcasts: dict[int, dict[str, bool]] = field(default_factory=dict)
     writes: list[tuple[int, str]] = field(default_factory=list)
     downloads: object = True
     invalid_pods: bool = False
     invalid_setting: bool = False
+
+    def update_server(self, endpoint: str, body: dict[str, object]) -> None:
+        self.writes.append((0, endpoint))
+        if self.ignored == endpoint:
+            return
+        if endpoint == "enable_disable_downloads":
+            self.downloads = not self.downloads
+            return
+        if body.pop("clear_api_key", False):
+            self.ai["has_api_key"] = False
+        self.ai.update({"whisper_device": "cpu", "whisper_compute_type": "int8"})
+        self.ai.update(body)
+
+    def list_podcasts(self) -> object:
+        if self.invalid_pods:
+            return "invalid"
+        return [{"podcastid": p} for p in self.podcasts]
 
 
 @contextmanager
@@ -35,11 +65,10 @@ def server(state: State) -> Iterator[str]:
                 self.respond(200, {"retrieved_id": 2})
             elif endpoint == "download_status":
                 self.respond(200, state.downloads)
+            elif endpoint == "ai_settings":
+                self.respond(200, {"settings": state.ai})
             elif endpoint == "return_pods/2":
-                pods: object = (
-                    "invalid" if state.invalid_pods else [{"podcastid": p} for p in state.podcasts]
-                )
-                self.respond(200, {"pods": pods})
+                self.respond(200, {"pods": state.list_podcasts()})
             elif endpoint.startswith("get_"):
                 params = parse_qs(path.query)
                 if params.get("user_id") != ["2"]:
@@ -53,9 +82,16 @@ def server(state: State) -> Iterator[str]:
 
         def do_POST(self) -> None:
             endpoint = urlsplit(self.path).path.removeprefix("/api/data/")
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            if self.headers.get("Api-Key") != "secret" or body["user_id"] != 2:
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
+            global_setting = endpoint in {"ai_settings", "enable_disable_downloads"}
+            if self.headers.get("Api-Key") != "secret" or (
+                not global_setting and body["user_id"] != 2
+            ):
                 self.respond(403, {})
+                return
+            if global_setting:
+                state.update_server(endpoint, body)
+                self.respond(200, {})
                 return
             podcast = body["podcast_id"]
             if endpoint == "get_auto_download_status":
@@ -86,6 +122,40 @@ def server(state: State) -> Iterator[str]:
         httpd.shutdown()
         thread.join()
         httpd.server_close()
+
+
+def test_server_settings_preserve_whisper_and_repair_drift() -> None:
+    state = State(downloads=False)
+    settings = ServerSettings(
+        downloadsEnabled=True, ai={"llm_backend": "remote", "llm_model": "new"}
+    )
+    with server(state) as url, httpx.Client(base_url=url, trust_env=False) as client:
+        api = HttpSettingsApi(client, "secret")
+        assert reconcile(api, settings)
+        assert state.downloads
+        assert state.ai["llm_model"] == "new"
+        assert not state.ai["has_api_key"]
+        assert state.ai["whisper_device"] == "cuda"
+        assert state.ai["whisper_compute_type"] == "float16"
+        assert state.ai["transcription_model"] == "tiny"
+        state.writes.clear()
+        assert not reconcile(api, settings)
+        assert not state.writes
+        state.ai["has_api_key"] = True
+        assert reconcile(api, settings)
+        assert not state.ai["has_api_key"]
+
+
+@pytest.mark.parametrize("ignored", ["ai_settings", "enable_disable_downloads"])
+def test_ignored_writes_fail_without_repeating_toggle(ignored: str) -> None:
+    state = State(downloads=False, ignored=ignored)
+    with (
+        server(state) as url,
+        httpx.Client(base_url=url, trust_env=False) as client,
+        pytest.raises(PinepodsApiError, match="did not apply"),
+    ):
+        reconcile(HttpSettingsApi(client, "secret"), ServerSettings(downloadsEnabled=True, ai={}))
+    assert state.writes.count((0, ignored)) == 1
 
 
 def settings() -> dict[str, bool]:

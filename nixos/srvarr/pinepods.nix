@@ -3,6 +3,7 @@
   host.pinepods = {
     ollamaHost = "frame";
     adDetectionModel = "gemma3:27b";
+    settings.downloadsEnabled = true;
   };
 
   # TODO: Migrate this existing cluster to PostgreSQL's NixOS-managed default

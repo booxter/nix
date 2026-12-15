@@ -11,6 +11,7 @@ dependencies = ["config-reconcile", "argon2-cffi", "httpx", "pydantic"]
 
 [project.scripts]
 pinepods-bootstrap-admin = "pinepods_tools.cli:bootstrap_main"
+pinepods-config = "pinepods_tools.cli:settings_main"
 pinepods-enforce-subscriptions = "pinepods_tools.subscriptions:main"
 
 [tool.setuptools]

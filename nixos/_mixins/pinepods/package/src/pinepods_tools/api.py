@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 import httpx
 from argon2 import PasswordHasher
 from config_reconcile.readiness import probe_get
+from pydantic import BaseModel, StrictBool, TypeAdapter
 
 from .generated import (
     CreateFirstAdminRequest,
@@ -16,8 +19,40 @@ class PinepodsApiError(RuntimeError):
 
 
 class PinepodsApi:
-    def __init__(self, client: httpx.Client) -> None:
+    def __init__(self, client: httpx.Client, api_key: str | None = None) -> None:
         self.client = client
+        self.headers = {"Api-Key": api_key} if api_key else {}
+
+    def request(
+        self,
+        method: str,
+        endpoint: str,
+        *,
+        params: dict[str, int] | None = None,
+        json: Mapping[str, object] | None = None,
+    ) -> object:
+        try:
+            response = self.client.request(
+                method, f"/api/data/{endpoint}", headers=self.headers, params=params, json=json
+            )
+            response.raise_for_status()
+            return response.json()
+        except (httpx.HTTPError, ValueError):
+            raise PinepodsApiError(f"PinePods API request failed: {endpoint}") from None
+
+    @staticmethod
+    def parse[T: BaseModel](model: type[T], value: object, endpoint: str) -> T:
+        try:
+            return model.model_validate(value)
+        except ValueError:
+            raise PinepodsApiError(f"Invalid PinePods response: {endpoint}") from None
+
+    def downloads_enabled(self) -> bool:
+        result = self.request("GET", "download_status")
+        try:
+            return TypeAdapter(StrictBool).validate_python(result)
+        except ValueError:
+            raise PinepodsApiError("Invalid PinePods download status") from None
 
     def self_service_status(self, timeout: float) -> SelfServiceStatusResponse:
         try:

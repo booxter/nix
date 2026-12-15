@@ -17,7 +17,7 @@ machine.succeed(
 )
 machine.succeed("runuser -u pinepods -- test -w /srv/podcasts/podcasts/pinepods")
 
-machine.wait_for_unit("pinepods-ai-settings.service")
+machine.wait_for_unit("pinepods-config.service")
 login = json.loads(
     machine.succeed(
         "curl -sS --fail-with-body -u owner:test-password http://127.0.0.1:8040/api/data/get_key"

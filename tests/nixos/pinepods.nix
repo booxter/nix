@@ -38,6 +38,7 @@ pkgs.testers.runNixOSTest {
       pinepods = {
         ollamaHost = "ollama";
         adDetectionModel = "test-model";
+        settings.downloadsEnabled = true;
       };
       pki.authority = {
         hostName = "ollama";
