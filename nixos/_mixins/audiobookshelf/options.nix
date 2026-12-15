@@ -1,17 +1,27 @@
-{ lib, pkgs, ... }:
+{ lib, ... }:
 let
+  schema = builtins.fromJSON (builtins.readFile ./schema.json);
+  converter = import ../../../lib/settings-schema.nix {
+    inherit lib;
+    description = "Audiobookshelf setting.";
+  };
   settingsOption =
-    description:
+    node: description:
     lib.mkOption {
-      type = lib.types.attrsOf (pkgs.formats.json { }).type;
+      type = converter.convert node;
       default = { };
+      apply = converter.pruneNulls;
       inherit description;
     };
+  # The media library's content type determines audiobooksOnly.
+  librarySettings = schema.definitions.library // {
+    properties = removeAttrs schema.definitions.library.properties [ "audiobooksOnly" ];
+  };
   libraryType = lib.types.submodule (
     { name, ... }:
     {
       options = {
-        settings = settingsOption "Audiobookshelf library settings managed through the API.";
+        settings = settingsOption librarySettings "Audiobookshelf library settings managed through the API.";
 
         displayName = lib.mkOption {
           type = lib.types.nonEmptyStr;
@@ -44,7 +54,7 @@ let
   );
   configType = lib.types.submodule {
     options = {
-      settings = settingsOption "Server settings managed through the Audiobookshelf API.";
+      settings = settingsOption schema.definitions.server "Server settings managed through the Audiobookshelf API.";
 
       stateDir = lib.mkOption {
         type = lib.types.strMatching "^/.*";

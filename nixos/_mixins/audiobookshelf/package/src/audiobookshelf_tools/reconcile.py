@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 from config_reconcile import Object, difference
 
@@ -22,7 +23,10 @@ def read_secret(path: Path) -> str:
 
 
 def read_settings(path: Path) -> ReconcileSettings:
-    return ReconcileSettings.model_validate_json(path.read_text(encoding="utf-8"))
+    try:
+        return ReconcileSettings.model_validate_json(path.read_bytes())
+    except ValueError as error:
+        raise AudiobookshelfError(f"Invalid Audiobookshelf configuration: {error}") from error
 
 
 def reconcile_oidc(
@@ -65,16 +69,16 @@ def reconcile_mail(api: AudiobookshelfApi, mail: MailSettings) -> bool:
         raise AudiobookshelfError("Ambiguous Audiobookshelf usernames")
 
     # The API replaces the entire device list. Resolve every grant before writing.
-    desired: Object = mail.model_dump(mode="json", by_alias=True, exclude={"devices"})
+    desired = mail.root.copy()
+    devices = cast(list[Object], desired["ereaderDevices"])
     try:
         desired["ereaderDevices"] = [
             {
-                "name": device.name,
-                "email": device.email,
+                **device,
                 "availabilityOption": "specificUsers",
-                "users": [by_name[name] for name in device.users],
+                "users": [by_name[name] for name in cast(list[str], device["users"])],
             }
-            for device in mail.devices
+            for device in devices
         ]
     except KeyError:
         raise MissingDeviceUser("An e-reader user does not exist in Audiobookshelf") from None

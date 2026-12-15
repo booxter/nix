@@ -2,8 +2,31 @@
 pkgs.testers.runNixOSTest {
   name = "audiobookshelf";
   containers.machine =
-    { lib, utils, ... }:
     {
+      config,
+      lib,
+      utils,
+      ...
+    }:
+    let
+      cfg = config.host.audiobookshelf;
+    in
+    {
+      imports = [ ../../nixos/_mixins/audiobookshelf/options.nix ];
+      host.audiobookshelf = {
+        publicHostName = "books.example.test";
+        settings = {
+          backupSchedule = "15 4 * * *";
+          scannerFindCovers = true;
+        };
+        libraries.books = {
+          displayName = "Books";
+          settings = {
+            hideSingleBookSeries = true;
+            markAsFinishedPercentComplete = 95;
+          };
+        };
+      };
       services.audiobookshelf = {
         enable = true;
         port = 9292;
@@ -44,17 +67,10 @@ pkgs.testers.runNixOSTest {
               jwksUrl = "https://identity.example.test/jwks";
               secret.path = pkgs.writeText "oidc-secret" "test-secret";
             };
-            settings = {
-              backupSchedule = "15 4 * * *";
-              scannerFindCovers = true;
-            };
-            libraries.books = {
-              settings.hideSingleBookSeries = true;
-              displayName = "Books";
+            inherit (cfg) settings;
+            libraries.books = cfg.libraries.books // {
               media.path = "/srv/books";
               media.contentType = "ebooks";
-              icon = "database";
-              provider = "google";
             };
           })
           {

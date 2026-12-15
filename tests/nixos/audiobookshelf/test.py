@@ -42,6 +42,7 @@ with subtest("Apply authentication, server settings and library configuration"):
     assert settings["scannerFindCovers"]
     (library,) = api("api/libraries")["libraries"]
     assert library["settings"]["hideSingleBookSeries"]
+    assert library["settings"]["markAsFinishedPercentComplete"] == 95
     assert library["name"] == "Books"
     assert library["folders"][0]["fullPath"] == "/srv/books"
 

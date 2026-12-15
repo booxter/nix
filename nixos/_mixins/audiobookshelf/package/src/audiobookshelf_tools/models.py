@@ -1,7 +1,26 @@
 from __future__ import annotations
 
+import json
+from importlib.resources import files
+from typing import Annotated
+
 from config_reconcile import Object
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, RootModel
+from jsonschema import Draft7Validator
+from pydantic import AfterValidator, AliasChoices, BaseModel, ConfigDict, Field, RootModel
+
+_definitions = json.loads(files(__package__).joinpath("schema.json").read_text())["definitions"]
+
+
+def section(name: str) -> AfterValidator:
+    validator = Draft7Validator(_definitions[name])
+
+    def validate(value: Object) -> Object:
+        if error := next(validator.iter_errors(value), None):
+            # Never include input values from the mail credential in errors.
+            raise ValueError(f"Invalid Audiobookshelf {name} setting at {error.json_path}")
+        return value
+
+    return AfterValidator(validate)
 
 
 class DesiredLibrary(BaseModel):
@@ -12,7 +31,7 @@ class DesiredLibrary(BaseModel):
     media_type: str = Field(alias="mediaType", pattern="^book$")
     provider: str = Field(min_length=1)
     icon: str = Field(min_length=1)
-    settings: Object
+    settings: Annotated[Object, section("library")]
 
     def safe_update_payload(self) -> Object:
         return self.model_dump(mode="json", exclude={"path", "media_type"})
@@ -26,10 +45,10 @@ class DesiredLibrary(BaseModel):
 
 
 class ReconcileSettings(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
-    oidc: Object
-    settings: Object
+    oidc: Annotated[Object, section("oidc")]
+    settings: Annotated[Object, section("server")]
     libraries: tuple[DesiredLibrary, ...]
 
 
@@ -70,22 +89,5 @@ class Users(BaseModel):
     users: tuple[User, ...]
 
 
-class Device(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_min_length=1)
-
-    name: str
-    email: str
-    users: tuple[str, ...] = Field(min_length=1)
-
-
-class MailSettings(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_min_length=1)
-
-    host: str
-    port: int = Field(ge=1, le=65535)
-    secure: bool
-    reject_unauthorized: bool = Field(alias="rejectUnauthorized")
-    user: str
-    password: str = Field(alias="pass")
-    sender: str = Field(alias="fromAddress")
-    devices: tuple[Device, ...] = Field(alias="ereaderDevices")
+class MailSettings(RootModel[Annotated[Object, section("mail")]]):
+    model_config = ConfigDict(hide_input_in_errors=True)

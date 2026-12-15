@@ -7,7 +7,7 @@ name = "audiobookshelf-tools"
 version = "0.1.0"
 description = "Reconcile Audiobookshelf settings and libraries"
 requires-python = ">=3.13"
-dependencies = ["config-reconcile", "httpx", "pydantic", "pystemd"]
+dependencies = ["config-reconcile", "httpx", "jsonschema", "pydantic", "pystemd"]
 
 [project.scripts]
 audiobookshelf-reconcile = "audiobookshelf_tools.cli:main"
@@ -19,7 +19,7 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-audiobookshelf_tools = ["py.typed"]
+audiobookshelf_tools = ["py.typed", "schema.json"]
 
 [tool.pytest.ini_options]
 addopts = "-q --cov=audiobookshelf_tools --cov-report=term-missing --cov-fail-under=90"

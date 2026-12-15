@@ -269,6 +269,33 @@ def current_library(**changes: object) -> dict[str, object]:
     return result
 
 
+@pytest.mark.parametrize(
+    ("section", "invalid"),
+    [
+        ("settings", {"tokenSecret": "private"}),
+        ("settings", {"backupSchedule": True}),
+        ("oidc", {"authOpenIDClientSecret": "private"}),
+        ("library", {"markAsFinishedPercentComplete": 101}),
+        ("library", {"podcastSearchRegion": "us"}),
+    ],
+)
+def test_invalid_settings_fail_before_writes(
+    tmp_path: Path, section: str, invalid: dict[str, object]
+) -> None:
+    state = ApiState()
+    settings = desired_settings()
+    if section == "library":
+        libraries = cast(list[dict[str, object]], settings["libraries"])
+        libraries[0]["settings"] = invalid
+    else:
+        settings[section] = invalid
+
+    with pytest.raises(AudiobookshelfError, match="Invalid Audiobookshelf configuration") as error:
+        run_with_state(tmp_path, state, settings)
+    assert "private" not in str(error.value)
+    assert not state.writes
+
+
 def test_reconcile_updates_ordered_settings_and_creates_library(tmp_path: Path) -> None:
     state = ApiState()
     restarter = RecordingRestarter()
@@ -544,9 +571,19 @@ def test_unknown_or_ambiguous_users_leave_mail_untouched(tmp_path: Path, users: 
     assert state.mail == {}
 
 
-def test_invalid_mail_never_logs_private_values(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"port": -1},
+        {"pass": None},
+        {"ereaderDevices": [{"name": "Reader", "email": "private@example.test", "users": []}]},
+    ],
+)
+def test_invalid_mail_never_logs_private_values(tmp_path: Path, invalid: dict[str, object]) -> None:
+    state = ApiState()
     with pytest.raises(AudiobookshelfError, match=r"^Invalid Audiobookshelf mail credential$"):
-        run_with_state(tmp_path, ApiState(), mail={**mail_settings(), "port": -1})
+        run_with_state(tmp_path, state, mail={**mail_settings(), **invalid})
+    assert not state.writes
 
 
 @pytest.mark.parametrize("initialized", [True, False])
