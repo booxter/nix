@@ -64,6 +64,12 @@ let
       '';
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
       settings-schema = pkgs.callPackage ./settings-schema.nix { };
+      audiobookshelf-schema = pkgs.runCommand "audiobookshelf-schema-current" { } ''
+        diff -u ${../../nixos/_mixins/audiobookshelf/schema.json} ${
+          pkgs.callPackage ../../nixos/_mixins/audiobookshelf/schema { }
+        }
+        touch "$out"
+      '';
       servarr-schemas = pkgs.runCommand "servarr-schemas-current" { } ''
         for schema in ${pkgs.callPackage ../../nixos/_mixins/servarr/schema { }}/*.json; do
           diff -u "${../../nixos/_mixins/servarr/schema}/$(basename "$schema")" "$schema"
