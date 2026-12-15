@@ -10,8 +10,18 @@ let
   schema = builtins.fromJSON (builtins.readFile ./schema.json);
   converter = import ../../../lib/settings-schema.nix {
     inherit lib;
-    description = "PinePods AI setting.";
+    description = "PinePods setting.";
   };
+  # These endpoints replace the entire document. Require all fields in Nix.
+  requiredSettings =
+    model:
+    lib.mapAttrs (
+      _: field:
+      lib.mkOption {
+        type = converter.convert field;
+        description = field.description or "PinePods ${model} setting.";
+      }
+    ) schema.components.schemas.${model}.properties;
   ai = schema.components.schemas.AiSettingsUpdate;
 in
 {
@@ -39,6 +49,13 @@ in
             autoAdDetect = lib.mkEnableOption "automatic ad detection";
             adSkipAutoActivate = lib.mkEnableOption "ad skipping without manual approval";
           };
+          settings.selfServiceEnabled = lib.mkOption {
+            type = lib.types.bool;
+            description = "Allow users to register their own PinePods accounts.";
+          };
+          settings.podping = requiredSettings "SetPodping";
+          settings.ytDlp = requiredSettings "YtDlpSettingsUpdate";
+          settings.downloadMetadata = requiredSettings "DownloadMetadataSettings";
           settings.downloadsEnabled = lib.mkOption {
             type = lib.types.bool;
             description = "Allow PinePods to download episodes on the server.";

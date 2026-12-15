@@ -14,14 +14,16 @@ let
     ollamaTunnelPort
     ;
   settings = pkgs.writeText "pinepods-settings.json" (
-    builtins.toJSON {
-      inherit (cfg.settings) downloadsEnabled;
-      ai = cfg.settings.ai // {
-        llm_backend = "remote";
-        llm_model = cfg.adDetectionModel;
-        llm_url = "http://${serviceAddress}:${toString ollamaTunnelPort}/v1";
-      };
-    }
+    builtins.toJSON (
+      cfg.settings
+      // {
+        ai = cfg.settings.ai // {
+          llm_backend = "remote";
+          llm_model = cfg.adDetectionModel;
+          llm_url = "http://${serviceAddress}:${toString ollamaTunnelPort}/v1";
+        };
+      }
+    )
   );
   service = executable: args: {
     requires = [ "pinepods-bootstrap-admin.service" ];

@@ -25,8 +25,12 @@ def login(credentials: str) -> dict:
     return json.loads(machine.succeed(f"curl -sf -u {credentials} {base}/get_key"))
 
 
-def request(account: dict, endpoint: str, payload: dict | None = None):
+def request(
+    account: dict, endpoint: str, payload: dict | None = None, *, method: str | None = None
+):
     args = ["curl", "-sS", "--fail-with-body", "-H", "Api-Key: " + account["retrieved_key"]]
+    if method:
+        args.extend(["-X", method])
     if payload is not None:
         args.extend(["--json", json.dumps(payload)])
     body = machine.succeed(shlex.join([*args, f"{base}/{endpoint}"]))
@@ -77,17 +81,44 @@ assert models["models"]["llm_remote"] == ["test-model"], models
 machine.succeed("systemctl restart stunnel.service")
 machine.succeed("systemctl is-active podman-pinepods-ai.service")
 
+
+def check_server_policy() -> None:
+    assert request(owner, "self_service_status")["status"] is False
+    assert request(owner, "update_services")["podping"]["enabled"] is False
+    ytdlp = request(owner, "ytdlp_settings")["settings"]
+    assert ytdlp["auto_update"] is False and ytdlp["channel"] == "stable", ytdlp
+    assert request(owner, "download_metadata_settings") == {
+        "folder_cover": False,
+        "episode_cover": False,
+        "metadata_sidecar": False,
+        "metadata_format": "both",
+        "metadata_subfolder": True,
+    }
+
+
 # Repair managed settings without disturbing the transcription configuration.
+check_server_policy()
+request(owner, "enable_disable_self_service", method="POST")
+request(owner, "update_services/podping", {"enabled": True}, method="PUT")
+request(owner, "ytdlp_settings", {"auto_update": True, "channel": "nightly"})
+metadata = request(owner, "download_metadata_settings")
+request(owner, "download_metadata_settings", {**metadata, "folder_cover": True})
+assert request(owner, "self_service_status")["status"]
+assert request(owner, "update_services")["podping"]["enabled"]
+assert request(owner, "ytdlp_settings")["settings"]["auto_update"]
+assert request(owner, "download_metadata_settings")["folder_cover"]
 del settings["has_api_key"]
 request(owner, "ai_settings", {**settings, "llm_model": "drift", "whisper_compute_type": "float32"})
-machine.succeed(f"{api} -X POST {base}/enable_disable_downloads")
+request(owner, "enable_disable_downloads", method="POST")
 assert request(owner, "download_status") is False
 machine.succeed("systemctl restart pinepods-config.service")
+check_server_policy()
 restored = request(owner, "ai_settings")["settings"]
 assert restored["llm_model"] == "test-model", restored
 assert restored["whisper_compute_type"] == "float32", restored
 assert request(owner, "download_status") is True
 machine.succeed("systemctl restart pinepods-config.service")
+check_server_policy()
 assert request(owner, "ai_settings")["settings"] == restored
 assert request(owner, "download_status") is True
 

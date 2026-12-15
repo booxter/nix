@@ -26,8 +26,38 @@ def policy() -> Policy:
     )
 
 
+def server_settings() -> ServerSettings:
+    return ServerSettings.model_validate(
+        {
+            "downloadsEnabled": True,
+            "selfServiceEnabled": False,
+            "podping": {"enabled": False},
+            "ytDlp": {"auto_update": False, "channel": "stable"},
+            "downloadMetadata": {
+                "folder_cover": False,
+                "episode_cover": False,
+                "metadata_sidecar": False,
+                "metadata_format": "both",
+                "metadata_subfolder": True,
+            },
+            "ai": {"llm_backend": "remote", "llm_model": "new"},
+        }
+    )
+
+
 @dataclass
 class State:
+    registration: bool = True
+    podping: bool = True
+    ytdlp: dict[str, object] = field(
+        default_factory=lambda: {"auto_update": True, "channel": "nightly"}
+    )
+    metadata: dict[str, object] = field(
+        default_factory=lambda: {
+            **server_settings().downloadMetadata.model_dump(),
+            "episode_cover": True,
+        }
+    )
     ai: dict[str, object] = field(
         default_factory=lambda: {
             "transcription_model": "tiny",
@@ -49,6 +79,18 @@ class State:
     def update_server(self, endpoint: str, body: dict[str, object]) -> None:
         self.writes.append((0, endpoint))
         if self.ignored == endpoint:
+            return
+        if endpoint == "enable_disable_self_service":
+            self.registration = not self.registration
+            return
+        if endpoint == "update_services/podping":
+            self.podping = bool(body["enabled"])
+            return
+        if endpoint == "ytdlp_settings":
+            self.ytdlp = body
+            return
+        if endpoint == "download_metadata_settings":
+            self.metadata = body
             return
         if endpoint == "enable_disable_downloads":
             self.downloads = not self.downloads
@@ -81,14 +123,22 @@ def server(state: State) -> Iterator[str]:
         def do_GET(self) -> None:
             path = urlsplit(self.path)
             endpoint = path.path.removeprefix("/api/data/")
+            responses = {
+                "get_user": {"status": "success", "retrieved_id": 2},
+                "download_status": state.downloads,
+                "admin_self_service_status": {
+                    "status": state.registration,
+                    "first_admin_created": True,
+                },
+                "update_services": {"podping": {"enabled": state.podping, "client": {}}},
+                "ytdlp_settings": {"settings": {**state.ytdlp, "last_result": "ok"}},
+                "download_metadata_settings": state.metadata,
+                "ai_settings": {"settings": state.ai},
+            }
             if self.headers.get("Api-Key") != "secret":
                 self.respond(401, {})
-            elif endpoint == "get_user":
-                self.respond(200, {"status": "success", "retrieved_id": 2})
-            elif endpoint == "download_status":
-                self.respond(200, state.downloads)
-            elif endpoint == "ai_settings":
-                self.respond(200, {"settings": state.ai})
+            elif endpoint in responses:
+                self.respond(200, responses[endpoint])
             elif endpoint == "return_pods/2":
                 self.respond(200, {"pods": state.list_podcasts()})
             elif endpoint.startswith("get_"):
@@ -102,10 +152,24 @@ def server(state: State) -> Iterator[str]:
             else:
                 self.respond(404, {})
 
+        def do_PUT(self) -> None:
+            if self.path != "/api/data/update_services/podping":
+                self.respond(404, {})
+                return
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            state.update_server("update_services/podping", body)
+            self.respond(200, {})
+
         def do_POST(self) -> None:
             endpoint = urlsplit(self.path).path.removeprefix("/api/data/")
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
-            global_setting = endpoint in {"ai_settings", "enable_disable_downloads"}
+            global_setting = endpoint in {
+                "ai_settings",
+                "enable_disable_downloads",
+                "enable_disable_self_service",
+                "ytdlp_settings",
+                "download_metadata_settings",
+            }
             if self.headers.get("Api-Key") != "secret" or (
                 not global_setting and body["user_id"] != 2
             ):
@@ -148,13 +212,15 @@ def server(state: State) -> Iterator[str]:
 
 def test_server_settings_preserve_whisper_and_repair_drift() -> None:
     state = State(downloads=False)
-    settings = ServerSettings(
-        downloadsEnabled=True, ai={"llm_backend": "remote", "llm_model": "new"}
-    )
+    settings = server_settings()
     with server(state) as url, httpx.Client(base_url=url, trust_env=False) as client:
         api = HttpSettingsApi(client, "secret")
         assert reconcile(api, settings)
         assert state.downloads
+        assert not state.registration
+        assert not state.podping
+        assert state.ytdlp == {"auto_update": False, "channel": "stable"}
+        assert state.metadata == settings.downloadMetadata.model_dump()
         assert state.ai["llm_model"] == "new"
         assert not state.ai["has_api_key"]
         assert state.ai["whisper_device"] == "cuda"
@@ -168,7 +234,17 @@ def test_server_settings_preserve_whisper_and_repair_drift() -> None:
         assert not state.ai["has_api_key"]
 
 
-@pytest.mark.parametrize("ignored", ["ai_settings", "enable_disable_downloads"])
+@pytest.mark.parametrize(
+    "ignored",
+    [
+        "ai_settings",
+        "enable_disable_downloads",
+        "enable_disable_self_service",
+        "update_services/podping",
+        "ytdlp_settings",
+        "download_metadata_settings",
+    ],
+)
 def test_ignored_writes_fail_without_repeating_toggle(ignored: str) -> None:
     state = State(downloads=False, ignored=ignored)
     with (
@@ -176,7 +252,7 @@ def test_ignored_writes_fail_without_repeating_toggle(ignored: str) -> None:
         httpx.Client(base_url=url, trust_env=False) as client,
         pytest.raises(PinepodsApiError, match="did not apply"),
     ):
-        reconcile(HttpSettingsApi(client, "secret"), ServerSettings(downloadsEnabled=True, ai={}))
+        reconcile(HttpSettingsApi(client, "secret"), server_settings())
     assert state.writes.count((0, ignored)) == 1
 
 
