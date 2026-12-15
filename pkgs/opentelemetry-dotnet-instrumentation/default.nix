@@ -16,7 +16,22 @@ buildDotnetModule (finalAttrs: {
     hash = "sha256-l9tscI8/WNk7U3LOTxmJYtVlenxVdRMe2SgM3f86gpk=";
   };
 
-  dotnet-sdk = dotnetCorePackages.sdk_10_0;
+  # Build with SDK 10 and use the older SDKs only for their targeting packs.
+  dotnet-sdk =
+    with dotnetCorePackages;
+    sdk_10_0
+    // {
+      inherit
+        (combinePackages [
+          sdk_10_0
+          sdk_9_0
+          sdk_8_0
+        ])
+        packages
+        targetPackages
+        ;
+    };
+
   env = {
     MinVerVersionOverride = finalAttrs.version;
     NUKE_TELEMETRY_OPTOUT = "1";
