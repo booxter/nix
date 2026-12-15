@@ -1,5 +1,5 @@
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from config_reconcile import Object, difference, overlay
@@ -39,11 +39,40 @@ def reconcile_movies(api: Api, policy: MovieProfiles, *, check: bool) -> int:
 
 @dataclass
 class Plan:
-    profiles: Profiles
+    api: Api
+    profiles: Profiles = field(init=False)
+    snapshots: dict[str, JsonValue] = field(default_factory=dict)
+    missing_tags: set[str] = field(default_factory=set)
     new_formats: set[str] = field(default_factory=set)
     templates: dict[str, list[Object]] = field(default_factory=dict)
     writes: list[tuple[Target, Object]] = field(default_factory=list)
     fingerprints: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.profiles = Profiles(self.api)
+
+    def snapshot(self, route: str) -> JsonValue:
+        if route not in self.snapshots:
+            self.snapshots[route] = self.api.get(route)
+        return self.snapshots[route]
+
+    def resolve(self, target: Target, config: Manifest) -> Target:
+        desired = target.desired.copy()
+        if "qualityProfile" in desired:
+            name = str(desired.pop("qualityProfile"))
+            profiles = indexed(self.snapshot("qualityprofile"), "name")
+            if name in profiles:
+                desired["qualityProfileId"] = profiles[name]["id"]
+            elif name not in config.resources.get("qualityprofile", {}):
+                raise ValueError(f"Unknown quality profile for {target.label}")
+        if "tagNames" in desired:
+            names = desired.pop("tagNames")
+            if not isinstance(names, list):
+                raise ValueError(f"Invalid tags for {target.label}")
+            tags = indexed(self.snapshot("tag"), "label")
+            self.missing_tags.update(str(n) for n in names if str(n) not in tags)
+            desired["tags"] = [tags[str(n)]["id"] for n in names if str(n) in tags]
+        return replace(target, desired=desired)
 
 
 def targets(config: Manifest) -> list[Target]:
@@ -79,7 +108,7 @@ def prepare(
     if current is None:
         if "implementation" in desired:
             if target.route not in plan.templates:
-                plan.templates[target.route] = rows(plan.profiles.api.get(f"{target.route}/schema"))
+                plan.templates[target.route] = rows(plan.api.get(f"{target.route}/schema"))
             body = provider_template(target, plan.templates[target.route])
         elif target.route == "qualityprofile" and "items" in desired:
             body = deepcopy(plan.profiles.template)
@@ -119,6 +148,25 @@ def prepare(
         plan.writes.append((target, overlay(body, changes)))
 
 
+def create_dependencies(plan: Plan) -> list[tuple[Target, Object]]:
+    # Replan after each creation stage to obtain server-assigned IDs.
+    # Creating formats also changes the score table of every profile.
+    dependencies = {"tag", "rootfolder", "customformat"}
+    if not plan.new_formats:
+        dependencies.add("qualityprofile")
+    created = []
+    names: dict[str, set[str]] = {}
+    for target, body in plan.writes:
+        if target.route in dependencies and target.name and "id" not in body:
+            plan.api.save(target.route, body)
+            names.setdefault(target.route, set()).add(target.name)
+            created.append((target, body))
+    for route, expected in names.items():
+        if expected - indexed(plan.api.get(route), identity(route)).keys():
+            raise ValueError(f"Missing {route} after creation")
+    return created
+
+
 def reconcile(
     api: Api,
     schema: Schema,
@@ -129,8 +177,7 @@ def reconcile(
     key: bytes,
 ) -> Plan:
     # Resolve all names before writing so a stale reference cannot partially apply policy.
-    plan = Plan(Profiles(api))
-    snapshots: dict[str, JsonValue] = {}
+    plan = Plan(api)
     for target in sorted(targets(config), key=lambda t: t.route != "customformat"):
         properties = schema.properties(target.route)
         allowed = set(properties)
@@ -138,21 +185,17 @@ def reconcile(
             allowed.add("secretValues" if target.private else "secretFiles")
         if target.desired.keys() - allowed:
             raise ValueError(f"Unsupported settings for {target.label}")
-        if target.route not in snapshots:
-            snapshots[target.route] = api.get(target.route)
-        current = select(target, snapshots[target.route])
-        prepare(target, current, previous, plan, key)
+        current = select(target, plan.snapshot(target.route))
+        prepare(plan.resolve(target, config), current, previous, plan, key)
+
+    for label in sorted(plan.missing_tags - config.resources.get("tag", {}).keys()):
+        plan.writes.append((Target("tag", label, {}, private=True), {"label": label}))
 
     if not check:
-        # Creating formats assigns IDs and changes every profile's score table.
-        # Re-read those tables before submitting any profiles.
-        if plan.new_formats:
-            for target, body in plan.writes:
-                if target.route == "customformat":
-                    api.save(target.route, body)
-            if plan.new_formats - indexed(api.get("customformat"), "name").keys():
-                raise ValueError("Missing custom formats after creation")
-            return reconcile(api, schema, config, check=False, previous=previous, key=key)
+        if dependencies := create_dependencies(plan):
+            result = reconcile(api, schema, config, check=False, previous=previous, key=key)
+            result.writes[:0] = dependencies
+            return result
         for target, body in plan.writes:
             created = api.save(target.route, body)
             if created is not None:

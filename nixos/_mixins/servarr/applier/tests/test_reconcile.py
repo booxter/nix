@@ -182,6 +182,25 @@ def test_secrets_and_export(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert api.run(exported, previous=first.fingerprints).writes
 
 
+def test_import_list_resolves_profile_and_creates_tag() -> None:
+    api = Server()
+    api.schema.resources["importlist"] = "list"
+    api.schema.definitions["list"] = Definition(properties={"qualityProfileId": {}, "tags": {}})
+    api.routes["importlist"] = [{"name": "Shorts", "id": 10}]
+    config = Manifest(
+        resources={"importlist": {"Shorts": {"qualityProfile": "Missing", "tagNames": ["shorts"]}}}
+    )
+    with pytest.raises(ValueError, match="Unknown quality profile"):
+        api.run(config)
+    assert not api.writes
+    config.resources["importlist"]["Shorts"]["qualityProfile"] = "HD"
+    api.run(config)
+    assert api.routes["importlist"] == [
+        {"id": 10, "name": "Shorts", "qualityProfileId": 7, "tags": [1]}
+    ]
+    assert not api.run(config).writes
+
+
 def test_create_private_provider(tmp_path: Path) -> None:
     api = Server()
     api.routes["applications"] = []

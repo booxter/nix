@@ -50,6 +50,15 @@ let
             default = { };
           };
         }
+        // lib.optionalAttrs (properties ? tags) {
+          tagNames = converter.option {
+            type = "array";
+            items.type = "string";
+          };
+        }
+        // lib.optionalAttrs (properties ? qualityProfileId) {
+          qualityProfile = converter.option { type = "string"; };
+        }
         // lib.optionalAttrs (properties ? scores) {
           cutoff = converter.option { type = "string"; };
           items = lib.mkOption {
