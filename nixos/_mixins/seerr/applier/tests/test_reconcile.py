@@ -42,6 +42,33 @@ def test_replace_preserves_unknown_fields_and_explicit_empty_array() -> None:
     assert len(api.writes) == 1
 
 
+def test_named_integration_adopts_existing_library() -> None:
+    resource = Resource(
+        model="RadarrSettings",
+        read="/radarr",
+        write="/radarr/{id}",
+        key="name",
+        method="PUT",
+        body="overlayOnCurrent",
+    )
+    endpoint: Object = {
+        "hostname": "localhost",
+        "port": 7878,
+        "is4k": False,
+        "activeDirectory": "/movies",
+    }
+    config = Configuration(settings={"radarr": {"Movies": endpoint}})
+    targets = list(config.targets({"radarr": resource}))
+    existing: Object = {**endpoint, "id": 42, "name": "localhost"}
+    api = SettingsApi([existing, existing])
+    with pytest.raises(ApplyError, match="Ambiguous"):
+        reconcile(api, targets, check=False, mark_restart=lambda: None)
+    assert not api.writes
+    api.live = [existing]
+    reconcile(api, targets, check=False, mark_restart=lambda: None)
+    assert api.live == [{**endpoint, "id": 42, "name": "Movies"}]
+
+
 def test_missing_id_prevents_partial_adoption() -> None:
     resource = Resource(model="Rows", read="/rows", write="/rows/{id}", key="id", method="PUT")
     config = Configuration(settings={"rows": {"0": {"x": 2}, "9": {"x": 3}}})

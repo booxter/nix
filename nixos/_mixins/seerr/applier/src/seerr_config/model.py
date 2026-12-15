@@ -46,23 +46,31 @@ class Target:
     def label(self) -> str:
         return self.name if self.identity is None else f"{self.name}.{self.identity}"
 
-    @property
-    def path(self) -> str:
+    def path(self, current: Object) -> str:
         if self.identity is None:
             return self.resource.write
         prefix, _, template = self.resource.write.partition("{")
         _, _, suffix = template.partition("}")
-        return prefix + quote(self.identity, safe="") + suffix
+        identity = str(current["id"]) if self.resource.key == "name" else self.identity
+        return prefix + quote(identity, safe="") + suffix
 
     def current(self, data: JsonValue) -> Object:
         if self.resource.key is None:
             return as_object(data, self.label)
         if not isinstance(data, list):
             raise ApplyError(f"Expected a list for {self.name}")
-        for item in data:
-            record = as_object(item, self.name)
-            if str(record[self.resource.key]) == self.identity:
-                return record
+        records = [as_object(item, self.name) for item in data]
+        matches = [row for row in records if str(row[self.resource.key]) == self.identity]
+        if self.resource.key == "name" and not matches:
+            # Adopt a renamed integration only when its server and library agree.
+            keys = ("hostname", "port", "is4k", "activeDirectory")
+            matches = [row for row in records if all(row.get(k) == self.desired[k] for k in keys)]
+            if not matches:
+                return {}
+        if len(matches) > 1:
+            raise ApplyError(f"Ambiguous integration {self.label}")
+        if matches:
+            return matches[0]
         raise ApplyError(f"Cannot adopt missing {self.label}")
 
 
@@ -99,6 +107,8 @@ class Configuration(BaseModel):
                 continue
             for identity, values in desired.items():
                 fields = as_object(values, name)
+                if resource.key == "name":
+                    fields["name"] = identity
                 if fields:
                     yield Target(name, resource, identity, fields)
 

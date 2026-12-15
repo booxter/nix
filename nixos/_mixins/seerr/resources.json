@@ -62,7 +62,11 @@
   },
   "radarr": {
     "body": "overlayOnCurrent",
-    "key": "id",
+    "exclude": [
+      "id",
+      "activeProfileId"
+    ],
+    "key": "name",
     "method": "PUT",
     "model": "RadarrSettings",
     "read": "/settings/radarr",
@@ -73,7 +77,11 @@
   },
   "sonarr": {
     "body": "overlayOnCurrent",
-    "key": "id",
+    "exclude": [
+      "id",
+      "activeProfileId"
+    ],
+    "key": "name",
     "method": "PUT",
     "model": "SonarrSettings",
     "read": "/settings/sonarr",

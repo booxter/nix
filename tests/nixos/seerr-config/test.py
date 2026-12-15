@@ -91,10 +91,13 @@ with subtest("the first administrator is created through Jellyfin sign-in"):
     assert {library["id"] for library in libraries} == {"movies", "television"}
 
     for resource in ("sonarr", "radarr"):
-        assert settings(resource, arr_instance("Existing managed instance", 1))["id"] == 0
+        existing = arr_instance("Existing managed instance", 1)
+        existing["port"] = 7878 if resource == "radarr" else 8989
+        assert settings(resource, existing)["id"] == 0
         assert settings(resource, arr_instance("Unmanaged instance", 2))["id"] == 1
 
     settings("network", {"proxy": {"hostname": "ui-proxy.example.test", "port": 3128}})
+    machine.succeed("systemctl start radarr-config sonarr-config")
     machine.succeed("touch /run/seerr-test-ready")
 
 with subtest("preview detects drift without mutating the real API"):
@@ -117,17 +120,29 @@ with subtest("the oneshot reconciles each supported resource through HTTP"):
     assert network["proxy"]["hostname"] == "ui-proxy.example.test"
     assert network["proxy"]["port"] == 3128
 
-    for resource, name, profile in (
-        ("sonarr", "Managed television", 7),
-        ("radarr", "Managed movies", 8),
+    for resource, name, port in (
+        ("sonarr", "Shows", 8989),
+        ("radarr", "Movies", 7878),
     ):
+        profiles = json.loads(
+            machine.succeed(
+                f"curl -fsS -H 'X-Api-Key: fixture-arr-key' http://127.0.0.1:{port}/api/v3/qualityprofile"
+            )
+        )
+        ids = {p["name"]: p["id"] for p in profiles}
         instances = settings(resource)
-        assert [instance["id"] for instance in instances] == [0, 1]
+        assert instances[0]["id"] == 0
         assert instances[0]["name"] == name
-        assert instances[0]["activeProfileId"] == profile
+        assert instances[0]["activeProfileId"] == ids["Default HD"]
         assert instances[0]["tags"] == ([] if resource == "sonarr" else [42])
         assert instances[0]["activeDirectory"] == "/media"
         assert instances[1]["name"] == "Unmanaged instance"
+        if resource == "radarr":
+            assert len(instances) == 3
+            family = request("service/radarr/2")["server"]
+            assert family["activeProfileId"] == ids["Family HD"]
+            assert family["activeDirectory"] == "/family"
+            assert family["isDefault"] is False
 
     telegram = settings("notifications/telegram")
     assert telegram["enabled"] is True

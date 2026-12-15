@@ -11,7 +11,6 @@ let
   libraryDirectory =
     name: "${config.host.storage.claims.media.mountPoint}/library/${jellyfinLibraries.${name}.path}";
   arr = {
-    name = "localhost";
     hostname = "localhost";
     useSsl = false;
     tags = [ ];
@@ -19,6 +18,14 @@ let
     isDefault = true;
     preventSearch = false;
     tagRequests = true;
+  };
+  movies = arr // {
+    port = config.services.radarr.settings.server.port;
+    baseUrl = "";
+    activeProfileName = "Default HD";
+    activeDirectory = libraryDirectory "movies";
+    syncEnabled = true;
+    minimumAvailability = "released";
   };
   quota = {
     quotaLimit = 0;
@@ -33,12 +40,18 @@ in
     "seerr/telegram/chatId" = { };
   };
 
+  systemd.services.seerr-config.after = [
+    "radarr-config.service"
+    "sonarr-config.service"
+  ];
+
   services.seerr.declarative = {
     enable = true;
     secretFiles = {
       "jellyfin.apiKey" = secrets."seerr/jellyfin/apiKey".path;
-      "sonarr.0.apiKey" = secrets."sonarr/apiKey".path;
-      "radarr.0.apiKey" = secrets."radarr/apiKey".path;
+      "sonarr.Shows.apiKey" = secrets."sonarr/apiKey".path;
+      "radarr.Movies.apiKey" = secrets."radarr/apiKey".path;
+      "radarr.Family.apiKey" = secrets."radarr/apiKey".path;
       "telegram.options.botAPI" = secrets."seerr/telegram/botToken".path;
       "telegram.options.chatId" = secrets."seerr/telegram/chatId".path;
     };
@@ -56,9 +69,8 @@ in
         };
       };
       network.apiRequestTimeout = 60000;
-      sonarr."0" = arr // {
+      sonarr.Shows = arr // {
         port = config.services.sonarr.settings.server.port;
-        activeProfileId = 8;
         activeProfileName = "Default HD or Worse";
         activeDirectory = libraryDirectory "shows";
         syncEnabled = false;
@@ -66,14 +78,13 @@ in
         enableSeasonFolders = false;
         monitorNewItems = "all";
       };
-      radarr."0" = arr // {
-        port = config.services.radarr.settings.server.port;
-        baseUrl = "";
-        activeProfileId = 7;
-        activeProfileName = "Default HD";
-        activeDirectory = libraryDirectory "movies";
-        syncEnabled = true;
-        minimumAvailability = "released";
+      radarr.Movies = movies;
+      radarr.Family = movies // {
+        activeProfileName = "Family HD";
+        activeDirectory = libraryDirectory "family";
+        isDefault = false;
+        # The Movies integration already syncs this Radarr instance.
+        syncEnabled = false;
       };
       jellyfin = {
         ip = fleetInventory.webServices.byOwner.${jellyfinHost}.jellyfin.declaration.public.hostName;
