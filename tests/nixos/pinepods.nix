@@ -1,6 +1,7 @@
 { inputs, pkgs, ... }:
 let
   fixtures = ./pinepods;
+  ytDlp = pkgs.callPackage ../../nixos/_mixins/pinepods/yt-dlp.nix { };
   inherit (pkgs) lib;
   localMedia = pkgs.runCommand "pinepods-test-media" { } ''
     mkdir -p "$out/_artwork"
@@ -176,6 +177,7 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     JQ = ${builtins.toJSON (lib.getExe pkgs.jq)}
+    YT_DLP_VERSION = ${builtins.toJSON ytDlp.version}
   ''
   + builtins.readFile (fixtures + "/test.py");
 }

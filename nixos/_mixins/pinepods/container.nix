@@ -21,6 +21,7 @@ let
     storageGroup
     user
     ;
+  ytDlp = pkgs.callPackage ./yt-dlp.nix { };
   complete =
     pinepodsModel.bootstrapReady && downloadsDir != null && storageGroup != null && oidcClient != null;
   dependencies = [
@@ -88,9 +89,7 @@ in
             PUID = toString storageIdentities.users.${user}.uid;
             PGID = toString config.users.groups.${storageGroup}.gid;
 
-            # TODO: Remove this local yt-dlp mount and directory once the image
-            # includes https://github.com/madeofpendletonwool/PinePods/pull/1080.
-            # Version 0.9.2 initializes yt-dlp as root, which cannot write to NFS.
+            # An existing executable skips PinePods' first-boot copy to the downloads volume.
             YTDLP_PATH = "/opt/pinepods/yt-dlp/yt-dlp";
 
             # Native and gPodder-compatible clients authenticate with a
@@ -117,7 +116,7 @@ in
           networks = [ "pinepods" ];
           volumes = [
             "${downloadsDir}:/opt/pinepods/downloads:rw"
-            "/var/lib/pinepods/yt-dlp:/opt/pinepods/yt-dlp:rw"
+            "${ytDlp}/bin:/opt/pinepods/yt-dlp:ro"
           ];
           extraOptions = [
             "--cap-drop=all"
@@ -135,10 +134,6 @@ in
         };
       };
     };
-
-    systemd.tmpfiles.rules = [
-      "d /var/lib/pinepods/yt-dlp 0750 ${user} ${storageGroup} - -"
-    ];
 
     systemd.services.podman-pinepods = {
       requires = [

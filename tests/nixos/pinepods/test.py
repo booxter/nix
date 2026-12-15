@@ -17,6 +17,10 @@ machine.succeed(
 )
 machine.succeed("runuser -u pinepods -- test -w /srv/podcasts/podcasts/pinepods")
 
+# Even the root entrypoint must be unable to replace the managed executable.
+error = machine.fail("""podman exec --user 0 pinepods sh -c 'touch "$YTDLP_PATH.new"' 2>&1""")
+assert "Read-only file system" in error, error
+
 machine.wait_for_unit("pinepods-config.service")
 base = "http://127.0.0.1:8040/api/data"
 
@@ -85,7 +89,9 @@ machine.succeed("systemctl is-active podman-pinepods-ai.service")
 def check_server_policy() -> None:
     assert request(owner, "self_service_status")["status"] is False
     assert request(owner, "update_services")["podping"]["enabled"] is False
-    ytdlp = request(owner, "ytdlp_settings")["settings"]
+    response = request(owner, "ytdlp_settings")
+    assert response["version"] == YT_DLP_VERSION, response
+    ytdlp = response["settings"]
     assert ytdlp["auto_update"] is False and ytdlp["channel"] == "stable", ytdlp
     assert request(owner, "download_metadata_settings") == {
         "folder_cover": False,
@@ -205,3 +211,4 @@ machine.wait_until_succeeds(f"{api} {base}/ai_status | {JQ} -e '.available'")
 machine.succeed(f"curl -fsS http://127.0.0.1:8040/api/health | {JQ} -e '.database and .redis'")
 enforce_subscriptions()
 assert machine.succeed(key_digest) == before_restart
+check_server_policy()
