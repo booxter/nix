@@ -9,6 +9,10 @@ from .models import CurrentLibrary, DesiredLibrary, MailSettings, ReconcileSetti
 from .systemd import UnitRestarter
 
 
+class MissingDeviceUser(AudiobookshelfError):
+    """SSO accounts are created on first login."""
+
+
 class LibraryConflict(AudiobookshelfError):
     pass
 
@@ -73,7 +77,7 @@ def reconcile_mail(api: AudiobookshelfApi, mail: MailSettings) -> bool:
             for device in mail.devices
         ]
     except KeyError:
-        raise AudiobookshelfError("An e-reader user does not exist in Audiobookshelf") from None
+        raise MissingDeviceUser("An e-reader user does not exist in Audiobookshelf") from None
 
     changed = difference(api.email_settings().root, desired)
     if not changed:

@@ -1,6 +1,7 @@
 # ruff: noqa: F821
 import json
 import shlex
+from datetime import timedelta
 
 
 def api(path, method="GET", data=None):
@@ -22,12 +23,17 @@ machine.start()
 machine.wait_until_succeeds("curl -fsS http://127.0.0.1:9292/status")
 token = ""
 credentials = {"username": "root", "password": "test-password"}
-api("init", "POST", {"newRoot": credentials})
-token = api("login", "POST", credentials)["user"]["accessToken"]
-machine.succeed(f"printf %s {shlex.quote(token)} | install -m600 /dev/stdin /run/api-token")
+machine.succeed("install -m600 /dev/null /run/api-token")
 
 with subtest("Apply authentication, server settings and library configuration"):
-    reconcile()
+    machine.succeed("systemctl start --no-block audiobookshelf-reconcile.service")
+    machine.wait_until_succeeds(
+        "test $(systemctl show -p NRestarts --value audiobookshelf-reconcile.service) -ge 2",
+        timeout=60,
+    )
+    token = api("login", "POST", credentials)["user"]["accessToken"]
+    (key,) = api("api/api-keys")["apiKeys"]
+    assert key["isActive"]
     auth = api("api/auth-settings")
     assert auth["authOpenIDClientID"] == "books"
     assert auth["authOpenIDClientSecret"] == "test-secret"
@@ -39,19 +45,30 @@ with subtest("Apply authentication, server settings and library configuration"):
     assert library["name"] == "Books"
     assert library["folders"][0]["fullPath"] == "/srv/books"
 
-with subtest("E-reader access is restricted to the configured account"):
+with subtest("Device grants wait for missing accounts across retries"):
+    assert not api("api/emails/settings")["settings"]["ereaderDevices"]
+    # Simulate the account appearing after its first SSO login.
+    api("api/users", "POST", {"username": "reader", "password": "reader-test-password"})
+    users = api("api/users")["users"]
+    reader_id = next(user["id"] for user in users if user["username"] == "reader")
+    retry(
+        lambda _: bool(api("api/emails/settings")["settings"]["ereaderDevices"]),
+        timeout=timedelta(seconds=30),
+    )
     mail = api("api/emails/settings")["settings"]
     assert mail["host"] == "smtp.example.test"
     assert mail["pass"] == "smtp-test"
     (device,) = mail["ereaderDevices"]
     assert device["availabilityOption"] == "specificUsers"
-    assert device["users"] == [api("api/authorize", "POST")["user"]["id"]]
+    assert device["users"] == [reader_id]
 
 with subtest("Reapplying preserves the library and does not restart the server"):
     pid = "systemctl show -p MainPID --value audiobookshelf.service"
     before = machine.succeed(pid)
     reconcile()
     assert machine.succeed(pid) == before
+    (current,) = api("api/api-keys")["apiKeys"]
+    assert current["id"] == key["id"]
     assert api("api/libraries")["libraries"][0]["id"] == library["id"]
     journal = machine.succeed("journalctl -u audiobookshelf-reconcile -o cat")
     assert "OIDC=unchanged, settings=unchanged, libraries=0 updated" in journal

@@ -69,6 +69,8 @@ def desired_settings(*, backups: bool = True) -> dict[str, object]:
 class ApiState:
     mail: dict[str, object] = field(default_factory=dict)
     users: object = field(default_factory=lambda: [{"id": "user-id", "username": "reader"}])
+    initialized: bool = True
+    keys: list[dict[str, object]] = field(default_factory=list)
     auth: object = field(default_factory=dict)
     settings: object = field(default_factory=dict)
     libraries: object = field(default_factory=list)
@@ -79,7 +81,11 @@ class ApiState:
     authorization_headers: set[str] = field(default_factory=set)
 
     def apply(self, path: str, payload: dict[str, object]) -> None:
-        if path == "/api/emails/settings":
+        if path == "/init":
+            self.initialized = True
+        elif path == "/api/api-keys":
+            self.keys.append(payload)
+        elif path == "/api/emails/settings":
             self.mail.update(payload)
         elif path == "/api/auth-settings" and isinstance(self.auth, dict):
             self.auth.update(payload)
@@ -104,6 +110,8 @@ def api_server(state: ApiState) -> Iterator[str]:
             path = urlsplit(self.path).path
             self.record_authorization()
             bodies = {
+                "/status": {"isInit": state.initialized},
+                "/api/api-keys": {"apiKeys": state.keys},
                 "/api/auth-settings": state.auth,
                 "/api/emails/settings": {"settings": state.mail},
                 "/api/users": {"users": state.users},
@@ -120,7 +128,10 @@ def api_server(state: ApiState) -> Iterator[str]:
         def do_POST(self) -> None:
             if urlsplit(self.path).path == "/api/authorize":
                 self.record_authorization()
-                self.respond(state.status("/api/authorize"), {"serverSettings": state.settings})
+                self.respond(
+                    state.status("/api/authorize"),
+                    {"serverSettings": state.settings, "user": {"id": "owner"}},
+                )
             else:
                 self.write_request("POST")
 
@@ -130,10 +141,14 @@ def api_server(state: ApiState) -> Iterator[str]:
             length = int(self.headers.get("Content-Length", "0"))
             payload = cast(dict[str, object], json.loads(self.rfile.read(length)))
             state.writes.append((method, path, payload))
-            status = state.write_statuses.get((method, path), 204)
+            status = state.write_statuses.get((method, path), 200)
             if 200 <= status < 300 and not state.ignore_updates:
                 state.apply(path, payload)
-            self.respond(status, {})
+            responses = {
+                "/api/api-keys": {"apiKey": {"apiKey": "generated-key"}},
+                "/login": {"user": {"id": "owner", "accessToken": "login-token"}},
+            }
+            self.respond(status, responses.get(path, {}))
 
         def record_authorization(self) -> None:
             value = self.headers.get("Authorization")
@@ -215,10 +230,15 @@ def run_with_state(
     *,
     manual: ManualTime | None = None,
     mail: dict[str, object] | None = None,
+    key_dir: Path | None = None,
 ) -> tuple[bool, bool, int]:
     timer = manual or ManualTime()
     with api_server(state) as base_url:
         args, environment = arguments(tmp_path, base_url, settings or desired_settings())
+        if key_dir is not None:
+            environment["STATE_DIRECTORY"] = str(key_dir)
+            (tmp_path / "credentials" / "root-password").write_text("test-password")
+            args.extend(["--bootstrap-password-credential", "root-password"])
         if mail is not None:
             (tmp_path / "credentials" / "mail").write_text(json.dumps(mail))
             args.extend(["--mail-credential", "mail"])
@@ -527,3 +547,35 @@ def test_unknown_or_ambiguous_users_leave_mail_untouched(tmp_path: Path, users: 
 def test_invalid_mail_never_logs_private_values(tmp_path: Path) -> None:
     with pytest.raises(AudiobookshelfError, match=r"^Invalid Audiobookshelf mail credential$"):
         run_with_state(tmp_path, ApiState(), mail={**mail_settings(), "port": -1})
+
+
+@pytest.mark.parametrize("initialized", [True, False])
+def test_bootstrap_reuses_dedicated_credential(tmp_path: Path, initialized: bool) -> None:
+    state = ApiState(initialized=initialized)
+    run_with_state(tmp_path, state, key_dir=tmp_path)
+    assert state.initialized
+    assert len(state.keys) == 1
+    assert state.keys[0]["userId"] == "owner"
+    assert state.keys[0]["isActive"]
+    assert "Bearer generated-key" in state.authorization_headers
+    assert (tmp_path / "api-key").stat().st_mode & 0o077 == 0
+
+    state.writes.clear()
+    state.authorization_headers.clear()
+    run_with_state(tmp_path / "again", state, key_dir=tmp_path)
+    assert state.authorization_headers == {"Bearer generated-key"}
+    assert not state.writes
+
+
+def test_bootstrap_refuses_to_duplicate_missing_key(tmp_path: Path) -> None:
+    state = ApiState(keys=[{"name": "audiobookshelf-reconcile"}])
+    with pytest.raises(AudiobookshelfError, match="Restore"):
+        run_with_state(tmp_path, state, key_dir=tmp_path)
+    assert not state.writes
+
+
+def test_bootstrap_refuses_to_initialize_on_server_error(tmp_path: Path) -> None:
+    state = ApiState(get_statuses={"/api/authorize": [500]})
+    with pytest.raises(AudiobookshelfError, match="bootstrap"):
+        run_with_state(tmp_path, state, key_dir=tmp_path)
+    assert not state.writes

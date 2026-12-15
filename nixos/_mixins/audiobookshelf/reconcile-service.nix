@@ -6,6 +6,7 @@
   libraries,
   settings,
   apiTokenFile,
+  passwordFile,
   mailFile ? null,
   port,
 }:
@@ -53,6 +54,8 @@ let
       (lib.getExe' reconcilePackage "audiobookshelf-reconcile")
       "--url"
       "http://127.0.0.1:${toString port}"
+      "--bootstrap-password-credential"
+      "bootstrap-password"
       "--api-token-credential"
       "api-token"
       "--client-secret-credential"
@@ -81,7 +84,13 @@ in
   ];
   serviceConfig = {
     Type = "oneshot";
+    # E-reader grants on a fresh installation must wait for the first SSO logins.
+    RestartForceExitStatus = [ 75 ];
+    RestartSec = "5min";
+    StateDirectory = "audiobookshelf-reconcile";
+    StateDirectoryMode = "0700";
     LoadCredential = [
+      "bootstrap-password:${passwordFile}"
       "api-token:${apiTokenFile}"
       "oidc-client-secret:${oidc.secret.path}"
     ]

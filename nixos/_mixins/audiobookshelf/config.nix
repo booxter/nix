@@ -60,7 +60,10 @@ in
 
     host.backups.sources.audiobookshelf = {
       title = "Audiobookshelf";
-      paths = [ "${cfg.stateDir}/backups" ];
+      paths = [
+        "${cfg.stateDir}/backups"
+        "/var/lib/audiobookshelf-reconcile"
+      ];
     };
 
     services.nginx.commonHttpConfig = ''
@@ -107,16 +110,17 @@ in
       };
     };
 
-    sops.secrets."audiobookshelf/bootstrap/api_token" = {
-      key = "audiobookshelf/bootstrap/api_token";
-      mode = "0400";
-      restartUnits = [ "audiobookshelf-reconcile.service" ];
-    };
-
-    sops.secrets."audiobookshelf/mail" = {
-      mode = "0400";
-      restartUnits = [ "audiobookshelf-reconcile.service" ];
-    };
+    sops.secrets =
+      lib.genAttrs
+        [
+          "audiobookshelf/bootstrap/api_token"
+          "audiobookshelf/bootstrap/password"
+          "audiobookshelf/mail"
+        ]
+        (_: {
+          mode = "0400";
+          restartUnits = [ "audiobookshelf-reconcile.service" ];
+        });
 
     systemd.services = {
       # Upstream assumes dataDir lives under /var/lib. An absolute
@@ -162,6 +166,7 @@ in
         inherit (model) port;
         inherit (cfg) settings;
         libraries = validLibraries;
+        passwordFile = config.sops.secrets."audiobookshelf/bootstrap/password".path;
         apiTokenFile = config.sops.secrets."audiobookshelf/bootstrap/api_token".path;
         mailFile = config.sops.secrets."audiobookshelf/mail".path;
       };
