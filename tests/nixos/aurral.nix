@@ -3,6 +3,7 @@ let
   fixtures = ./aurral;
   inherit (pkgs) lib;
   lidarrApiKey = "lidarr-test-api-key";
+  apiKey = "aurral-test-api-key-with-at-least-32-characters";
 in
 pkgs.testers.runNixOSTest {
   name = "aurral";
@@ -31,6 +32,16 @@ pkgs.testers.runNixOSTest {
       site.timeZone = "Etc/UTC";
       aurral = {
         storageClaim = "media";
+        settings = {
+          security.localNetworkBypass.enabled = false;
+          integrations.ticketmaster.searchRadiusMiles = 50;
+          integrations.ytdlp.priority = 45;
+          qualityProfile.cutoff = "flac-standard";
+        };
+        plugins.lidarr = {
+          enabled = true;
+          priority = 30;
+        };
         libraryRoots = [ "/srv/media/library/music" ];
         publicHostName = "music.example.invalid";
       };
@@ -79,6 +90,12 @@ pkgs.testers.runNixOSTest {
     };
 
     services.nginx.enable = true;
+    sops.placeholder."aurral/apiKey" = apiKey;
+    testSupport.sops.values = {
+      "aurral/apiKey" = apiKey;
+      "aurral/ticketmasterApiKey" = "ticketmaster-test";
+      "lidarr/apiKey" = lidarrApiKey;
+    };
 
     systemd.services.fake-lidarr = {
       wantedBy = [ "multi-user.target" ];
