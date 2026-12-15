@@ -163,6 +163,14 @@ in
     enable = true;
     resourceFiles.indexer = config.sops.secrets."prowlarr/indexers".path;
     resources = {
+      indexerproxy.FlareSolverr = {
+        implementation = "FlareSolverr";
+        tagNames = [ "flaresolverr" ];
+        fields = {
+          host = "http://localhost:${toString config.services.flaresolverr.port}/";
+          requestTimeout = 60;
+        };
+      };
       appprofile.Standard = {
         enableRss = true;
         enableAutomaticSearch = true;
