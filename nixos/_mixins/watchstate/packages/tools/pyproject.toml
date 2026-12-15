@@ -10,6 +10,7 @@ requires-python = ">=3.13"
 dependencies = ["atomic-file-writes", "bcrypt", "podman", "pydantic"]
 
 [project.scripts]
+watchstate-clear-overrides = "watchstate_tools.cli:clear_main"
 watchstate-native-backup = "watchstate_tools.cli:backup_main"
 watchstate-render-auth = "watchstate_tools.cli:auth_main"
 

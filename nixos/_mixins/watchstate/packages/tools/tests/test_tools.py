@@ -8,6 +8,7 @@ from pathlib import Path
 
 import bcrypt
 import pytest
+from watchstate_tools.auth import clear_overrides
 from watchstate_tools.cli import run_auth, run_backup
 from watchstate_tools.runtime import PodmanRuntime
 
@@ -24,6 +25,8 @@ def test_authentication_environment_is_atomic_and_verifiable(tmp_path: Path) -> 
     password_file = tmp_path / "password"
     output = tmp_path / "auth.env"
     password_file.write_text("secret\n", encoding="utf-8")
+    (tmp_path / "api").write_text("api-key\n")
+    (tmp_path / "signing").write_text("signing-key\n")
 
     run_auth(
         [
@@ -31,6 +34,10 @@ def test_authentication_environment_is_atomic_and_verifiable(tmp_path: Path) -> 
             "media-owner",
             "--password-file",
             str(password_file),
+            "--api-key-file",
+            str(tmp_path / "api"),
+            "--system-secret-file",
+            str(tmp_path / "signing"),
             "--output",
             str(output),
         ]
@@ -38,9 +45,19 @@ def test_authentication_environment_is_atomic_and_verifiable(tmp_path: Path) -> 
 
     values = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
     assert values["WS_SYSTEM_USER"] == "media-owner"
+    assert values["WS_API_KEY"] == "api-key"
+    assert values["WS_SYSTEM_SECRET"] == "signing-key"
     encoded_hash = values["WS_SYSTEM_PASSWORD"].removeprefix("ws_hash@:")
     assert bcrypt.checkpw(b"secret", encoded_hash.encode())
     assert output.stat().st_mode & 0o777 == 0o400
+
+
+def test_only_managed_overrides_are_removed(tmp_path: Path) -> None:
+    path = tmp_path / ".env"
+    clear_overrides(path)
+    path.write_text("# local\nWS_API_KEY=old\nWS_OTHER=x=y\nWS_SYSTEM_PASSWORD=old\n")
+    clear_overrides(path)
+    assert path.read_text() == "# local\nWS_OTHER=x=y\n"
 
 
 def create_database(path: Path) -> None:

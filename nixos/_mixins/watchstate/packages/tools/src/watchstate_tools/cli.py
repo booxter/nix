@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .auth import render_authentication
+from .auth import clear_overrides, render_authentication
 from .backup import create_backup
 from .runtime import ContainerRuntime, PodmanRuntime
 
@@ -15,6 +15,8 @@ def auth_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Render WatchState authentication")
     parser.add_argument("--system-user", required=True)
     parser.add_argument("--password-file", required=True)
+    parser.add_argument("--api-key-file", type=Path, required=True)
+    parser.add_argument("--system-secret-file", type=Path, required=True)
     parser.add_argument("--output", required=True)
     return parser
 
@@ -34,6 +36,8 @@ def run_auth(arguments: Sequence[str]) -> None:
     render_authentication(
         system_user=str(args.system_user),
         password_file=Path(str(args.password_file)),
+        api_key_file=args.api_key_file,
+        system_secret_file=args.system_secret_file,
         output=Path(str(args.output)),
     )
 
@@ -53,6 +57,10 @@ def run_backup(
         now=now,
     )
     return result.archive
+
+
+def clear_main() -> None:
+    clear_overrides(Path(sys.argv[1]))
 
 
 def auth_main() -> None:
