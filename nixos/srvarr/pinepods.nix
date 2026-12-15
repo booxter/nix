@@ -4,6 +4,12 @@
     ollamaHost = "frame";
     adDetectionModel = "gemma3:27b";
     settings.downloadsEnabled = true;
+    subscriptions = {
+      autoDownload = true;
+      autoTranscribe = true;
+      autoAdDetect = true;
+      adSkipAutoActivate = false;
+    };
   };
 
   # TODO: Migrate this existing cluster to PostgreSQL's NixOS-managed default

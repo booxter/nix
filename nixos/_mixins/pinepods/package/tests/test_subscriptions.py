@@ -12,7 +12,18 @@ import httpx
 import pytest
 from pinepods_tools.api import PinepodsApiError
 from pinepods_tools.settings import HttpSettingsApi, ServerSettings, reconcile
-from pinepods_tools.subscriptions import HttpSubscriptionApi, enforce
+from pinepods_tools.subscriptions import HttpSubscriptionApi, Policy, enforce
+
+
+def policy() -> Policy:
+    return Policy.model_validate(
+        {
+            "autoDownload": True,
+            "autoTranscribe": True,
+            "autoAdDetect": True,
+            "adSkipAutoActivate": False,
+        }
+    )
 
 
 @dataclass
@@ -50,7 +61,18 @@ class State:
     def list_podcasts(self) -> object:
         if self.invalid_pods:
             return "invalid"
-        return [{"podcastid": p} for p in self.podcasts]
+        return [
+            {
+                "podcastid": p,
+                "podcastname": "sample",
+                "feedurl": "local:///sample",
+                "explicit": False,
+                "is_favorite": False,
+                "is_video": False,
+                "play_count": 0,
+            }
+            for p in self.podcasts
+        ]
 
 
 @contextmanager
@@ -62,7 +84,7 @@ def server(state: State) -> Iterator[str]:
             if self.headers.get("Api-Key") != "secret":
                 self.respond(401, {})
             elif endpoint == "get_user":
-                self.respond(200, {"retrieved_id": 2})
+                self.respond(200, {"status": "success", "retrieved_id": 2})
             elif endpoint == "download_status":
                 self.respond(200, state.downloads)
             elif endpoint == "ai_settings":
@@ -177,17 +199,22 @@ def test_enforces_new_subscriptions_and_is_idempotent() -> None:
     }
     with server(state) as url, httpx.Client(base_url=url, trust_env=False) as client:
         api = HttpSubscriptionApi(client, "secret")
-        assert enforce(api) == 1
+        assert enforce(api, policy()) == 1
         assert state.podcasts[10] == expected
         assert len(state.writes) == 4
-        assert enforce(api) == 1
+        assert enforce(api, policy()) == 1
         assert len(state.writes) == 4
         state.podcasts[11] = settings()
         state.podcasts[10]["ad_skip_auto_activate"] = True
-        assert enforce(api) == 2
+        assert enforce(api, policy()) == 2
         assert state.podcasts[10] == expected
         assert state.podcasts[11] == expected
         assert len(state.writes) == 9
+        state.downloads = False
+        disabled = policy().model_copy(update={"auto_download": False, "auto_ad_detect": False})
+        assert enforce(api, disabled) == 2
+        assert not state.podcasts[10]["auto_download"]
+        assert not state.podcasts[11]["auto_ad_detect"]
 
 
 @pytest.mark.parametrize("downloads", [False, "true", None])
@@ -198,7 +225,7 @@ def test_disabled_or_invalid_global_downloads_fail(downloads: object) -> None:
         httpx.Client(base_url=url, trust_env=False) as client,
         pytest.raises(PinepodsApiError, match="download"),
     ):
-        enforce(HttpSubscriptionApi(client, "secret"))
+        enforce(HttpSubscriptionApi(client, "secret"), policy())
     assert not state.writes
 
 
@@ -208,7 +235,7 @@ def test_bad_key_fails_without_disclosing_key() -> None:
         httpx.Client(base_url=url, trust_env=False) as client,
         pytest.raises(PinepodsApiError) as error,
     ):
-        enforce(HttpSubscriptionApi(client, "wrong secret"))
+        enforce(HttpSubscriptionApi(client, "wrong secret"), policy())
     assert "wrong secret" not in str(error.value)
 
 
@@ -226,5 +253,5 @@ def test_invalid_podcast_or_setting_fails(invalid_pods: bool) -> None:
         httpx.Client(base_url=url, trust_env=False) as client,
         pytest.raises(PinepodsApiError, match="Invalid PinePods response"),
     ):
-        enforce(HttpSubscriptionApi(client, "secret"))
+        enforce(HttpSubscriptionApi(client, "secret"), policy())
     assert not state.writes

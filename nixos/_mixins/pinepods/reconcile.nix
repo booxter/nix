@@ -72,7 +72,10 @@ in
       }
     ];
     systemd.services.pinepods-subscriptions = lib.mkMerge [
-      (service "pinepods-enforce-subscriptions" [ ])
+      (service "pinepods-enforce-subscriptions" [
+        "--policy-file"
+        (pkgs.writeText "pinepods-subscriptions.json" (builtins.toJSON cfg.subscriptions))
+      ])
       {
         description = "Reconcile the PinePods owner's subscriptions";
         requires = [ "pinepods-config.service" ];

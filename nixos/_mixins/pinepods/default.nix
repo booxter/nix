@@ -33,6 +33,12 @@ in
     type = lib.types.nullOr (
       lib.types.submodule {
         options = {
+          subscriptions = {
+            autoDownload = lib.mkEnableOption "automatic episode downloads";
+            autoTranscribe = lib.mkEnableOption "automatic transcription";
+            autoAdDetect = lib.mkEnableOption "automatic ad detection";
+            adSkipAutoActivate = lib.mkEnableOption "ad skipping without manual approval";
+          };
           settings.downloadsEnabled = lib.mkOption {
             type = lib.types.bool;
             description = "Allow PinePods to download episodes on the server.";

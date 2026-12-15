@@ -39,6 +39,12 @@ pkgs.testers.runNixOSTest {
         ollamaHost = "ollama";
         adDetectionModel = "test-model";
         settings.downloadsEnabled = true;
+        subscriptions = {
+          autoDownload = true;
+          autoTranscribe = true;
+          autoAdDetect = true;
+          adSkipAutoActivate = false;
+        };
       };
       pki.authority = {
         hostName = "ollama";
