@@ -18,13 +18,23 @@ machine.succeed(
 machine.succeed("runuser -u pinepods -- test -w /srv/podcasts/podcasts/pinepods")
 
 machine.wait_for_unit("pinepods-config.service")
-login = json.loads(
-    machine.succeed(
-        "curl -sS --fail-with-body -u owner:test-password http://127.0.0.1:8040/api/data/get_key"
-    )
-)
-api = "curl -sf -H " + shlex.quote("Api-Key: " + login["retrieved_key"])
 base = "http://127.0.0.1:8040/api/data"
+
+
+def login(credentials: str) -> dict:
+    return json.loads(machine.succeed(f"curl -sf -u {credentials} {base}/get_key"))
+
+
+def request(account: dict, endpoint: str, payload: dict | None = None):
+    args = ["curl", "-sS", "--fail-with-body", "-H", "Api-Key: " + account["retrieved_key"]]
+    if payload is not None:
+        args.extend(["--json", json.dumps(payload)])
+    body = machine.succeed(shlex.join([*args, f"{base}/{endpoint}"]))
+    return json.loads(body) if body else None
+
+
+owner = login("owner:test-password")
+api = "curl -sf -H " + shlex.quote("Api-Key: " + owner["retrieved_key"])
 machine.wait_until_succeeds(
     f"{api} {base}/ai_status | {JQ} -e '.available and .transcription_ready and .ad_removal_ready'"
 )
@@ -67,30 +77,47 @@ assert models["models"]["llm_remote"] == ["test-model"], models
 machine.succeed("systemctl restart stunnel.service")
 machine.succeed("systemctl is-active podman-pinepods-ai.service")
 
-machine.succeed(
-    f"sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d pinepods -f {SUBSCRIPTIONS_FIXTURE}"
-)
-user_id = login["user_id"]
+# Repair managed settings without disturbing the transcription configuration.
+del settings["has_api_key"]
+request(owner, "ai_settings", {**settings, "llm_model": "drift", "whisper_compute_type": "float32"})
+machine.succeed(f"{api} -X POST {base}/enable_disable_downloads")
+assert request(owner, "download_status") is False
+machine.succeed("systemctl restart pinepods-config.service")
+restored = request(owner, "ai_settings")["settings"]
+assert restored["llm_model"] == "test-model", restored
+assert restored["whisper_compute_type"] == "float32", restored
+assert request(owner, "download_status") is True
+machine.succeed("systemctl restart pinepods-config.service")
+assert request(owner, "ai_settings")["settings"] == restored
+assert request(owner, "download_status") is True
 
 
-def check_subscription(podcast_id: int) -> None:
-    query = f"user_id={user_id}&podcast_id={podcast_id}"
-    for setting in ("auto_transcribe", "auto_ad_detect", "ad_skip_auto_activate"):
-        result = json.loads(machine.succeed(f"{api} '{base}/get_{setting}?{query}'"))
-        assert result["enabled"] == (setting != "ad_skip_auto_activate"), (
-            podcast_id,
-            setting,
-            result,
-        )
-
-    payload = json.dumps({"user_id": user_id, "podcast_id": podcast_id})
-    result = json.loads(
-        machine.succeed(
-            f"{api} -H 'Content-Type: application/json' -d {shlex.quote(payload)}"
-            f" {base}/get_auto_download_status"
-        )
+def subscribe(account: dict, name: str) -> int:
+    user_id = account["user_id"]
+    request(
+        account,
+        "add_local_podcast",
+        {
+            "user_id": user_id,
+            "directory_path": f"/opt/pinepods/local-media/{name}",
+            "podcast_name": name,
+        },
     )
-    assert result["auto_download"], (podcast_id, result)
+    podcasts = request(account, f"return_pods/{user_id}")["pods"]
+    return next(p["podcastid"] for p in podcasts if p["podcastname"] == name)
+
+
+def preferences(account: dict, podcast_id: int) -> dict:
+    user_id = account["user_id"]
+    query = f"user_id={user_id}&podcast_id={podcast_id}"
+    ids = {"user_id": user_id, "podcast_id": podcast_id}
+    return {
+        "auto_download": request(account, "get_auto_download_status", ids)["auto_download"],
+        **{
+            name: request(account, f"get_{name}?{query}")["enabled"]
+            for name in ("auto_transcribe", "auto_ad_detect", "ad_skip_auto_activate")
+        },
+    }
 
 
 def enforce_subscriptions() -> None:
@@ -98,35 +125,46 @@ def enforce_subscriptions() -> None:
     assert status == 0, machine.succeed("journalctl -u pinepods-subscriptions.service --no-pager")
 
 
+request(
+    owner,
+    "add_user",
+    {
+        "username": "listener",
+        "fullname": "Listener",
+        "email": "listener@example.invalid",
+        # PinePods expects clients to hash the password before creating an account.
+        "hash_pw": "$argon2id$v=19$m=65536,t=3,p=4$c8GHIgNgc24tvPuP0e/pVg$"
+        "H1hYAU7kUQERht8Gi6yuq4u5a3fFE7T6uEup4HGdD+Q",
+    },
+)
+listener = login("listener:listener-password")
+other = subscribe(listener, "other")
+original = preferences(listener, other)
+desired = {
+    "auto_download": True,
+    "auto_transcribe": True,
+    "auto_ad_detect": True,
+    "ad_skip_auto_activate": False,
+}
+assert original != desired
+first = subscribe(owner, "first")
 enforce_subscriptions()
-check_subscription(101)
+assert preferences(owner, first) == desired
 
 # A later run picks up new subscriptions and restores the approval requirement.
-machine.succeed(
-    "sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d pinepods -c "
-    + shlex.quote(
-        'INSERT INTO "Podcasts" (podcastid, podcastname, feedurl, userid, adskipautoactivate) '
-        "SELECT 103, 'Later subscription', 'https://example.invalid/later.xml', userid, true "
-        "FROM \"Users\" WHERE username = 'owner';"
-    )
+later = subscribe(owner, "later")
+request(
+    owner,
+    "adjust_ad_skip_auto_activate",
+    {"user_id": owner["user_id"], "podcast_id": first, "enabled": True},
 )
-payload = json.dumps({"user_id": user_id, "podcast_id": 101, "enabled": True})
-machine.succeed(
-    f"{api} -H 'Content-Type: application/json' -d {shlex.quote(payload)}"
-    f" {base}/adjust_ad_skip_auto_activate"
-)
+assert preferences(owner, first)["ad_skip_auto_activate"]
 enforce_subscriptions()
-check_subscription(101)
-check_subscription(103)
+assert preferences(owner, first) == preferences(owner, later) == desired
+assert preferences(listener, other) == original
 
-other_settings = machine.succeed(
-    "sudo -u postgres psql -X -A -t -d pinepods -c "
-    + shlex.quote(
-        "SELECT autodownload OR autotranscribe OR autoaddetect OR adskipautoactivate "
-        'FROM "Podcasts" WHERE podcastid = 102;'
-    )
-).strip()
-assert other_settings == "f", other_settings
+key_digest = "sha256sum /var/lib/pinepods-reconcile/api-key"
+before_restart = machine.succeed(key_digest)
 machine.succeed("systemctl start pinepods-subscriptions.timer")
 machine.succeed("systemctl is-active pinepods-subscriptions.timer")
 
@@ -135,3 +173,4 @@ machine.succeed("systemctl start podman-pinepods.service")
 machine.wait_until_succeeds(f"{api} {base}/ai_status | {JQ} -e '.available'")
 machine.succeed(f"curl -fsS http://127.0.0.1:8040/api/health | {JQ} -e '.database and .redis'")
 enforce_subscriptions()
+assert machine.succeed(key_digest) == before_restart

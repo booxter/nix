@@ -2,6 +2,13 @@
 let
   fixtures = ./pinepods;
   inherit (pkgs) lib;
+  localMedia = pkgs.runCommand "pinepods-test-media" { } ''
+    mkdir -p "$out/_artwork"
+    for name in first later other; do
+      mkdir -p "$out/$name"
+      ${lib.getExe' pkgs.sox "sox"} -n -r 8000 -c 1 "$out/$name/episode.wav" trim 0 1
+    done
+  '';
   testPki = import ./lib/tls-pki.nix {
     inherit pkgs;
     serverName = "ollama";
@@ -29,6 +36,9 @@ pkgs.testers.runNixOSTest {
       memorySize = 4096;
       # Podman unpacks both images into the VM's writable root filesystem.
       diskSize = 8192;
+      oci-containers.containers.pinepods.volumes = [
+        "${localMedia}:/opt/pinepods/local-media:ro"
+      ];
     };
 
     networking.hostName = "podcast-node";
@@ -104,7 +114,7 @@ pkgs.testers.runNixOSTest {
     };
 
     testSupport.sops.values = {
-      "pinepods/subscriptions/api_key" = "subscription-test-key";
+      "pinepods/subscriptions/api_key" = "stale-test-key";
       "pinepods/postgresql/password" = "database-password";
       "pinepods/valkey/password" = "cache-password";
       "pinepods/bootstrap/password" = "test-password";
@@ -151,7 +161,6 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     JQ = ${builtins.toJSON (lib.getExe pkgs.jq)}
-    SUBSCRIPTIONS_FIXTURE = ${builtins.toJSON "${fixtures}/subscriptions.sql"}
   ''
   + builtins.readFile (fixtures + "/test.py");
 }
