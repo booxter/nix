@@ -28,7 +28,12 @@ class Schema(BaseModel):
     def properties(self, route: str) -> dict[str, Object]:
         if route not in self.resources:
             raise ValueError(f"Unsupported resource: {route}")
-        return self.definitions[self.resources[route]].properties
+        properties = self.definitions[self.resources[route]].properties.copy()
+        if "qualityProfileId" in properties:
+            properties["qualityProfile"] = {"type": "string", "minLength": 1}
+        if "tags" in properties:
+            properties["tagNames"] = {"type": "array", "items": {"type": "string", "minLength": 1}}
+        return properties
 
     def collection(self, route: str, source: str) -> dict[str, Object]:
         properties = self.properties(route).copy()
@@ -51,12 +56,18 @@ class Schema(BaseModel):
         return entries
 
 
+class MovieProfiles(BaseModel):
+    root: Path
+    variants: dict[str, str]
+
+
 class Manifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     settings: dict[str, Object] = Field(default_factory=dict)
     resources: dict[str, dict[str, Object]] = Field(default_factory=dict)
     resourceFiles: dict[str, str] = Field(default_factory=dict)
+    movieProfiles: MovieProfiles | None = None
 
     def load_collections(self, schema: Schema) -> None:
         for route, source in self.resourceFiles.items():

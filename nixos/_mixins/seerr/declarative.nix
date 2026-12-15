@@ -42,7 +42,7 @@ in
     settings = lib.mkOption (
       (import ./schema/settings-type.nix { inherit lib schema resources; })
       // {
-        description = "Seerr settings to own. Omitted or null fields are unmanaged. Collection keys are existing IDs.";
+        description = "Seerr settings to own. Key Radarr and Sonarr by name, other collections by existing ID.";
       }
     );
     secretFiles = lib.mkOption {

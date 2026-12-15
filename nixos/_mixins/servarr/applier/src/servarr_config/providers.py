@@ -1,14 +1,41 @@
 import hashlib
 import hmac
+from copy import deepcopy
 
 from config_reconcile import Object
 
-from .api import indexed, record
+from .api import identifier, indexed, record
 from .model import Target, credential
 
 
 def private(field: Object) -> bool:
     return field.get("privacy") != "normal" or field.get("type") == "password"
+
+
+def provider_template(target: Target, templates: list[Object]) -> Object:
+    implementation = target.desired["implementation"]
+    candidates = [item for item in templates if item["implementation"] == implementation]
+    # Prowlarr returns a separate schema for each tracker, even when they
+    # share an implementation. Prefer the generic template for URL-based ones.
+    if implementation == "Cardigann":
+        definition = record(target.desired["fields"])["definitionFile"]
+        candidates = [
+            item
+            for item in candidates
+            if indexed(item["fields"], "name")["definitionFile"]["value"] == definition
+        ]
+    elif len(candidates) > 1:
+        candidates = [item for item in candidates if item.get("definitionName") == implementation]
+    if len(candidates) != 1:
+        raise ValueError(f"Missing or ambiguous schema for {target.label}")
+    return deepcopy(candidates[0])
+
+
+def fingerprint_key(target: Target, provider_id: int, name: str, key: bytes) -> str:
+    identity = f"{target.route}/{provider_id}/{name}"
+    if target.private:
+        return hmac.new(key, identity.encode(), hashlib.sha256).hexdigest()
+    return identity
 
 
 def update_fields(
@@ -38,9 +65,10 @@ def update_fields(
         if field is None or not isinstance(source, str):
             raise ValueError(f"Invalid credential: {target.label}.{name}")
         value = source if target.private else credential(source).read_text().rstrip("\n")
-        identity = f"{target.route}/{current['id']}/{name}"
-        if target.private:
-            identity = hmac.new(key, identity.encode(), hashlib.sha256).hexdigest()
+        if "id" not in current:
+            field["value"] = value
+            continue
+        identity = fingerprint_key(target, identifier(current["id"]), name, key)
         digest = hmac.new(key, value.encode(), hashlib.sha256).hexdigest()
         fingerprints[identity] = digest
         if previous.get(identity) != digest or not field.get("value"):
@@ -53,18 +81,3 @@ def update_scores(current: Object, scores: Object) -> None:
         if name not in formats or type(score) is not int:
             raise ValueError(f"Invalid custom format score: {name}")
         formats[name]["score"] = score
-
-
-def update_specifications(current: Object, desired: Object) -> None:
-    specs = indexed(current.get("specifications"), "name")
-    for name, value in desired.items():
-        if name not in specs:
-            raise ValueError(f"Unknown custom format specification: {name}")
-        spec = specs[name]
-        update = record(value).copy()
-        fields = indexed(spec.get("fields"), "name")
-        for field, setting in record(update.pop("fields", {})).items():
-            if field not in fields:
-                raise ValueError(f"Unknown specification field: {field}")
-            fields[field]["value"] = setting
-        spec.update(update)

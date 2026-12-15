@@ -67,14 +67,15 @@ class Server:
     def get(self, route: str) -> JsonValue:
         return deepcopy(self.routes[route])
 
-    def save(self, route: str, body: Object) -> None:
+    def save(self, route: str, body: Object) -> int | None:
         self.writes += 1
-        if route == "tag":
+        if isinstance(self.routes[route], list):
             self.routes[route] = [{"id": 1, **body}]
-        elif isinstance(self.routes[route], list):
-            self.routes[route] = [body]
+            if "id" not in body and "implementation" in body:
+                return 1
         else:
             self.routes[route] = body
+        return None
 
     def run(
         self, config: Manifest, *, check: bool = False, previous: dict[str, str] | None = None
@@ -116,6 +117,52 @@ def test_reconcile() -> None:
     assert api.writes == 4
 
 
+def test_create_profile_by_name() -> None:
+    api = Server()
+    api.schema.definitions["qualityprofile"].properties.update(items={}, language={}, cutoff={})
+    api.routes["qualityprofile"] = []
+    api.routes["qualityprofile/schema"] = {
+        "items": [
+            {"id": 22, "name": "WEB", "items": [{"quality": {"id": 5}}]},
+            {"quality": {"id": 7, "name": "Bluray"}, "items": []},
+        ],
+    }
+    api.routes["customformat/schema"] = [
+        {
+            "implementation": "LanguageSpecification",
+            "fields": [{"name": "value", "selectOptions": [{"name": "Original", "value": -2}]}],
+        }
+    ]
+    profile: Object = {
+        "language": "Original",
+        "items": [{"name": "Bluray", "allowed": False}, {"name": "WEB", "allowed": True}],
+        "cutoff": "WEB",
+    }
+    config = Manifest(resources={"qualityprofile": {"Movies": profile}})
+    api.run(config)
+    assert api.routes["qualityprofile"] == [
+        {
+            "name": "Movies",
+            "id": 1,
+            "language": {"name": "Original", "id": -2},
+            "cutoff": 22,
+            "items": [
+                {"quality": {"id": 7, "name": "Bluray"}, "items": [], "allowed": False},
+                {
+                    "id": 22,
+                    "name": "WEB",
+                    "allowed": True,
+                    "items": [{"quality": {"id": 5}, "allowed": True}],
+                },
+            ],
+        }
+    ]
+    assert not api.run(config).writes
+    config.resources["qualityprofile"]["Movies"]["cutoff"] = "Unknown"
+    with pytest.raises(ValueError, match="cutoff"):
+        api.run(config)
+
+
 def test_secrets_and_export(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     api = Server()
     exported = export_config(api, api.schema)
@@ -133,6 +180,57 @@ def test_secrets_and_export(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert not api.run(exported, previous=first.fingerprints).writes
     secret.write_text("changed")
     assert api.run(exported, previous=first.fingerprints).writes
+
+
+def test_import_list_resolves_profile_and_creates_tag() -> None:
+    api = Server()
+    api.schema.resources["importlist"] = "list"
+    api.schema.definitions["list"] = Definition(properties={"qualityProfileId": {}, "tags": {}})
+    api.routes["importlist"] = [{"name": "Shorts", "id": 10}]
+    config = Manifest(
+        resources={"importlist": {"Shorts": {"qualityProfile": "Missing", "tagNames": ["shorts"]}}}
+    )
+    with pytest.raises(ValueError, match="Unknown quality profile"):
+        api.run(config)
+    assert not api.writes
+    config.resources["importlist"]["Shorts"]["qualityProfile"] = "HD"
+    api.run(config)
+    assert api.routes["importlist"] == [
+        {"id": 10, "name": "Shorts", "qualityProfileId": 7, "tags": [1]}
+    ]
+    assert not api.run(config).writes
+
+
+def test_create_private_provider(tmp_path: Path) -> None:
+    api = Server()
+    api.routes["applications"] = []
+    api.routes["applications/schema"] = [
+        {
+            "implementation": "Cardigann",
+            "fields": [
+                {"name": "definitionFile", "value": definition, "privacy": "normal"},
+                {"name": "password", "privacy": "password"},
+            ],
+            "configContract": definition,
+        }
+        for definition in ["other", "correct"]
+    ]
+    source = tmp_path / "providers"
+    provider = {
+        "implementation": "Cardigann",
+        "fields": {"definitionFile": "correct"},
+        "secretValues": {"password": "test-password"},
+    }
+    source.write_text(json.dumps({"Tracker": provider}))
+    config = Manifest(resourceFiles={"applications": str(source)})
+    config.load_collections(api.schema)
+    assert api.run(config, check=True).writes
+    assert not api.routes["applications"]
+    plan = api.run(config)
+    assert "correct" in json.dumps(api.routes["applications"])
+    assert "other" not in json.dumps(api.routes["applications"])
+    assert "test-password" not in json.dumps(plan.fingerprints)
+    assert not api.run(config, previous=plan.fingerprints).writes
 
 
 def test_private_provider_rotation(tmp_path: Path) -> None:

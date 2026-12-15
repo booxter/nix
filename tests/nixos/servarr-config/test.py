@@ -17,6 +17,46 @@ def request(url, body=None):
     return None
 
 
+def check_family(base, profiles):
+    (shorts,) = request(base + "/importlist")
+    assert shorts["qualityProfileId"] == profiles["Family HD or Worse"]["id"]
+    assert shorts["rootFolderPath"] == "/srv/family"
+    tags = {tag["id"]: tag["label"] for tag in request(base + "/tag")}
+    assert [tags[tag] for tag in shorts["tags"]] == ["shorts"]
+    for suffix in ("HD", "HD or Worse"):
+        regular = profiles[f"Default {suffix}"]
+        family = profiles[f"Family {suffix}"]
+        assert family["items"] == regular["items"]
+        assert family["cutoffFormatScore"] == 50
+        scores = {item["name"]: item["score"] for item in family["formatItems"]}
+        assert scores["Prefer with Russian"] == 0
+        assert scores["Original English with voice-over markers"] == 0
+        assert scores["Prefer with English"] == 50
+
+    request(
+        base + "/movie",
+        {
+            "title": "Reflink Movie",
+            "tmdbId": 1,
+            "qualityProfileId": profiles["Default HD or Worse"]["id"],
+            "rootFolderPath": "/srv/family",
+            "monitored": True,
+            "minimumAvailability": "released",
+            "addOptions": {"searchForMovie": False},
+        },
+    )
+    machine.succeed("systemctl start radarr-config")
+    (movie,) = request(base + "/movie")
+    assert movie["qualityProfileId"] == profiles["Family HD or Worse"]["id"]
+    assert movie["monitored"]
+    movie["path"] = "/srv/movies/Reflink Movie"
+    request(base + "/movie", movie)
+    machine.succeed("systemctl start radarr-config")
+    (moved,) = request(base + "/movie")
+    assert moved["qualityProfileId"] == profiles["Default HD or Worse"]["id"]
+    machine.succeed("radarr-config-preview")
+
+
 def seed_client(base):
     schemas = request(base + "/downloadclient/schema")
     client = next(row for row in schemas if row["implementation"] == "Transmission")
@@ -86,14 +126,15 @@ for name, port, version in [
             current = request(path)
             current.update(copyUsingHardlinks=name == "lidarr", recycleBinCleanupDays=18)
             request(path, current)
-            seed_client(base)
+            if name == "sonarr":
+                seed_client(base)
         else:
             seed_indexer(base)
             configure_indexer("initial-fixture-token")
         assert machine.execute(f"{name}-config-preview")[0] == 2
         assert not request(base + "/tag")
         machine.succeed(f"systemctl start {name}-config")
-        assert [tag["label"] for tag in request(base + "/tag")] == ["managed"]
+        assert "managed" in [tag["label"] for tag in request(base + "/tag")]
         if name != "prowlarr":
             actual = request(path)
             assert actual["copyUsingHardlinks"] == (name != "lidarr")
@@ -112,6 +153,18 @@ for name, port, version in [
         if name == "lidarr":
             assert request(base + "/config/metadataprovider")["writeAudioTags"] == "sync"
         machine.succeed(f"{name}-config-preview")
+        if name in ("radarr", "sonarr"):
+            profiles = {p["name"]: p for p in request(base + "/qualityprofile")}
+            if name == "radarr":
+                check_family(base, profiles)
+            hd = profiles["Default HD"]
+            assert hd["cutoff"] == (30 if name == "radarr" else 20)
+            assert any(f["score"] == 17 for f in hd["formatItems"])
+            hd["cutoffFormatScore"] = 1
+            request(base + "/qualityprofile", hd)
+            machine.succeed(f"systemctl start {name}-config")
+            repaired = request(base + f"/qualityprofile/{hd['id']}")
+            assert repaired["cutoffFormatScore"] == (67 if name == "radarr" else 0)
         exported = json.loads(machine.succeed(f"{name}-config-export"))
         assert "managed" in exported["resources"]["tag"]
         assert "host" not in exported["settings"]

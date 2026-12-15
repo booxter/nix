@@ -89,6 +89,14 @@ let
 in
 {
   services.radarr.declarative = manager "radarr" "movieCategory" {
+    resources.importlist = import ./radarr-lists.nix { inherit lib library; };
+    movieProfiles = {
+      root = "${library}/family";
+      variants = {
+        "Default HD" = "Family HD";
+        "Default HD or Worse" = "Family HD or Worse";
+      };
+    };
     settings.naming = {
       renameMovies = true;
       colonReplacementFormat = "smart";
@@ -155,6 +163,14 @@ in
     enable = true;
     resourceFiles.indexer = config.sops.secrets."prowlarr/indexers".path;
     resources = {
+      indexerproxy.FlareSolverr = {
+        implementation = "FlareSolverr";
+        tagNames = [ "flaresolverr" ];
+        fields = {
+          host = "http://localhost:${toString config.services.flaresolverr.port}/";
+          requestTimeout = 60;
+        };
+      };
       appprofile.Standard = {
         enableRss = true;
         enableAutomaticSearch = true;

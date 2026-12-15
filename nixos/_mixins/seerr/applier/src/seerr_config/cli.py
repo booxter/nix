@@ -8,7 +8,7 @@ import httpx
 from config_reconcile.readiness import NotReady, probe_get, wait_for
 from pydantic import BaseModel, JsonValue, SecretStr, TypeAdapter, ValidationError
 
-from .model import ApplyError, Configuration, Object, load_resources
+from .model import ApplyError, Configuration, Object, Target, load_resources
 from .reconcile import reconcile
 
 
@@ -34,6 +34,24 @@ class Client:
         if token := self.http.cookies.get("XSRF-TOKEN"):
             headers["X-XSRF-TOKEN"] = token
         self.http.request(method, path, json=body, headers=headers).raise_for_status()
+
+
+def resolve_profiles(targets: Sequence[Target]) -> None:
+    for target in targets:
+        if target.resource.key != "name":
+            continue
+        settings = target.desired
+        scheme = "https" if settings["useSsl"] else "http"
+        url = f"{scheme}://{settings['hostname']}:{settings['port']}{settings.get('baseUrl', '')}"
+        with httpx.Client(trust_env=False, timeout=30) as arr:
+            response = arr.get(
+                f"{url}/api/v3/qualityprofile", headers={"X-Api-Key": str(settings["apiKey"])}
+            ).raise_for_status()
+        profiles = TypeAdapter(list[Object]).validate_json(response.content)
+        matches = [p["id"] for p in profiles if p["name"] == settings["activeProfileName"]]
+        if len(matches) != 1:
+            raise ApplyError(f"Missing or ambiguous profile for {target.label}")
+        settings["activeProfileId"] = matches[0]
 
 
 def wait_for_server(http: httpx.Client, settings: Path) -> str:
@@ -63,6 +81,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         directory = os.environ.get("CREDENTIALS_DIRECTORY")
         config = Configuration.load(args.config, resources, Path(directory) if directory else None)
         targets = list(config.targets(resources))
+        resolve_profiles(targets)
         with httpx.Client(
             base_url=args.url.rstrip("/") + "/api/v1/", timeout=30, trust_env=False
         ) as http:
@@ -79,8 +98,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2 if args.check and pending else 0
     except httpx.HTTPStatusError as exc:
         print(
-            f"Seerr returned HTTP {exc.response.status_code} for "
-            f"{exc.request.method} {exc.request.url.path}",
+            f"HTTP {exc.response.status_code} for {exc.request.method} {exc.request.url.path}",
             file=sys.stderr,
         )
     except ApplyError as exc:

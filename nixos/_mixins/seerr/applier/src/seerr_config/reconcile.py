@@ -23,8 +23,7 @@ def changes(target: Target, current: Object) -> Object:
 
 
 def pending_changes(api: Api, targets: Sequence[Target]) -> list[Target]:
-    # Resolve every existing ID before writing. A stale declaration must never
-    # create a new integration or silently attach to a different one.
+    # Resolve all identities before writing to detect ambiguous integrations.
     snapshots = {path: api.get(path) for path in dict.fromkeys(t.resource.read for t in targets)}
     return [
         target
@@ -52,11 +51,14 @@ def reconcile(
         changed = changes(target, current)
         if changed:
             body = overlay(current, changed) if resource.body == "overlayOnCurrent" else changed
+            if resource.key == "name" and not current:
+                api.write("POST", resource.read, body)
+                continue
             if resource.key:
-                body.pop(resource.key, None)
+                body.pop("id", None)
             if resource.restart:
                 mark_restart()
-            api.write(resource.method, target.path, body)
+            api.write(resource.method, target.path(current), body)
 
     if pending:
         remaining = pending_changes(api, targets)

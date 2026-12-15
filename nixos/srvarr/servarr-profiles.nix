@@ -1,7 +1,9 @@
 { lib, ... }:
 let
+  qualities = import ./qualities.nix;
   markers = "Original English with voice-over markers";
   language = value: {
+    implementation = "LanguageSpecification";
     required = false;
     negate = false;
     fields = {
@@ -16,13 +18,14 @@ let
       movies = app == "radarr";
       preference = if movies then "Prefer with" else "Prefer";
       languages = {
-        "${preference} English".English = 1;
-        "${preference} Russian".Russian = 11;
-        "Prefer Polish".Polish = 12;
-        "Prefer Czech".Czech = 25;
-        "Prefer Ukrainian".Ukrainian = if movies then 32 else 30;
+        "${preference} English" = "English";
+        "${preference} Russian" = "Russian";
+        "Prefer Polish" = "Polish";
+        "Prefer Czech" = "Czech";
+        "Prefer Ukrainian" = "Ukrainian";
       };
-      hd = {
+      hd = qualities.${app} { } // {
+        minUpgradeFormatScore = 1;
         upgradeAllowed = true;
         minFormatScore = 0;
         cutoffFormatScore = if movies then 67 else 0;
@@ -35,51 +38,76 @@ let
         }
         // lib.optionalAttrs movies { ${markers} = 16; };
       };
+      family = hd // {
+        cutoffFormatScore = 50;
+        scores = hd.scores // {
+          "Prefer with Russian" = 0;
+          ${markers} = 0;
+        };
+      };
     in
     {
-      customformat = lib.mapAttrs (_: specs: {
+      customformat = lib.mapAttrs (_: label: {
         includeCustomFormatWhenRenaming = false;
-        specifications = lib.mapAttrs (_: language) specs;
+        specifications.${label} = language label;
       }) languages;
       qualityprofile = {
-        Any.upgradeAllowed = false;
+        Any = qualities.${app} { any = true; } // {
+          upgradeAllowed = false;
+          minFormatScore = 0;
+          cutoffFormatScore = 0;
+          minUpgradeFormatScore = 1;
+          scores = lib.mapAttrs (_: _: 0) hd.scores;
+        };
         "Default HD" = hd;
-        "Default HD or Worse" = hd;
+        "Default HD or Worse" = hd // qualities.${app} { sd = true; };
       }
       // (
         if movies then
           {
-            "Default HD - Russian Audio" = hd // {
-              cutoffFormatScore = 0;
-              scores = hd.scores // {
-                ${markers} = 0;
+            "Family HD" = family;
+            "Family HD or Worse" = family // qualities.radarr { sd = true; };
+            "Default HD - Russian Audio" =
+              hd
+              // qualities.radarr { russian = true; }
+              // {
+                cutoffFormatScore = 0;
+                scores = hd.scores // {
+                  ${markers} = 0;
+                };
               };
-            };
           }
         else
           {
-            "Default HD or Worse - Russian Audio" = hd // {
-              minFormatScore = 100;
-              cutoffFormatScore = 100;
-              scores = hd.scores // {
-                "Prefer Russian" = 100;
+            "Default HD or Worse - Russian Audio" =
+              hd
+              // qualities.sonarr { sd = true; }
+              // {
+                minFormatScore = 100;
+                cutoffFormatScore = 100;
+                scores = hd.scores // {
+                  "Prefer Russian" = 100;
+                };
               };
-            };
           }
       );
     };
 in
 {
   services.radarr.declarative.resources = lib.recursiveUpdate (profiles "radarr") {
-    customformat.${markers}.specifications = {
-      "Original English and MVO, DVO, or AVO" = {
-        required = true;
-        negate = false;
-        fields.value = ''(?i)(?=.*\b(?:MVO|DVO|AVO)\b)(?=.*\bOriginal\s*\(?Eng\b)'';
-      };
-      "Russian not already scored" = language 11 // {
-        required = true;
-        negate = true;
+    customformat.${markers} = {
+      includeCustomFormatWhenRenaming = false;
+      specifications = {
+        "Original English and MVO, DVO, or AVO" = {
+          implementation = "ReleaseTitleSpecification";
+          required = true;
+          negate = false;
+          fields.value = ''(?i)(?=.*\b(?:MVO|DVO|AVO)\b)(?=.*\bOriginal\s*\(?Eng\b)'';
+        };
+        "Russian not already scored" = language "Russian" // {
+          required = true;
+          negate = true;
+        };
       };
     };
   };
@@ -87,8 +115,14 @@ in
   services.sonarr.declarative.resources = profiles "sonarr";
 
   services.lidarr.declarative.resources.qualityprofile = {
-    Any.upgradeAllowed = true;
-    Standard.upgradeAllowed = false;
-    Lossless.upgradeAllowed = false;
+    Any = qualities.lidarr {
+      any = true;
+      cutoff = "High Quality Lossy";
+    };
+    Standard = qualities.lidarr { cutoff = "Low Quality Lossy"; };
+    Lossless = qualities.lidarr {
+      lossless = true;
+      cutoff = "Lossless";
+    };
   };
 }

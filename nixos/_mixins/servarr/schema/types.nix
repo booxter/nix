@@ -50,11 +50,37 @@ let
             default = { };
           };
         }
+        // lib.optionalAttrs (properties ? tags) {
+          tagNames = converter.option {
+            type = "array";
+            items.type = "string";
+          };
+        }
+        // lib.optionalAttrs (properties ? qualityProfileId) {
+          qualityProfile = converter.option { type = "string"; };
+        }
         // lib.optionalAttrs (properties ? scores) {
+          cutoff = converter.option { type = "string"; };
+          items = lib.mkOption {
+            type = types.nullOr (
+              types.listOf (
+                types.submodule {
+                  options = {
+                    name = lib.mkOption { type = types.nonEmptyStr; };
+                    allowed = lib.mkOption { type = types.bool; };
+                  };
+                }
+              )
+            );
+            default = null;
+          };
           scores = lib.mkOption {
             type = types.nullOr (types.attrsOf types.int);
             default = null;
           };
+        }
+        // lib.optionalAttrs (properties ? scores && properties ? language) {
+          language = converter.option { type = "string"; };
         }
         // lib.optionalAttrs (properties ? specifications) {
           specifications = lib.mkOption {

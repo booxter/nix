@@ -2,7 +2,7 @@ import sys
 
 from config_reconcile import Object
 
-from .api import Api, indexed, record
+from .api import Api, indexed, record, rows
 from .model import Manifest, Schema, identity
 from .providers import private
 
@@ -30,6 +30,16 @@ def export_resource(
             ):
                 fields[key] = value
         result["fields"] = fields
+    if route == "qualityprofile" and "items" in current:
+        items = []
+        for item in rows(current["items"]):
+            quality = record(item.get("quality") or item)
+            if quality["id"] == current.get("cutoff"):
+                result["cutoff"] = quality["name"]
+            items.append({"name": quality["name"], "allowed": item["allowed"]})
+        result["items"] = list(items)
+        if "language" in current:
+            result["language"] = record(current["language"])["name"]
     if "formatItems" in current:
         result["scores"] = {
             key: item["score"] for key, item in indexed(current["formatItems"], "name").items()

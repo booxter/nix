@@ -1,6 +1,68 @@
 { pkgs, ... }:
 let
+  key = "fixture-arr-key";
+  keyFile = toString (pkgs.writeText "arr-key" key);
+  profiles = (import ../../nixos/srvarr/servarr-profiles.nix { inherit (pkgs) lib; }).services;
+  manager = name: {
+    enable = true;
+    settings.auth.apiKey = key;
+    declarative = {
+      enable = true;
+      apiKeyFile = keyFile;
+      inherit (profiles.${name}.declarative) resources;
+    };
+  };
+  integration = {
+    hostname = "127.0.0.1";
+    port = 7878;
+    useSsl = false;
+    is4k = false;
+    isDefault = true;
+    activeDirectory = "/media";
+    activeProfileName = "Default HD";
+  };
   fixtures = ./seerr-config;
+  metadataHosts = [
+    "api.themoviedb.org"
+    "api.radarr.video"
+  ];
+  metadataPki = pkgs.lib.genAttrs metadataHosts (
+    serverName:
+    import ./lib/tls-pki.nix {
+      inherit pkgs serverName;
+    }
+  );
+  movie =
+    tmdbId:
+    let
+      id = toString tmdbId;
+      title = "Test Movie ${id}";
+      imdb = "tt000000${id}";
+      json = pkgs.formats.json { };
+    in
+    {
+      "= /3/movie/${id}".alias = json.generate "tmdb-${id}.json" {
+        inherit title;
+        id = tmdbId;
+        imdb_id = imdb;
+        original_title = title;
+        original_language = "en";
+        release_date = "2020-01-01";
+        genres = [ ];
+        keywords.keywords = [ ];
+        external_ids.imdb_id = imdb;
+        release_dates.results = [ ];
+      };
+      "= /v1/movie/${id}".alias = json.generate "radarr-${id}.json" (
+        builtins.fromJSON (builtins.readFile ./nfs-btrfs-reflink/radarr-metadata.json)
+        // {
+          inherit title tmdbId;
+          imdbId = imdb;
+          originalTitle = title;
+          titleSlug = "test-movie-${id}";
+        }
+      );
+    };
   tvdbPki = import ./lib/tls-pki.nix {
     inherit pkgs;
     serverName = "api4.thetvdb.com";
@@ -23,13 +85,46 @@ pkgs.testers.runNixOSTest {
   name = "seerr-config";
 
   containers.machine = {
-    imports = [ ../../nixos/_mixins/seerr/declarative.nix ];
+    imports = [
+      ../../nixos/_mixins/seerr/declarative.nix
+      (import ../../nixos/_mixins/servarr/declarative.nix { name = "radarr"; })
+      (import ../../nixos/_mixins/servarr/declarative.nix { name = "sonarr"; })
+    ];
+    services.radarr = pkgs.lib.recursiveUpdate (manager "radarr") {
+      declarative.resources.rootfolder = {
+        "/media" = { };
+        "/family" = { };
+      };
+    };
+    services.sonarr = manager "sonarr";
 
     environment.systemPackages = [ pkgs.curl ];
     networking.hosts."127.0.0.1" = [ "api4.thetvdb.com" ];
-    security.pki.certificateFiles = [ "${tvdbPki}/ca.crt" ];
+    networking.hosts."127.0.0.2" = metadataHosts;
+    security.pki.certificateFiles = [
+      "${tvdbPki}/ca.crt"
+    ]
+    ++ map (pki: "${pki}/ca.crt") (builtins.attrValues metadataPki);
+    services.nginx = {
+      enable = true;
+      virtualHosts = pkgs.lib.mapAttrs (_: pki: {
+        onlySSL = true;
+        listen = [
+          {
+            addr = "127.0.0.2";
+            port = 443;
+            ssl = true;
+          }
+        ];
+        sslCertificate = "${pki}/server.crt";
+        sslCertificateKey = "${pki}/server.key";
+        locations = movie 1 // movie 2;
+      }) metadataPki;
+    };
 
     systemd.tmpfiles.rules = [
+      "d /media 0755 radarr radarr -"
+      "d /family 0755 radarr radarr -"
       "f /run/jellyfin-key 0400 root root - managed-jellyfin-key"
       "f /run/telegram-token 0400 root root - initial-telegram-token"
       "f /run/telegram-chat-id 0400 root root - 12345"
@@ -46,7 +141,7 @@ pkgs.testers.runNixOSTest {
 
       # Bootstrap the first administrator through Seerr before reconciliation.
       seerr-config.unitConfig.ConditionPathExists = "/run/seerr-test-ready";
-      seerr.environment.NODE_EXTRA_CA_CERTS = "${tvdbPki}/ca.crt";
+      seerr.environment.NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-certificates.crt";
     };
 
     services.seerr = {
@@ -57,6 +152,9 @@ pkgs.testers.runNixOSTest {
         interval = "3s";
         url = "http://127.0.0.1:5056";
         secretFiles = {
+          "radarr.Movies.apiKey" = keyFile;
+          "radarr.Family.apiKey" = keyFile;
+          "sonarr.Shows.apiKey" = keyFile;
           "jellyfin.apiKey" = "/run/jellyfin-key";
           "telegram.options.botAPI" = "/run/telegram-token";
           "telegram.options.chatId" = "/run/telegram-chat-id";
@@ -68,14 +166,21 @@ pkgs.testers.runNixOSTest {
             apiRequestTimeout = 17000;
             proxy.user = "managed-proxy-user";
           };
-          sonarr."0" = {
-            name = "Managed television";
-            activeProfileId = 7;
+          sonarr.Shows = integration // {
+            port = 8989;
             tags = [ ];
           };
-          radarr."0" = {
-            name = "Managed movies";
-            activeProfileId = 8;
+          radarr.Movies = integration;
+          radarr.Family = integration // {
+            activeDirectory = "/family";
+            activeProfileName = "Family HD";
+            isDefault = false;
+            minimumAvailability = "released";
+            tags = [ ];
+            baseUrl = "";
+            syncEnabled = false;
+            preventSearch = false;
+            tagRequests = false;
           };
           telegram = {
             enabled = true;
