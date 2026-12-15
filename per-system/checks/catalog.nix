@@ -64,6 +64,12 @@ let
       '';
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
       settings-schema = pkgs.callPackage ./settings-schema.nix { };
+      aurral-schema = pkgs.runCommand "aurral-schema-current" { } ''
+        diff -u ${../../nixos/_mixins/aurral/schema.json} ${
+          pkgs.callPackage ../../nixos/_mixins/aurral/schema.nix { }
+        }
+        touch "$out"
+      '';
       pinepods-schema = pkgs.runCommand "pinepods-schema-current" { } ''
         diff -u ${../../nixos/_mixins/pinepods/schema.json} ${
           pkgs.callPackage ../../nixos/_mixins/pinepods/schema.nix { }

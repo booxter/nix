@@ -1,0 +1,131 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "lidarr": {
+      "additionalProperties": false,
+      "properties": {
+        "rootFolder": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "settings": {
+      "additionalProperties": false,
+      "properties": {
+        "integrations": {
+          "additionalProperties": false,
+          "properties": {
+            "ticketmaster": {
+              "additionalProperties": false,
+              "properties": {
+                "searchRadiusMiles": {
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "ytdlp": {
+              "additionalProperties": false,
+              "properties": {
+                "cookiesPath": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "priority": {
+                  "type": "integer"
+                },
+                "stagingPath": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "qualityProfile": {
+          "additionalProperties": false,
+          "properties": {
+            "automaticUpgrades": {
+              "type": "boolean"
+            },
+            "cutoff": {
+              "enum": [
+                "flac-hires",
+                "flac-standard",
+                "mp3-320",
+                "m4a-320",
+                "mp3-256",
+                "m4a-256",
+                "mp3-192",
+                "m4a-192",
+                "mp3-128",
+                "m4a-128"
+              ]
+            },
+            "enabled": {
+              "items": {
+                "enum": [
+                  "flac-hires",
+                  "flac-standard",
+                  "mp3-320",
+                  "m4a-320",
+                  "mp3-256",
+                  "m4a-256",
+                  "mp3-192",
+                  "m4a-192",
+                  "mp3-128",
+                  "m4a-128"
+                ]
+              },
+              "type": "array"
+            },
+            "intervalDays": {
+              "maximum": 365,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "order": {
+              "items": {
+                "enum": [
+                  "flac-hires",
+                  "flac-standard",
+                  "mp3-320",
+                  "m4a-320",
+                  "mp3-256",
+                  "m4a-256",
+                  "mp3-192",
+                  "m4a-192",
+                  "mp3-128",
+                  "m4a-128"
+                ]
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "security": {
+          "additionalProperties": false,
+          "properties": {
+            "localNetworkBypass": {
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "type": "object"
+}
