@@ -183,6 +183,16 @@ def run(store: FakeStore, item: DesiredInstance, credentials: Path) -> int:
     return asyncio.run(reconcile_instances(store, (item,), credentials))
 
 
+def test_create_with_search_order_and_mode(tmp_path: Path) -> None:
+    write_credential(tmp_path)
+    item = desired(policy={"search_order": "random", "missing_search_mode": "context"})
+    with api_server({"/api/v1/system/status": [(200, {"appName": "Lidarr"})]}) as (url, _):
+        item = item.model_copy(update={"url": url})
+        store = HoundarrStore(str(tmp_path))
+        assert asyncio.run(reconcile_instances(store, (item,), tmp_path)) == 1
+        assert asyncio.run(reconcile_instances(store, (item,), tmp_path)) == 0
+
+
 def test_reconcile_creates_connection_without_claiming_policy(tmp_path: Path) -> None:
     write_credential(tmp_path)
     store = FakeStore()

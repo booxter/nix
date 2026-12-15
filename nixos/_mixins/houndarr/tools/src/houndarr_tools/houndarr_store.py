@@ -9,6 +9,7 @@ from config_reconcile.readiness import ready_get
 from houndarr.bootstrap import bootstrap_non_web  # type: ignore[import-untyped]
 from houndarr.clients._wire_models import SystemStatus  # type: ignore[import-untyped]
 from houndarr.database import close_all_pools  # type: ignore[import-untyped]
+from houndarr.repositories.instances import InstanceUpdate  # type: ignore[import-untyped]
 from houndarr.services.instance_validation import (  # type: ignore[import-untyped]
     ConnectionCheck,
     type_mismatch_message,
@@ -20,6 +21,7 @@ from houndarr.services.instances import (  # type: ignore[import-untyped]
     list_instances,
     update_instance,
 )
+from pydantic import TypeAdapter
 
 from .models import CurrentInstance, DesiredInstance, Interface, Value
 from .reconcile import BackendUnavailable
@@ -57,6 +59,13 @@ def verify_backend(interface: Interface, url: str, api_key: str) -> bool:
 
 def _instance_type(interface: Interface) -> InstanceType:
     return InstanceType(interface.replace("-", "_"))
+
+
+def _typed_fields(fields: Mapping[str, Value]) -> dict[str, Value]:
+    # Houndarr expects StrEnum objects when inserting search modes and order.
+    # Keep the sparse field set so omitted settings never become updates.
+    payload = TypeAdapter(InstanceUpdate).validate_python(fields)
+    return {name: getattr(payload, name) for name in fields}
 
 
 def _values(instance: Instance) -> dict[str, Value]:
@@ -151,13 +160,13 @@ class UpstreamBackend:
             api_key=api_key,
             enabled=desired.enabled,
             master_key=master_key,
-            **dict(fields),
+            **_typed_fields(fields),
         )
 
     async def update(
         self, instance_id: int, fields: Mapping[str, Value], master_key: bytes
     ) -> None:
-        await update_instance(instance_id, master_key=master_key, **dict(fields))
+        await update_instance(instance_id, master_key=master_key, **_typed_fields(fields))
 
 
 class HoundarrStore:
