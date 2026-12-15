@@ -27,6 +27,19 @@ module.exports = async function prepare({
     return;
   }
 
+  const schemaPaths = [];
+  if (
+    ["nixpkgs", "nixpkgs-unstable"].some(
+      (name) => oldLock[name]?.narHash !== newLock[name]?.narHash,
+    )
+  ) {
+    await exec.exec("nix", ["run", ".#update-schemas"], { cwd: root });
+    schemaPaths.push(
+      ":(glob)nixos/_mixins/*/schema.json",
+      ":(glob)nixos/_mixins/*/schema/*.json",
+    );
+  }
+
   const { stdout } = await exec.getExecOutput(
     "git",
     [
@@ -41,6 +54,7 @@ module.exports = async function prepare({
       ".tack/diffs",
       ".tack/patches",
       ".tack/pins.lock.json",
+      ...schemaPaths,
     ],
     { cwd: root },
   );

@@ -1,6 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
@@ -9,15 +10,21 @@ const prepare = require("../prepare-input-update.cjs");
 
 async function fixture(
   t,
-  { changed = true, files = [".tack/pins.lock.json"], error = "patch conflict" } = {},
+  {
+    changed = true,
+    files = [".tack/pins.lock.json"],
+    error = "patch conflict",
+    updatedPin = "good",
+    refreshSchemas = () => assert.fail("unexpected schema refresh"),
+  } = {},
 ) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "input-update-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const temp = path.join(root, "temp");
   await fs.mkdir(temp);
   await fs.mkdir(path.join(root, ".tack"));
-  const before = { good: { rev: "old" }, bad: { rev: "old" } };
-  const after = { ...before, good: { rev: changed ? "new" : "old" } };
+  const before = { [updatedPin]: { narHash: "old" }, bad: { rev: "old" } };
+  const after = { ...before, [updatedPin]: { narHash: changed ? "new" : "old" } };
   await fs.writeFile(
     path.join(temp, "pins.lock.before.json"),
     JSON.stringify(before),
@@ -31,7 +38,7 @@ async function fixture(
     JSON.stringify({
       kind: "tack-update",
       pins: [
-        { name: "good", status: "updated", error: null },
+        { name: updatedPin, status: "updated", error: null },
         { name: "bad", status: "failed", error },
       ],
     }),
@@ -56,10 +63,14 @@ async function fixture(
       async getExecOutput() {
         return { stdout: files.join("\0") + "\0" };
       },
-      async exec() {
+      async exec(command, args) {
+        if (args.includes(".#update-schemas")) {
+          return refreshSchemas(root);
+        }
+
         await fs.writeFile(
           path.join(temp, "flake-update-body.md"),
-          "Automated update of flake inputs.\n\ngood: old → new\n",
+          `Automated update of flake inputs.\n\n${updatedPin}: old → new\n`,
         );
       },
     },
@@ -70,6 +81,42 @@ async function fixture(
     body: () => fs.readFile(path.join(temp, "flake-update-body.md"), "utf8"),
   };
 }
+
+test("a partial nixpkgs update includes refreshed schemas but excludes unrelated files", async (t) => {
+  const { options, outputs } = await fixture(t, {
+    updatedPin: "nixpkgs",
+    async refreshSchemas(root) {
+      const service = path.join(root, "nixos/_mixins/example");
+      await fs.mkdir(path.join(service, "schema"), { recursive: true });
+      await fs.writeFile(path.join(service, "schema.json"), "{}");
+      await fs.writeFile(path.join(service, "schema/settings.json"), "{}");
+      await fs.writeFile(path.join(service, "resources.json"), "{}");
+    },
+  });
+  execFileSync("git", ["init", "-q"], { cwd: options.root });
+  options.exec.getExecOutput = async (command, args, settings) => ({
+    stdout: execFileSync(command, args, { ...settings, encoding: "utf8" }),
+  });
+
+  await prepare(options);
+  assert.deepEqual(outputs["add-paths"].split("\n"), [
+    ":(literal).tack/pins.lock.json",
+    ":(literal)nixos/_mixins/example/schema.json",
+    ":(literal)nixos/_mixins/example/schema/settings.json",
+  ]);
+});
+
+test("failed schema generation blocks publication", async (t) => {
+  const { options, outputs } = await fixture(t, {
+    updatedPin: "nixpkgs-unstable",
+    refreshSchemas() {
+      throw new Error("schema generation failed");
+    },
+  });
+  options.outcome = "success";
+  await assert.rejects(prepare(options), /schema generation failed/);
+  assert.equal(outputs.publish, undefined);
+});
 
 test("partial updates can be published with failed inputs named and rejected patches excluded", async (t) => {
   const { options, outputs, body } = await fixture(t, {
