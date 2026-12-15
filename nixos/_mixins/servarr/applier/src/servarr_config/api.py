@@ -9,7 +9,7 @@ from pydantic import JsonValue, TypeAdapter
 class Api(Protocol):
     def get(self, route: str) -> JsonValue: ...
 
-    def save(self, route: str, body: Object) -> None: ...
+    def save(self, route: str, body: Object) -> int | None: ...
 
 
 class Client:
@@ -25,13 +25,18 @@ class Client:
             self.ready = True
         return TypeAdapter(JsonValue).validate_json(response.content)
 
-    def save(self, route: str, body: Object) -> None:
+    def save(self, route: str, body: Object) -> int | None:
         if route == "movie/editor":
             self.http.put(route, json=body).raise_for_status()
         elif "id" in body:
             self.http.put(f"{route}/{body['id']}", json=body).raise_for_status()
         else:
-            self.http.post(route, json=body).raise_for_status()
+            response = self.http.post(route, json=body).raise_for_status()
+            if "implementation" in body:
+                return identifier(
+                    record(TypeAdapter(JsonValue).validate_json(response.content))["id"]
+                )
+        return None
 
 
 def identifier(value: JsonValue) -> int:

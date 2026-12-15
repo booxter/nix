@@ -121,7 +121,8 @@ for name, port, version in [
             current = request(path)
             current.update(copyUsingHardlinks=name == "lidarr", recycleBinCleanupDays=18)
             request(path, current)
-            seed_client(base)
+            if name == "sonarr":
+                seed_client(base)
         else:
             seed_indexer(base)
             configure_indexer("initial-fixture-token")

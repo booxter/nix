@@ -63,6 +63,8 @@ pkgs.testers.runNixOSTest {
             {
               downloadclient.Local = {
                 implementation = "Transmission";
+                enable = false;
+                priority = 2;
                 fields.port = 9092;
               };
             }

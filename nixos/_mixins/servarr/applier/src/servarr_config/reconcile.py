@@ -8,7 +8,7 @@ from pydantic import JsonValue
 from .api import Api, identifier, indexed, record, rows
 from .model import Manifest, MovieProfiles, Schema, Target, identity
 from .profiles import Profiles
-from .providers import update_fields, update_scores
+from .providers import provider_template, update_fields, update_scores
 
 
 def reconcile_movies(api: Api, policy: MovieProfiles, *, check: bool) -> int:
@@ -41,6 +41,7 @@ def reconcile_movies(api: Api, policy: MovieProfiles, *, check: bool) -> int:
 class Plan:
     profiles: Profiles
     new_formats: set[str] = field(default_factory=set)
+    templates: dict[str, list[Object]] = field(default_factory=dict)
     writes: list[tuple[Target, Object]] = field(default_factory=list)
     fingerprints: dict[str, str] = field(default_factory=dict)
 
@@ -76,7 +77,11 @@ def prepare(
         return
 
     if current is None:
-        if target.route == "qualityprofile" and "items" in desired:
+        if "implementation" in desired:
+            if target.route not in plan.templates:
+                plan.templates[target.route] = rows(plan.profiles.api.get(f"{target.route}/schema"))
+            body = provider_template(target, plan.templates[target.route])
+        elif target.route == "qualityprofile" and "items" in desired:
             body = deepcopy(plan.profiles.template)
         elif target.route == "customformat" and desired.get("specifications") and target.name:
             body = {"specifications": []}
@@ -149,7 +154,14 @@ def reconcile(
                 raise ValueError("Missing custom formats after creation")
             return reconcile(api, schema, config, check=False, previous=previous, key=key)
         for target, body in plan.writes:
-            api.save(target.route, body)
+            created = api.save(target.route, body)
+            if created is not None:
+                # The fingerprint is tied to the server-assigned provider ID.
+                body["id"] = created
+                secrets = target.desired.get(
+                    "secretValues" if target.private else "secretFiles", {}
+                )
+                update_fields(target, body, {}, record(secrets), {}, plan.fingerprints, key)
         if plan.writes:
             remaining = reconcile(
                 api, schema, config, check=True, previous=plan.fingerprints, key=key

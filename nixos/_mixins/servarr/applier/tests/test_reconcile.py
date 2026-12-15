@@ -67,12 +67,15 @@ class Server:
     def get(self, route: str) -> JsonValue:
         return deepcopy(self.routes[route])
 
-    def save(self, route: str, body: Object) -> None:
+    def save(self, route: str, body: Object) -> int | None:
         self.writes += 1
         if isinstance(self.routes[route], list):
             self.routes[route] = [{"id": 1, **body}]
+            if "id" not in body and "implementation" in body:
+                return 1
         else:
             self.routes[route] = body
+        return None
 
     def run(
         self, config: Manifest, *, check: bool = False, previous: dict[str, str] | None = None
@@ -177,6 +180,38 @@ def test_secrets_and_export(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert not api.run(exported, previous=first.fingerprints).writes
     secret.write_text("changed")
     assert api.run(exported, previous=first.fingerprints).writes
+
+
+def test_create_private_provider(tmp_path: Path) -> None:
+    api = Server()
+    api.routes["applications"] = []
+    api.routes["applications/schema"] = [
+        {
+            "implementation": "Cardigann",
+            "fields": [
+                {"name": "definitionFile", "value": definition, "privacy": "normal"},
+                {"name": "password", "privacy": "password"},
+            ],
+            "configContract": definition,
+        }
+        for definition in ["other", "correct"]
+    ]
+    source = tmp_path / "providers"
+    provider = {
+        "implementation": "Cardigann",
+        "fields": {"definitionFile": "correct"},
+        "secretValues": {"password": "test-password"},
+    }
+    source.write_text(json.dumps({"Tracker": provider}))
+    config = Manifest(resourceFiles={"applications": str(source)})
+    config.load_collections(api.schema)
+    assert api.run(config, check=True).writes
+    assert not api.routes["applications"]
+    plan = api.run(config)
+    assert "correct" in json.dumps(api.routes["applications"])
+    assert "other" not in json.dumps(api.routes["applications"])
+    assert "test-password" not in json.dumps(plan.fingerprints)
+    assert not api.run(config, previous=plan.fingerprints).writes
 
 
 def test_private_provider_rotation(tmp_path: Path) -> None:
