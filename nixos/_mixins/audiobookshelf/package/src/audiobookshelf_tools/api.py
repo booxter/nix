@@ -130,7 +130,7 @@ class HttpAudiobookshelfApi:
         self._write("PATCH", "/api/auth-settings", "OIDC settings", settings)
 
     def update_settings(self, settings: Mapping[str, object]) -> None:
-        self._write("PATCH", "/api/settings", "backup settings", settings)
+        self._write("PATCH", "/api/settings", "server settings", settings)
 
     def create_library(self, settings: Mapping[str, object]) -> None:
         self._write("POST", "/api/libraries", "library", settings)

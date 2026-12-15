@@ -148,8 +148,14 @@ in
       };
 
       audiobookshelf-reconcile = import ./reconcile-service.nix {
-        inherit pkgs lib utils oidc;
+        inherit
+          pkgs
+          lib
+          utils
+          oidc
+          ;
         inherit (model) port;
+        inherit (cfg) settings;
         libraries = validLibraries;
         apiTokenFile = config.sops.secrets."audiobookshelf/bootstrap/api_token".path;
       };

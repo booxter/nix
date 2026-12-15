@@ -1,9 +1,18 @@
-{ lib, ... }:
+{ lib, pkgs, ... }:
 let
+  settingsOption =
+    description:
+    lib.mkOption {
+      type = lib.types.attrsOf (pkgs.formats.json { }).type;
+      default = { };
+      inherit description;
+    };
   libraryType = lib.types.submodule (
     { name, ... }:
     {
       options = {
+        settings = settingsOption "Audiobookshelf library settings managed through the API.";
+
         displayName = lib.mkOption {
           type = lib.types.nonEmptyStr;
           default = name;
@@ -35,6 +44,8 @@ let
   );
   configType = lib.types.submodule {
     options = {
+      settings = settingsOption "Server settings managed through the Audiobookshelf API.";
+
       stateDir = lib.mkOption {
         type = lib.types.strMatching "^/.*";
         default = "/var/lib/audiobookshelf";

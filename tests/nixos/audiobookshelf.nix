@@ -24,7 +24,12 @@ pkgs.testers.runNixOSTest {
             jwksUrl = "https://identity.example.test/jwks";
             secret.path = pkgs.writeText "oidc-secret" "test-secret";
           };
+          settings = {
+            backupSchedule = "15 4 * * *";
+            scannerFindCovers = true;
+          };
           libraries.books = {
+            settings.hideSingleBookSeries = true;
             displayName = "Books";
             media.path = "/srv/books";
             media.contentType = "ebooks";

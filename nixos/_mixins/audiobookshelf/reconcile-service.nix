@@ -4,6 +4,7 @@
   utils,
   oidc,
   libraries,
+  settings,
   apiTokenFile,
   port,
 }:
@@ -23,7 +24,6 @@ let
         authOpenIDJwksURL = oidc.jwksUrl;
         authOpenIDLogoutURL = null;
         authOpenIDClientID = oidc.clientId;
-        authOpenIDClientSecret = null;
         authOpenIDTokenSigningAlgorithm = "ES256";
         authOpenIDButtonText = "SSO";
         # Local login remains available at /login?autoLaunch=0 for rollback.
@@ -35,16 +35,14 @@ let
         authOpenIDAdvancedPermsClaim = "";
         authOpenIDSubfolderForRedirectURLs = "";
       };
-      backups = {
-        backupSchedule = "15 4 * * *";
-        backupsToKeep = 2;
-        maxBackupSize = 1;
-      };
+      inherit settings;
       libraries = lib.mapAttrsToList (_: library: {
         name = library.displayName;
         path = library.media.path;
         mediaType = "book";
-        audiobooksOnly = library.media.contentType == "audiobooks";
+        settings = library.settings // {
+          audiobooksOnly = library.media.contentType == "audiobooks";
+        };
         inherit (library) icon provider;
       }) libraries;
     }

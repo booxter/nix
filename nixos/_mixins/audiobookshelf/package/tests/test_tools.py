@@ -32,7 +32,6 @@ def oidc_settings() -> dict[str, object]:
         "authOpenIDJwksURL": "https://identity.example.test/jwks",
         "authOpenIDLogoutURL": None,
         "authOpenIDClientID": "books",
-        "authOpenIDClientSecret": None,
         "authOpenIDTokenSigningAlgorithm": "ES256",
         "authOpenIDButtonText": "SSO",
         "authOpenIDAutoLaunch": True,
@@ -48,10 +47,10 @@ def oidc_settings() -> dict[str, object]:
 def desired_settings(*, backups: bool = True) -> dict[str, object]:
     return {
         "oidc": oidc_settings(),
-        "backups": (
+        "settings": (
             {"backupSchedule": "15 4 * * *", "backupsToKeep": 2, "maxBackupSize": 1}
             if backups
-            else None
+            else {}
         ),
         "libraries": [
             {
@@ -60,7 +59,7 @@ def desired_settings(*, backups: bool = True) -> dict[str, object]:
                 "mediaType": "book",
                 "provider": "audible",
                 "icon": "audiobookshelf",
-                "audiobooksOnly": True,
+                "settings": {"audiobooksOnly": True},
             }
         ],
     }
@@ -73,8 +72,21 @@ class ApiState:
     libraries: object = field(default_factory=list)
     get_statuses: dict[str, list[int]] = field(default_factory=dict)
     write_statuses: dict[tuple[str, str], int] = field(default_factory=dict)
+    ignore_updates: bool = False
     writes: list[tuple[str, str, dict[str, object]]] = field(default_factory=list)
     authorization_headers: set[str] = field(default_factory=set)
+
+    def apply(self, path: str, payload: dict[str, object]) -> None:
+        if path == "/api/auth-settings" and isinstance(self.auth, dict):
+            self.auth.update(payload)
+        elif path == "/api/settings" and isinstance(self.settings, dict):
+            self.settings.update(payload)
+        elif path == "/api/libraries" and isinstance(self.libraries, list):
+            self.libraries.append({"id": "created", **payload})
+        elif path.startswith("/api/libraries/") and isinstance(self.libraries, list):
+            for library in self.libraries:
+                if path == f"/api/libraries/{library['id']}":
+                    library.update(payload)
 
     def status(self, path: str) -> int:
         statuses = self.get_statuses.get(path, [200])
@@ -113,11 +125,8 @@ def api_server(state: ApiState) -> Iterator[str]:
             payload = cast(dict[str, object], json.loads(self.rfile.read(length)))
             state.writes.append((method, path, payload))
             status = state.write_statuses.get((method, path), 204)
-            if 200 <= status < 300:
-                if path == "/api/auth-settings" and isinstance(state.auth, dict):
-                    state.auth.update(payload)
-                elif path == "/api/settings" and isinstance(state.settings, dict):
-                    state.settings.update(payload)
+            if 200 <= status < 300 and not state.ignore_updates:
+                state.apply(path, payload)
             self.respond(status, {})
 
         def record_authorization(self) -> None:
@@ -294,6 +303,17 @@ def test_reconcile_adopts_library_by_path_and_only_updates_safe_fields(tmp_path:
     ]
 
 
+@pytest.mark.parametrize("section", ["auth", "server", "library"])
+def test_reconcile_rejects_silently_ignored_settings(tmp_path: Path, section: str) -> None:
+    state = ApiState(
+        auth={} if section == "auth" else current_auth(),
+        libraries=[current_library(name="Old")],
+        ignore_updates=True,
+    )
+    with pytest.raises(AudiobookshelfError, match=f"did not apply the requested {section}"):
+        run_with_state(tmp_path, state, desired_settings(backups=section == "server"))
+
+
 def test_reconcile_accepts_folder_path_compatibility_field(tmp_path: Path) -> None:
     library = current_library(folders=[{"path": "/srv/media/spoken"}])
     state = ApiState(auth=current_auth(), settings={}, libraries=[library])
@@ -389,7 +409,7 @@ def test_reconcile_rejects_invalid_api_models(
                 auth=current_auth(),
                 write_statuses={("PATCH", "/api/settings"): 500},
             ),
-            "backup settings",
+            "server settings",
         ),
         (
             ApiState(

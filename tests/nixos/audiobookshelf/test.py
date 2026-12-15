@@ -33,7 +33,9 @@ with subtest("Apply authentication, server settings and library configuration"):
     assert auth["authOpenIDClientSecret"] == "test-secret"
     settings = api("api/authorize", "POST")["serverSettings"]
     assert settings["backupSchedule"] == "15 4 * * *"
+    assert settings["scannerFindCovers"]
     (library,) = api("api/libraries")["libraries"]
+    assert library["settings"]["hideSingleBookSeries"]
     assert library["name"] == "Books"
     assert library["folders"][0]["fullPath"] == "/srv/books"
 
@@ -44,4 +46,4 @@ with subtest("Reapplying preserves the library and does not restart the server")
     assert machine.succeed(pid) == before
     assert api("api/libraries")["libraries"][0]["id"] == library["id"]
     journal = machine.succeed("journalctl -u audiobookshelf-reconcile -o cat")
-    assert "OIDC=unchanged, backups=unchanged, libraries=0 updated" in journal
+    assert "OIDC=unchanged, settings=unchanged, libraries=0 updated" in journal

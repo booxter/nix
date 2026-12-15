@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from config_reconcile import Object, difference
+
 from .api import AudiobookshelfApi, AudiobookshelfError
-from .models import CurrentLibrary, DesiredLibrary, OidcSettings, ReconcileSettings
+from .models import CurrentLibrary, DesiredLibrary, ReconcileSettings
 from .systemd import UnitRestarter
 
 
@@ -21,31 +23,34 @@ def read_settings(path: Path) -> ReconcileSettings:
 
 def reconcile_oidc(
     api: AudiobookshelfApi,
-    settings: OidcSettings,
+    settings: Object,
     client_secret: str,
     restarter: UnitRestarter,
     restart_unit: str,
 ) -> bool:
-    desired_payload = settings.with_client_secret(client_secret).model_dump(
-        mode="json", by_alias=True
-    )
-    current = api.auth_settings()
-    if all(current.root.get(key) == value for key, value in desired_payload.items()):
+    desired = {**settings, "authOpenIDClientSecret": client_secret}
+    changed = difference(api.auth_settings().root, desired)
+    if not changed:
         return False
-    api.update_auth_settings(desired_payload)
+
+    api.update_auth_settings(changed)
     restarter.try_restart(restart_unit)
-    api.auth_settings()
+    if difference(api.auth_settings().root, desired):
+        raise AudiobookshelfError("Audiobookshelf did not apply the requested auth settings")
     return True
 
 
-def reconcile_backups(api: AudiobookshelfApi, settings: ReconcileSettings) -> bool:
-    if settings.backups is None:
+def reconcile_settings(api: AudiobookshelfApi, desired: Object) -> bool:
+    if not desired:
         return False
-    desired = settings.backups.model_dump(mode="json", by_alias=True)
-    current = api.settings()
-    if all(current.root.get(key) == value for key, value in desired.items()):
+
+    changed = difference(api.settings().root, desired)
+    if not changed:
         return False
-    api.update_settings(desired)
+
+    api.update_settings(changed)
+    if difference(api.settings().root, desired):
+        raise AudiobookshelfError("Audiobookshelf did not apply the requested server settings")
     return True
 
 
@@ -68,6 +73,10 @@ def find_library(
     return None
 
 
+def library_changes(current: CurrentLibrary, desired: DesiredLibrary) -> Object:
+    return difference(current.model_dump(mode="json", by_alias=True), desired.safe_update_payload())
+
+
 def reconcile_libraries(api: AudiobookshelfApi, desired: tuple[DesiredLibrary, ...]) -> int:
     paths = [library.path for library in desired]
     names = [library.name for library in desired]
@@ -87,16 +96,18 @@ def reconcile_libraries(api: AudiobookshelfApi, desired: tuple[DesiredLibrary, .
             raise LibraryConflict(
                 f"Audiobookshelf library at {library.path} has media type {existing.media_type!r}"
             )
-        safe_payload = library.safe_update_payload()
-        current_values: dict[str, object] = {
-            "name": existing.name,
-            "provider": existing.provider,
-            "icon": existing.icon,
-            "settings": {"audiobooksOnly": existing.settings.audiobooks_only},
-        }
-        if any(current_values[key] != value for key, value in safe_payload.items()):
-            api.update_library(existing.id, safe_payload)
+        patch = library_changes(existing, library)
+        if patch:
+            api.update_library(existing.id, patch)
             changed += 1
+    if changed:
+        refreshed = api.libraries().libraries
+        for library in desired:
+            saved = find_library(library, refreshed)
+            if saved is None or library_changes(saved, library):
+                raise AudiobookshelfError(
+                    "Audiobookshelf did not apply the requested library settings"
+                )
     return changed
 
 
@@ -114,6 +125,6 @@ def reconcile(
         restarter,
         restart_unit,
     )
-    backups_changed = reconcile_backups(api, settings)
+    settings_changed = reconcile_settings(api, settings.settings)
     libraries_changed = reconcile_libraries(api, settings.libraries)
-    return oidc_changed, backups_changed, libraries_changed
+    return oidc_changed, settings_changed, libraries_changed

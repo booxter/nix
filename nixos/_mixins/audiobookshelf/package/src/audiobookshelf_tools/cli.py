@@ -65,7 +65,7 @@ def run(
 
 def main() -> None:
     try:
-        oidc_changed, backups_changed, libraries_changed = run(
+        oidc_changed, settings_changed, libraries_changed = run(
             sys.argv[1:],
             os.environ,
             SystemdUnitRestarter(),
@@ -78,6 +78,6 @@ def main() -> None:
     print(
         "Audiobookshelf reconciliation complete: "
         f"OIDC={'updated' if oidc_changed else 'unchanged'}, "
-        f"backups={'updated' if backups_changed else 'unchanged'}, "
+        f"settings={'updated' if settings_changed else 'unchanged'}, "
         f"libraries={libraries_changed} updated."
     )
