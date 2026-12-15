@@ -94,15 +94,11 @@ class HttpVikunja:
             raise ProvisionError("Vikunja returned an invalid response") from error
 
     def _pages[T: BaseModel](
-        self, path: str, page_model: type[Page[T]], *, owner_id: int | None = None
+        self, path: str, page_model: type[Page[T]], **filters: int
     ) -> Iterator[T]:
         page_number = 1
         while True:
-            params = {"page": page_number}
-            if owner_id is not None:
-                params["owner_id"] = owner_id
-
-            response = self._request("GET", path, params=params)
+            response = self._request("GET", path, params={**filters, "page": page_number})
             page = self._read(response, page_model)
             if page.page != page_number:
                 raise ProvisionError("Vikunja returned an unexpected page number")
@@ -120,7 +116,7 @@ class HttpVikunja:
         return list(self._pages("/user/bots", Page[Bot]))
 
     def projects(self) -> list[Project]:
-        return list(self._pages("/projects", Page[Project]))
+        return list(self._pages("/projects", Page[Project], is_archived=True))
 
     def shares(self, project_id: int) -> list[Share]:
         return list(self._pages(f"/projects/{project_id}/users", Page[Share]))

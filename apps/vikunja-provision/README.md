@@ -15,7 +15,8 @@ Each bot declares its display name, project grants, and token permissions and
 expiry. The username defaults to `bot-<declaration name>` and the token title to
 the declaration name. Project grants are keyed by exact title, with permission
 `read`, `read-write`, or `admin`. Titles must identify exactly one accessible
-project; missing or ambiguous names fail before any provisioning writes.
+project, including archived projects. Missing or ambiguous names fail before
+any provisioning writes.
 Token permission names come from the instance's `/api/v2/routes` endpoint.
 
 The bot's `seats` list controls both token distribution and agent configuration.
