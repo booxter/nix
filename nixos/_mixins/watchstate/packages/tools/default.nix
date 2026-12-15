@@ -1,5 +1,6 @@
 {
   atomicFileWrites,
+  callPackage,
   lib,
   python3,
   pythonRuffCheckHook,
@@ -18,6 +19,8 @@ pythonPackages.buildPythonApplication {
   dependencies = with pythonPackages; [
     atomicFileWrites
     bcrypt
+    (callPackage ../../../../../pkgs/config-reconcile { })
+    httpx
     podman
     pydantic
   ];
@@ -36,7 +39,7 @@ pythonPackages.buildPythonApplication {
   pythonImportsCheck = [ "watchstate_tools" ];
 
   meta = {
-    description = "Render authentication and back up WatchState";
+    description = "Configure and back up WatchState";
     license = lib.licenses.mit;
     platforms = lib.platforms.linux;
   };

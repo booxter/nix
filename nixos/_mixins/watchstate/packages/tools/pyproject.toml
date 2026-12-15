@@ -5,11 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "watchstate-tools"
 version = "0.1.0"
-description = "Render authentication and back up WatchState"
+description = "Configure and back up WatchState"
 requires-python = ">=3.13"
-dependencies = ["atomic-file-writes", "bcrypt", "podman", "pydantic"]
+dependencies = ["atomic-file-writes", "bcrypt", "config-reconcile", "httpx", "podman", "pydantic"]
 
 [project.scripts]
+watchstate-config = "watchstate_tools.reconcile:main"
 watchstate-clear-overrides = "watchstate_tools.cli:clear_main"
 watchstate-native-backup = "watchstate_tools.cli:backup_main"
 watchstate-render-auth = "watchstate_tools.cli:auth_main"

@@ -19,6 +19,7 @@ in
     ./assertions.nix
     ./auth.nix
     ./backups.nix
+    ./reconcile.nix
     ./webhook.nix
     ./service.nix
     ./web.nix
@@ -27,6 +28,15 @@ in
   options.host.watchstate = lib.mkOption {
     type = lib.types.nullOr (
       lib.types.submodule {
+        options.backendUrl = lib.mkOption {
+          type = lib.types.str;
+          default = "https://${config.host.web.services.jellyfin.public.hostName}";
+          description = "Jellyfin URL reachable from the WatchState container.";
+        };
+        options.settings = lib.mkOption {
+          type = (pkgs.formats.json { }).type;
+          description = "Shared backend policy validated against WatchState's backend specification.";
+        };
         options.backupStagingDirectory = lib.mkOption {
           type = absolutePath;
           description = "Directory where WatchState archives are staged for Restic.";
