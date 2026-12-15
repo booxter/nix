@@ -42,6 +42,12 @@ let
     in
     if node ? enum then
       types.enum node.enum
+    else if node ? anyOf then
+      types.oneOf (map convert node.anyOf)
+    else if builtins.isList kind && builtins.elem "null" kind then
+      types.nullOr (
+        types.oneOf (map (type: convert (node // { inherit type; })) (lib.remove "null" kind))
+      )
     else if kind == "object" then
       if node ? properties then
         partialObject (lib.mapAttrs (_: option) node.properties)
