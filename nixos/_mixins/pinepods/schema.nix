@@ -4,10 +4,10 @@
   runCommand,
 }:
 let
-  inherit (import ./image-pin.nix) tag;
+  inherit (import ./image-pin.nix) tag openapi;
   spec = fetchurl {
-    url = "https://raw.githubusercontent.com/madeofpendletonwool/PinePods/${tag}/rust-api/openapi.json";
-    hash = "sha256-TTDT82rC6yc4VTmeR7tuRtNLmaHkzzPJPjJVFoFwNrM=";
+    url = builtins.replaceStrings [ "{tag}" ] [ tag ] openapi.url;
+    inherit (openapi) hash;
   };
 in
 runCommand "pinepods-schema.json" { } ''
