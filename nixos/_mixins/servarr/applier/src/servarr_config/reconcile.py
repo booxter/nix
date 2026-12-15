@@ -1,17 +1,16 @@
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
-from pathlib import Path
 
 from config_reconcile import Object, difference, overlay
 from pydantic import JsonValue
 
-from .api import Api, identifier, indexed, record, rows
+from .api import Api, MovieApi, identifier, indexed, record, rows
 from .model import Manifest, MovieProfiles, Schema, Target, identity
 from .profiles import Profiles
 from .providers import provider_template, update_fields, update_scores
 
 
-def reconcile_movies(api: Api, policy: MovieProfiles, *, check: bool) -> int:
+def reconcile_movies(api: MovieApi, policy: MovieProfiles, *, check: bool) -> int:
     profiles = indexed(api.get("qualityprofile"), "name")
     variants = {
         identifier(profiles[src]["id"]): identifier(profiles[dst]["id"])
@@ -23,12 +22,13 @@ def reconcile_movies(api: Api, policy: MovieProfiles, *, check: bool) -> int:
 
     # Only change paired profiles. Leave explicit choices such as Russian Audio alone.
     changes: dict[int, list[JsonValue]] = {}
-    for movie in rows(api.get("movie")):
-        inside = Path(str(movie["path"])).is_relative_to(policy.root)
-        profile = (variants if inside else defaults).get(identifier(movie["qualityProfileId"]))
+    for movie in api.movies():
+        inside = movie.path.is_relative_to(policy.root)
+        profile = (variants if inside else defaults).get(movie.qualityProfileId)
         if profile is not None:
-            changes.setdefault(profile, []).append(movie["id"])
+            changes.setdefault(profile, []).append(movie.id)
 
+    # Finish validating the entire stream before applying any assignments.
     if not check:
         for profile_id, ids in changes.items():
             api.save("movie/editor", {"movieIds": ids, "qualityProfileId": profile_id})
