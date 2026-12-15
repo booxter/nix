@@ -1,5 +1,4 @@
 {
-  config,
   lib,
   pinepodsModel,
   ...
@@ -11,20 +10,17 @@ let
     package
     port
     ;
-  secretName = "pinepods/subscriptions/api_key";
 in
 {
   config = lib.mkIf (cfg != null) {
-    sops.secrets.${secretName} = {
-      mode = "0400";
-      restartUnits = [ "pinepods-subscriptions.service" ];
-    };
-
     # The API key scopes this policy to its owner's subscriptions. Each run
     # restores automatic processing and requires manual approval before ad skips.
     systemd.services.pinepods-subscriptions = {
       description = "Enable PinePods downloads and AI for every subscription";
-      requires = [ "podman-pinepods.service" ];
+      requires = [
+        "podman-pinepods.service"
+        "pinepods-bootstrap-admin.service"
+      ];
       wants = [ "sops-install-secrets.service" ];
       after = [
         "podman-pinepods.service"
@@ -40,7 +36,7 @@ in
           "--api-key-file"
           "%d/api-key"
         ];
-        LoadCredential = "api-key:${config.sops.secrets.${secretName}.path}";
+        LoadCredential = "api-key:${pinepodsModel.apiKeyFile}";
         DynamicUser = true;
         TimeoutStartSec = "10min";
         UMask = "0077";

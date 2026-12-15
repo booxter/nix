@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 
 from .api import PinepodsApi, PinepodsApiError
+from .credentials import prepare_key
 from .generated import CreateFirstAdminRequest
 from .service import (
     PinepodsServiceError,
@@ -24,6 +25,9 @@ def bootstrap_parser() -> argparse.ArgumentParser:
     parser.add_argument("--full-name", required=True)
     parser.add_argument("--email-file", required=True)
     parser.add_argument("--password-file", required=True)
+    parser.add_argument("--api-key-file", type=Path, required=True)
+    parser.add_argument("--generated-key-file", type=Path, required=True)
+    parser.add_argument("--active-key-file", type=Path, required=True)
     parser.add_argument("--wait-seconds", type=float, default=240)
     return parser
 
@@ -49,12 +53,20 @@ def run_bootstrap(
         password=read_secret(Path(str(args.password_file))),
     )
     with api_client(str(args.url)) as client:
-        return bootstrap_admin(
+        user_id = bootstrap_admin(
             PinepodsApi(client),
             request,
             timeout=args.wait_seconds,
             sleep=sleep,
         )
+        prepare_key(
+            client,
+            request,
+            read_secret(args.api_key_file),
+            args.generated_key_file,
+            args.active_key_file,
+        )
+        return user_id
 
 
 def bootstrap_main() -> None:

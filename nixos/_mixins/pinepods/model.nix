@@ -28,6 +28,7 @@ in
     ssoApplication
     ;
   package = pkgs.callPackage ./package { };
+  apiKeyFile = "/run/pinepods-reconcile/api-key";
   user = "pinepods";
   databaseName = "pinepods";
   port = 8040;
