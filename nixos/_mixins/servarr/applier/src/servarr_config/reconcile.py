@@ -6,11 +6,14 @@ from pydantic import JsonValue
 
 from .api import Api, indexed, record
 from .model import Manifest, Schema, Target, identity
-from .providers import update_fields, update_scores, update_specifications
+from .profiles import Profiles
+from .providers import update_fields, update_scores
 
 
 @dataclass
 class Plan:
+    profiles: Profiles
+    new_formats: set[str] = field(default_factory=set)
     writes: list[tuple[Target, Object]] = field(default_factory=list)
     fingerprints: dict[str, str] = field(default_factory=dict)
 
@@ -41,17 +44,28 @@ def prepare(
     key: bytes,
 ) -> None:
     desired = target.desired.copy()
-    if current is None:
-        if target.route not in {"tag", "rootfolder"}:
-            raise ValueError(f"Missing {target.label}")
+    if current is None and target.route in {"tag", "rootfolder"}:
         plan.writes.append((target, {identity(target.route): target.name, **desired}))
         return
 
-    if type(current.get("id")) is not int:
+    if current is None:
+        if target.route == "qualityprofile" and "items" in desired:
+            body = deepcopy(plan.profiles.template)
+        elif target.route == "customformat" and desired.get("specifications") and target.name:
+            body = {"specifications": []}
+            plan.new_formats.add(target.name)
+        else:
+            raise ValueError(f"Missing {target.label}")
+        body.pop("id", None)
+        body["name"] = target.name
+    elif type(current.get("id")) is not int:
         raise ValueError(f"Missing ID for {target.label}")
-    body = deepcopy(current)
-    if "implementation" in current:
-        if desired.pop("implementation", None) != current["implementation"]:
+    else:
+        body = deepcopy(current)
+    if target.route == "qualityprofile":
+        plan.profiles.resolve(desired)
+    if "implementation" in body:
+        if desired.pop("implementation", None) != body["implementation"]:
             raise ValueError(f"Wrong implementation for {target.label}")
         update_fields(
             target,
@@ -63,9 +77,10 @@ def prepare(
             key,
         )
     if "scores" in desired:
-        update_scores(body, record(desired.pop("scores")))
+        scores = record(desired.pop("scores"))
+        update_scores(body, {k: v for k, v in scores.items() if k not in plan.new_formats})
     if "specifications" in desired:
-        update_specifications(body, record(desired.pop("specifications")))
+        plan.profiles.rules(body, record(desired.pop("specifications")))
 
     changes = difference(body, desired)
     if changes or body != current:
@@ -82,9 +97,9 @@ def reconcile(
     key: bytes,
 ) -> Plan:
     # Resolve all names before writing so a stale reference cannot partially apply policy.
-    plan = Plan()
+    plan = Plan(Profiles(api))
     snapshots: dict[str, JsonValue] = {}
-    for target in targets(config):
+    for target in sorted(targets(config), key=lambda t: t.route != "customformat"):
         properties = schema.properties(target.route)
         allowed = set(properties)
         if "implementation" in allowed:
@@ -97,6 +112,15 @@ def reconcile(
         prepare(target, current, previous, plan, key)
 
     if not check:
+        # Creating formats assigns IDs and changes every profile's score table.
+        # Re-read those tables before submitting any profiles.
+        if plan.new_formats:
+            for target, body in plan.writes:
+                if target.route == "customformat":
+                    api.save(target.route, body)
+            if plan.new_formats - indexed(api.get("customformat"), "name").keys():
+                raise ValueError("Missing custom formats after creation")
+            return reconcile(api, schema, config, check=False, previous=previous, key=key)
         for target, body in plan.writes:
             api.save(target.route, body)
         if plan.writes:

@@ -112,6 +112,16 @@ for name, port, version in [
         if name == "lidarr":
             assert request(base + "/config/metadataprovider")["writeAudioTags"] == "sync"
         machine.succeed(f"{name}-config-preview")
+        if name in ("radarr", "sonarr"):
+            profiles = {p["name"]: p for p in request(base + "/qualityprofile")}
+            hd = profiles["Default HD"]
+            assert hd["cutoff"] == (30 if name == "radarr" else 20)
+            assert any(f["score"] == 17 for f in hd["formatItems"])
+            hd["cutoffFormatScore"] = 1
+            request(base + "/qualityprofile", hd)
+            machine.succeed(f"systemctl start {name}-config")
+            repaired = request(base + f"/qualityprofile/{hd['id']}")
+            assert repaired["cutoffFormatScore"] == (67 if name == "radarr" else 0)
         exported = json.loads(machine.succeed(f"{name}-config-export"))
         assert "managed" in exported["resources"]["tag"]
         assert "host" not in exported["settings"]

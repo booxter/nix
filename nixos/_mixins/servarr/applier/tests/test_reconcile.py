@@ -69,10 +69,8 @@ class Server:
 
     def save(self, route: str, body: Object) -> None:
         self.writes += 1
-        if route == "tag":
+        if isinstance(self.routes[route], list):
             self.routes[route] = [{"id": 1, **body}]
-        elif isinstance(self.routes[route], list):
-            self.routes[route] = [body]
         else:
             self.routes[route] = body
 
@@ -114,6 +112,52 @@ def test_reconcile() -> None:
     ]
     assert api.run(config).writes == []
     assert api.writes == 4
+
+
+def test_create_profile_by_name() -> None:
+    api = Server()
+    api.schema.definitions["qualityprofile"].properties.update(items={}, language={}, cutoff={})
+    api.routes["qualityprofile"] = []
+    api.routes["qualityprofile/schema"] = {
+        "items": [
+            {"id": 22, "name": "WEB", "items": [{"quality": {"id": 5}}]},
+            {"quality": {"id": 7, "name": "Bluray"}, "items": []},
+        ],
+    }
+    api.routes["customformat/schema"] = [
+        {
+            "implementation": "LanguageSpecification",
+            "fields": [{"name": "value", "selectOptions": [{"name": "Original", "value": -2}]}],
+        }
+    ]
+    profile: Object = {
+        "language": "Original",
+        "items": [{"name": "Bluray", "allowed": False}, {"name": "WEB", "allowed": True}],
+        "cutoff": "WEB",
+    }
+    config = Manifest(resources={"qualityprofile": {"Movies": profile}})
+    api.run(config)
+    assert api.routes["qualityprofile"] == [
+        {
+            "name": "Movies",
+            "id": 1,
+            "language": {"name": "Original", "id": -2},
+            "cutoff": 22,
+            "items": [
+                {"quality": {"id": 7, "name": "Bluray"}, "items": [], "allowed": False},
+                {
+                    "id": 22,
+                    "name": "WEB",
+                    "allowed": True,
+                    "items": [{"quality": {"id": 5}, "allowed": True}],
+                },
+            ],
+        }
+    ]
+    assert not api.run(config).writes
+    config.resources["qualityprofile"]["Movies"]["cutoff"] = "Unknown"
+    with pytest.raises(ValueError, match="cutoff"):
+        api.run(config)
 
 
 def test_secrets_and_export(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

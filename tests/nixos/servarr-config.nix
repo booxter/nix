@@ -12,7 +12,10 @@ in
 pkgs.testers.runNixOSTest {
   name = "servarr-config";
   containers.machine = {
-    imports = map (name: import ../../nixos/_mixins/servarr/declarative.nix { inherit name; }) apps;
+    imports = [
+      ../../nixos/srvarr/servarr-profiles.nix
+    ]
+    ++ map (name: import ../../nixos/_mixins/servarr/declarative.nix { inherit name; }) apps;
     services = lib.genAttrs apps (name: {
       enable = true;
       package = pkgs.${name};

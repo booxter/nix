@@ -3,7 +3,7 @@ import hmac
 
 from config_reconcile import Object
 
-from .api import indexed, record
+from .api import indexed
 from .model import Target, credential
 
 
@@ -53,18 +53,3 @@ def update_scores(current: Object, scores: Object) -> None:
         if name not in formats or type(score) is not int:
             raise ValueError(f"Invalid custom format score: {name}")
         formats[name]["score"] = score
-
-
-def update_specifications(current: Object, desired: Object) -> None:
-    specs = indexed(current.get("specifications"), "name")
-    for name, value in desired.items():
-        if name not in specs:
-            raise ValueError(f"Unknown custom format specification: {name}")
-        spec = specs[name]
-        update = record(value).copy()
-        fields = indexed(spec.get("fields"), "name")
-        for field, setting in record(update.pop("fields", {})).items():
-            if field not in fields:
-                raise ValueError(f"Unknown specification field: {field}")
-            fields[field]["value"] = setting
-        spec.update(update)
