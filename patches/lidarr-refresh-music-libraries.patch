@@ -1,0 +1,73 @@
+Jellyfin needs its own physical music paths. Refreshing an artist directly
+can miss new releases when Jellyfin has no albums linked to that artist.
+An empty library has no indexed physical root yet, so pass an empty path
+list to use Lidarr's full scan fallback for the first import.
+
+--- a/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserProxy.cs
++++ b/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserProxy.cs
+@@ -78,12 +78,23 @@
+             ProcessRequest(request);
+         }
+ 
+-        public List<EmbyMediaFolder> GetArtist(MediaBrowserSettings settings)
++        public List<EmbyMediaFolder> GetVirtualFolders(MediaBrowserSettings settings)
+         {
+-            var path = "/Library/MediaFolders";
++            var path = "/Library/VirtualFolders";
+             var request = BuildRequest(path, settings).Build();
+ 
+-            return ProcessGetRequest<EmbyMediaFoldersResponse>(request).Items;
++            return ProcessGetRequest<List<EmbyMediaFolder>>(request);
+         }
+ 
++        public bool HasItems(MediaBrowserSettings settings, string folderId)
++        {
++            var request = BuildRequest("/Items", settings)
++                .AddQueryParam("ParentId", folderId)
++                .AddQueryParam("Limit", "1")
++                .AddQueryParam("EnableTotalRecordCount", "false")
++                .Build();
++
++            return ProcessGetRequest<EmbyMediaFoldersResponse>(request).Items.Any();
++        }
++
+         private T ProcessGetRequest<T>(HttpRequest request)
+--- a/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserService.cs
++++ b/src/NzbDrone.Core/Notifications/MediaBrowser/MediaBrowserService.cs
+@@ -33,9 +33,21 @@
+ 
+         public void Update(MediaBrowserSettings settings, Artist artist)
+         {
+-            var folders = _proxy.GetArtist(settings);
+-
+-            var musicPaths = folders.Select(e => e.CollectionType = "music").ToList();
++            var folders = _proxy.GetVirtualFolders(settings)
++                .Where(folder => string.Equals(folder.CollectionType, "music", StringComparison.OrdinalIgnoreCase))
++                .ToList();
++
++            if (!folders.Any())
++            {
++                return;
++            }
++
++            var musicPaths = folders
++                .Where(folder => _proxy.HasItems(settings, folder.ItemId))
++                .SelectMany(folder => folder.Locations ?? Array.Empty<string>())
++                .Where(path => !string.IsNullOrWhiteSpace(path))
++                .Distinct()
++                .ToList();
+ 
+             _proxy.Update(settings, musicPaths);
+         }
+--- a/src/NzbDrone.Core/Notifications/MediaBrowser/Model/EmbyMediaFolder.cs
++++ b/src/NzbDrone.Core/Notifications/MediaBrowser/Model/EmbyMediaFolder.cs
+@@ -2,7 +2,8 @@
+ {
+     public class EmbyMediaFolder
+     {
+-        public string Path { get; set; }
++        public string ItemId { get; set; }
++        public string[] Locations { get; set; }
+         public string CollectionType { get; set; }
+     }
+ }

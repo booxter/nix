@@ -183,6 +183,7 @@
             url = "https://github.com/Lidarr/Lidarr/pull/6101.diff";
             hash = "sha256-DUOjB4pQIZoiOEJtEKUZCz1gFkiMYzsociNbKaVrF8A=";
           })
+          ../patches/lidarr-refresh-music-libraries.patch
         ];
       });
 
