@@ -60,6 +60,7 @@ def arr_instance(name, profile):
 
 
 start_all()
+machine.wait_for_unit("nginx.service")
 machine.wait_for_unit("seerr.service")
 machine.wait_for_unit("fixture-jellyfin.service")
 machine.wait_for_unit("fixture-proxy.service")
@@ -139,7 +140,8 @@ with subtest("the oneshot reconciles each supported resource through HTTP"):
         assert instances[1]["name"] == "Unmanaged instance"
         if resource == "radarr":
             assert len(instances) == 3
-            family = request("service/radarr/2")["server"]
+            family_id = next(row["id"] for row in instances if row["name"] == "Family")
+            family = request(f"service/radarr/{family_id}")["server"]
             assert family["activeProfileId"] == ids["Family HD"]
             assert family["activeDirectory"] == "/family"
             assert family["isDefault"] is False
@@ -162,6 +164,30 @@ with subtest("a converged preview and apply issue no mutating requests"):
     machine.succeed("seerr-config-preview")
     reconcile()
     assert mutations() == before
+
+with subtest("Seerr selects the folder and profile before Radarr searches"):
+    machine.succeed("systemctl stop radarr-config.timer")
+    for tmdb, server, folder, profile in (
+        (1, "Family", "/family", "Family HD"),
+        (2, "Movies", "/media", "Default HD"),
+    ):
+        integration = next(row for row in settings("radarr") if row["name"] == server)
+        choices = request(f"service/radarr/{integration['id']}")["profiles"]
+        expected = next(row["id"] for row in choices if row["name"] == profile)
+        request(
+            "request",
+            {
+                "mediaType": "movie",
+                "mediaId": tmdb,
+                "is4k": False,
+                "serverId": integration["id"],
+            },
+        )
+        query = f"curl -fsS -H 'X-Api-Key: fixture-arr-key' http://127.0.0.1:7878/api/v3/movie?tmdbId={tmdb}"
+        machine.wait_until_succeeds(f"{query} | grep qualityProfileId", timeout=45)
+        (movie,) = json.loads(machine.succeed(query))
+        assert movie["path"].startswith(folder + "/")
+        assert movie["qualityProfileId"] == expected
 
 with subtest("an adopted configuration repairs only the field that drifted"):
     settings("main", {"applicationTitle": "A changed title"})
