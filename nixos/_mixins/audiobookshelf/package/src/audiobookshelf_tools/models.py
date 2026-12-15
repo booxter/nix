@@ -59,3 +59,33 @@ class CurrentLibraries(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
     libraries: tuple[CurrentLibrary, ...]
+
+
+class User(BaseModel):
+    id: str
+    username: str
+
+
+class Users(BaseModel):
+    users: tuple[User, ...]
+
+
+class Device(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_min_length=1)
+
+    name: str
+    email: str
+    users: tuple[str, ...] = Field(min_length=1)
+
+
+class MailSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_min_length=1)
+
+    host: str
+    port: int = Field(ge=1, le=65535)
+    secure: bool
+    reject_unauthorized: bool = Field(alias="rejectUnauthorized")
+    user: str
+    password: str = Field(alias="pass")
+    sender: str = Field(alias="fromAddress")
+    devices: tuple[Device, ...] = Field(alias="ereaderDevices")

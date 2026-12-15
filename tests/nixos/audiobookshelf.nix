@@ -14,6 +14,24 @@ pkgs.testers.runNixOSTest {
         import ../../nixos/_mixins/audiobookshelf/reconcile-service.nix {
           inherit pkgs lib utils;
           port = 9292;
+          mailFile = pkgs.writeText "mail.json" (
+            builtins.toJSON {
+              host = "smtp.example.test";
+              port = 465;
+              secure = true;
+              rejectUnauthorized = true;
+              user = "books";
+              pass = "smtp-test";
+              fromAddress = "books@example.test";
+              ereaderDevices = [
+                {
+                  name = "Reader";
+                  email = "reader@example.test";
+                  users = [ "root" ];
+                }
+              ];
+            }
+          );
           apiTokenFile = "/run/api-token";
           oidc = {
             clientId = "books";

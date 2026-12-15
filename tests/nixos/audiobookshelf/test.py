@@ -39,6 +39,14 @@ with subtest("Apply authentication, server settings and library configuration"):
     assert library["name"] == "Books"
     assert library["folders"][0]["fullPath"] == "/srv/books"
 
+with subtest("E-reader access is restricted to the configured account"):
+    mail = api("api/emails/settings")["settings"]
+    assert mail["host"] == "smtp.example.test"
+    assert mail["pass"] == "smtp-test"
+    (device,) = mail["ereaderDevices"]
+    assert device["availabilityOption"] == "specificUsers"
+    assert device["users"] == [api("api/authorize", "POST")["user"]["id"]]
+
 with subtest("Reapplying preserves the library and does not restart the server"):
     pid = "systemctl show -p MainPID --value audiobookshelf.service"
     before = machine.succeed(pid)
@@ -47,3 +55,4 @@ with subtest("Reapplying preserves the library and does not restart the server")
     assert api("api/libraries")["libraries"][0]["id"] == library["id"]
     journal = machine.succeed("journalctl -u audiobookshelf-reconcile -o cat")
     assert "OIDC=unchanged, settings=unchanged, libraries=0 updated" in journal
+    assert "mail settings unchanged" in journal

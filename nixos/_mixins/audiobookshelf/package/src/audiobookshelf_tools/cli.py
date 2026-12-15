@@ -10,7 +10,8 @@ from pathlib import Path
 import httpx
 
 from .api import AudiobookshelfError, HttpAudiobookshelfApi
-from .reconcile import read_secret, read_settings, reconcile
+from .models import MailSettings
+from .reconcile import read_secret, read_settings, reconcile, reconcile_mail
 from .systemd import SystemdUnitRestarter, UnitRestarter
 
 
@@ -19,6 +20,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--url", required=True)
     result.add_argument("--api-token-credential", required=True)
     result.add_argument("--client-secret-credential", required=True)
+    result.add_argument("--mail-credential")
     result.add_argument("--settings-file", required=True)
     result.add_argument("--restart-unit", required=True)
     result.add_argument("--wait-seconds", type=float, default=120.0)
@@ -53,14 +55,29 @@ def run(
     api_token = read_secret(credential_path(environment, str(args.api_token_credential)))
     client_secret = read_secret(credential_path(environment, str(args.client_secret_credential)))
     settings = read_settings(Path(str(args.settings_file)))
+    mail = None
+    if args.mail_credential:
+        try:
+            path = credential_path(environment, args.mail_credential)
+            mail = MailSettings.model_validate_json(path.read_bytes())
+        except ValueError:
+            raise AudiobookshelfError("Invalid Audiobookshelf mail credential") from None
+
     with client(str(args.url), api_token) as http_client:
-        return reconcile(
-            HttpAudiobookshelfApi(http_client, timeout=args.wait_seconds, clock=clock, sleep=sleep),
+        api = HttpAudiobookshelfApi(
+            http_client, timeout=args.wait_seconds, clock=clock, sleep=sleep
+        )
+        result = reconcile(
+            api,
             settings,
             client_secret,
             restarter,
             str(args.restart_unit),
         )
+        if mail is not None:
+            changed = reconcile_mail(api, mail)
+            print("Audiobookshelf mail settings " + ("updated" if changed else "unchanged"))
+        return result
 
 
 def main() -> None:

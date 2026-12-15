@@ -6,6 +6,7 @@
   libraries,
   settings,
   apiTokenFile,
+  mailFile ? null,
   port,
 }:
 let
@@ -47,19 +48,25 @@ let
       }) libraries;
     }
   );
-  reconcileCommand = utils.escapeSystemdExecArgs [
-    (lib.getExe' reconcilePackage "audiobookshelf-reconcile")
-    "--url"
-    "http://127.0.0.1:${toString port}"
-    "--api-token-credential"
-    "api-token"
-    "--client-secret-credential"
-    "oidc-client-secret"
-    "--settings-file"
-    settingsFile
-    "--restart-unit"
-    "audiobookshelf.service"
-  ];
+  reconcileCommand = utils.escapeSystemdExecArgs (
+    [
+      (lib.getExe' reconcilePackage "audiobookshelf-reconcile")
+      "--url"
+      "http://127.0.0.1:${toString port}"
+      "--api-token-credential"
+      "api-token"
+      "--client-secret-credential"
+      "oidc-client-secret"
+      "--settings-file"
+      settingsFile
+      "--restart-unit"
+      "audiobookshelf.service"
+    ]
+    ++ lib.optionals (mailFile != null) [
+      "--mail-credential"
+      "mail"
+    ]
+  );
 in
 {
   description = "Reconcile Audiobookshelf settings and libraries";
@@ -77,7 +84,8 @@ in
     LoadCredential = [
       "api-token:${apiTokenFile}"
       "oidc-client-secret:${oidc.secret.path}"
-    ];
+    ]
+    ++ lib.optional (mailFile != null) "mail:${mailFile}";
     ExecStart = reconcileCommand;
     CapabilityBoundingSet = "";
     LockPersonality = true;

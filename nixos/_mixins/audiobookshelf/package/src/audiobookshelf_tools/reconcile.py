@@ -5,7 +5,7 @@ from pathlib import Path
 from config_reconcile import Object, difference
 
 from .api import AudiobookshelfApi, AudiobookshelfError
-from .models import CurrentLibrary, DesiredLibrary, ReconcileSettings
+from .models import CurrentLibrary, DesiredLibrary, MailSettings, ReconcileSettings
 from .systemd import UnitRestarter
 
 
@@ -51,6 +51,37 @@ def reconcile_settings(api: AudiobookshelfApi, desired: Object) -> bool:
     api.update_settings(changed)
     if difference(api.settings().root, desired):
         raise AudiobookshelfError("Audiobookshelf did not apply the requested server settings")
+    return True
+
+
+def reconcile_mail(api: AudiobookshelfApi, mail: MailSettings) -> bool:
+    users = api.users().users
+    by_name = {user.username: user.id for user in users}
+    if len(by_name) != len(users):
+        raise AudiobookshelfError("Ambiguous Audiobookshelf usernames")
+
+    # The API replaces the entire device list. Resolve every grant before writing.
+    desired: Object = mail.model_dump(mode="json", by_alias=True, exclude={"devices"})
+    try:
+        desired["ereaderDevices"] = [
+            {
+                "name": device.name,
+                "email": device.email,
+                "availabilityOption": "specificUsers",
+                "users": [by_name[name] for name in device.users],
+            }
+            for device in mail.devices
+        ]
+    except KeyError:
+        raise AudiobookshelfError("An e-reader user does not exist in Audiobookshelf") from None
+
+    changed = difference(api.email_settings().root, desired)
+    if not changed:
+        return False
+
+    api.update_email_settings(changed)
+    if difference(api.email_settings().root, desired):
+        raise AudiobookshelfError("Audiobookshelf did not apply the requested email settings")
     return True
 
 

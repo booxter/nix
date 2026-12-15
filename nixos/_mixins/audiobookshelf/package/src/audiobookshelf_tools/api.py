@@ -6,7 +6,7 @@ from typing import Protocol
 import httpx
 from config_reconcile.readiness import probe_get, wait_for
 
-from .models import CurrentLibraries, CurrentSettings
+from .models import CurrentLibraries, CurrentSettings, Users
 
 
 class AudiobookshelfError(RuntimeError):
@@ -40,6 +40,12 @@ class UpdateFailed(AudiobookshelfError):
 
 
 class AudiobookshelfApi(Protocol):
+    def users(self) -> Users: ...
+
+    def email_settings(self) -> CurrentSettings: ...
+
+    def update_email_settings(self, settings: Mapping[str, object]) -> None: ...
+
     def auth_settings(self) -> CurrentSettings: ...
 
     def settings(self) -> CurrentSettings: ...
@@ -100,6 +106,24 @@ class HttpAudiobookshelfApi:
             raise ApiNotReady(error.response.status_code) from error
         except ValueError as error:
             raise InvalidResponse("Audiobookshelf returned invalid auth settings") from error
+
+    def users(self) -> Users:
+        try:
+            return Users.model_validate(self._request_json("GET", "/api/users", "users"))
+        except ValueError:
+            raise InvalidResponse("Audiobookshelf returned invalid users") from None
+
+    def email_settings(self) -> CurrentSettings:
+        response = self._request_json("GET", "/api/emails/settings", "email settings")
+        try:
+            if not isinstance(response, dict):
+                raise ValueError
+            return CurrentSettings.model_validate(response["settings"])
+        except (ValueError, KeyError):
+            raise InvalidResponse("Audiobookshelf returned invalid email settings") from None
+
+    def update_email_settings(self, settings: Mapping[str, object]) -> None:
+        self._write("PATCH", "/api/emails/settings", "email settings", settings)
 
     def settings(self) -> CurrentSettings:
         try:

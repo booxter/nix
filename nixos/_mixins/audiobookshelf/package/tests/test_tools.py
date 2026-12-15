@@ -67,6 +67,8 @@ def desired_settings(*, backups: bool = True) -> dict[str, object]:
 
 @dataclass
 class ApiState:
+    mail: dict[str, object] = field(default_factory=dict)
+    users: object = field(default_factory=lambda: [{"id": "user-id", "username": "reader"}])
     auth: object = field(default_factory=dict)
     settings: object = field(default_factory=dict)
     libraries: object = field(default_factory=list)
@@ -77,7 +79,9 @@ class ApiState:
     authorization_headers: set[str] = field(default_factory=set)
 
     def apply(self, path: str, payload: dict[str, object]) -> None:
-        if path == "/api/auth-settings" and isinstance(self.auth, dict):
+        if path == "/api/emails/settings":
+            self.mail.update(payload)
+        elif path == "/api/auth-settings" and isinstance(self.auth, dict):
             self.auth.update(payload)
         elif path == "/api/settings" and isinstance(self.settings, dict):
             self.settings.update(payload)
@@ -101,6 +105,8 @@ def api_server(state: ApiState) -> Iterator[str]:
             self.record_authorization()
             bodies = {
                 "/api/auth-settings": state.auth,
+                "/api/emails/settings": {"settings": state.mail},
+                "/api/users": {"users": state.users},
                 "/api/libraries": {"libraries": state.libraries},
             }
             if path not in bodies:
@@ -180,7 +186,7 @@ def arguments(
     tmp_path: Path, base_url: str, settings: dict[str, object]
 ) -> tuple[list[str], dict[str, str]]:
     credentials = tmp_path / "credentials"
-    credentials.mkdir()
+    credentials.mkdir(parents=True)
     (credentials / "api-token").write_text("automation-token\n", encoding="utf-8")
     (credentials / "oidc-secret").write_text("client-secret\n", encoding="utf-8")
     settings_file = tmp_path / "settings.json"
@@ -208,10 +214,14 @@ def run_with_state(
     settings: dict[str, object] | None = None,
     *,
     manual: ManualTime | None = None,
+    mail: dict[str, object] | None = None,
 ) -> tuple[bool, bool, int]:
     timer = manual or ManualTime()
     with api_server(state) as base_url:
         args, environment = arguments(tmp_path, base_url, settings or desired_settings())
+        if mail is not None:
+            (tmp_path / "credentials" / "mail").write_text(json.dumps(mail))
+            args.extend(["--mail-credential", "mail"])
         return run(
             args,
             environment,
@@ -471,3 +481,49 @@ def test_reconcile_requires_systemd_credentials_directory(tmp_path: Path) -> Non
             clock=lambda: 0.0,
             sleep=lambda _: None,
         )
+
+
+def mail_settings() -> dict[str, object]:
+    return {
+        "host": "smtp.example.test",
+        "port": 465,
+        "secure": True,
+        "rejectUnauthorized": True,
+        "user": "books",
+        "pass": "private-password",
+        "fromAddress": "books@example.test",
+        "ereaderDevices": [
+            {"name": "Reader", "email": "private@example.test", "users": ["reader"]}
+        ],
+    }
+
+
+def test_mail_resolves_users_and_preserves_unmanaged_fields(tmp_path: Path) -> None:
+    state = ApiState(mail={"testAddress": "test@example.test"})
+    run_with_state(tmp_path, state, mail=mail_settings())
+    assert state.mail["testAddress"] == "test@example.test"
+    assert state.mail["ereaderDevices"] == [
+        {
+            "name": "Reader",
+            "email": "private@example.test",
+            "availabilityOption": "specificUsers",
+            "users": ["user-id"],
+        }
+    ]
+
+    state.writes.clear()
+    run_with_state(tmp_path / "again", state, mail=mail_settings())
+    assert not state.writes
+
+
+@pytest.mark.parametrize("users", [[], [{"id": "1", "username": "reader"}] * 2])
+def test_unknown_or_ambiguous_users_leave_mail_untouched(tmp_path: Path, users: object) -> None:
+    state = ApiState(users=users)
+    with pytest.raises(AudiobookshelfError):
+        run_with_state(tmp_path, state, mail=mail_settings())
+    assert state.mail == {}
+
+
+def test_invalid_mail_never_logs_private_values(tmp_path: Path) -> None:
+    with pytest.raises(AudiobookshelfError, match=r"^Invalid Audiobookshelf mail credential$"):
+        run_with_state(tmp_path, ApiState(), mail={**mail_settings(), "port": -1})
