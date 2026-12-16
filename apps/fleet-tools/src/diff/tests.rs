@@ -98,12 +98,10 @@ impl DiffBackend for FakeBackend {
     }
 
     fn package_diff(&self, _old_link: &Path, _new_link: &Path) -> anyhow::Result<PackageDiff> {
-        Ok(serde_json::from_str(
-            r#"{
-            "diffs": [], "size_old": 0, "size_new": 0,
-            "paths": {"old": 0, "new": 0, "added": 0, "removed": 0}
-        }"#,
-        )?)
+        Ok(PackageDiff {
+            classification: Classification::Unchanged,
+            output: "PATHS: 0 -> 0 (+0, -0)\nSIZE: 0 bytes -> 0 bytes (0 bytes)\n".into(),
+        })
     }
 
     fn inputs(

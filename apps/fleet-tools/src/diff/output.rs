@@ -1,3 +1,35 @@
+use super::classification::ignored_package;
+
+pub(super) fn filter_dix_output(output: &str) -> String {
+    let mut report = String::new();
+    for section in output.trim().split("\n\n") {
+        if section.starts_with("<<< ") {
+            continue;
+        }
+
+        let mut lines = section.lines();
+        let group = lines.next().and_then(|line| line.split_whitespace().next());
+        let Some(group @ ("CHANGED" | "ADDED" | "REMOVED")) = group else {
+            report.push_str(section);
+            report.push('\n');
+            continue;
+        };
+
+        // dix includes system metadata in group counts. Count only visible rows.
+        let rows: Vec<_> = lines
+            .filter(|line| !line.split_whitespace().nth(1).is_some_and(ignored_package))
+            .collect();
+        if !rows.is_empty() {
+            report.push_str(&format!(
+                "{group} ({})\n{}\n\n",
+                rows.len(),
+                rows.join("\n")
+            ));
+        }
+    }
+    report
+}
+
 pub(super) fn filter_binary_diff_output(output: &str) -> String {
     let mut filtered = String::new();
     for line in output.lines() {

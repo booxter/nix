@@ -17,6 +17,7 @@ const (
 
 type ImportBinding struct {
 	ArtifactID              string         `json:"artifact_id"`
+	CueSegment              string         `json:"cue_segment,omitempty"`
 	Path                    string         `json:"path"`
 	Quality                 *starr.Quality `json:"quality"`
 	IndexerFlags            int            `json:"indexer_flags"`

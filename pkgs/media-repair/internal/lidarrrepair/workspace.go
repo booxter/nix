@@ -25,6 +25,7 @@ type Worker interface {
 type albumWorkspace struct {
 	root        string
 	files       []lidarrcontracts.Artifact
+	cueSegments map[string]string
 	sourceKind  SourceKind
 	sourcePath  string
 	fingerprint string
@@ -90,6 +91,7 @@ func (collector *EvidenceCollector) workerWorkspace(kind SourceKind, sourcePath 
 		return albumWorkspace{}, fmt.Errorf("resolve materialized workspace: %w", err)
 	}
 	files := make([]lidarrcontracts.Artifact, len(materialized.Artifacts))
+	segments := make(map[string]string)
 	for i, artifact := range materialized.Artifacts {
 		path, err := collector.worker.ResolvePublishedPath(materialized.RootID, artifact.PathComponents)
 		if err != nil {
@@ -100,10 +102,13 @@ func (collector *EvidenceCollector) workerWorkspace(kind SourceKind, sourcePath 
 			return albumWorkspace{}, fmt.Errorf("published file does not match workspace path %q", artifact.RelativePath)
 		}
 		files[i] = contractArtifact(artifact, caseArtifactID(i))
+		if artifact.CueSegment != "" {
+			segments[files[i].ArtifactID] = artifact.CueSegment
+		}
 	}
 	return albumWorkspace{
 		root: root, files: files, sourceKind: kind, sourcePath: sourcePath,
-		fingerprint: materialized.SourceFingerprint,
+		fingerprint: materialized.SourceFingerprint, cueSegments: segments,
 	}, nil
 }
 
@@ -126,6 +131,6 @@ func restoreWorkspace(queue lidarr.QueueRecord, planned Record) (albumWorkspace,
 	return albumWorkspace{
 		root: planned.WorkspaceRoot, files: plannedCase.Artifacts,
 		sourceKind: planned.SourceKind, sourcePath: planned.SourcePath,
-		fingerprint: planned.SourceFingerprint, recovered: true,
+		fingerprint: planned.SourceFingerprint, recovered: true, cueSegments: planned.cueSegments(),
 	}, nil
 }

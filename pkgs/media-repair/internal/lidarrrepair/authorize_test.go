@@ -10,6 +10,33 @@ import (
 	"golift.io/starr"
 )
 
+func TestPartialImportExcludesRegeneratedCueTrack(t *testing.T) {
+	record, fresh := testPlannedImport(t, false)
+	record.Bindings[0].CueSegment = "cue:image:1000000:-1"
+	fresh.Case.Tracks[0].HasFile = true
+	if ready, err := record.ConfirmTracks(record.Decision, fresh.Case.Tracks); err != nil || !ready {
+		t.Fatalf("confirm import: ready=%t, err=%v", ready, err)
+	}
+
+	fresh.Case.Artifacts[0].Fingerprint = "sha256:" + strings.Repeat("b", 64)
+	var err error
+	fresh.Case.CaseID, err = lidarrcontracts.CalculateCaseID(fresh.Case)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record.Case, err = lidarrcontracts.EncodeCase(fresh.Case)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if remaining, err := record.PlanningCase(); err != nil || len(remaining.Artifacts) != 0 {
+		t.Fatalf("offered regenerated recording: %+v, %v", remaining.Artifacts, err)
+	}
+	record.Bindings[0].CueSegment = "cue:replacement:1000000:-1"
+	if remaining, err := record.PlanningCase(); err != nil || len(remaining.Artifacts) != 1 {
+		t.Fatalf("excluded replacement recording: %+v, %v", remaining.Artifacts, err)
+	}
+}
+
 func TestPartialImportOffersOnlyUnusedAudio(t *testing.T) {
 	planned, fresh := testPlannedImport(t, false)
 	if ready, err := planned.ConfirmTracks(planned.Decision, fresh.Case.Tracks); err != nil || ready {

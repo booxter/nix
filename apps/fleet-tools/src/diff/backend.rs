@@ -5,6 +5,8 @@ use std::process::{Command, Output};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::Deserialize;
 
+use super::classification::classify;
+use super::output::filter_dix_output;
 use super::{filter_binary_diff_output, PackageDiff, Revision, TargetKind};
 
 const NIX: &str = env!("DIFF_NIX");
@@ -96,13 +98,22 @@ impl DiffBackend for NativeBackend {
     }
 
     fn package_diff(&self, old_link: &Path, new_link: &Path) -> Result<PackageDiff> {
-        let mut command = Command::new(DIX);
-        command
-            .args(["diff", "--full", "--output=json"])
-            .arg(old_link)
-            .arg(new_link);
-        let json = checked_output(command, "dix failed to compare the configurations")?;
-        serde_json::from_str(&json).context("Invalid dix comparison")
+        let dix = |format: &str| {
+            let mut command = Command::new(DIX);
+            command
+                .args(["--color=never", "diff", "--full", format])
+                .arg(old_link)
+                .arg(new_link);
+            checked_output(command, "dix failed to compare the configurations")
+        };
+
+        // Keep merge policy independent of the human report's layout.
+        let classification = classify(&dix("--output=json")?).context("Invalid dix comparison")?;
+        let output = filter_dix_output(&dix("--output=human")?);
+        Ok(PackageDiff {
+            classification,
+            output,
+        })
     }
 
     fn inputs(&self, kind: TargetKind, revision: &Revision, link: &Path) -> Result<Inputs> {
