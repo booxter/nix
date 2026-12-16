@@ -3,7 +3,6 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const failedInputs = require("./tack-report.cjs");
-const codeBlock = require("./markdown.cjs");
 
 const schemaGlobs = [
   "nixos/_mixins/*/schema.json",
@@ -12,9 +11,9 @@ const schemaGlobs = [
 
 async function schemaVersion(root, file) {
   const schema = JSON.parse(await fs.readFile(path.join(root, file), "utf8"));
-  return (
-    schema.version ?? schema.info?.version ?? schema["x-shelfmark-version"]
-  );
+  const version =
+    schema.version ?? schema.info?.version ?? schema["x-shelfmark-version"];
+  return version == null ? null : String(version);
 }
 
 function serviceName(file) {
@@ -26,7 +25,7 @@ function serviceName(file) {
   return name[0].toUpperCase() + name.slice(1);
 }
 
-async function appendSchemaChanges(body, root, files, previousVersions) {
+async function schemaChanges(root, files, previousVersions) {
   const changes = [];
   for (const file of files) {
     if (!file.startsWith("nixos/_mixins/")) {
@@ -35,17 +34,9 @@ async function appendSchemaChanges(body, root, files, previousVersions) {
 
     const before = previousVersions.get(file);
     const after = await schemaVersion(root, file);
-    const version =
-      before && after && before !== after ? ` ${before} → ${after}` : "";
-    changes.push(`- ${serviceName(file)}${version}`);
+    changes.push({ name: serviceName(file), before, after });
   }
-
-  if (changes.length) {
-    await fs.appendFile(
-      body,
-      `\n**Updated settings schemas**\n\n${changes.join("\n")}\n`,
-    );
-  }
+  return changes;
 }
 
 module.exports = async function prepare({
@@ -113,7 +104,23 @@ module.exports = async function prepare({
     files.push(".tack/pins.lock.json");
   }
 
-  const body = path.join(temp, "flake-update-body.md");
+  const details = path.join(temp, "details.json");
+  const failures =
+    outcome === "failure"
+      ? failedInputs(
+          JSON.parse(
+            await fs.readFile(path.join(temp, "tack-update.json"), "utf8"),
+          ),
+        )
+      : [];
+  await fs.writeFile(
+    details,
+    JSON.stringify({
+      schemas: await schemaChanges(root, files, previousVersions),
+      failures,
+      run: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+    }),
+  );
   await exec.exec(
     "nix",
     [
@@ -124,36 +131,13 @@ module.exports = async function prepare({
       after,
       "--trigger",
       context.eventName,
+      "--details",
+      details,
       "--output",
-      body,
+      path.join(temp, "flake-update-body.md"),
     ],
     { cwd: root },
   );
-
-  await appendSchemaChanges(body, root, files, previousVersions);
-
-  if (outcome === "failure") {
-    const report = JSON.parse(
-      await fs.readFile(path.join(temp, "tack-update.json"), "utf8"),
-    );
-    const failures = failedInputs(report).map(
-      ({ name, error }) =>
-        `\`${name}\` stayed pinned.\n\n${codeBlock(error)}\n`,
-    );
-    const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-    await fs.appendFile(
-      body,
-      [
-        "",
-        "Some inputs failed to update. Successful updates are included above.",
-        "",
-        ...failures,
-        "",
-        `[Failed update run](${runUrl}).`,
-        "",
-      ].join("\n"),
-    );
-  }
 
   core.setOutput("files", JSON.stringify(files));
   core.setOutput("publish", true);

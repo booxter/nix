@@ -1,6 +1,6 @@
 "use strict";
 
-// Run with TACK_BIN pointing to the pinned tack used by `nix run .#tack`.
+// Nix supplies the pinned Tack and summary executables.
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs/promises");
@@ -112,10 +112,11 @@ test("real tack keeps a conflicting pin while publishing the other input's updat
       async getExecOutput(executable, args) {
         return { stdout: command(root, executable, args) };
       },
-      async exec() {
-        await fs.writeFile(
-          path.join(temp, "flake-update-body.md"),
-          "Successful update of good.\n",
+      async exec(_executable, args) {
+        command(
+          root,
+          process.env.SUMMARY_BIN,
+          args.slice(args.indexOf("--") + 1),
         );
       },
     },
@@ -125,7 +126,7 @@ test("real tack keeps a conflicting pin while publishing the other input's updat
     path.join(temp, "flake-update-body.md"),
     "utf8",
   );
-  assert.match(body, /Successful update of good/);
+  assert.match(body, /`good`/);
   assert.match(body, /`bad` stayed pinned/);
   command(root, "git", [
     "--literal-pathspecs",

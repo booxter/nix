@@ -225,3 +225,47 @@ def test_main_reports_unreadable_lock(tmp_path, capsys):
 
     assert raised.value.code == 2
     assert "failed to read" in capsys.readouterr().err
+
+
+def test_summary_includes_schema_changes_and_literal_patch_failures(tmp_path):
+    pins = tmp_path / "pins.json"
+    pins.write_text("{}")
+    details = tmp_path / "details.json"
+    error = "hunk #1\n`````\nrun `tack update`"
+    details.write_text(
+        json.dumps(
+            {
+                "schemas": [
+                    {"name": "Bazarr", "before": "1", "after": "2"},
+                    {"name": "Sonarr", "before": "5", "after": "5"},
+                    {"name": "Seerr"},
+                ],
+                "failures": [{"name": "bad", "error": error}],
+                "run": "https://example.org/run",
+            }
+        )
+    )
+    output = tmp_path / "summary.md"
+    assert (
+        app.main(
+            [
+                str(pins),
+                str(pins),
+                "--details",
+                str(details),
+                "--trigger",
+                "schedule",
+                "--output",
+                str(output),
+            ]
+        )
+        == 0
+    )
+    body = output.read_text()
+    assert "**Updated settings schemas**\n\n- Bazarr 1 → 2\n- Sonarr\n- Seerr\n" in body
+    assert f"`bad` stayed pinned.\n\n``````\n{error}\n``````" in body
+    assert "[Failed update run](https://example.org/run)" in body
+
+
+def test_no_extra_sections_for_an_ordinary_update():
+    assert app.render_details(app.UpdateDetails(schemas=[], failures=[], run="url")) == ""

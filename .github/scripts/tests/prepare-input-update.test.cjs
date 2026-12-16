@@ -70,18 +70,14 @@ async function fixture(
         if (args.includes(".#update-schemas")) {
           return refreshSchemas(root);
         }
-
-        await fs.writeFile(
-          path.join(temp, "flake-update-body.md"),
-          `Automated update of flake inputs.\n\n${updatedPin}: old → new\n`,
-        );
       },
     },
   };
   return {
     options,
     outputs,
-    body: () => fs.readFile(path.join(temp, "flake-update-body.md"), "utf8"),
+    details: async () =>
+      JSON.parse(await fs.readFile(path.join(temp, "details.json"), "utf8")),
   };
 }
 
@@ -94,7 +90,7 @@ async function writeSchemas(root, schemas) {
 }
 
 test("a partial nixpkgs update reports only changed schemas and their version bumps", async (t) => {
-  const { options, outputs, body } = await fixture(t, {
+  const { options, outputs, details } = await fixture(t, {
     updatedPin: "nixpkgs",
     refreshSchemas(root) {
       return writeSchemas(root, {
@@ -124,21 +120,21 @@ test("a partial nixpkgs update reports only changed schemas and their version bu
     "nixos/_mixins/seerr/schema/settings.json",
     "nixos/_mixins/servarr/schema/sonarr.json",
   ]);
-  assert.ok(
-    (await body()).includes(
-      "**Updated settings schemas**\n\n- Bazarr 1.6.2 → 1.6.3\n- Seerr\n- Sonarr\n\n",
-    ),
-  );
+  assert.deepEqual((await details()).schemas, [
+    { name: "Bazarr", before: "1.6.2", after: "1.6.3" },
+    { name: "Seerr", before: null, after: null },
+    { name: "Sonarr", before: "5", after: "5" },
+  ]);
 });
 
 test("a nixpkgs bump without schema changes omits the section", async (t) => {
-  const { options, body } = await fixture(t, {
+  const { options, details } = await fixture(t, {
     updatedPin: "nixpkgs",
     refreshSchemas() {},
   });
   options.outcome = "success";
   await prepare(options);
-  assert.doesNotMatch(await body(), /Updated settings schemas/);
+  assert.deepEqual((await details()).schemas, []);
 });
 
 test("failed schema generation blocks publication", async (t) => {
@@ -154,7 +150,7 @@ test("failed schema generation blocks publication", async (t) => {
 });
 
 test("partial updates can be published with failed inputs named and rejected patches excluded", async (t) => {
-  const { options, outputs, body } = await fixture(t, {
+  const { options, outputs, details } = await fixture(t, {
     files: [
       ".tack/pins.lock.json",
       ".tack/patches/bad.patch.rej",
@@ -167,41 +163,10 @@ test("partial updates can be published with failed inputs named and rejected pat
     ".tack/pins.lock.json",
     ".tack/diffs/good.diff",
   ]);
-  assert.match(await body(), /good: old → new/);
-  assert.ok(
-    (await body()).includes("`bad` stayed pinned.\n\n```\npatch conflict\n```"),
-  );
-  assert.match(
-    await body(),
-    /https:\/\/github.com\/example\/nix\/actions\/runs\/123/,
-  );
-});
-
-test("partial update diagnostics keep hunk numbers and backticks literal", async (t) => {
-  const error =
-    "error applying hunk #1\nrun `tack update --refresh-patches bad`";
-  const { options, body } = await fixture(t, { error });
-  await prepare(options);
-  assert.ok(
-    (await body()).includes(
-      `\`bad\` stayed pinned.\n\n\`\`\`\n${error}\n\`\`\``,
-    ),
-  );
-});
-
-test("embedded fences cannot end a PR diagnostic", async (t) => {
-  const error =
-    "patch failed\n`````\n#1 [unexpected link](https://example.org)\n```";
-  const { options, body } = await fixture(t, { error });
-  await prepare(options);
-  const fence = (await body()).match(/^`{6,}$/m)?.[0];
-  assert.ok(fence);
-  assert.ok(
-    (await body()).includes(
-      `\`bad\` stayed pinned.\n\n${fence}\n${error}\n${fence}`,
-    ),
-  );
-  assert.match(await body(), /\n\n\[Failed update run\]/);
+  const summary = await details();
+  assert.equal(summary.failures[0].name, "bad");
+  assert.equal(summary.failures[0].error, "patch conflict");
+  assert.equal(summary.run, "https://github.com/example/nix/actions/runs/123");
 });
 
 test("failure without any updated pins does not publish even if tack wrote reject files", async (t) => {
@@ -214,11 +179,11 @@ test("failure without any updated pins does not publish even if tack wrote rejec
 });
 
 test("successful updates publish the regular body", async (t) => {
-  const { options, outputs, body } = await fixture(t);
+  const { options, outputs, details } = await fixture(t);
   options.outcome = "success";
   await prepare(options);
   assert.equal(outputs.publish, true);
-  assert.doesNotMatch(await body(), /failed|stayed pinned/);
+  assert.deepEqual((await details()).failures, []);
 });
 
 test("an unchanged successful update still lets the PR action reconcile its branch", async (t) => {

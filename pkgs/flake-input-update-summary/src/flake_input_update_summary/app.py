@@ -1,4 +1,5 @@
 import argparse
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -172,6 +173,47 @@ def render_body(old_lock: PinsLock, new_lock: PinsLock, trigger: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+class SchemaChange(BaseModel):
+    name: str
+    before: str | None = None
+    after: str | None = None
+
+
+class Failure(BaseModel):
+    name: str
+    error: str
+
+
+class UpdateDetails(BaseModel):
+    schemas: list[SchemaChange]
+    failures: list[Failure]
+    run: str
+
+
+def render_details(details: UpdateDetails) -> str:
+    lines: list[str] = []
+    if details.schemas:
+        lines.extend(["", "**Updated settings schemas**", ""])
+        for change in details.schemas:
+            version = ""
+            if change.before and change.after and change.before != change.after:
+                version = f" {change.before} → {change.after}"
+            lines.append(f"- {change.name}{version}")
+
+    if details.failures:
+        lines.extend(
+            ["", "Some inputs failed to update. Successful updates are included above.", ""]
+        )
+        for failure in details.failures:
+            # Patch diagnostics can contain Markdown fences of their own.
+            longest = max((len(run) for run in re.findall(r"`+", failure.error)), default=0)
+            fence = "`" * max(3, longest + 1)
+            lines.extend([f"`{failure.name}` stayed pinned.", "", fence, failure.error, fence, ""])
+        lines.append(f"[Failed update run]({details.run})")
+
+    return "".join(line + "\n" for line in lines)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Generate a pull request body for flake input updates."
@@ -179,6 +221,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("old_lock", type=Path)
     parser.add_argument("new_lock", type=Path)
     parser.add_argument("--trigger", required=True)
+    parser.add_argument("--details", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     return parser
 
@@ -188,8 +231,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         body = render_body(load_lock(args.old_lock), load_lock(args.new_lock), args.trigger)
+        if args.details:
+            body += render_details(UpdateDetails.model_validate_json(args.details.read_text()))
         args.output.write_text(body, encoding="utf-8")
-    except Error as exc:
+    except (Error, OSError, ValidationError) as exc:
         parser.error(str(exc))
     return 0
 
