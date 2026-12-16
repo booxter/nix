@@ -143,7 +143,7 @@ impl DiffBackend for NativeBackend {
             .args([
                 kind.nh_subcommand(),
                 "build",
-                "--no-nom",
+                "--no-rom",
                 "--diff",
                 "never",
                 "--hostname",
