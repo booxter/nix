@@ -134,6 +134,52 @@ func TestAutomaticCleanupKeepsReleaseAvailable(t *testing.T) {
 	}
 }
 
+func TestAbsentUninspectedDownloadCompletesOnlyAutomaticCleanup(t *testing.T) {
+	ctx := t.Context()
+	engine, _, _ := readyJobFixture(t, jobs.Radarr)
+	queue := &removalQueue{}
+	scheduler := &Scheduler{
+		Store: engine.Store, Name: jobs.Radarr, Now: engine.Now,
+		Service: &removalService{queue: queue},
+	}
+
+	job, err := engine.Store.Observe(ctx, jobs.Job{Service: jobs.Radarr, QueueID: 7, DownloadID: "absent"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.Store.RequestRemoval(ctx, job, false, engine.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	cleanup, err := engine.Store.Observe(ctx, jobs.Job{Service: jobs.Radarr, QueueID: 8, DownloadID: "gone"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.Store.RequestCleanup(ctx, cleanup, engine.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := scheduler.removeRequested(ctx); !errors.Is(err, errQueueItemAbsent) {
+		t.Fatalf("expected an absent operator target, got %v", err)
+	}
+	waiting := readRemovalJob(t, scheduler, job.ID)
+	if waiting.State != jobs.Blocked || waiting.PendingAction != jobs.Delete {
+		t.Fatalf("lost operator request: %+v", waiting)
+	}
+	removed := readRemovalJob(t, scheduler, cleanup.ID)
+	if removed.State != jobs.Removed || removed.PendingAction != "" || removed.InQueue || queue.removals != 0 {
+		t.Fatalf("unexpected cleanup result: %+v", removed)
+	}
+}
+
+func TestAutomaticCleanupPropagatesQueueReadFailure(t *testing.T) {
+	job := jobs.Job{QueueID: 10, DownloadID: "download", AutomaticCleanup: true}
+	queue := &removalQueue{queueError: context.DeadlineExceeded}
+	if err := RemoveTracking(t.Context(), queue, job); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("queue read failure returned %v", err)
+	}
+}
+
 func TestLegacyRemovalWaitsForAVisibleQueueEntry(t *testing.T) {
 	job := jobs.Job{QueueID: 10, DownloadID: "download"}
 	queue := &removalQueue{entries: []queuefinalize.Entry{

@@ -17,7 +17,7 @@ type QueueRemover interface {
 
 func RemoveTracking(ctx context.Context, client QueueRemover, job jobs.Job) error {
 	selected, err := client.RemovalEntry(ctx, job.QueueKey())
-	if err == errQueueItemAbsent && job.RemovalAccepted {
+	if err == errQueueItemAbsent && (job.AutomaticCleanup || job.RemovalAccepted) {
 		return nil
 	}
 	if err != nil {

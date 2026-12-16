@@ -85,6 +85,7 @@ type Job struct {
 	// empty value means queue-only removal. Older requests have no value.
 	RemovalFingerprint *string
 	RemovalBlocklist   bool `gorm:"not null;default:false"`
+	AutomaticCleanup   bool `gorm:"not null;default:false"`
 	// Retain a successful DELETE acknowledgement while queue confirmation retries.
 	RemovalAccepted bool
 	Revision        int64
