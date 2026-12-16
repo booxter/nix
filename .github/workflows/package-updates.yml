@@ -30,6 +30,7 @@ permissions:
 
 jobs:
   plan:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     name: Plan update targets
     runs-on: nix-ci
     outputs:
@@ -60,6 +61,7 @@ jobs:
           printf 'matrix=%s\n' "${matrix}" >> "${GITHUB_OUTPUT}"
 
   update:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     name: ${{ matrix.title }}
     needs:
       - plan
