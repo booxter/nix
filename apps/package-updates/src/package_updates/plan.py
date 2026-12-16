@@ -33,26 +33,27 @@ class UpdateJob:
     title: str
 
 
-def target_jobs(
-    targets: Sequence[PackageTarget | ModuleTarget],
-    requested: str,
-    *,
-    app: str,
-    title: str,
-) -> list[UpdateJob]:
-    selected = [target for target in targets if not requested or target.attr == requested]
-    if not selected:
-        raise UpdateError(f"No {app} targets matched: {requested}")
+@dataclass(frozen=True)
+class Category:
+    targets: Sequence[PackageTarget | ModuleTarget]
+    requested: str
+    app: str
+    title: str
 
-    return [
-        UpdateJob(
-            target=target.attr,
-            app=app,
-            runner="nix-ci-darwin" if target.system == "aarch64-darwin" else "nix-ci",
-            title=title.format(target=target.attr),
-        )
-        for target in selected
-    ]
+    def jobs(self) -> list[UpdateJob]:
+        jobs = [
+            UpdateJob(
+                target=target.attr,
+                app=self.app,
+                runner="nix-ci-darwin" if target.system == "aarch64-darwin" else "nix-ci",
+                title=self.title.format(target=target.attr),
+            )
+            for target in self.targets
+            if not self.requested or target.attr == self.requested
+        ]
+        if not jobs:
+            raise UpdateError(f"No {self.app} targets matched: {self.requested}")
+        return jobs
 
 
 def plan_updates(
@@ -66,45 +67,18 @@ def plan_updates(
     rust_target: str = "",
     oci_target: str = "",
 ) -> tuple[UpdateJob, ...]:
-    all_targets = not any((target, go_target, rust_target, oci_target))
-    jobs: list[UpdateJob] = []
-    if all_targets or target:
-        jobs.extend(
-            target_jobs(
-                packages.targets,
-                target,
-                app="update-packages",
-                title="packages: update {target}",
-            )
-        )
-    if all_targets or go_target:
-        jobs.extend(
-            target_jobs(
-                go.targets,
-                go_target,
-                app="update-go-modules",
-                title="{target}: update Go dependencies",
-            )
-        )
-    if all_targets or rust_target:
-        jobs.extend(
-            target_jobs(
-                rust.targets,
-                rust_target,
-                app="update-rust-crates",
-                title="{target}: update Rust dependencies",
-            )
-        )
-    if all_targets or oci_target:
-        jobs.extend(
-            target_jobs(
-                [PackageTarget(attr=name) for name in sorted(oci.root)],
-                oci_target,
-                app="update-oci-images",
-                title="{target}: update container image",
-            )
-        )
-    return tuple(jobs)
+    images = [PackageTarget(attr=name) for name in sorted(oci.root)]
+    categories = (
+        Category(packages.targets, target, "update-packages", "packages: update {target}"),
+        Category(go.targets, go_target, "update-go-modules", "{target}: update Go dependencies"),
+        Category(
+            rust.targets, rust_target, "update-rust-crates", "{target}: update Rust dependencies"
+        ),
+        Category(images, oci_target, "update-oci-images", "{target}: update container image"),
+    )
+
+    selected = [category for category in categories if category.requested]
+    return tuple(job for category in selected or categories for job in category.jobs())
 
 
 def run_cli(cli_arguments: Sequence[str] | None, start: Path) -> int:
