@@ -13,7 +13,6 @@ async function fixture(
   {
     changed = true,
     files = [".tack/pins.lock.json"],
-    error = "patch conflict",
     updatedPin = "good",
     refreshSchemas = () => assert.fail("unexpected schema refresh"),
   } = {},
@@ -36,21 +35,6 @@ async function fixture(
     path.join(root, ".tack/pins.lock.json"),
     JSON.stringify(after),
   );
-  await fs.writeFile(
-    path.join(temp, "tack-update.json"),
-    JSON.stringify({
-      kind: "tack-update",
-      pins: [
-        { name: updatedPin, status: "updated", error: null },
-        { name: "bad", status: "failed", error },
-      ],
-    }),
-  );
-  for (const file of require("../update-paths.cjs").schemaPaths) {
-    const schema = path.join(root, file);
-    await fs.mkdir(path.dirname(schema), { recursive: true });
-    await fs.writeFile(schema, "{}");
-  }
   const outputs = {};
   const options = {
     root,
@@ -82,8 +66,6 @@ async function fixture(
   return {
     options,
     outputs,
-    details: async () =>
-      JSON.parse(await fs.readFile(path.join(temp, "details.json"), "utf8")),
   };
 }
 
@@ -102,8 +84,8 @@ async function writeSchemas(root, schemas) {
   }
 }
 
-test("a partial nixpkgs update reports only changed schemas and their version bumps", async (t) => {
-  const { options, details } = await fixture(t, {
+test("a partial nixpkgs update bundles only changed schemas", async (t) => {
+  const { options } = await fixture(t, {
     updatedPin: "nixpkgs",
     refreshSchemas(root) {
       return writeSchemas(root, {
@@ -133,21 +115,6 @@ test("a partial nixpkgs update reports only changed schemas and their version bu
     "nixos/_mixins/seerr/schema/settings.json",
     "nixos/_mixins/servarr/schema/sonarr.json",
   ]);
-  assert.deepEqual((await details()).schemas, [
-    { name: "Bazarr", before: "1.6.2", after: "1.6.3" },
-    { name: "Seerr", before: null, after: null },
-    { name: "Sonarr", before: "5", after: "5" },
-  ]);
-});
-
-test("a nixpkgs bump without schema changes omits the section", async (t) => {
-  const { options, details } = await fixture(t, {
-    updatedPin: "nixpkgs",
-    refreshSchemas() {},
-  });
-  options.outcome = "success";
-  await prepare(options);
-  assert.deepEqual((await details()).schemas, []);
 });
 
 test("failed schema generation blocks publication", async (t) => {
@@ -162,8 +129,8 @@ test("failed schema generation blocks publication", async (t) => {
   assert.equal(outputs.publish, undefined);
 });
 
-test("partial updates can be published with failed inputs named and rejected patches excluded", async (t) => {
-  const { options, outputs, details } = await fixture(t, {
+test("partial updates exclude rejected patches", async (t) => {
+  const { options, outputs } = await fixture(t, {
     files: [
       ".tack/pins.lock.json",
       ".tack/patches/bad.patch.rej",
@@ -176,10 +143,6 @@ test("partial updates can be published with failed inputs named and rejected pat
     ".tack/pins.lock.json",
     ".tack/diffs/good.diff",
   ]);
-  const summary = await details();
-  assert.equal(summary.failures[0].name, "bad");
-  assert.equal(summary.failures[0].error, "patch conflict");
-  assert.equal(summary.run, "https://github.com/example/nix/actions/runs/123");
 });
 
 test("failure without any updated pins does not publish even if tack wrote reject files", async (t) => {
@@ -189,14 +152,6 @@ test("failure without any updated pins does not publish even if tack wrote rejec
   });
   await prepare(options);
   assert.deepEqual(outputs, { publish: false });
-});
-
-test("successful updates publish the regular body", async (t) => {
-  const { options, outputs, details } = await fixture(t);
-  options.outcome = "success";
-  await prepare(options);
-  assert.equal(outputs.publish, true);
-  assert.deepEqual((await details()).failures, []);
 });
 
 test("an unchanged successful update still lets the PR action reconcile its branch", async (t) => {
@@ -223,15 +178,5 @@ test("an invalid lock fails preparation without publishing", async (t) => {
     "invalid lock",
   );
   await assert.rejects(prepare(options), SyntaxError);
-  assert.equal(outputs.publish, undefined);
-});
-
-test("an invalid report fails preparation without publishing", async (t) => {
-  const { options, outputs } = await fixture(t);
-  await fs.writeFile(
-    path.join(options.temp, "tack-update.json"),
-    JSON.stringify({ kind: "tack-update", pins: [{}] }),
-  );
-  await assert.rejects(prepare(options), /Invalid tack update report/);
   assert.equal(outputs.publish, undefined);
 });

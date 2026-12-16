@@ -2,40 +2,9 @@
 
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const failedInputs = require("./tack-report.cjs");
 
 const { pack } = require("./update-artifact.cjs");
 const { schemaPaths } = require("./update-paths.cjs");
-
-async function schemaVersion(root, file) {
-  const schema = JSON.parse(await fs.readFile(path.join(root, file), "utf8"));
-  const version =
-    schema.version ?? schema.info?.version ?? schema["x-shelfmark-version"];
-  return version == null ? null : String(version);
-}
-
-function serviceName(file) {
-  const mixin = file.split("/")[2];
-  const name = mixin === "servarr" ? path.basename(file, ".json") : mixin;
-  if (name === "pinepods") {
-    return "PinePods";
-  }
-  return name[0].toUpperCase() + name.slice(1);
-}
-
-async function schemaChanges(root, files, previousVersions) {
-  const changes = [];
-  for (const file of files) {
-    if (!file.startsWith("nixos/_mixins/")) {
-      continue;
-    }
-
-    const before = previousVersions.get(file);
-    const after = await schemaVersion(root, file);
-    changes.push({ name: serviceName(file), before, after });
-  }
-  return changes;
-}
 
 module.exports = async function prepare({
   exec,
@@ -59,19 +28,11 @@ module.exports = async function prepare({
     return;
   }
 
-  const previousVersions = new Map();
-  const refreshed = [];
-  if (
-    ["nixpkgs", "nixpkgs-unstable"].some(
-      (name) => oldLock[name]?.narHash !== newLock[name]?.narHash,
-    )
-  ) {
-    for (const file of schemaPaths) {
-      previousVersions.set(file, await schemaVersion(root, file));
-    }
-
+  const refresh = ["nixpkgs", "nixpkgs-unstable"].some(
+    (name) => oldLock[name]?.narHash !== newLock[name]?.narHash,
+  );
+  if (refresh) {
     await exec.exec("nix", ["run", ".#update-schemas"], { cwd: root });
-    refreshed.push(...schemaPaths);
   }
 
   const { stdout } = await exec.getExecOutput(
@@ -88,7 +49,7 @@ module.exports = async function prepare({
       ".tack/diffs",
       ".tack/patches",
       ".tack/pins.lock.json",
-      ...refreshed,
+      ...(refresh ? schemaPaths : []),
     ],
     { cwd: root },
   );
@@ -102,23 +63,18 @@ module.exports = async function prepare({
     files.push(".tack/pins.lock.json");
   }
 
-  const details = path.join(temp, "details.json");
-  const failures =
-    outcome === "failure"
-      ? failedInputs(
-          JSON.parse(
-            await fs.readFile(path.join(temp, "tack-update.json"), "utf8"),
-          ),
-        )
-      : [];
-  await fs.writeFile(
-    details,
-    JSON.stringify({
-      schemas: await schemaChanges(root, files, previousVersions),
-      failures,
-      run: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
-    }),
-  );
+  const summary = path.join(temp, "flake-update-body.md");
+  const changes = files
+    .filter((file) => schemaPaths.includes(file))
+    .flatMap((file) => ["--schema", file]);
+  if (outcome === "failure") {
+    changes.push(
+      "--tack-report",
+      path.join(temp, "tack-update.json"),
+      "--run-url",
+      `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+    );
+  }
   await exec.exec(
     "nix",
     [
@@ -129,17 +85,16 @@ module.exports = async function prepare({
       after,
       "--trigger",
       context.eventName,
-      "--details",
-      details,
+      ...changes,
       "--output",
-      path.join(temp, "flake-update-body.md"),
+      summary,
     ],
     { cwd: root },
   );
 
   await pack(
     files,
-    path.join(temp, "flake-update-body.md"),
+    summary,
     {
       ...process.env,
       RUNNER_TEMP: temp,
