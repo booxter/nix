@@ -96,6 +96,15 @@ jobs:
       - name: Format updated files
         run: nix fmt .
 
+      - name: Check update scope
+        id: scope
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TARGET: ${{ matrix.target }}
+          UPDATE_APP: ${{ matrix.app }}
+        with:
+          script: await require("./.github/scripts/update-paths.cjs").checkPackagePaths({ exec, core });
+
       - name: Create update token
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -117,6 +126,7 @@ jobs:
           body-path: ${{ runner.temp }}/package-update-pr-body.md
           branch: ${{ matrix.branch }}
           delete-branch: true
+          add-paths: ${{ steps.scope.outputs.add-paths }}
 
       - name: Enable auto-merge
         if: ${{ steps.pull-request.outputs.pull-request-number && steps.pull-request.outputs.pull-request-operation != 'closed' }}
