@@ -13,8 +13,19 @@ let
       name: unit:
       lib.nameValuePair (if lib.hasSuffix ".${suffix}" name then name else "${name}.${suffix}") unit
     ) units;
+  # NixOS can enable instances through timers.target while declaring only
+  # the template, e.g. btrfs-scrub@.timer. Export the name systemd runs.
+  timerInstances = lib.concatMapAttrs (
+    name: timer:
+    let
+      matches = unit: lib.hasPrefix name unit && lib.hasSuffix ".timer" unit;
+      instances = builtins.filter matches (dependencies (config.systemd.targets.timers or { }));
+    in
+    lib.optionalAttrs (lib.hasSuffix "@" name) (lib.genAttrs instances (_: timer))
+  ) config.systemd.timers;
   units =
-    withSuffix "service" config.systemd.services
+    timerInstances
+    // withSuffix "service" config.systemd.services
     // withSuffix "timer" config.systemd.timers
     // withSuffix "socket" config.systemd.sockets
     // withSuffix "path" config.systemd.paths
@@ -24,7 +35,9 @@ let
   dependencies = unit: (unit.wants or [ ]) ++ (unit.requires or [ ]) ++ (unit.upholds or [ ]);
   isEnabled = unit: unit.enable or true;
   roots = lib.mapAttrsToList (name: _: { key = name; }) (
-    lib.filterAttrs (_: unit: isEnabled unit && activationLinks unit != [ ]) units
+    lib.filterAttrs (
+      name: unit: isEnabled unit && (name == "timers.target" || activationLinks unit != [ ])
+    ) units
   );
   activatedUnits = lib.genericClosure {
     startSet = roots;
