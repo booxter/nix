@@ -66,13 +66,13 @@ fn compare(old: &Snapshot, new: &Snapshot) -> Result<PackageDiff> {
 fn assert_classification(old: &Snapshot, new: &Snapshot, expected: Classification) -> String {
     let diff = compare(old, new).expect("packaged dix must compare valid snapshots");
     let mut bytes = Vec::new();
-    let classification = diff.report(&mut bytes).unwrap();
+    diff.render(&mut bytes).unwrap();
     let output = String::from_utf8(bytes).unwrap();
     assert!(
         !output.is_empty(),
         "a successful comparison must produce a report"
     );
-    assert_eq!(classification, expected, "report:\n{output}");
+    assert_eq!(diff.classification(), expected, "report:\n{output}");
     output
 }
 

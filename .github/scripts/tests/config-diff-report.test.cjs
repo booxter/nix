@@ -17,8 +17,8 @@ function render(major, minor = [], unchanged = []) {
 
 test("diffs keep their grouping and literal output without terminal colors", () => {
   const [body] = render(
-    [{ name: "frame", stdout: "\x1b[33m!\x1b[0m timeout\n```\n# literal" }],
-    [{ name: "mair", classification: "minor", stdout: "+2 MiB" }],
+    [{ name: "frame", output: "\x1b[33m!\x1b[0m timeout\n```\n# literal" }],
+    [{ name: "mair", classification: "minor", output: "+2 MiB" }],
     [{ name: "gw" }],
   );
   assert.match(body, /PR head: `current`/);
@@ -35,7 +35,7 @@ test("diffs keep their grouping and literal output without terminal colors", () 
 });
 
 test("large diffs stay with their headings and close their Markdown fences", () => {
-  const parts = render([{ name: "frame", stdout: "x".repeat(70000) }]);
+  const parts = render([{ name: "frame", output: "x".repeat(70000) }]);
   assert.ok(parts[0].includes("### Major changes\n\n<details open>"));
   assert.ok(parts[0].includes("truncated; full output is available"));
   assert.ok(parts[0].endsWith("\n```\n\n</details>"));
@@ -46,7 +46,7 @@ test("the last visible part points to omitted diffs", () => {
   const parts = render(
     Array.from({ length: 12 }, (_, i) => ({
       name: "host" + i,
-      stdout: "x".repeat(61000),
+      output: "x".repeat(61000),
     })),
   );
   assert.equal(parts.length, 10);

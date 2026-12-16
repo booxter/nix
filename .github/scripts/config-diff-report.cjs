@@ -11,19 +11,17 @@ const commentMarker = "<!-- nix-config-diffs-comment -->";
 const omitted =
   "\n\n[Additional diffs omitted. Full output is available in the workflow artifacts.]";
 
-function validDiff({ classification, status, stdout, stderr }) {
-  if (typeof stdout !== "string") {
+function validDiff({ classification, output, error }) {
+  if (typeof output !== "string") {
     return false;
   }
   if (classification === "error") {
-    return Number.isInteger(status) && status > 0 && typeof stderr === "string";
-  }
-  if (status !== 0) {
-    return false;
+    return typeof error === "string" && error.trim().length > 0;
   }
   return (
-    classification === "unchanged" ||
-    (["major", "minor"].includes(classification) && stdout.trim().length > 0)
+    error == null &&
+    (classification === "unchanged" ||
+      (["major", "minor"].includes(classification) && output.trim().length > 0))
   );
 }
 
@@ -92,19 +90,10 @@ function renderDiff(diff, limit) {
   const open = diff.classification === "minor" ? "" : " open";
   const prefix = `<details${open}>\n<summary>${diff.name}</summary>\n\n`;
   const end = "\n\n</details>";
-  const lines = [];
-  if (diff.status) {
-    lines.push(`diff generation failed with exit code ${diff.status}`);
-    if (diff.stderr) {
-      lines.push(`stderr:\n${diff.stderr}`);
-    }
-    if (diff.stdout) {
-      lines.push(`stdout:\n${diff.stdout}`);
-    }
-  } else {
-    lines.push(diff.stdout);
-  }
-  const output = stripVTControlCharacters(lines.join("\n\n")).trimEnd();
+  const text = diff.error
+    ? `Diff generation failed: ${diff.error}\n\n${diff.output}`
+    : diff.output;
+  const output = stripVTControlCharacters(text).trimEnd();
   const block = codeBlock(output, {
     language: "diff",
     limit: limit - prefix.length - end.length,

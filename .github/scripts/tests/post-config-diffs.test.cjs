@@ -67,8 +67,7 @@ const unchanged = {
   merge: "merge",
   machine: "frame",
   classification: "unchanged",
-  status: 0,
-  stdout: "",
+  output: "",
 };
 
 async function run(
@@ -201,7 +200,7 @@ test("a partial publication leaves the previous report visible and skips auto-me
   const minor = {
     ...unchanged,
     classification: "minor",
-    stdout: "x".repeat(70000),
+    output: "x".repeat(70000),
   };
   await assert.rejects(
     run(t, { artifacts: [minor], failPart: 2, result }),
@@ -235,7 +234,7 @@ test("invalid artifacts cannot authorize auto-merge", async (t) => {
     [{ ...unchanged, merge: "stale" }],
     [{ ...unchanged, classification: "unknown" }],
     [{ ...unchanged, classification: "major" }],
-    [{ ...unchanged, status: 1 }],
+    [{ ...unchanged, error: "unexpected failure" }],
     [unchanged, unchanged],
     [unchanged, { ...unchanged, machine: "other" }],
   ]) {
@@ -279,14 +278,14 @@ test("a missing host leaves valid comparisons visible without allowing merge", a
 test("diff failures are visible and block auto-merge", async (t) => {
   const error = {
     ...unchanged,
-    status: 1,
     classification: "error",
-    stderr: "timeout",
+    error: "timeout",
+    output: "partial comparison",
   };
   const result = await run(t, { artifacts: [error] });
   assert.match(
     result.posted[0],
-    /### Major changes[\s\S]*failed with exit code 1[\s\S]*timeout/,
+    /### Major changes[\s\S]*failed: timeout[\s\S]*partial comparison/,
   );
   assert.equal(result.autoMerge, undefined);
 });

@@ -82,23 +82,28 @@ fn delta(bytes: i128) -> String {
 }
 
 impl PackageDiff {
-    pub(super) fn report(&self, out: &mut impl Write) -> std::io::Result<Classification> {
-        let paths = &self.paths;
-        let mut result = if paths.added == 0 && paths.removed == 0 && self.size_old == self.size_new
-        {
-            Classification::Unchanged
-        } else {
-            Classification::Minor
-        };
+    fn changes(&self) -> impl Iterator<Item = &Change> {
+        self.diffs.iter().filter(|change| {
+            let name = change.name.as_str();
+            !matches!(name, "source" | "darwin-system") && !name.starts_with("nixos-system-")
+        })
+    }
 
-        for change in &self.diffs {
+    pub(super) fn classification(&self) -> Classification {
+        if self.changes().any(|change| change.kind != "size") {
+            Classification::Major
+        } else if self.paths.added != 0 || self.paths.removed != 0 || self.size_old != self.size_new
+        {
+            Classification::Minor
+        } else {
+            Classification::Unchanged
+        }
+    }
+
+    pub(super) fn render(&self, out: &mut impl Write) -> std::io::Result<()> {
+        let paths = &self.paths;
+        for change in self.changes() {
             let name = &change.name;
-            if name == "source" || name == "darwin-system" || name.starts_with("nixos-system-") {
-                continue;
-            }
-            if change.kind != "size" {
-                result = Classification::Major;
-            }
             write!(out, "{} {name}", change.status)?;
             for version in &change.versions {
                 match version {
@@ -131,6 +136,6 @@ impl PackageDiff {
             size(self.size_new.into()),
             delta(i128::from(self.size_new) - i128::from(self.size_old))
         )?;
-        Ok(result)
+        Ok(())
     }
 }

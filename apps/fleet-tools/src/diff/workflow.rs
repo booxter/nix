@@ -36,9 +36,8 @@ pub fn execute(options: &DiffOptions, json: bool) -> Result<()> {
     let classification = result.as_ref().copied().unwrap_or(Classification::Error);
     let report = serde_json::json!({
         "classification": classification,
-        "stdout": String::from_utf8(output)?,
-        "status": i32::from(result.is_err()),
-        "stderr": result.as_ref().err().map(|error| format!("{error:#}")),
+        "output": String::from_utf8(output)?,
+        "error": result.as_ref().err().map(|error| format!("{error:#}")),
     });
     println!("{report}");
     result.map(|_| ())
@@ -110,7 +109,9 @@ pub(super) fn run_with_backend(
         "Diffing {kind} configuration {}: {} -> {}",
         target.machine, old.id, new.id
     )?;
-    let mut classification = backend.package_diff(&old_link, &new_link)?.report(stdout)?;
+    let packages = backend.package_diff(&old_link, &new_link)?;
+    let mut classification = packages.classification();
+    packages.render(stdout)?;
 
     if options.details {
         let defaults;

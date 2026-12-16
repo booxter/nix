@@ -166,12 +166,12 @@ jobs:
           report="$RUNNER_TEMP/report.json"
           if ! nix run .#diff -- --json --details --new-output "$RUNNER_TEMP/toplevel" "$MACHINE" "$BASE_SHA" "$HEAD_SHA" > "$report"; then
             if [[ ! -s "$report" ]]; then
-              jq -n '{classification:"error", status:1, stdout:"", stderr:"Could not run diff. See build logs."}' > "$report"
+              jq -n '{classification:"error", output:"", error:"Could not run diff. See build logs."}' > "$report"
             fi
           fi
           jq -e '. + {attempt: (env.GITHUB_RUN_ATTEMPT | tonumber), machine: env.MACHINE, base: env.BASE_SHA, head: env.PR_HEAD_SHA, merge: env.GITHUB_SHA}' \
             "$report" > "diff-output/report.json"
-          jq -r '.classification, .stdout, (.stderr // empty)' "$report"
+          jq -r '.classification, .output, (.error // empty)' "$report"
 
       - name: Upload config diff artifact
         continue-on-error: true
