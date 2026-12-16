@@ -3,7 +3,7 @@
 const {
   readReport,
   renderComments,
-  isConfigDiffComment,
+  commentMarker,
 } = require("./config-diff-report.cjs");
 
 const normalizeLogin = (login) => (login || "").replace(/\[bot\]$/, "");
@@ -78,7 +78,7 @@ async function minimizePreviousComments(github, core, pr) {
       (comment) =>
         !comment.isMinimized &&
         normalizeLogin(comment.author?.login) === normalizeLogin(botLogin) &&
-        isConfigDiffComment(comment.body || ""),
+        comment.body?.startsWith(commentMarker),
     );
   } catch (error) {
     core.warning(
@@ -203,8 +203,11 @@ module.exports = async function postConfigDiffs({
     return;
   }
 
-  const report = readReport(diffDir, env.BUILD_MATRIX, core);
-  if (!report) {
+  let report;
+  try {
+    report = readReport(diffDir, env.BUILD_MATRIX);
+  } catch (error) {
+    core.warning(`Skipping config diff report: ${error.message}`);
     return;
   }
 

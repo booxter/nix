@@ -63,10 +63,9 @@ async function fixture(t, machines = ["frame"]) {
     },
   };
 
-  const include = machines.map((name, index) => ({
+  const include = machines.map((name) => ({
     name,
     diff_machine: name,
-    diff_order: String(index).padStart(3, "0"),
   }));
   const options = {
     github,
@@ -96,32 +95,22 @@ async function fixture(t, machines = ["frame"]) {
     previous,
     minimized,
     warnings,
+    env: options.env,
     async run(artifacts = {}) {
       for (const [name, text] of Object.entries(artifacts)) {
-        await fs.writeFile(path.join(diffDir, name), text);
+        await fs.writeFile(path.join(diffDir, name), JSON.stringify(text));
       }
       await postConfigDiffs(options);
     },
   };
 }
 
-test("comments group changes, strip terminal colors and block auto-merge on major changes", async (t) => {
-  const f = await fixture(t, ["frame", "mair", "gw"]);
-  await f.run({
-    "package-or-config-000-frame.md": "diff failed\n\x1b[33m!\x1b[0m timeout",
-    "size-only-001-mair.md": "mair +2 MiB",
-    "unchanged-002-gw.txt": "gw",
-  });
-
-  assert.equal(f.posted.length, 1);
-  const [body] = f.posted;
-  assert.match(body, /PR head: `current`/);
-  assert.ok(body.includes("### Major changes\n\ndiff failed\n! timeout"));
-  assert.ok(body.includes("### Minor changes\n\nmair +2 MiB"));
-  assert.ok(body.includes("### No changes\n\n- gw"));
-  assert.equal(f.pull.autoMerge, undefined);
-  assert.deepEqual(f.warnings, []);
-});
+const unchanged = {
+  machine: "frame",
+  classification: "unchanged",
+  status: 0,
+  stdout: "",
+};
 
 test("only visible config diffs from the same bot are marked outdated", async (t) => {
   const f = await fixture(t);
@@ -136,7 +125,9 @@ test("only visible config diffs from the same bot are marked outdated", async (t
     { ...old, id: "human", author: { login: "user" } },
     { ...old, id: "unrelated", body: "Other report" },
   );
-  await f.run({ "size-only-000-frame.md": "frame +1 MiB" });
+  await f.run({
+    "0.json": { ...unchanged, classification: "minor", stdout: "frame +1 MiB" },
+  });
 
   assert.deepEqual(f.minimized, ["old"]);
   assert.equal(f.pull.autoMerge, "pr");
@@ -153,7 +144,7 @@ test("stale runs and incomplete artifacts leave the PR untouched", async (t) => 
     if (stale) {
       f.pull.head.sha = "newer";
     }
-    await f.run(stale ? { "unchanged-000-frame.txt": "frame" } : {});
+    await f.run(stale ? { "0.json": unchanged } : {});
 
     assert.deepEqual(f.posted, []);
     assert.deepEqual(f.minimized, []);
@@ -161,22 +152,50 @@ test("stale runs and incomplete artifacts leave the PR untouched", async (t) => 
   }
 });
 
-test("empty or mislabeled diffs cannot authorize auto-merge", async (t) => {
+test("invalid reports never publish or authorize auto-merge", async (t) => {
   for (const artifacts of [
-    { "package-or-config-000-frame.md": "" },
-    { "size-only-000-frame.md": " \n" },
-    { "unchanged-000-frame.md": "frame" },
-    { "package-or-config-000-frame.txt": "major change" },
+    { "0.json": {} },
+    { "0.json": { ...unchanged, classification: "unknown" } },
+    { "0.json": { ...unchanged, classification: "major" } },
+    { "0.json": { ...unchanged, status: 1 } },
+    { "0.json": unchanged, "1.json": unchanged },
+    { "0.json": unchanged, "1.json": { ...unchanged, machine: "other" } },
   ]) {
     const f = await fixture(t);
     await f.run(artifacts);
     assert.equal(f.pull.autoMerge, undefined);
     assert.deepEqual(f.posted, []);
+    assert.equal(f.warnings.length, 1);
+  }
+
+  for (const matrix of ["invalid", "{}", '{"include":[{}]}']) {
+    const f = await fixture(t);
+    f.env.BUILD_MATRIX = matrix;
+    await f.run();
+    assert.deepEqual(f.posted, []);
+    assert.equal(f.pull.autoMerge, undefined);
   }
 });
 
+test("diff failures are visible and block auto-merge", async (t) => {
+  const f = await fixture(t);
+  await f.run({
+    "0.json": {
+      ...unchanged,
+      status: 1,
+      classification: "error",
+      stderr: "timeout",
+    },
+  });
+  assert.match(
+    f.posted[0],
+    /### Major changes[\s\S]*failed with exit code 1[\s\S]*timeout/,
+  );
+  assert.equal(f.pull.autoMerge, undefined);
+});
+
 test("auto-merge requires an open scheduled lock-only update with diff targets", async (t) => {
-  const unchanged = { "unchanged-000-frame.txt": "frame" };
+  const artifacts = { "0.json": unchanged };
   for (const change of [
     { draft: true },
     { state: "closed" },
@@ -185,34 +204,17 @@ test("auto-merge requires an open scheduled lock-only update with diff targets",
   ]) {
     const f = await fixture(t);
     Object.assign(f.pull, change);
-    await f.run(unchanged);
+    await f.run(artifacts);
     assert.equal(f.pull.autoMerge, undefined);
     assert.equal(f.posted.length, 1);
   }
 
   const extraFile = await fixture(t);
   extraFile.files.push({ filename: "nixos/_mixins/bazarr/schema.json" });
-  await extraFile.run(unchanged);
+  await extraFile.run(artifacts);
   assert.equal(extraFile.pull.autoMerge, undefined);
 
   const noTargets = await fixture(t, []);
   await noTargets.run();
   assert.equal(noTargets.pull.autoMerge, undefined);
-});
-
-test("large diffs keep their Markdown intact and point to the full artifact", async (t) => {
-  const f = await fixture(t);
-  const block =
-    "<details open>\n<summary>frame</summary>\n\n```diff\n" +
-    "x".repeat(70000) +
-    "\n```\n\n</details>";
-  await f.run({ "package-or-config-000-frame.md": block });
-
-  assert.ok(f.posted.length > 1);
-  assert.ok(f.posted.every((body) => body.length <= 60000));
-  const truncated = f.posted.find((body) =>
-    body.includes("<summary>frame</summary>"),
-  );
-  assert.ok(truncated.includes("truncated; full output is available"));
-  assert.ok(truncated.includes("\n```\n\n</details>"));
 });

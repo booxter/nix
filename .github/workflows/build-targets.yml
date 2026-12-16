@@ -189,75 +189,35 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ steps.checked-out-revision.outputs.sha }}
           MACHINE: ${{ matrix.diff_machine }}
-          MACHINE_NAME: ${{ matrix.name }}
-          ORDER: ${{ matrix.diff_order }}
+          INDEX: ${{ strategy.job-index }}
         run: |
           set -euo pipefail
-
           mkdir -p diff-output
-          safe_machine="$(
-            printf '%s' "${MACHINE}" \
-              | tr -c 'A-Za-z0-9._-' '-'
-          )"
-          package_or_config_file="diff-output/package-or-config-${ORDER}-${safe_machine}.md"
-          size_only_file="diff-output/size-only-${ORDER}-${safe_machine}.md"
-          unchanged_file="diff-output/unchanged-${ORDER}-${safe_machine}.txt"
           stdout_file="$(mktemp)"
           stderr_file="$(mktemp)"
-
-          set +e
-          nix run .#diff -- --details "${MACHINE}" "${BASE_SHA}" "${HEAD_SHA}" >"${stdout_file}" 2>"${stderr_file}"
-          status="$?"
-          set -e
+          status=0
+          nix run .#diff -- --details "${MACHINE}" "${BASE_SHA}" "${HEAD_SHA}" \
+            >"${stdout_file}" 2>"${stderr_file}" || status=$?
 
           classification="$(nix run .#diff-classify -- --exit-code "${status}" "${stdout_file}")"
-          if [ "${classification}" = unchanged ]; then
-            printf '%s\n' "${MACHINE_NAME}" >"${unchanged_file}"
-            printf 'Config diff for %s: no changes\n\n' "${MACHINE_NAME}"
-            cat "${stdout_file}"
-            exit 0
+          jq -n --arg machine "${MACHINE}" --arg classification "${classification}" \
+            --argjson status "${status}" --rawfile stdout "${stdout_file}" --rawfile stderr "${stderr_file}" \
+            '{ $machine, $classification, $status, $stdout } + if $status == 0 then {} else { $stderr } end' \
+            >"diff-output/${INDEX}.json"
+
+          printf 'Config diff for %s (%s)\n' "${MACHINE}" "${classification}"
+          if [ "${status}" -ne 0 ]; then
+            cat "${stderr_file}"
           fi
-
-          diff_file="${package_or_config_file}"
-          details_tag="<details open>"
-          if [ "${classification}" = minor ]; then
-            diff_file="${size_only_file}"
-            details_tag="<details>"
-          fi
-
-          {
-            printf '%s\n' "${details_tag}"
-            printf '<summary>%s</summary>\n\n' "${MACHINE_NAME}"
-            printf '```diff\n'
-            if [ "${status}" -ne 0 ]; then
-              printf 'diff generation failed with exit code %s\n\n' "${status}"
-              if [ -s "${stderr_file}" ]; then
-                printf 'stderr:\n'
-                cat "${stderr_file}"
-                printf '\n'
-              fi
-              if [ -s "${stdout_file}" ]; then
-                printf 'stdout:\n'
-                cat "${stdout_file}"
-                printf '\n'
-              fi
-            else
-              cat "${stdout_file}"
-            fi
-            printf '```\n\n'
-            printf '</details>\n'
-          } >"${diff_file}"
-
-          printf 'Config diff for %s:\n\n' "${MACHINE_NAME}"
-          cat "${diff_file}"
+          cat "${stdout_file}"
 
       - name: Upload config diff artifact
         if: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' }}
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: config-diff-${{ matrix.diff_order }}-${{ matrix.diff_machine }}
-          path: diff-output/*
+          name: config-diff-${{ matrix.diff_machine }}
+          path: diff-output/*.json
           if-no-files-found: warn
 
   # TODO: Re-enable this job and its ci-success checks after completing the 26.11 switch.

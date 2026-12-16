@@ -5,9 +5,7 @@ function nixBuildCmd(attr) {
 }
 
 function nixChecksBuildCmd(system, checks) {
-  const attributes = checks.map(
-    (check) => `".#checks.${system}.${check}"`,
-  );
+  const attributes = checks.map((check) => `".#checks.${system}.${check}"`);
   return `nix run .#ci-build -- ${attributes.join(" ")}`;
 }
 
@@ -43,7 +41,7 @@ function diffMachineForAttr(attr) {
 function toBuildMatrixEntries(targets) {
   const seen = new Set();
 
-  return targets.map((target, index) => {
+  return targets.map((target) => {
     const machine = diffMachineForAttr(target.attr);
     const shouldDiff = machine && !seen.has(machine);
 
@@ -56,7 +54,6 @@ function toBuildMatrixEntries(targets) {
       name: target.name,
       cmd: nixBuildCmd(target.attr),
       diff_machine: shouldDiff ? machine : "",
-      diff_order: shouldDiff ? String(index).padStart(3, "0") : "",
       os: target.runner,
     };
   });
