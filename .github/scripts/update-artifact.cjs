@@ -21,13 +21,12 @@ function publicationScope(env) {
     ? "ci/flake-update"
     : prefixes.get(app) + target.replace(/[^A-Za-z0-9._-]/g, "-");
   if (
-    branch !== env.UPDATE_BRANCH ||
     !env.UPDATE_TITLE ||
     /[\r\n\0]/.test(env.UPDATE_TITLE)
   ) {
     throw new Error("Invalid update destination");
   }
-  return paths;
+  return { paths, branch };
 }
 
 // The two preparation jobs already select literal Git pathspecs. Transfer only
@@ -106,7 +105,7 @@ function validateBundle(update, env) {
   if (
     !update ||
     update.run !== env.GITHUB_RUN_ID ||
-    update.attempt !== env.GITHUB_RUN_ATTEMPT ||
+    update.attempt !== env.PREPARE_ATTEMPT ||
     update.sha !== env.GITHUB_SHA ||
     update.app !== env.UPDATE_APP ||
     update.target !== env.TARGET
@@ -114,7 +113,7 @@ function validateBundle(update, env) {
     throw new Error("Unexpected update identity");
   }
 
-  const allowed = publicationScope(env);
+  const { paths: allowed, branch } = publicationScope(env);
   if (
     !update.files ||
     typeof update.files !== "object" ||
@@ -146,7 +145,7 @@ function validateBundle(update, env) {
       JSON.parse(content);
     }
   }
-  return entries;
+  return { entries, branch };
 }
 
 async function unpack({ core, env = process.env, root = process.cwd() }) {
@@ -155,7 +154,7 @@ async function unpack({ core, env = process.env, root = process.cwd() }) {
     throw new Error("Expected a regular update artifact");
   }
   const update = JSON.parse(await fs.readFile(file, "utf8"));
-  const entries = validateBundle(update, env);
+  const { entries, branch } = validateBundle(update, env);
   for (const [name] of entries) {
     await checkDestination(root, name);
   }
@@ -177,6 +176,7 @@ async function unpack({ core, env = process.env, root = process.cwd() }) {
     path.join(env.RUNNER_TEMP, "body.md"),
     marker + update.body,
   );
+  core.setOutput("branch", branch);
   core.setOutput(
     "add-paths",
     entries.map(([name]) => `:(literal)${name}`).join("\n"),

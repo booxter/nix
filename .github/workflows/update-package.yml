@@ -1,0 +1,97 @@
+name: Update one package
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        required: true
+        type: string
+      target:
+        required: true
+        type: string
+      title:
+        required: true
+        type: string
+      runner:
+        required: true
+        type: string
+    secrets:
+      CI_APP_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    name: ${{ inputs.title }}
+    runs-on: ${{ inputs.runner }}
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Update target
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+          UPDATE_APP: ${{ inputs.app }}
+        run: |
+          set -euo pipefail
+
+          # .NET needs a private runtime directory for NuGet's named mutexes.
+          XDG_RUNTIME_DIR=$(mktemp -d "${RUNNER_TEMP}/xdg-runtime.XXXXXX")
+          export XDG_RUNTIME_DIR
+          trap 'rm -rf -- "$XDG_RUNTIME_DIR"' EXIT
+
+          nix run ".#${UPDATE_APP}" -- \
+            --summary-file "${RUNNER_TEMP}/package-update-pr-body.md" \
+            --target "${TARGET}"
+
+      - name: Format updated files
+        run: nix fmt .
+
+      - name: Check update scope
+        id: scope
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TARGET: ${{ inputs.target }}
+          UPDATE_APP: ${{ inputs.app }}
+        with:
+          script: await require("./.github/scripts/update-paths.cjs").checkPackagePaths({ exec, core });
+
+      - name: Bundle prepared update
+        id: bundle
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          UPDATE_APP: ${{ inputs.app }}
+          TARGET: ${{ inputs.target }}
+          ADD_PATHS: ${{ steps.scope.outputs.add-paths }}
+          SUMMARY: ${{ runner.temp }}/package-update-pr-body.md
+        with:
+          script: await require("./.github/scripts/update-artifact.cjs").pack();
+
+      - name: Upload prepared update
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-${{ github.run_attempt }}-${{ inputs.app }}-${{ inputs.target }}
+          path: ${{ runner.temp }}/update.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: update
+    uses: ./.github/workflows/publish-update.yml
+    with:
+      attempt: ${{ needs.update.outputs.attempt }}
+      app: ${{ inputs.app }}
+      target: ${{ inputs.target }}
+      title: ${{ inputs.title }}
+    secrets:
+      CI_APP_PRIVATE_KEY: ${{ secrets.CI_APP_PRIVATE_KEY }}

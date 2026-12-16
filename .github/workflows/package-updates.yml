@@ -61,82 +61,15 @@ jobs:
           printf 'matrix=%s\n' "${matrix}" >> "${GITHUB_OUTPUT}"
 
   update:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    name: ${{ matrix.title }}
-    needs:
-      - plan
-    runs-on: ${{ matrix.runner }}
+    needs: plan
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-
-      - name: Update target
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-          UPDATE_APP: ${{ matrix.app }}
-        run: |
-          set -euo pipefail
-
-          # .NET needs a private runtime directory for NuGet's named mutexes.
-          XDG_RUNTIME_DIR=$(mktemp -d "${RUNNER_TEMP}/xdg-runtime.XXXXXX")
-          export XDG_RUNTIME_DIR
-          trap 'rm -rf -- "$XDG_RUNTIME_DIR"' EXIT
-
-          nix run ".#${UPDATE_APP}" -- \
-            --summary-file "${RUNNER_TEMP}/package-update-pr-body.md" \
-            --target "${TARGET}"
-
-      - name: Format updated files
-        run: nix fmt .
-
-      - name: Check update scope
-        id: scope
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          TARGET: ${{ matrix.target }}
-          UPDATE_APP: ${{ matrix.app }}
-        with:
-          script: await require("./.github/scripts/update-paths.cjs").checkPackagePaths({ exec, core });
-
-      - name: Bundle prepared update
-        id: bundle
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          UPDATE_APP: ${{ matrix.app }}
-          TARGET: ${{ matrix.target }}
-          ADD_PATHS: ${{ steps.scope.outputs.add-paths }}
-          SUMMARY: ${{ runner.temp }}/package-update-pr-body.md
-        with:
-          script: await require("./.github/scripts/update-artifact.cjs").pack();
-
-      - name: Upload prepared update
-        id: upload
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: update-${{ github.run_attempt }}-${{ matrix.app }}-${{ matrix.target }}
-          path: ${{ runner.temp }}/update.json
-          if-no-files-found: error
-          retention-days: 1
-
-  publish:
-    # Allow successful targets to publish even when another matrix job failed.
-    needs: [plan, update]
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
-    uses: ./.github/workflows/publish-update.yml
+    uses: ./.github/workflows/update-package.yml
     with:
+      runner: ${{ matrix.runner }}
       app: ${{ matrix.app }}
       target: ${{ matrix.target }}
-      branch: ${{ matrix.branch }}
       title: ${{ matrix.title }}
     secrets:
       CI_APP_PRIVATE_KEY: ${{ secrets.CI_APP_PRIVATE_KEY }}

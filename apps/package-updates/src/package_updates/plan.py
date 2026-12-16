@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
@@ -32,7 +31,6 @@ class UpdateJob:
     target: str
     app: str
     runner: str
-    branch: str
     title: str
 
 
@@ -41,7 +39,6 @@ def target_jobs(
     requested: str,
     *,
     app: str,
-    branch_prefix: str,
     title: str,
 ) -> list[UpdateJob]:
     selected = [target for target in targets if not requested or target.attr == requested]
@@ -53,7 +50,6 @@ def target_jobs(
             target=target.attr,
             app=app,
             runner="nix-ci-darwin" if target.system == "aarch64-darwin" else "nix-ci",
-            branch=branch_prefix + re.sub(r"[^A-Za-z0-9._-]", "-", target.attr),
             title=title.format(target=target.attr),
         )
         for target in selected
@@ -79,7 +75,6 @@ def plan_updates(
                 packages.targets,
                 target,
                 app="update-packages",
-                branch_prefix="ci/package-update-",
                 title="packages: update {target}",
             )
         )
@@ -89,7 +84,6 @@ def plan_updates(
                 go.targets,
                 go_target,
                 app="update-go-modules",
-                branch_prefix="ci/go-module-update-",
                 title="{target}: update Go dependencies",
             )
         )
@@ -99,7 +93,6 @@ def plan_updates(
                 rust.targets,
                 rust_target,
                 app="update-rust-crates",
-                branch_prefix="ci/rust-crate-update-",
                 title="{target}: update Rust dependencies",
             )
         )
@@ -109,7 +102,6 @@ def plan_updates(
                 [PackageTarget(attr=name) for name in sorted(oci.root)],
                 oci_target,
                 app="update-oci-images",
-                branch_prefix="ci/oci-image-update-",
                 title="{target}: update container image",
             )
         )

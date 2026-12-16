@@ -17,6 +17,7 @@ jobs:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: nix-ci
     outputs:
+      attempt: ${{ github.run_attempt }}
       prepared: ${{ steps.upload.outcome }}
     steps:
       - name: Checkout
@@ -85,7 +86,7 @@ jobs:
     with:
       app: flake
       target: inputs
-      branch: ci/flake-update
+      attempt: ${{ needs.update.outputs.attempt }}
       title: "flake: update inputs"
     secrets:
       CI_APP_PRIVATE_KEY: ${{ secrets.CI_APP_PRIVATE_KEY }}

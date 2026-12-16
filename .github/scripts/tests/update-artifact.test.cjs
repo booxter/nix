@@ -21,8 +21,7 @@ async function fixture(t, app = "flake", target = "inputs") {
     GITHUB_RUN_ATTEMPT: "2",
     UPDATE_APP: app,
     TARGET: target,
-    UPDATE_BRANCH:
-      app === "flake" ? "ci/flake-update" : "ci/rust-crate-update-fleet-tools",
+    PREPARE_ATTEMPT: "2",
     UPDATE_TITLE: "update",
     RUNNER_TEMP: temp,
     SUMMARY: path.join(temp, "summary.md"),
@@ -137,11 +136,13 @@ test("stale, misdirected and malformed bundles never reach publication", async (
   }
 });
 
-test("a prepared update cannot select another publication branch", async (t) => {
+test("a retried publisher uses the original preparation and trusted branch", async (t) => {
   const f = await fixture(t);
+  await f.original(".tack/pins.lock.json");
   await f.bundle({ ".tack/pins.lock.json": "{}" });
-  f.env.UPDATE_BRANCH = "master";
-  await assert.rejects(f.publish(), /destination/);
+  f.env.GITHUB_RUN_ATTEMPT = "3";
+  await f.publish();
+  assert.equal(f.outputs.branch, "ci/flake-update");
 });
 
 test("the publisher rejects a symlinked destination before writing any files", async (t) => {

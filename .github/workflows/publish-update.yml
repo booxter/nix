@@ -9,7 +9,7 @@ on:
       target:
         required: true
         type: string
-      branch:
+      attempt:
         required: true
         type: string
       title:
@@ -37,7 +37,7 @@ jobs:
           ref: ${{ github.sha }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: update-${{ github.run_attempt }}-${{ inputs.app }}-${{ inputs.target }}
+          name: update-${{ inputs.attempt }}-${{ inputs.app }}-${{ inputs.target }}
           path: ${{ runner.temp }}/prepared
 
       - name: Validate and restore prepared update
@@ -46,7 +46,7 @@ jobs:
         env:
           UPDATE_APP: ${{ inputs.app }}
           TARGET: ${{ inputs.target }}
-          UPDATE_BRANCH: ${{ inputs.branch }}
+          PREPARE_ATTEMPT: ${{ inputs.attempt }}
           UPDATE_TITLE: ${{ inputs.title }}
         with:
           script: await require("./.github/scripts/update-artifact.cjs").unpack({ core });
@@ -70,7 +70,7 @@ jobs:
           commit-message: ${{ inputs.title }}
           title: ${{ inputs.title }}
           body-path: ${{ runner.temp }}/body.md
-          branch: ${{ inputs.branch }}
+          branch: ${{ steps.scope.outputs.branch }}
           delete-branch: true
           add-paths: ${{ steps.scope.outputs.add-paths }}
 

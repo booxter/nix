@@ -56,35 +56,30 @@ def test_plans_all_targets_with_existing_pr_metadata(
             target="linux/package",
             app="update-packages",
             runner="nix-ci",
-            branch="ci/package-update-linux-package",
             title="packages: update linux/package",
         ),
         UpdateJob(
             target="mac.app",
             app="update-packages",
             runner="nix-ci-darwin",
-            branch="ci/package-update-mac.app",
             title="packages: update mac.app",
         ),
         UpdateJob(
             target="go-tool",
             app="update-go-modules",
             runner="nix-ci-darwin",
-            branch="ci/go-module-update-go-tool",
             title="go-tool: update Go dependencies",
         ),
         UpdateJob(
             target="rust-tool",
             app="update-rust-crates",
             runner="nix-ci",
-            branch="ci/rust-crate-update-rust-tool",
             title="rust-tool: update Rust dependencies",
         ),
         UpdateJob(
             target="registry/image",
             app="update-oci-images",
             runner="nix-ci",
-            branch="ci/oci-image-update-registry-image",
             title="registry/image: update container image",
         ),
     )
@@ -184,7 +179,6 @@ def test_cli_emits_matrix_for_all_targets(repo: Path, capsys: pytest.CaptureFixt
         "rust-tool",
         "registry/image",
     ]
-    assert matrix["include"][-1]["branch"] == "ci/oci-image-update-registry-image"
 
 
 @pytest.mark.parametrize(
