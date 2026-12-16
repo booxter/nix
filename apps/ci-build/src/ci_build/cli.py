@@ -36,7 +36,9 @@ class NativeCommands:
         subprocess.run(arguments, check=True, env=None if env is None else os.environ | dict(env))
 
 
-def build_and_publish(targets: Sequence[str], config: Path, commands: Commands) -> None:
+def build_and_publish(
+    targets: Sequence[str], config: Path, commands: Commands, out_link: Path | None
+) -> None:
     # Keep outputs rooted until Attic has finished reading their closures.
     with tempfile.TemporaryDirectory(prefix="ci-build-") as directory:
         result = commands.capture(
@@ -45,7 +47,7 @@ def build_and_publish(targets: Sequence[str], config: Path, commands: Commands) 
                 "build",
                 "--json",
                 "--out-link",
-                str(Path(directory) / "result"),
+                str(out_link or Path(directory) / "result"),
                 "--keep-going",
                 "-L",
                 "--show-trace",
@@ -80,6 +82,9 @@ def main(
     config_file: str | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--out-link", type=Path, help="Keep the result rooted for a later comparison"
+    )
     parser.add_argument("targets", nargs="+")
     args = parser.parse_args(argv)
     config_file = config_file or os.environ.get("CI_ATTIC_CONFIG")
@@ -88,7 +93,9 @@ def main(
         return 1
 
     try:
-        build_and_publish(args.targets, Path(config_file), commands or NativeCommands())
+        build_and_publish(
+            args.targets, Path(config_file), commands or NativeCommands(), args.out_link
+        )
     except subprocess.CalledProcessError as error:
         return error.returncode if error.returncode > 0 else 1
     except (OSError, ValidationError, ValueError) as error:

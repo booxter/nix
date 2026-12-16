@@ -143,7 +143,11 @@ pub(super) fn run_with_backend(
     let old_link = workspace.path().join("old");
     let new_link = workspace.path().join("new");
     build_revision(backend, kind, &old, &old_link, stderr)?;
-    build_revision(backend, kind, &new, &new_link, stderr)?;
+    if let Some(output) = &options.new_output {
+        std::os::unix::fs::symlink(output.canonicalize()?, &new_link)?;
+    } else {
+        build_revision(backend, kind, &new, &new_link, stderr)?;
+    }
 
     writeln!(
         stderr,

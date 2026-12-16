@@ -227,6 +227,7 @@ fn workflow_reports_closure_totals_and_keeps_diagnostics_separate() {
         target: "frame".parse().expect("known target"),
         old_revision: old,
         new_revision: new,
+        new_output: None,
     };
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
@@ -264,6 +265,7 @@ fn workflow_reports_new_only_machine_without_building() {
         target: "frame".parse().expect("known target"),
         old_revision: old,
         new_revision: new,
+        new_output: None,
     };
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
@@ -280,7 +282,7 @@ fn workflow_reports_new_only_machine_without_building() {
 }
 
 #[test]
-fn workflow_detects_bare_darwin_target() {
+fn workflow_reuses_the_supplied_darwin_output() {
     let (_directory, checkout, old, new) = test_checkout();
     let backend = FakeBackend::new(TargetKind::Darwin, false);
     let options = DiffOptions {
@@ -289,6 +291,7 @@ fn workflow_detects_bare_darwin_target() {
         target: "mair".parse().expect("known target"),
         old_revision: old,
         new_revision: new,
+        new_output: Some(backend.fixture.path().to_owned()),
     };
 
     run_with_backend(
@@ -302,10 +305,7 @@ fn workflow_detects_bare_darwin_target() {
 
     assert_eq!(
         backend.builds.into_inner(),
-        [
-            (RevisionSide::Old, TargetKind::Darwin),
-            (RevisionSide::New, TargetKind::Darwin),
-        ]
+        [(RevisionSide::Old, TargetKind::Darwin)]
     );
 }
 
@@ -319,6 +319,7 @@ fn detailed_workflow_materializes_system_nginx_and_home_manager_data() {
         target: "frame".parse().expect("known target"),
         old_revision: old,
         new_revision: new,
+        new_output: None,
     };
     let mut stdout = Vec::new();
 

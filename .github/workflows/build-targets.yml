@@ -147,8 +147,9 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           TARGETS: ${{ toJSON(matrix.targets) }}
+          OUTPUT: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' && format('{0}/toplevel', runner.temp) || '' }}
         with:
-          script: await require("./.github/scripts/build.cjs").build(exec, process.env.TARGETS);
+          script: await require("./.github/scripts/build.cjs").build(exec, process.env.TARGETS, process.env.OUTPUT);
 
       - name: Generate config diff
         if: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' }}
@@ -164,7 +165,7 @@ jobs:
           set -euo pipefail
           mkdir -p diff-output
           report="$RUNNER_TEMP/report.json"
-          nix run .#diff -- --json --details "$MACHINE" "$BASE_SHA" "$HEAD_SHA" > "$report" || test -s "$report"
+          nix run .#diff -- --json --details --new-output "$RUNNER_TEMP/toplevel" "$MACHINE" "$BASE_SHA" "$HEAD_SHA" > "$report" || test -s "$report"
           jq -e '. + {machine: env.MACHINE, base: env.BASE_SHA, head: env.PR_HEAD_SHA, merge: env.GITHUB_SHA}' \
             "$report" > "diff-output/$INDEX.json"
           jq -r '.classification, .stdout, (.stderr // empty)' "$report"

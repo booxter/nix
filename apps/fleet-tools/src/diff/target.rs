@@ -117,4 +117,5 @@ pub struct DiffOptions {
     pub target: TargetRequest,
     pub old_revision: String,
     pub new_revision: String,
+    pub new_output: Option<PathBuf>,
 }

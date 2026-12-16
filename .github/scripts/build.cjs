@@ -1,6 +1,6 @@
 "use strict";
 
-async function build(exec, input) {
+async function build(exec, input, link) {
   const targets = JSON.parse(input);
   if (
     !Array.isArray(targets) ||
@@ -11,7 +11,8 @@ async function build(exec, input) {
   ) {
     throw new Error("Expected local flake targets");
   }
-  await exec.exec("nix", ["run", ".#ci-build", "--", ...targets]);
+  const options = link ? ["--out-link", link] : [];
+  await exec.exec("nix", ["run", ".#ci-build", "--", ...options, ...targets]);
 }
 
 module.exports = { build };

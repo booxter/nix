@@ -14,6 +14,10 @@ struct Arguments {
     #[arg(long)]
     json: bool,
 
+    /// Reuse a system output already built for the new revision.
+    #[arg(long)]
+    new_output: Option<std::path::PathBuf>,
+
     /// Include generated configuration details.
     #[arg(long)]
     details: bool,
@@ -37,6 +41,7 @@ fn main() -> ExitCode {
     let options = DiffOptions {
         details: arguments.details || !arguments.generated_paths.is_empty(),
         generated_paths: arguments.generated_paths,
+        new_output: arguments.new_output,
         target: arguments.target,
         old_revision: arguments.old_revision,
         new_revision: arguments.new_revision,
