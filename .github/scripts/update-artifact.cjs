@@ -15,24 +15,54 @@ const prefixes = new Map([
   ["update-rust-crates", "ci/rust-crate-update-"],
 ]);
 
+function updateBranch(app, target) {
+  return app === "flake"
+    ? "ci/flake-update"
+    : prefixes.get(app) + target.replace(/[^A-Za-z0-9._-]/g, "-");
+}
+
+// An unchanged checkout still needs publication to reconcile a stale PR.
+async function hasOpenUpdate(github, context, app, target) {
+  const { data } = await github.rest.pulls.list({
+    ...context.repo,
+    head: `${context.repo.owner}:${updateBranch(app, target)}`,
+    base: context.payload.repository.default_branch,
+    state: "open",
+    per_page: 1,
+  });
+  return data.length > 0;
+}
+
 // The caller's matrix and the bundle both come from preparation jobs.
 // Check their destination against the publisher's own trusted inventory.
 function publicationScope(env) {
   const { UPDATE_APP: app, TARGET: target } = env;
   const flake = app === "flake" && target === "inputs";
   const paths = flake ? null : allowedPaths(app, target);
-  const branch = flake
-    ? "ci/flake-update"
-    : prefixes.get(app) + target.replace(/[^A-Za-z0-9._-]/g, "-");
   if (!env.UPDATE_TITLE || /[\r\n\0]/.test(env.UPDATE_TITLE)) {
     throw new Error("Invalid update destination");
   }
-  return { paths, branch };
+  return { paths, branch: updateBranch(app, target) };
 }
 
-async function preparePackage(exec, env = process.env) {
-  const files = await checkPackagePaths({ exec, env });
-  await pack(files, env.SUMMARY, env);
+async function preparePackage({
+  exec,
+  github,
+  context,
+  core,
+  env = process.env,
+  root = process.cwd(),
+}) {
+  const { allowed, changed } = await checkPackagePaths({ exec, env, root });
+  if (
+    !changed &&
+    !(await hasOpenUpdate(github, context, env.UPDATE_APP, env.TARGET))
+  ) {
+    core.setOutput("publish", false);
+    return;
+  }
+  await pack(allowed, env.SUMMARY, env, root);
+  core.setOutput("publish", true);
 }
 
 async function pack(paths, summary, env = process.env, root = process.cwd()) {
@@ -183,4 +213,4 @@ async function unpack({ core, env = process.env, root = process.cwd() }) {
   );
 }
 
-module.exports = { preparePackage, pack, unpack };
+module.exports = { preparePackage, hasOpenUpdate, pack, unpack };

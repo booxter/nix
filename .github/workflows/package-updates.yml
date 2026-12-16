@@ -62,6 +62,9 @@ jobs:
 
   update:
     needs: plan
+    permissions:
+      contents: read
+      pull-requests: read
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}

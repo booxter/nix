@@ -25,6 +25,7 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   update:
@@ -33,6 +34,7 @@ jobs:
     runs-on: ${{ inputs.runner }}
     outputs:
       attempt: ${{ github.run_attempt }}
+      prepared: ${{ steps.upload.outcome }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,16 +63,18 @@ jobs:
         run: nix fmt .
 
       - name: Validate and bundle package update
+        id: prepare
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           UPDATE_APP: ${{ inputs.app }}
           TARGET: ${{ inputs.target }}
           SUMMARY: ${{ runner.temp }}/package-update-pr-body.md
         with:
-          script: await require("./.github/scripts/update-artifact.cjs").preparePackage(exec);
+          script: await require("./.github/scripts/update-artifact.cjs").preparePackage({ exec, github, context, core });
 
       - name: Upload prepared update
         id: upload
+        if: steps.prepare.outputs.publish == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-${{ github.run_attempt }}-${{ inputs.app }}-${{ inputs.target }}
@@ -80,6 +84,7 @@ jobs:
 
   publish:
     needs: update
+    if: needs.update.outputs.prepared == 'success'
     uses: ./.github/workflows/publish-update.yml
     with:
       attempt: ${{ needs.update.outputs.attempt }}

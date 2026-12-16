@@ -15,6 +15,7 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   update:
@@ -58,7 +59,7 @@ jobs:
         env:
           UPDATE_OUTCOME: ${{ steps.update.outcome }}
         with:
-          script: await require("./.github/scripts/prepare-input-update.cjs")({ exec, core, context });
+          script: await require("./.github/scripts/prepare-input-update.cjs")({ exec, github, core, context });
 
       - name: Upload prepared update
         id: upload

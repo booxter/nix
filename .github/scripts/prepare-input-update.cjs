@@ -3,11 +3,12 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
-const { pack } = require("./update-artifact.cjs");
+const { hasOpenUpdate, pack } = require("./update-artifact.cjs");
 const { changedFiles, schemaPaths } = require("./update-paths.cjs");
 
 module.exports = async function prepare({
   exec,
+  github,
   core,
   context,
   root = process.cwd(),
@@ -46,7 +47,10 @@ module.exports = async function prepare({
     (file) => !file.endsWith(".rej"),
   );
   if (!files.length) {
-    // Let create-pull-request reconcile an existing update PR after a no-op success.
+    if (!(await hasOpenUpdate(github, context, "flake", "inputs"))) {
+      core.setOutput("publish", false);
+      return;
+    }
     files.push(".tack/pins.lock.json");
   }
 

@@ -68,7 +68,7 @@ async function checkPackagePaths({
       throw new Error(`Unexpected change for ${env.TARGET}: ${file}`);
     }
   }
-  return allowed;
+  return { allowed, changed: files.length > 0 };
 }
 
 module.exports = { allowedPaths, changedFiles, checkPackagePaths, schemaPaths };

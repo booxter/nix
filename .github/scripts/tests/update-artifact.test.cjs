@@ -5,7 +5,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const { pack, unpack } = require("../update-artifact.cjs");
+const { pack, preparePackage, unpack } = require("../update-artifact.cjs");
 
 async function fixture(t, app = "flake", target = "inputs") {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), "update-"));
@@ -35,6 +35,7 @@ async function fixture(t, app = "flake", target = "inputs") {
   const artifact = path.join(prepared, "update.json");
   return {
     env,
+    core,
     root,
     outputs,
     artifact,
@@ -62,6 +63,45 @@ async function fixture(t, app = "flake", target = "inputs") {
     },
   };
 }
+
+test("unchanged packages only publish for an open update PR", async (t) => {
+  const f = await fixture(t, "update-go-modules", "repairr");
+  const context = {
+    repo: { owner: "example", repo: "nix" },
+    payload: { repository: { default_branch: "master" } },
+  };
+  const exec = { getExecOutput: async () => ({ stdout: "" }) };
+  const artifact = path.join(f.env.RUNNER_TEMP, "update.json");
+  const prepare = (list) =>
+    preparePackage({
+      ...f,
+      context,
+      exec,
+      github: { rest: { pulls: { list } } },
+    });
+  await assert.rejects(
+    prepare(async () => {
+      throw new Error("PR lookup failed");
+    }),
+    /PR lookup failed/,
+  );
+  assert.equal(f.outputs.publish, undefined);
+  await prepare(async () => ({ data: [] }));
+  assert.equal(f.outputs.publish, false);
+  await assert.rejects(fs.stat(artifact), { code: "ENOENT" });
+
+  await fs.writeFile(f.env.SUMMARY, "unchanged");
+  await prepare(async ({ head, base, state }) => ({
+    data:
+      head === "example:ci/go-module-update-repairr" &&
+      base === "master" &&
+      state === "open"
+        ? [{ number: 1 }]
+        : [],
+  }));
+  assert.equal(f.outputs.publish, true);
+  await fs.stat(artifact);
+});
 
 test("a fresh publisher restores pins, regenerated schemas and PR text", async (t) => {
   const f = await fixture(t);

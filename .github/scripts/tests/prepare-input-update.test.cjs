@@ -41,6 +41,7 @@ async function fixture(
     temp,
     outcome: "failure",
     context: {
+      payload: { repository: { default_branch: "master" } },
       eventName: "schedule",
       serverUrl: "https://github.com",
       repo: { owner: "example", repo: "nix" },
@@ -170,9 +171,27 @@ test("failure without any updated pins does not publish even if tack wrote rejec
   assert.deepEqual(outputs, { publish: false });
 });
 
+test("an unchanged successful update skips publication without a PR", async (t) => {
+  const { options, outputs } = await fixture(t, { changed: false, files: [] });
+  options.outcome = "success";
+  options.github = { rest: { pulls: { list: async () => ({ data: [] }) } } };
+  await prepare(options);
+  assert.equal(outputs.publish, false);
+  await assert.rejects(bundledFiles(options), { code: "ENOENT" });
+});
+
 test("an unchanged successful update still lets the PR action reconcile its branch", async (t) => {
   const { options, outputs } = await fixture(t, { changed: false, files: [] });
   options.outcome = "success";
+  options.github = {
+    rest: {
+      pulls: {
+        list: async ({ head }) => ({
+          data: head === "example:ci/flake-update" ? [{ number: 1 }] : [],
+        }),
+      },
+    },
+  };
   await prepare(options);
   assert.equal(outputs.publish, true);
   assert.deepEqual(await bundledFiles(options), [".tack/pins.lock.json"]);
