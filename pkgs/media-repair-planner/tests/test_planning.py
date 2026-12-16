@@ -65,6 +65,22 @@ async def test_planner_returns_valid_model_decision() -> None:
     assert len(model.calls) == 1
 
 
+async def test_operator_choice_matches_the_file_offered_to_the_model() -> None:
+    case = repair_case("repair-case-manual-importable.json")
+    expected = repair_decision("repair-decision-manual-import.json")
+    file_id = json.loads(model_output(expected))["file_id"]
+    request = PlanningRequest(repair_case=None, selected_file_id=file_id)
+    model = ScriptedDecisionModel([model_output(expected)])
+
+    decision = await Planner(model).plan(case, request.context())
+
+    assert decision == expected
+    evidence, guidance = map(json.loads, model.calls[0][1].split("\n\n"))
+    offered = evidence["capabilities"][0]["file_id"]
+    assert offered != file_id
+    assert guidance["selected_file_id"] == offered == evidence["files"][0]["file_id"]
+
+
 async def test_reconsideration_keeps_capability_boundary() -> None:
     expected = repair_decision()
     invalid = json.loads(model_output(expected))

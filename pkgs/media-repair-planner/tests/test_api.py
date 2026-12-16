@@ -134,7 +134,7 @@ async def test_operator_guidance_reaches_planner(include_prior: bool) -> None:
     assert decode_decision(response.content) == DECISION
     context = planner.contexts[0]
     assert context is not None
-    content = json.loads(context.user_content)
+    content = context.user_content
     assert content["prior_decision"] == payload.get("prior_decision")
     assert content["operator_guidance"] == {
         "text": guidance,
@@ -157,7 +157,7 @@ async def test_file_choice_without_notes_reaches_planner() -> None:
     assert response.status_code == 200
     (context,) = planner.contexts
     assert context is not None
-    assert json.loads(context.user_content)["selected_file_id"] == file_id
+    assert context.user_content["selected_file_id"] == file_id
 
 
 async def test_runtime_override_without_prior_plan_reaches_planner() -> None:
@@ -172,7 +172,7 @@ async def test_runtime_override_without_prior_plan_reaches_planner() -> None:
     assert response.status_code == 200
     context = planner.contexts[0]
     assert context is not None
-    assert "1800000" in context.user_content
+    assert context.user_content["maximum_runtime_difference_ms"] == 1_800_000
 
 
 @pytest.mark.parametrize("maximum", [-1, 3_600_001, True, "1000"])

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from .planning_core import PlanningContext
@@ -39,5 +37,5 @@ class PlanningRequest(BaseModel):
         }
         return PlanningContext(
             system_instruction=RECONSIDERATION_INSTRUCTION,
-            user_content=json.dumps(content),
+            user_content=content,
         )
