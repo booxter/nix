@@ -161,6 +161,20 @@ test("stale runs and incomplete artifacts leave the PR untouched", async (t) => 
   }
 });
 
+test("empty or mislabeled diffs cannot authorize auto-merge", async (t) => {
+  for (const artifacts of [
+    { "package-or-config-000-frame.md": "" },
+    { "size-only-000-frame.md": " \n" },
+    { "unchanged-000-frame.md": "frame" },
+    { "package-or-config-000-frame.txt": "major change" },
+  ]) {
+    const f = await fixture(t);
+    await f.run(artifacts);
+    assert.equal(f.pull.autoMerge, undefined);
+    assert.deepEqual(f.posted, []);
+  }
+});
+
 test("auto-merge requires an open scheduled lock-only update with diff targets", async (t) => {
   const unchanged = { "unchanged-000-frame.txt": "frame" };
   for (const change of [

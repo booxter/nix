@@ -38,20 +38,23 @@ function readReport(diffDir, matrix, core) {
     }
 
     const [, type, key, extension] = match;
-    keys.add(key);
+    const expectedExtension = type === "unchanged" ? "txt" : "md";
     const text = fs.readFileSync(path.join(diffDir, file), "utf8").trim();
-    if (!text) {
-      continue;
+    // An incomplete report must never count as evidence for auto-merge.
+    if (!text || extension !== expectedExtension) {
+      core.warning(`Invalid config diff artifact: ${file}`);
+      return;
     }
 
-    if (extension === "txt") {
+    keys.add(key);
+    if (type === "unchanged") {
       unchanged.push(
         ...text
           .split(/\r?\n/)
           .map((line) => line.trim())
           .filter(Boolean),
       );
-    } else if (type !== "unchanged" && extension === "md") {
+    } else {
       const entries = type === "size-only" ? minor : major;
       entries.push(text);
     }
