@@ -30,9 +30,20 @@ func (adapter *Adapter) Observe(ctx context.Context, saved []jobs.Job) (repair.O
 			}
 		},
 		Inspect:      adapter.inspectAlbum,
+		AfterImport:  resumeAlbum,
 		ErrorOutcome: albumInspectionError,
 		EncodeCase:   encodeEvidence,
 	}.Observe(ctx, saved)
+}
+
+func resumeAlbum(prior jobs.Job, current *lidarrrepair.Evidence) (bool, error) {
+	var record lidarrrepair.Record
+	if err := json.Unmarshal(prior.Evidence, &record); err != nil {
+		return false, err
+	}
+	ready, err := record.ConfirmTracks(prior.Plan, current.Case.Tracks)
+	current.ImportedFiles = record.ImportedFiles
+	return ready, err
 }
 
 // The previous album inspection can supply files already prepared in the workspace.
@@ -45,7 +56,11 @@ func (adapter *Adapter) inspectAlbum(ctx context.Context, entry lidarr.QueueReco
 		}
 	}
 
-	return adapter.Inspector.Inspect(ctx, entry, record)
+	result := adapter.Inspector.Inspect(ctx, entry, record)
+	if result.Case != nil && record != nil {
+		result.Case.ImportedFiles = record.ImportedFiles
+	}
+	return result
 }
 
 func albumInspectionError(err error) jobs.Outcome {
@@ -71,6 +86,7 @@ func encodeEvidence(evidence lidarrrepair.Evidence) (jobs.InspectedCase, error) 
 		WorkspaceRoot:     evidence.WorkspaceRoot,
 		Case:              data,
 		Bindings:          evidence.Bindings,
+		ImportedFiles:     evidence.ImportedFiles,
 	})
 	// The planner sees the prepared tracks. Identical tracks can come
 	// from a replacement archive or a different download directory.

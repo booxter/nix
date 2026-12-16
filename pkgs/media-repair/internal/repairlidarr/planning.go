@@ -36,7 +36,7 @@ func readPlanningCase(data json.RawMessage) (lidarrcontracts.Case, error) {
 	if err := json.Unmarshal(data, &record); err != nil {
 		return lidarrcontracts.Case{}, err
 	}
-	return lidarrcontracts.DecodeCase(record.Case)
+	return record.PlanningCase()
 }
 
 func (adapter *Adapter) PlanningInputs(data json.RawMessage) (planning.Inputs, error) {
@@ -51,6 +51,11 @@ func (adapter *Adapter) Plan(ctx context.Context, job jobs.Job) (repair.Decision
 	repairCase, err := readPlanningCase(job.Evidence)
 	if err != nil {
 		return repair.Decision{}, err
+	}
+
+	if len(repairCase.Artifacts) == 0 {
+		return repair.PlannerStop(nil, "incomplete_release",
+			"All supplied tracks were imported. The album still needs tracks from another download.", nil), nil
 	}
 
 	decision, err := adapter.Planner.PlanLidarr(ctx, repairCase, repair.Guidance(job))

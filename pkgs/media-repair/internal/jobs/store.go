@@ -224,7 +224,8 @@ func (store *Store) Observe(ctx context.Context, observed Job) (Job, error) {
 				changed = true
 				changes = append(changes, "source changed since the repair stopped")
 			}
-			if changed && job.State != Imported && job.State != Removed && !removalPending {
+			terminal := job.State == Removed || (job.State == Imported && job.Service != Lidarr)
+			if changed && !terminal && !removalPending {
 				job.Plan = nil
 				job.PlanResult = nil
 				job.AttemptQuestion = nil

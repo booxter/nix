@@ -210,6 +210,14 @@ func radarrObservation(t *testing.T, variant string) jobs.Job {
 	return jobs.Job{QueueID: 1, SourceFingerprint: repairCase.CaseID, Evidence: evidence}
 }
 
+func TestIncompleteAlbumWithNoUnusedAudioStopsWithoutInference(t *testing.T) {
+	adapter := &repairlidarr.Adapter{}
+	decision, err := adapter.Plan(t.Context(), lidarrObservation(t, "exhausted"))
+	if err != nil || decision.Result.Outcome != planning.Decline || decision.ReasonCode != "incomplete_release" {
+		t.Fatalf("exhausted album: %+v, %v", decision, err)
+	}
+}
+
 func lidarrObservation(t *testing.T, variant string) jobs.Job {
 	t.Helper()
 	repairCase := lidarrcontracts.Case{
@@ -246,7 +254,11 @@ func lidarrObservation(t *testing.T, variant string) jobs.Job {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evidence, err := json.Marshal(lidarrrepair.Record{Case: data})
+	record := lidarrrepair.Record{Case: data}
+	if variant == "exhausted" {
+		record.ImportedFiles = map[string]bool{repairCase.Artifacts[0].Fingerprint: true}
+	}
+	evidence, err := json.Marshal(record)
 	if err != nil {
 		t.Fatal(err)
 	}

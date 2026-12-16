@@ -41,6 +41,7 @@ type Evidence struct {
 	WorkspaceRoot     string
 	Case              lidarrcontracts.Case
 	Bindings          []ImportBinding
+	ImportedFiles     map[string]bool
 	Recovered         bool
 }
 

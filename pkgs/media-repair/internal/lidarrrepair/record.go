@@ -34,6 +34,7 @@ type Record struct {
 	Case              json.RawMessage                `json:"case"`
 	Decision          json.RawMessage                `json:"decision"`
 	Bindings          []ImportBinding                `json:"bindings"`
+	ImportedFiles     map[string]bool                `json:"imported_files,omitempty"`
 }
 
 func bindingFromImport(

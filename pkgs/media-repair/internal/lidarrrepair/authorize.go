@@ -43,7 +43,7 @@ func AuthorizeImport(
 	planned Record,
 	current Evidence,
 ) (AuthorizedImport, bool, error) {
-	plannedCase, err := lidarrcontracts.DecodeCase(planned.Case)
+	plannedCase, err := planned.PlanningCase()
 	if err != nil {
 		return AuthorizedImport{}, false, fmt.Errorf("decode planned Lidarr case: %w", err)
 	}
@@ -63,6 +63,10 @@ func AuthorizeImport(
 	if !reflect.DeepEqual(planned.Bindings, current.Bindings) {
 		return AuthorizedImport{}, false, &EvidenceChangedError{Reason: "current Lidarr import bindings changed after planning"}
 	}
+	current.Case, err = planned.remaining(current.Case)
+	if err != nil {
+		return AuthorizedImport{}, false, err
+	}
 	validate := ValidateDecision
 	if current.Recovered {
 		validate = validateDecisionSelection
@@ -81,10 +85,7 @@ func AuthorizeImport(
 	for _, binding := range current.Bindings {
 		bindings[binding.ArtifactID] = binding
 	}
-	fingerprints := make(map[string]string, len(current.Case.Artifacts))
-	for _, artifact := range current.Case.Artifacts {
-		fingerprints[artifact.ArtifactID] = artifact.Fingerprint
-	}
+	fingerprints := artifactFingerprints(current.Case.Artifacts)
 	albumHasFiles := false
 	for _, track := range current.Case.Tracks {
 		albumHasFiles = albumHasFiles || track.HasFile
