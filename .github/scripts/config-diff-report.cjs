@@ -43,7 +43,6 @@ function readReport(diffDir, inventory, pull) {
     minor: [],
     unchanged: [],
     problems: [],
-    hasTargets: targets.length > 0,
   };
   const folders = fs.existsSync(diffDir) ? fs.readdirSync(diffDir) : [];
   for (const folder of folders) {
@@ -109,18 +108,15 @@ function renderDiff(diff, limit) {
   return prefix + block + end;
 }
 
-function reportBlocks(
-  { major, minor, unchanged, hasTargets, problems = [] },
-  limit,
-) {
+function reportBlocks({ major, minor, unchanged, problems = [] }, limit) {
   const blocks = [];
   if (problems.length) {
     blocks.push("### Incomplete comparison\n\n" + problems.join("\n"));
   }
-  function section(title, entries, empty) {
+  function section(title, entries) {
     const heading = `### ${title}\n\n`;
     if (!entries.length) {
-      blocks.push(heading + empty);
+      blocks.push(heading + "_None._");
       return;
     }
     for (const [index, diff] of entries.entries()) {
@@ -129,14 +125,8 @@ function reportBlocks(
     }
   }
 
-  section(
-    "Major changes",
-    major,
-    hasTargets
-      ? "_None._"
-      : "_The build matrix has no config diff-capable target._",
-  );
-  section("Minor changes", minor, "_None._");
+  section("Major changes", major);
+  section("Minor changes", minor);
   const names = unchanged.map(({ name }) => `- ${name}`).join("\n");
   blocks.push("### No changes\n\n" + (names || "_None._"));
   return blocks;

@@ -28,6 +28,12 @@ const lock = { filename: ".tack/pins.lock.json" };
 
 test("only open scheduled lock updates qualify for auto-merge", () => {
   assert.equal(autoMergeSkipReason(scheduled, [lock]), null);
+  const edited = {
+    ...scheduled,
+    title: "Updated inputs",
+    body: "<!-- scheduled-flake-update -->\r\nNew wording",
+  };
+  assert.equal(autoMergeSkipReason(edited, [lock]), null);
   const schema = { filename: "nixos/_mixins/bazarr/schema.json" };
   for (const files of [[], [schema], [lock, schema]]) {
     assert.ok(autoMergeSkipReason(scheduled, files));

@@ -155,7 +155,7 @@ async function postConfigDiffs({
     RUN_URL: run.html_url,
   });
   await publishComments(github, core, pr, bodies);
-  if (report.hasTargets && !report.major.length && !report.problems.length) {
+  if (!report.major.length && !report.problems.length) {
     core.setOutput("candidate", number);
     core.setOutput("merge", pull.merge_commit_sha);
   }

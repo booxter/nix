@@ -15,7 +15,7 @@ function autoMergeSkipReason(pull, files) {
   }
   if (
     pull.head.ref !== "ci/flake-update" ||
-    !pull.body?.startsWith("<!-- scheduled-flake-update -->\n")
+    !pull.body?.startsWith("<!-- scheduled-flake-update -->")
   ) {
     return "not a scheduled flake input update";
   }

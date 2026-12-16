@@ -12,7 +12,7 @@ const env = {
 };
 
 function render(major, minor = [], unchanged = []) {
-  return renderComments({ major, minor, unchanged, hasTargets: true }, env);
+  return renderComments({ major, minor, unchanged }, env);
 }
 
 test("diffs keep their grouping and literal output without terminal colors", () => {
