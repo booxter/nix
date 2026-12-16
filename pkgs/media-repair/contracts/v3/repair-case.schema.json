@@ -1019,6 +1019,7 @@
       "type": "string"
     },
     "pathComponent": {
+      "description": "Linux filename evidence with literal backslashes.",
       "maxLength": 255,
       "minLength": 1,
       "not": {
@@ -1027,7 +1028,7 @@
           ".."
         ]
       },
-      "pattern": "^[^/\\\\\\x00-\\x1f\\x7f]+$",
+      "pattern": "^[^/\\x00-\\x1f\\x7f]+$",
       "type": "string"
     },
     "probeFormat": {

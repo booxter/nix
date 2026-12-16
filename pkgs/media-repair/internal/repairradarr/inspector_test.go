@@ -81,12 +81,14 @@ func TestInspectBuildsCaseForCompletedSABOutputTree(t *testing.T) {
 		0,
 	)
 	file.DownloadFile.HasIndex = false
+	sidecar := inventoryFile("file:two", `[release] \abc123\ yEnc.txt`, 128, 11, 0)
+	sidecar.DownloadFile.HasIndex = false
 	fixture.files.inventory = controller.FileInventory{
-		Files: []controller.InventoryFile{file},
-		Paths: []controller.FilePathMapping{{
-			FileID:       file.ID,
-			AbsolutePath: record.OutputPath + "/" + file.PathComponents[0],
-		}},
+		Files: []controller.InventoryFile{file, sidecar},
+		Paths: []controller.FilePathMapping{
+			{FileID: file.ID, AbsolutePath: record.OutputPath + "/" + file.PathComponents[0]},
+			{FileID: sidecar.ID, AbsolutePath: record.OutputPath + "/" + sidecar.PathComponents[0]},
+		},
 	}
 	fixture.probes.outcome = controller.FailedMediaProbe(
 		controller.MediaProbeUnsupportedFormat,
@@ -99,7 +101,10 @@ func TestInspectBuildsCaseForCompletedSABOutputTree(t *testing.T) {
 		assembly.Request.Download.ContentOwnership != contracts.OutputTree {
 		t.Fatalf("download evidence = %#v", assembly.Request.Download)
 	}
-	if len(assembly.Request.Files) != 1 ||
+	if len(assembly.Request.Files) != 2 ||
+		assembly.Request.Files[0].Disposition != "probe_candidate" ||
+		assembly.Request.Files[1].Disposition != "evidence_only" ||
+		!slices.Equal(assembly.Request.Files[1].PathComponents, sidecar.PathComponents) ||
 		assembly.Request.Files[0].DownloadMembership == nil ||
 		assembly.Request.Files[0].DownloadMembership.SourceIndex != nil {
 		t.Fatalf("file evidence = %#v", assembly.Request.Files)
