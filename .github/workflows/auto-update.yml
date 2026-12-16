@@ -63,7 +63,7 @@ jobs:
         env:
           UPDATE_APP: flake
           TARGET: inputs
-          ADD_PATHS: ${{ steps.prepare.outputs.add-paths }}
+          UPDATE_FILES: ${{ steps.prepare.outputs.files }}
           SUMMARY: ${{ runner.temp }}/flake-update-body.md
         with:
           script: await require("./.github/scripts/update-artifact.cjs").pack();

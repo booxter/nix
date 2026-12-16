@@ -12,7 +12,9 @@ const schemaGlobs = [
 
 async function schemaVersion(root, file) {
   const schema = JSON.parse(await fs.readFile(path.join(root, file), "utf8"));
-  return schema.version ?? schema.info?.version ?? schema["x-shelfmark-version"];
+  return (
+    schema.version ?? schema.info?.version ?? schema["x-shelfmark-version"]
+  );
 }
 
 function serviceName(file) {
@@ -135,7 +137,8 @@ module.exports = async function prepare({
       await fs.readFile(path.join(temp, "tack-update.json"), "utf8"),
     );
     const failures = failedInputs(report).map(
-      ({ name, error }) => `\`${name}\` stayed pinned.\n\n${codeBlock(error)}\n`,
+      ({ name, error }) =>
+        `\`${name}\` stayed pinned.\n\n${codeBlock(error)}\n`,
     );
     const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
     await fs.appendFile(
@@ -152,10 +155,6 @@ module.exports = async function prepare({
     );
   }
 
-  // Literal pathspecs keep Git from treating filenames as patterns.
-  core.setOutput(
-    "add-paths",
-    files.map((file) => `:(literal)${file}`).join("\n"),
-  );
+  core.setOutput("files", JSON.stringify(files));
   core.setOutput("publish", true);
 };

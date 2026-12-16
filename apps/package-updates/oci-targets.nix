@@ -1,9 +1,4 @@
 let
-  root = ../..;
-  mkTarget = path: import (root + "/${path}") // { inherit path; };
+  targets = builtins.fromJSON (builtins.readFile ./oci-targets.json);
 in
-{
-  pinepods = mkTarget "nixos/_mixins/pinepods/image-pin.nix";
-  pinepods-ai = mkTarget "nixos/_mixins/pinepods/ai-image-pin.nix";
-  watchstate = mkTarget "nixos/_mixins/watchstate/image-pin.nix";
-}
+builtins.mapAttrs (_: { path, ... }: import (../.. + "/${path}") // { inherit path; }) targets

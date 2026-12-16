@@ -24,7 +24,10 @@ async function fixture(
   await fs.mkdir(temp);
   await fs.mkdir(path.join(root, ".tack"));
   const before = { [updatedPin]: { narHash: "old" }, bad: { rev: "old" } };
-  const after = { ...before, [updatedPin]: { narHash: changed ? "new" : "old" } };
+  const after = {
+    ...before,
+    [updatedPin]: { narHash: changed ? "new" : "old" },
+  };
   await fs.writeFile(
     path.join(temp, "pins.lock.before.json"),
     JSON.stringify(before),
@@ -115,11 +118,11 @@ test("a partial nixpkgs update reports only changed schemas and their version bu
   });
 
   await prepare(options);
-  assert.deepEqual(outputs["add-paths"].split("\n"), [
-    ":(literal).tack/pins.lock.json",
-    ":(literal)nixos/_mixins/bazarr/schema.json",
-    ":(literal)nixos/_mixins/seerr/schema/settings.json",
-    ":(literal)nixos/_mixins/servarr/schema/sonarr.json",
+  assert.deepEqual(JSON.parse(outputs.files), [
+    ".tack/pins.lock.json",
+    "nixos/_mixins/bazarr/schema.json",
+    "nixos/_mixins/seerr/schema/settings.json",
+    "nixos/_mixins/servarr/schema/sonarr.json",
   ]);
   assert.ok(
     (await body()).includes(
@@ -160,9 +163,9 @@ test("partial updates can be published with failed inputs named and rejected pat
   });
   await prepare(options);
   assert.equal(outputs.publish, true);
-  assert.deepEqual(outputs["add-paths"].split("\n"), [
-    ":(literal).tack/pins.lock.json",
-    ":(literal).tack/diffs/good.diff",
+  assert.deepEqual(JSON.parse(outputs.files), [
+    ".tack/pins.lock.json",
+    ".tack/diffs/good.diff",
   ]);
   assert.match(await body(), /good: old → new/);
   assert.ok(
@@ -175,22 +178,28 @@ test("partial updates can be published with failed inputs named and rejected pat
 });
 
 test("partial update diagnostics keep hunk numbers and backticks literal", async (t) => {
-  const error = "error applying hunk #1\nrun `tack update --refresh-patches bad`";
+  const error =
+    "error applying hunk #1\nrun `tack update --refresh-patches bad`";
   const { options, body } = await fixture(t, { error });
   await prepare(options);
   assert.ok(
-    (await body()).includes(`\`bad\` stayed pinned.\n\n\`\`\`\n${error}\n\`\`\``),
+    (await body()).includes(
+      `\`bad\` stayed pinned.\n\n\`\`\`\n${error}\n\`\`\``,
+    ),
   );
 });
 
 test("embedded fences cannot end a PR diagnostic", async (t) => {
-  const error = "patch failed\n`````\n#1 [unexpected link](https://example.org)\n```";
+  const error =
+    "patch failed\n`````\n#1 [unexpected link](https://example.org)\n```";
   const { options, body } = await fixture(t, { error });
   await prepare(options);
   const fence = (await body()).match(/^`{6,}$/m)?.[0];
   assert.ok(fence);
   assert.ok(
-    (await body()).includes(`\`bad\` stayed pinned.\n\n${fence}\n${error}\n${fence}`),
+    (await body()).includes(
+      `\`bad\` stayed pinned.\n\n${fence}\n${error}\n${fence}`,
+    ),
   );
   assert.match(await body(), /\n\n\[Failed update run\]/);
 });
@@ -217,7 +226,7 @@ test("an unchanged successful update still lets the PR action reconcile its bran
   options.outcome = "success";
   await prepare(options);
   assert.equal(outputs.publish, true);
-  assert.equal(outputs["add-paths"], ":(literal).tack/pins.lock.json");
+  assert.deepEqual(JSON.parse(outputs.files), [".tack/pins.lock.json"]);
 });
 
 test("a broken summary fails preparation and never enables publication", async (t) => {

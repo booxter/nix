@@ -127,7 +127,12 @@ test("real tack keeps a conflicting pin while publishing the other input's updat
   );
   assert.match(body, /Successful update of good/);
   assert.match(body, /`bad` stayed pinned/);
-  command(root, "git", ["add", "--", ...outputs["add-paths"].split("\n")]);
+  command(root, "git", [
+    "--literal-pathspecs",
+    "add",
+    "--",
+    ...JSON.parse(outputs.files),
+  ]);
   const proposedFiles = command(root, "git", [
     "diff",
     "--cached",

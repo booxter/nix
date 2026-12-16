@@ -7,23 +7,22 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from package_updates.common import (
-    Runner,
-    SubprocessRunner,
-    ToolPaths,
-    UpdateError,
-    checked,
-    find_repo_root,
-    print_error,
-)
+from package_updates.common import UpdateError, find_repo_root, print_error
 from package_updates.models import (
     ModuleTarget,
     ModuleTargets,
-    OciTargets,
     PackageTarget,
     PackageTargets,
 )
-from pydantic import ValidationError
+from pydantic import BaseModel, RootModel, ValidationError
+
+
+class ImageFiles(BaseModel):
+    path: str
+
+
+class Images(RootModel[dict[str, ImageFiles]]):
+    pass
 
 
 @dataclass(frozen=True)
@@ -60,7 +59,7 @@ def plan_updates(
     packages: PackageTargets,
     go: ModuleTargets,
     rust: ModuleTargets,
-    oci: OciTargets,
+    oci: Images,
     *,
     target: str = "",
     go_target: str = "",
@@ -108,7 +107,7 @@ def plan_updates(
     return tuple(jobs)
 
 
-def run_cli(cli_arguments: Sequence[str] | None, start: Path, runner: Runner) -> int:
+def run_cli(cli_arguments: Sequence[str] | None, start: Path) -> int:
     parser = argparse.ArgumentParser(
         description="Plan scheduled package, Go, Rust, and OCI updates."
     )
@@ -123,24 +122,7 @@ def run_cli(cli_arguments: Sequence[str] | None, start: Path, runner: Runner) ->
         packages = PackageTargets.model_validate_json((inventory / "targets.json").read_text())
         go = ModuleTargets.model_validate_json((inventory / "go-targets.json").read_text())
         rust = ModuleTargets.model_validate_json((inventory / "rust-targets.json").read_text())
-        oci = OciTargets({})
-        if arguments.oci_target or not any(
-            (arguments.target, arguments.go_target, arguments.rust_target)
-        ):
-            output = checked(
-                runner.run(
-                    [
-                        ToolPaths.from_environment().nix,
-                        "eval",
-                        "--json",
-                        "--file",
-                        str(inventory / "oci-targets.nix"),
-                    ],
-                    cwd=repo_root,
-                ),
-                "loading OCI update targets",
-            )
-            oci = OciTargets.model_validate_json(output)
+        oci = Images.model_validate_json((inventory / "oci-targets.json").read_text())
         jobs = plan_updates(
             packages,
             go,
@@ -158,4 +140,4 @@ def run_cli(cli_arguments: Sequence[str] | None, start: Path, runner: Runner) ->
 
 
 def main(cli_arguments: Sequence[str] | None = None) -> int:
-    return run_cli(cli_arguments, Path.cwd(), SubprocessRunner())
+    return run_cli(cli_arguments, Path.cwd())

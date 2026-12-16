@@ -10,7 +10,9 @@ const root = path.resolve(__dirname, "../../..");
 
 test("each scheduled target has its own existing update files", () => {
   const seen = new Set();
-  const images = ["pinepods", "pinepods-ai", "watchstate"];
+  const images = Object.keys(
+    require("../../../apps/package-updates/oci-targets.json"),
+  );
   const inventories = [
     ["update-packages", "targets"],
     ["update-go-modules", "go-targets"],

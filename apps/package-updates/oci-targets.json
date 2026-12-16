@@ -1,0 +1,12 @@
+{
+  "pinepods": {
+    "path": "nixos/_mixins/pinepods/image-pin.nix",
+    "schema": "nixos/_mixins/pinepods/schema.json"
+  },
+  "pinepods-ai": {
+    "path": "nixos/_mixins/pinepods/ai-image-pin.nix"
+  },
+  "watchstate": {
+    "path": "nixos/_mixins/watchstate/image-pin.nix"
+  }
+}

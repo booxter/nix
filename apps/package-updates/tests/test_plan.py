@@ -1,31 +1,19 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
-from package_updates.common import CommandResult, UpdateError
+from package_updates.common import UpdateError
 from package_updates.models import (
     ModuleTarget,
     ModuleTargets,
-    OciTargets,
     PackageTarget,
     PackageTargets,
 )
-from package_updates.plan import UpdateJob, plan_updates, run_cli
+from package_updates.plan import Images, UpdateJob, plan_updates, run_cli
 
-Inventories = tuple[PackageTargets, ModuleTargets, ModuleTargets, OciTargets]
-
-OCI_DATA = {
-    "registry/image": {
-        "image": "example/image",
-        "tag": "1.0.0",
-        "digest": "sha256:123",
-        "hash": "sha256-example",
-        "path": "images/example.nix",
-    }
-}
+Inventories = tuple[PackageTargets, ModuleTargets, ModuleTargets, Images]
 
 
 @pytest.fixture
@@ -43,7 +31,7 @@ def inventories() -> Inventories:
         ModuleTargets(
             targets=(ModuleTarget(attr="rust-tool", system="x86_64-linux", directory="crate"),)
         ),
-        OciTargets.model_validate(OCI_DATA),
+        Images.model_validate({"registry/image": {"path": "images/example.nix"}}),
     )
 
 
@@ -129,33 +117,6 @@ def test_unknown_target_fails(
         plan_updates(*inventories, **selection)
 
 
-class OciRunner:
-    def __init__(self, result: CommandResult) -> None:
-        self.result = result
-
-    def run(
-        self,
-        arguments: Sequence[str],
-        *,
-        cwd: Path,
-        environment: Mapping[str, str] | None = None,
-        capture: bool = True,
-    ) -> CommandResult:
-        return self.result
-
-
-class NoOciRunner:
-    def run(
-        self,
-        arguments: Sequence[str],
-        *,
-        cwd: Path,
-        environment: Mapping[str, str] | None = None,
-        capture: bool = True,
-    ) -> CommandResult:
-        raise AssertionError("OCI discovery was not expected")
-
-
 @pytest.fixture
 def repo(tmp_path: Path, inventories: Inventories) -> Path:
     (tmp_path / ".git").mkdir()
@@ -165,12 +126,12 @@ def repo(tmp_path: Path, inventories: Inventories) -> Path:
     (inventory / "targets.json").write_text(inventories[0].model_dump_json())
     (inventory / "go-targets.json").write_text(inventories[1].model_dump_json())
     (inventory / "rust-targets.json").write_text(inventories[2].model_dump_json())
+    (inventory / "oci-targets.json").write_text(inventories[3].model_dump_json())
     return tmp_path
 
 
 def test_cli_emits_matrix_for_all_targets(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    runner = OciRunner(CommandResult(returncode=0, stdout=json.dumps(OCI_DATA)))
-    assert run_cli([], repo / "apps", runner) == 0
+    assert run_cli([], repo / "apps") == 0
     matrix = json.loads(capsys.readouterr().out)
     assert [job["target"] for job in matrix["include"]] == [
         "linux/package",
@@ -189,26 +150,20 @@ def test_cli_emits_matrix_for_all_targets(repo: Path, capsys: pytest.CaptureFixt
         (["--rust-target", "rust-tool"], "rust-tool"),
     ],
 )
-def test_cli_selected_non_oci_target_needs_no_oci_discovery(
+def test_cli_selects_requested_target(
     repo: Path, capsys: pytest.CaptureFixture[str], arguments: list[str], target: str
 ) -> None:
-    assert run_cli(arguments, repo, NoOciRunner()) == 0
+    assert run_cli(arguments, repo) == 0
     matrix = json.loads(capsys.readouterr().out)
     assert [job["target"] for job in matrix["include"]] == [target]
 
 
 def test_cli_reports_failures(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert run_cli(["--target", "missing"], repo, NoOciRunner()) == 1
+    assert run_cli(["--target", "missing"], repo) == 1
     output = capsys.readouterr()
     assert not output.out
     assert "No update-packages targets matched: missing" in output.err
 
-    runner = OciRunner(CommandResult(returncode=1, stderr="evaluation failed"))
-    assert run_cli([], repo, runner) == 1
-    output = capsys.readouterr()
-    assert not output.out
-    assert "loading OCI update targets failed: evaluation failed" in output.err
-
-    runner = OciRunner(CommandResult(returncode=0, stdout="not JSON"))
-    assert run_cli([], repo, runner) == 1
+    (repo / "apps/package-updates/oci-targets.json").write_text("not JSON")
+    assert run_cli([], repo) == 1
     assert capsys.readouterr().err

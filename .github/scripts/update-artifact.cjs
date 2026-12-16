@@ -20,24 +20,15 @@ function publicationScope(env) {
   const branch = flake
     ? "ci/flake-update"
     : prefixes.get(app) + target.replace(/[^A-Za-z0-9._-]/g, "-");
-  if (
-    !env.UPDATE_TITLE ||
-    /[\r\n\0]/.test(env.UPDATE_TITLE)
-  ) {
+  if (!env.UPDATE_TITLE || /[\r\n\0]/.test(env.UPDATE_TITLE)) {
     throw new Error("Invalid update destination");
   }
   return { paths, branch };
 }
 
-// The two preparation jobs already select literal Git pathspecs. Transfer only
-// those files, including a null entry for a removed Tack patch.
 async function pack(env = process.env, root = process.cwd()) {
   const files = {};
-  for (const spec of env.ADD_PATHS.split("\n")) {
-    if (!spec.startsWith(":(literal)")) {
-      throw new Error("Expected literal update paths");
-    }
-    const file = spec.slice(":(literal)".length);
+  for (const file of JSON.parse(env.UPDATE_FILES)) {
     const source = path.join(root, file);
     try {
       if (!(await fs.lstat(source)).isFile()) {

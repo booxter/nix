@@ -53,11 +53,12 @@ async function fixture(t, app = "flake", target = "inputs") {
         await fs.mkdir(path.dirname(source), { recursive: true });
         await fs.writeFile(source, content);
       }
-      const paths = Object.keys(files)
-        .map((name) => ":(literal)" + name)
-        .join("\n");
       await pack(
-        { ...env, RUNNER_TEMP: prepared, ADD_PATHS: paths },
+        {
+          ...env,
+          RUNNER_TEMP: prepared,
+          UPDATE_FILES: JSON.stringify(Object.keys(files)),
+        },
         path.join(temp, "source"),
       );
     },

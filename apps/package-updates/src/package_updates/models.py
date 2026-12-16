@@ -10,6 +10,7 @@ class PackageTarget(BaseModel):
 
     attr: str = Field(min_length=1)
     system: str = "x86_64-linux"
+    files: tuple[str, ...] = ()
     nix_update_args: tuple[str, ...] = Field(default=(), alias="nixUpdateArgs")
 
 
@@ -25,6 +26,7 @@ class ModuleTarget(BaseModel):
     attr: str = Field(min_length=1)
     system: Literal["x86_64-linux", "aarch64-darwin"]
     directory: str = Field(min_length=1)
+    hash_file: str = "default.nix"
 
 
 class ModuleTargets(BaseModel):
