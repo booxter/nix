@@ -2,7 +2,7 @@
 
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { allowedPaths } = require("./update-paths.cjs");
+const { allowedPaths, schemaPaths } = require("./update-paths.cjs");
 
 const prefixes = new Map([
   ["update-packages", "ci/package-update-"],
@@ -69,7 +69,7 @@ function flakeFile(file) {
     file === ".tack/pins.lock.json" ||
     file === ".tack/default.nix" ||
     tackPatch(file) ||
-    /^nixos\/_mixins\/[\w-]+\/schema(?:\/[\w-]+)?\.json$/.test(file)
+    schemaPaths.includes(file)
   );
 }
 

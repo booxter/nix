@@ -1,0 +1,59 @@
+{
+  "audiobookshelf": {
+    "description": "Refresh Audiobookshelf settings from the packaged server and OpenAPI document.",
+    "files": [
+      "nixos/_mixins/audiobookshelf/schema.json"
+    ]
+  },
+  "aurral": {
+    "description": "Refresh Aurral settings from the pinned server and Lidarr plugin.",
+    "files": [
+      "nixos/_mixins/aurral/schema.json"
+    ]
+  },
+  "bazarr": {
+    "description": "Refresh Bazarr settings from the packaged validators.",
+    "files": [
+      "nixos/_mixins/bazarr/schema.json"
+    ]
+  },
+  "houndarr": {
+    "description": "Refresh Houndarr settings from the packaged instance models.",
+    "files": [
+      "nixos/_mixins/houndarr/schema.json"
+    ]
+  },
+  "jellyfin": {
+    "description": "Regenerate settings from the packaged Jellyfin version's OpenAPI specification.",
+    "files": [
+      "nixos/_mixins/jellyfin/schema/settings.json"
+    ]
+  },
+  "pinepods": {
+    "description": "Refresh PinePods models from the OpenAPI document for the pinned image.",
+    "files": [
+      "nixos/_mixins/pinepods/schema.json"
+    ]
+  },
+  "seerr": {
+    "description": "Refresh Seerr settings from the packaged server.",
+    "files": [
+      "nixos/_mixins/seerr/schema/settings.json"
+    ]
+  },
+  "servarr": {
+    "description": "Refresh Servarr settings schemas from the packaged sources.",
+    "files": [
+      "nixos/_mixins/servarr/schema/lidarr.json",
+      "nixos/_mixins/servarr/schema/prowlarr.json",
+      "nixos/_mixins/servarr/schema/radarr.json",
+      "nixos/_mixins/servarr/schema/sonarr.json"
+    ]
+  },
+  "shelfmark": {
+    "description": "Regenerate Shelfmark's settings schema from the packaged source.",
+    "files": [
+      "nixos/_mixins/shelfmark/schema.json"
+    ]
+  }
+}

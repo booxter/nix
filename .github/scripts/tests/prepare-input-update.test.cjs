@@ -46,6 +46,11 @@ async function fixture(
       ],
     }),
   );
+  for (const file of require("../update-paths.cjs").schemaPaths) {
+    const schema = path.join(root, file);
+    await fs.mkdir(path.dirname(schema), { recursive: true });
+    await fs.writeFile(schema, "{}");
+  }
   const outputs = {};
   const options = {
     root,

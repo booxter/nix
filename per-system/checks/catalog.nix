@@ -34,12 +34,20 @@ let
   batchChecks =
     appSet.packages
     // topologyChecks
-    // lib.mapAttrs' (name: schema: lib.nameValuePair "${name}-schema" schema.check) (
-      import ../../apps/settings-schemas.nix { inherit pkgs; }
-    )
+    // (import ../../apps/settings-schemas.nix { inherit pkgs; }).checks
     // {
       python-quality = pythonQualityCheck;
       tack-update =
+        let
+          source = lib.fileset.toSource {
+            root = ../..;
+            fileset = lib.fileset.unions [
+              ../../.github/scripts
+              ../../apps/settings-schemas.json
+              (lib.fileset.fileFilter (file: file.hasExt "json") ../../apps/package-updates)
+            ];
+          };
+        in
         pkgs.runCommand "tack-update"
           {
             nativeBuildInputs = [
@@ -54,7 +62,7 @@ let
           ''
             export HOME="$TMPDIR"
             export NIX_REMOTE="local?root=$TMPDIR/store"
-            node --test ${../../.github/scripts}/tests/tack.integration.cjs
+            node --test ${source}/.github/scripts/tests/tack.integration.cjs
             touch "$out"
           '';
       agent-mcp = import ./agent-mcp.nix { inherit lib pkgs; };
@@ -79,14 +87,6 @@ let
       bazarr-config-package = pkgs.callPackage ../../nixos/_mixins/bazarr/package { };
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
       settings-schema = pkgs.callPackage ./settings-schema.nix { };
-      servarr-schemas = pkgs.runCommand "servarr-schemas-current" { } ''
-        for schema in ${pkgs.callPackage ../../nixos/_mixins/servarr/schema { }}/*.json; do
-          diff -u "${../../nixos/_mixins/servarr/schema}/$(basename "$schema")" "$schema"
-        done
-        touch "$out"
-      '';
-      jellyfin-schema = pkgs.callPackage ../../nixos/_mixins/jellyfin/schema/check.nix { };
-      seerr-schema = (pkgs.callPackage ../../nixos/_mixins/seerr/schema { }).tests.freshness;
       pass-indicator = import ./pass-indicator.nix { inherit pkgs; };
       proxmox-bootstrap = pkgs.proxmox-bootstrap;
       gpclient = pkgs.gpclient;

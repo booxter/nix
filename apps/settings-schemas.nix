@@ -1,35 +1,63 @@
 { pkgs }:
 let
-  mixins = ../nixos/_mixins;
-  single =
-    service: source:
+  inherit (pkgs) lib;
+  inventory = builtins.fromJSON (builtins.readFile ./settings-schemas.json);
+  schema =
+    service:
+    { files, description }:
     let
-      destination = "nixos/_mixins/${service}/schema.json";
-    in
-    {
-      update = pkgs.writeShellApplication {
-        name = "update-${service}-schema";
+      directory = ../nixos/_mixins + "/${service}";
+      generator = if builtins.pathExists (directory + "/schema.nix") then "schema.nix" else "schema";
+      generated = pkgs.callPackage (directory + "/${generator}") { };
+      name = "${service}-schema" + lib.optionalString (service == "servarr") "s";
+      source =
+        file:
+        if service == "servarr" || service == "shelfmark" then
+          "${generated}/${baseNameOf file}"
+        else
+          generated;
+      check =
+        if service == "jellyfin" then
+          pkgs.callPackage (directory + "/schema/check.nix") { }
+        else if service == "seerr" then
+          generated.tests.freshness
+        else
+          pkgs.runCommand "${name}-current" { } ''
+            ${lib.concatMapStringsSep "\n" (file: "diff -u ${../. + "/${file}"} ${source file}") files}
+            touch "$out"
+          '';
+      package = pkgs.writeShellApplication {
+        name = "update-${name}";
         runtimeInputs = [
           pkgs.coreutils
           pkgs.git
         ];
         text = ''
-          install -m 0644 ${source} "$(git rev-parse --show-toplevel)/${destination}"
+          root=$(git rev-parse --show-toplevel)
+          ${lib.concatMapStringsSep "\n" (file: ''
+            install -m 0644 ${source file} "$root/${file}"
+          '') files}
         '';
       };
-      check = pkgs.runCommand "${service}-schema-current" { } ''
-        diff -u ${../. + "/${destination}"} ${source}
-        touch "$out"
-      '';
+    in
+    lib.nameValuePair name {
+      inherit check;
+      app = { inherit package description; };
     };
-  standard = service: single service (pkgs.callPackage (mixins + "/${service}/schema.nix") { });
+  schemas = lib.mapAttrs' schema inventory;
+  updates = lib.mapAttrs' (name: entry: lib.nameValuePair "update-${name}" entry.app) schemas;
 in
-pkgs.lib.genAttrs [ "aurral" "bazarr" "houndarr" "pinepods" ] standard
-// {
-  audiobookshelf = single "audiobookshelf" (
-    pkgs.callPackage ../nixos/_mixins/audiobookshelf/schema { }
-  );
-  shelfmark = single "shelfmark" "${
-    pkgs.callPackage ../nixos/_mixins/shelfmark/schema.nix { }
-  }/schema.json";
+{
+  checks = lib.mapAttrs (_: entry: entry.check) schemas;
+  apps = updates // {
+    update-schemas = {
+      description = "Refresh all checked-in service settings schemas.";
+      package = pkgs.writeShellApplication {
+        name = "update-schemas";
+        text = lib.concatStringsSep "\n" (
+          lib.mapAttrsToList (name: app: "${app.package}/bin/${name}") updates
+        );
+      };
+    };
+  };
 }

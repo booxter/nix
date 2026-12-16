@@ -1,7 +1,7 @@
 {
   "pinepods": {
     "path": "nixos/_mixins/pinepods/image-pin.nix",
-    "schema": "nixos/_mixins/pinepods/schema.json"
+    "schema": "pinepods"
   },
   "pinepods-ai": {
     "path": "nixos/_mixins/pinepods/ai-image-pin.nix"

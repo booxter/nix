@@ -122,6 +122,7 @@ test("stale, misdirected and malformed bundles never reach publication", async (
     { files: { [file]: null } },
     { files: { [file]: "broken JSON" } },
     { files: { ".tack/patches/../../bad.patch": "bad" } },
+    { files: { "nixos/_mixins/unknown/schema.json": "{}" } },
   ]) {
     const f = await fixture(t);
     await f.original(file);

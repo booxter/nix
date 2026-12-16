@@ -4,10 +4,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const failedInputs = require("./tack-report.cjs");
 
-const schemaGlobs = [
-  "nixos/_mixins/*/schema.json",
-  "nixos/_mixins/*/schema/*.json",
-];
+const { schemaPaths } = require("./update-paths.cjs");
 
 async function schemaVersion(root, file) {
   const schema = JSON.parse(await fs.readFile(path.join(root, file), "utf8"));
@@ -62,18 +59,18 @@ module.exports = async function prepare({
   }
 
   const previousVersions = new Map();
-  const schemaPaths = [];
+  const refreshed = [];
   if (
     ["nixpkgs", "nixpkgs-unstable"].some(
       (name) => oldLock[name]?.narHash !== newLock[name]?.narHash,
     )
   ) {
-    for await (const file of fs.glob(schemaGlobs, { cwd: root })) {
+    for (const file of schemaPaths) {
       previousVersions.set(file, await schemaVersion(root, file));
     }
 
     await exec.exec("nix", ["run", ".#update-schemas"], { cwd: root });
-    schemaPaths.push(...schemaGlobs.map((glob) => `:(glob)${glob}`));
+    refreshed.push(...schemaPaths);
   }
 
   const { stdout } = await exec.getExecOutput(
@@ -90,7 +87,7 @@ module.exports = async function prepare({
       ".tack/diffs",
       ".tack/patches",
       ".tack/pins.lock.json",
-      ...schemaPaths,
+      ...refreshed,
     ],
     { cwd: root },
   );

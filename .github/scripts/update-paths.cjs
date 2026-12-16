@@ -4,6 +4,8 @@ const packages = require("../../apps/package-updates/targets.json");
 const go = require("../../apps/package-updates/go-targets.json");
 const rust = require("../../apps/package-updates/rust-targets.json");
 
+const schemas = require("../../apps/settings-schemas.json");
+const schemaPaths = Object.values(schemas).flatMap(({ files }) => files);
 const images = require("../../apps/package-updates/oci-targets.json");
 
 function allowedPaths(app, target) {
@@ -16,7 +18,7 @@ function allowedPaths(app, target) {
   }
   if (app === "update-oci-images" && Object.hasOwn(images, target)) {
     const { path, schema } = images[target];
-    return schema ? [path, schema] : [path];
+    return schema ? [path, ...schemas[schema].files] : [path];
   }
   if (app === "update-go-modules") {
     const mod = go.targets.find(matches);
@@ -53,4 +55,4 @@ async function checkPackagePaths({ exec, core, env = process.env }) {
   core.setOutput("files", JSON.stringify(allowed));
 }
 
-module.exports = { allowedPaths, checkPackagePaths };
+module.exports = { allowedPaths, checkPackagePaths, schemaPaths };
