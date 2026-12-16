@@ -11,18 +11,12 @@ type finalizationReader struct {
 	tracks            []Track
 	recoveredIdentity AlbumIdentity
 	recoveredFound    bool
-	identityReads     int
-}
-
-func (reader *finalizationReader) ReadQueue(context.Context) ([]QueueRecord, error) {
-	return append([]QueueRecord(nil), reader.queue...), nil
 }
 
 func (reader *finalizationReader) RecoverAlbumIdentity(
 	context.Context,
 	string,
 ) (AlbumIdentity, bool, error) {
-	reader.identityReads++
 	return reader.recoveredIdentity, reader.recoveredFound, nil
 }
 
@@ -80,7 +74,7 @@ func TestFinalizationCandidatesRefuseUnresolvedQueueIdentity(t *testing.T) {
 	}
 }
 
-func TestReadFinalizationEntriesRecoversQueueIdentity(t *testing.T) {
+func TestRecoverMissingAlbumIdentity(t *testing.T) {
 	t.Parallel()
 	reader := &finalizationReader{
 		queue: []QueueRecord{{
@@ -89,13 +83,13 @@ func TestReadFinalizationEntriesRecoversQueueIdentity(t *testing.T) {
 		recoveredIdentity: AlbumIdentity{AlbumID: 3, ArtistID: 2},
 		recoveredFound:    true,
 	}
-	entries, err := ReadFinalizationEntries(context.Background(), reader)
-	if err != nil || len(entries) != 1 || entries[0].SubjectID != 3 || reader.identityReads != 1 {
-		t.Fatalf("entries = %#v, identity reads = %d, error = %v", entries, reader.identityReads, err)
+	record, err := RecoverQueueIdentity(t.Context(), reader, reader.queue[0])
+	if err != nil || record.AlbumID == nil || *record.AlbumID != 3 || record.ArtistID == nil || *record.ArtistID != 2 {
+		t.Fatalf("record = %#v, error = %v", record, err)
 	}
 }
 
-func TestReadFinalizationEntriesRejectsConflictingRecoveredIdentity(t *testing.T) {
+func TestRejectConflictingAlbumIdentity(t *testing.T) {
 	t.Parallel()
 	albumID := int64(4)
 	reader := &finalizationReader{
@@ -106,7 +100,7 @@ func TestReadFinalizationEntriesRejectsConflictingRecoveredIdentity(t *testing.T
 		recoveredIdentity: AlbumIdentity{AlbumID: 3, ArtistID: 2},
 		recoveredFound:    true,
 	}
-	if _, err := ReadFinalizationEntries(context.Background(), reader); err == nil {
+	if _, err := RecoverQueueIdentity(t.Context(), reader, reader.queue[0]); err == nil {
 		t.Fatal("conflicting recovered identity was accepted")
 	}
 }

@@ -28,7 +28,13 @@ func (queue *removalQueue) InspectRemoval(context.Context, jobs.QueueKey) (jobs.
 	return jobs.InspectedCase{Fingerprint: queue.fingerprint}, nil
 }
 
-func (queue *removalQueue) RemovalQueue(context.Context) ([]queuefinalize.Entry, error) {
+func (queue *removalQueue) RemovalEntry(ctx context.Context, key jobs.QueueKey) (queuefinalize.Entry, error) {
+	return ReadQueueEntry(ctx, key, queue.readQueue, func(entry queuefinalize.Entry) jobs.QueueKey {
+		return jobs.QueueKey{QueueID: entry.QueueID, DownloadID: entry.DownloadID}
+	})
+}
+
+func (queue *removalQueue) readQueue(context.Context) ([]queuefinalize.Entry, error) {
 	if queue.hidden {
 		return nil, nil
 	}
