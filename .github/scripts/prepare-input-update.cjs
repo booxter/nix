@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 
 const { pack } = require("./update-artifact.cjs");
-const { schemaPaths } = require("./update-paths.cjs");
+const { changedFiles, schemaPaths } = require("./update-paths.cjs");
 
 module.exports = async function prepare({
   exec,
@@ -35,29 +35,16 @@ module.exports = async function prepare({
     await exec.exec("nix", ["run", ".#update-schemas"], { cwd: root });
   }
 
-  const { stdout } = await exec.getExecOutput(
-    "git",
-    [
-      "ls-files",
-      "--modified",
-      "--deleted",
-      "--others",
-      "--exclude-standard",
-      "-z",
-      "--",
-      ".tack/default.nix",
-      ".tack/diffs",
-      ".tack/patches",
-      ".tack/pins.lock.json",
-      ...(refresh ? schemaPaths : []),
-    ],
-    { cwd: root },
-  );
-  const files = [
-    ...new Set(
-      stdout.split("\0").filter((file) => file && !file.endsWith(".rej")),
-    ),
+  const paths = [
+    ".tack/default.nix",
+    ".tack/diffs",
+    ".tack/patches",
+    ".tack/pins.lock.json",
+    ...(refresh ? schemaPaths : []),
   ];
+  const files = (await changedFiles(exec, root, paths)).filter(
+    (file) => !file.endsWith(".rej"),
+  );
   if (!files.length) {
     // Let create-pull-request reconcile an existing update PR after a no-op success.
     files.push(".tack/pins.lock.json");

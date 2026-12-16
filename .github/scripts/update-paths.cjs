@@ -37,22 +37,38 @@ function allowedPaths(app, target) {
   throw new Error(`Unknown update target: ${app} ${target}`);
 }
 
-async function checkPackagePaths({ exec, env = process.env }) {
-  const allowed = allowedPaths(env.UPDATE_APP, env.TARGET);
+async function changedFiles(exec, root, paths = []) {
+  const files = new Set();
   const commands = [
     ["diff", "--name-only", "--no-renames", "-z", "HEAD"],
     ["ls-files", "--others", "--exclude-standard", "-z"],
   ];
   for (const args of commands) {
-    const { stdout } = await exec.getExecOutput("git", args, { silent: true });
+    const { stdout } = await exec.getExecOutput(
+      "git",
+      [...args, "--", ...paths],
+      { silent: true, cwd: root },
+    );
     for (const file of stdout.split("\0").filter(Boolean)) {
-      if (!allowed.includes(file)) {
-        throw new Error(`Unexpected change for ${env.TARGET}: ${file}`);
-      }
+      files.add(file);
     }
   }
+  return [...files].sort();
+}
 
+async function checkPackagePaths({
+  exec,
+  env = process.env,
+  root = process.cwd(),
+}) {
+  const allowed = allowedPaths(env.UPDATE_APP, env.TARGET);
+  const files = await changedFiles(exec, root);
+  for (const file of files) {
+    if (!allowed.includes(file)) {
+      throw new Error(`Unexpected change for ${env.TARGET}: ${file}`);
+    }
+  }
   return allowed;
 }
 
-module.exports = { allowedPaths, checkPackagePaths, schemaPaths };
+module.exports = { allowedPaths, changedFiles, checkPackagePaths, schemaPaths };

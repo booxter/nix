@@ -102,14 +102,30 @@ test("a partial nixpkgs update bundles only changed schemas", async (t) => {
     "seerr/schema/settings.json": {},
     "servarr/schema/sonarr.json": { version: "5" },
   });
-  execFileSync("git", ["init", "-q"], { cwd: options.root });
-  execFileSync("git", ["add", "nixos"], { cwd: options.root });
+  const git = (...args) => execFileSync("git", args, { cwd: options.root });
+  git("init", "-q");
+  await fs.mkdir(path.join(options.root, ".tack/diffs"));
+  await fs.writeFile(path.join(options.root, ".tack/diffs/old.diff"), "patch");
+  git("add", "nixos", ".tack/diffs");
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=fixture@example.org",
+    "commit",
+    "--no-gpg-sign",
+    "-qm",
+    "baseline",
+  );
+  git("mv", ".tack/diffs/old.diff", ".tack/diffs/new name.diff");
   options.exec.getExecOutput = async (command, args, settings) => ({
     stdout: execFileSync(command, args, { ...settings, encoding: "utf8" }),
   });
 
   await prepare(options);
   assert.deepEqual(await bundledFiles(options), [
+    ".tack/diffs/new name.diff",
+    ".tack/diffs/old.diff",
     ".tack/pins.lock.json",
     "nixos/_mixins/bazarr/schema.json",
     "nixos/_mixins/seerr/schema/settings.json",
@@ -140,8 +156,8 @@ test("partial updates exclude rejected patches", async (t) => {
   await prepare(options);
   assert.equal(outputs.publish, true);
   assert.deepEqual(await bundledFiles(options), [
-    ".tack/pins.lock.json",
     ".tack/diffs/good.diff",
+    ".tack/pins.lock.json",
   ]);
 });
 
