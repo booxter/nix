@@ -112,16 +112,22 @@ function autoMergeSkipReason(pull, files) {
 
 async function enableAutoMerge({ github, context, core, env = process.env }) {
   const pr = { ...context.repo, pull_number: Number(env.PR_NUMBER) };
-  const { data: pull } = await github.rest.pulls.get(pr);
-  if (pull.head.sha !== context.payload.workflow_run.head_sha) {
-    return;
-  }
+  const expectedHeadOid = context.payload.workflow_run.head_sha;
   try {
-    // Only single-file PRs need a lookup. Request two to detect a newly added file.
-    const files =
-      pull.changed_files === 1
-        ? (await github.rest.pulls.listFiles({ ...pr, per_page: 2 })).data
-        : [];
+    // A second file disqualifies the PR regardless of any later pages.
+    const { data: files } = await github.rest.pulls.listFiles({
+      ...pr,
+      per_page: 2,
+    });
+    const { data: pull } = await github.rest.pulls.get(pr);
+    if (
+      pull.head.sha !== expectedHeadOid ||
+      pull.merge_commit_sha !== env.TESTED_MERGE
+    ) {
+      core.notice("Skipping auto-merge because the tested revision changed.");
+      return;
+    }
+
     const reason = autoMergeSkipReason(pull, files);
     if (reason) {
       core.notice(`Skipping auto-merge: ${reason}.`);
@@ -130,13 +136,16 @@ async function enableAutoMerge({ github, context, core, env = process.env }) {
 
     await github.graphql(
       `
-        mutation($pullRequestId: ID!) {
-          enablePullRequestAutoMerge(input: {pullRequestId: $pullRequestId}) {
+        mutation($pullRequestId: ID!, $expectedHeadOid: GitObjectID!) {
+          enablePullRequestAutoMerge(input: {
+            pullRequestId: $pullRequestId
+            expectedHeadOid: $expectedHeadOid
+          }) {
             pullRequest { number }
           }
         }
       `,
-      { pullRequestId: pull.node_id },
+      { pullRequestId: pull.node_id, expectedHeadOid },
     );
     core.notice("Enabled auto-merge for the scheduled lock update.");
   } catch (error) {
@@ -208,6 +217,7 @@ async function postConfigDiffs({
   await publishComments(github, core, pr, bodies);
   if (report.hasTargets && !report.major.length) {
     core.setOutput("candidate", number);
+    core.setOutput("merge", pull.merge_commit_sha);
   }
 }
 

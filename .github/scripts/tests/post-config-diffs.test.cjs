@@ -74,6 +74,7 @@ async function run(
     head = "current",
     pages = [[old]],
     failPart,
+    afterPublication = scheduled,
     result = { posted: [], minimized: [] },
   } = {},
 ) {
@@ -89,7 +90,9 @@ async function run(
   const github = {
     rest: {
       pulls: {
-        get: async () => ({ data: scheduled }),
+        get: async () => ({
+          data: result.posted.length ? afterPublication : scheduled,
+        }),
         listFiles: async () => ({ data: [lock] }),
       },
       issues: {
@@ -152,7 +155,10 @@ async function run(
   };
   await postConfigDiffs(options);
   if (result.candidate) {
-    await enableAutoMerge({ ...options, env: { PR_NUMBER: result.candidate } });
+    await enableAutoMerge({
+      ...options,
+      env: { PR_NUMBER: result.candidate, TESTED_MERGE: result.merge },
+    });
   }
   return result;
 }
@@ -236,4 +242,17 @@ test("diff failures are visible and block auto-merge", async (t) => {
     /### Major changes[\s\S]*failed with exit code 1[\s\S]*timeout/,
   );
   assert.equal(result.autoMerge, undefined);
+});
+
+test("a new head or merge revision after publication blocks auto-merge", async (t) => {
+  for (const change of [
+    { head: { ...scheduled.head, sha: "newer" } },
+    { merge_commit_sha: "rebased" },
+  ]) {
+    const result = await run(t, {
+      afterPublication: { ...scheduled, ...change },
+    });
+    assert.equal(result.posted.length, 1);
+    assert.equal(result.autoMerge, undefined);
+  }
 });
