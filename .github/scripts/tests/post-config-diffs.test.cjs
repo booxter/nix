@@ -74,6 +74,7 @@ async function run(
   t,
   {
     artifacts = [unchanged],
+    conclusion = "success",
     jobs,
     matrix = JSON.stringify({ frame: "frame" }),
     head = "current",
@@ -149,6 +150,7 @@ async function run(
       repo: { owner: "example", repo: "nix" },
       payload: {
         workflow_run: {
+          conclusion,
           run_attempt: jobs ? 2 : 1,
           head_repository: { id: 1 },
           head_branch: "ci/flake-update",
@@ -193,6 +195,12 @@ test("only previous visible reports from this bot are minimized across pages", a
   assert.equal(result.posted.length, 1);
   assert.equal(result.autoMerge, "pr");
   assert.equal(result.warning, undefined);
+});
+
+test("failed CI publishes valid comparisons without enabling auto-merge", async (t) => {
+  const result = await run(t, { conclusion: "failure" });
+  assert.equal(result.posted.length, 1);
+  assert.equal(result.autoMerge, undefined);
 });
 
 test("a partial publication leaves the previous report visible and skips auto-merge", async (t) => {
