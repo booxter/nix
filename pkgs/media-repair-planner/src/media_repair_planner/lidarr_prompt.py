@@ -29,6 +29,12 @@ Lidarr rejection is useful evidence but is not conclusive when the other
 evidence makes the missing-track mapping clear. Do not mix releases or select
 bonus, duplicate, or uncertain files.
 
+Treat catalog durations as approximate relative to the track length.
+When artist, title, track position and Lidarr's track match agree, accept
+the mapping despite a modest timing difference such as ten seconds on a
+five-minute track. Reject conflicting versions, including different mixes,
+edits, live performances, demos and stereo versus surround recordings.
+
 Choose no_repair when the evidence does not establish at least one safe
 mapping for a single release."""
 
