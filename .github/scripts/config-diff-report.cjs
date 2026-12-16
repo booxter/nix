@@ -28,7 +28,7 @@ function validDiff({ classification, status, stdout, stderr }) {
   );
 }
 
-function readReport(diffDir, matrix) {
+function readReport(diffDir, matrix, pull) {
   const { include } = JSON.parse(matrix);
   if (
     !Array.isArray(include) ||
@@ -44,6 +44,13 @@ function readReport(diffDir, matrix) {
   const files = fs.existsSync(diffDir) ? fs.readdirSync(diffDir) : [];
   for (const file of files) {
     const diff = JSON.parse(fs.readFileSync(path.join(diffDir, file), "utf8"));
+    if (
+      diff.base !== pull.base.sha ||
+      diff.head !== pull.head.sha ||
+      diff.merge !== pull.merge_commit_sha
+    ) {
+      throw new Error(`Config diff revision mismatch in ${file}`);
+    }
     if (!validDiff(diff) || diffs.has(diff.machine)) {
       throw new Error(`Invalid or duplicate config diff in ${file}`);
     }

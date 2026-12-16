@@ -136,6 +136,26 @@ async function enableAutoMerge(github, core, pr, pull, report) {
   }
 }
 
+async function associatedPull(github, repo, run) {
+  if (run.pull_requests.length === 1) {
+    return run.pull_requests[0].number;
+  }
+  // Fork runs can have an empty pull_requests list. Use GitHub's PR records,
+  // never a PR number from downloaded data.
+  if (run.pull_requests.length || !run.head_repository) {
+    return;
+  }
+  const { data } = await github.rest.pulls.list({
+    ...repo,
+    state: "open",
+    head: `${run.head_repository.owner.login}:${run.head_branch}`,
+  });
+  const matches = data.filter((pull) => pull.head.sha === run.head_sha);
+  if (matches.length === 1) {
+    return matches[0].number;
+  }
+}
+
 async function postConfigDiffs({
   github,
   context,
@@ -144,20 +164,28 @@ async function postConfigDiffs({
   diffDir = env.DIFF_DIR,
 }) {
   const run = context.payload.workflow_run;
-  if (run.pull_requests.length !== 1) {
+  const number = await associatedPull(github, context.repo, run);
+  if (!number) {
     core.warning("No unique PR for this CI run.");
     return;
   }
-  const pr = { ...context.repo, pull_number: run.pull_requests[0].number };
+  const pr = { ...context.repo, pull_number: number };
   const { data: pull } = await github.rest.pulls.get(pr);
-  if (pull.head.sha !== run.head_sha) {
+  if (
+    pull.state !== "open" ||
+    !pull.merge_commit_sha ||
+    pull.head.sha !== run.head_sha ||
+    !run.head_repository ||
+    pull.head.repo?.id !== run.head_repository.id ||
+    pull.head.ref !== run.head_branch
+  ) {
     core.notice(`Skipping config diff for stale PR head ${run.head_sha}.`);
     return;
   }
 
   let report;
   try {
-    report = readReport(diffDir, env.BUILD_MATRIX);
+    report = readReport(diffDir, env.BUILD_MATRIX, pull);
   } catch (error) {
     core.warning(`Skipping config diff report: ${error.message}`);
     return;

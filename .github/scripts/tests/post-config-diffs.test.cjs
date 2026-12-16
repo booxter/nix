@@ -15,7 +15,7 @@ const scheduled = {
   changed_files: 1,
   base: { sha: "base" },
   merge_commit_sha: "merge",
-  head: { sha: "current", ref: "ci/flake-update" },
+  head: { sha: "current", ref: "ci/flake-update", repo: { id: 1 } },
   title: "flake: update inputs",
   body: "Automated update of flake inputs.\nTrigger: schedule",
   draft: false,
@@ -56,6 +56,9 @@ const old = {
 };
 
 const unchanged = {
+  base: "base",
+  head: "current",
+  merge: "merge",
   machine: "frame",
   classification: "unchanged",
   status: 0,
@@ -128,7 +131,12 @@ async function run(
     context: {
       repo: { owner: "example", repo: "nix" },
       payload: {
-        workflow_run: { head_sha: head, pull_requests: [{ number: 1 }] },
+        workflow_run: {
+          head_repository: { id: 1 },
+          head_branch: "ci/flake-update",
+          head_sha: head,
+          pull_requests: [{ number: 1 }],
+        },
       },
     },
     core: {
@@ -193,6 +201,9 @@ test("stale runs and invalid or missing input leave the PR untouched", async (t)
 test("invalid artifacts cannot authorize auto-merge", async (t) => {
   for (const artifacts of [
     [{}],
+    [{ ...unchanged, base: "stale" }],
+    [{ ...unchanged, head: "stale" }],
+    [{ ...unchanged, merge: "stale" }],
     [{ ...unchanged, classification: "unknown" }],
     [{ ...unchanged, classification: "major" }],
     [{ ...unchanged, status: 1 }],

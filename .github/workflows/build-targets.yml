@@ -206,6 +206,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
           MACHINE: ${{ matrix.diff_machine }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           INDEX: ${{ strategy.job-index }}
         run: |
           set -euo pipefail
@@ -219,7 +220,7 @@ jobs:
           classification="$(nix run .#diff-classify -- --exit-code "${status}" "${stdout_file}")"
           jq -n --arg machine "${MACHINE}" --arg classification "${classification}" \
             --argjson status "${status}" --rawfile stdout "${stdout_file}" --rawfile stderr "${stderr_file}" \
-            '{ $machine, $classification, $status, $stdout } + if $status == 0 then {} else { $stderr } end' \
+            '{ $machine, $classification, $status, $stdout, base: env.BASE_SHA, head: env.PR_HEAD_SHA, merge: env.GITHUB_SHA } + if $status == 0 then {} else { $stderr } end' \
             >"diff-output/${INDEX}.json"
 
           printf 'Config diff for %s (%s)\n' "${MACHINE}" "${classification}"
@@ -233,7 +234,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: config-diff-${{ matrix.diff_machine }}
+          name: config-diff-${{ github.run_attempt }}-${{ matrix.diff_machine }}
           path: diff-output/*.json
           if-no-files-found: warn
 
