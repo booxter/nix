@@ -318,6 +318,7 @@ jobs:
           script: |
             const fs = require("fs");
             const path = require("path");
+            const { stripVTControlCharacters } = require("node:util");
 
             const { owner, repo } = context.repo;
             const diffDir = "diff-output";
@@ -637,7 +638,7 @@ jobs:
 
             const chunks = [""];
             const appendBlock = (block) => {
-              const normalized = truncateBlock(block, chunkLength);
+              const normalized = truncateBlock(stripVTControlCharacters(block), chunkLength);
               const current = chunks[chunks.length - 1];
 
               if (!current) {
