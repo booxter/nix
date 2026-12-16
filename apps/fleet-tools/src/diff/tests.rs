@@ -352,14 +352,12 @@ fn native_git_checkout_resolves_commits_without_git_cli() {
     drop(repository);
 
     let checkout = GitCheckout::discover(Some(directory.path())).expect("discover checkout");
+    let revision = checkout
+        .revision(RevisionSide::New, "HEAD", "frame")
+        .expect("resolve HEAD");
+    assert_eq!(revision.id, commit.to_string());
     assert_eq!(
-        checkout
-            .resolve_revision("new", "HEAD")
-            .expect("resolve HEAD"),
-        commit.to_string()
-    );
-    assert_eq!(
-        checkout.flake_ref(&commit.to_string()),
+        revision.flake_ref,
         format!(
             "git+file://{}?rev={commit}",
             directory
@@ -369,7 +367,9 @@ fn native_git_checkout_resolves_commits_without_git_cli() {
                 .display()
         )
     );
-    assert!(checkout.resolve_revision("old", "missing").is_err());
+    assert!(checkout
+        .revision(RevisionSide::Old, "missing", "frame")
+        .is_err());
 }
 
 #[test]

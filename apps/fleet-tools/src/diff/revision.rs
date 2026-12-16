@@ -15,24 +15,11 @@ impl GitCheckout {
         let start = explicit_root
             .map(Path::to_path_buf)
             .unwrap_or(env::current_dir().context("Unable to read the current directory")?);
-        let root = if explicit_root.is_some() {
-            start
-                .canonicalize()
-                .with_context(|| format!("Unable to access repo root: {}", start.display()))?
-        } else {
-            let repository = gix::discover(&start).map_err(|_| {
-                anyhow!(
-                    "Unable to find a Git checkout; run from the flake repo or set DIFF_CONFIG_REPO_ROOT."
-                )
-            })?;
-            repository
-                .workdir()
-                .context("The discovered Git repository has no working tree")?
-                .canonicalize()
-                .context("Unable to access the discovered repo root")?
-        };
-        let repository = gix::discover(&root)
-            .with_context(|| format!("Unable to open Git repository at {}", root.display()))?;
+        let repository = crate::repository::discover(&start)?;
+        let root = explicit_root
+            .unwrap_or(repository.workdir().context("Git repository is bare")?)
+            .canonicalize()
+            .context("Unable to access the flake root")?;
 
         if !root.join("flake.nix").is_file() {
             bail!("Repo root does not contain flake.nix: {}", root.display());
@@ -41,7 +28,13 @@ impl GitCheckout {
         Ok(Self { repository, root })
     }
 
-    pub(super) fn resolve_revision(&self, label: &str, revision: &str) -> Result<String> {
+    pub(super) fn revision(
+        &self,
+        side: RevisionSide,
+        revision: &str,
+        machine: &str,
+    ) -> Result<Revision> {
+        let label = side.label();
         let commit = self
             .repository
             .rev_parse_single(revision)
@@ -54,11 +47,13 @@ impl GitCheckout {
                     self.root.display()
                 )
             })?;
-        Ok(commit.id().to_string())
-    }
-
-    pub(super) fn flake_ref(&self, revision: &str) -> String {
-        format!("git+file://{}?rev={revision}", self.root.display())
+        let id = commit.id().to_string();
+        Ok(Revision {
+            side,
+            flake_ref: format!("git+file://{}?rev={id}", self.root.display()),
+            id,
+            machine: machine.to_owned(),
+        })
     }
 }
 

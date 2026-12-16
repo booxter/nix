@@ -4,7 +4,6 @@ use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use tempfile::TempDir;
 
 use super::{details::BuiltRevision, RecursiveDiff};
 use crate::HostInventory;
@@ -15,38 +14,6 @@ use super::{
 };
 
 const TARGET_ALIASES_JSON: &str = env!("DIFF_TARGET_ALIASES_JSON");
-
-struct BuildWorkspace {
-    directory: Option<TempDir>,
-    keep: bool,
-}
-
-impl BuildWorkspace {
-    fn new() -> Result<Self> {
-        Ok(Self {
-            directory: Some(tempfile::Builder::new().prefix("diff-config.").tempdir()?),
-            keep: env::var("DIFF_CONFIG_KEEP_TMP").is_ok_and(|value| value == "1"),
-        })
-    }
-
-    fn path(&self) -> &Path {
-        self.directory
-            .as_ref()
-            .expect("workspace is present")
-            .path()
-    }
-}
-
-impl Drop for BuildWorkspace {
-    fn drop(&mut self) {
-        if self.keep {
-            if let Some(directory) = self.directory.take() {
-                let path = directory.keep();
-                eprintln!("Keeping temporary output links in {}", path.display());
-            }
-        }
-    }
-}
 
 pub fn execute(options: &DiffOptions, json: bool) -> Result<()> {
     let run = |mut stdout: &mut dyn Write| {
@@ -87,20 +54,8 @@ pub(super) fn run_with_backend(
     let mut target = options.target.clone();
     resolve_known_target(&mut target)?;
 
-    let old_id = checkout.resolve_revision("old", &options.old_revision)?;
-    let new_id = checkout.resolve_revision("new", &options.new_revision)?;
-    let old = Revision {
-        side: RevisionSide::Old,
-        flake_ref: checkout.flake_ref(&old_id),
-        id: old_id,
-        machine: target.machine.clone(),
-    };
-    let new = Revision {
-        side: RevisionSide::New,
-        flake_ref: checkout.flake_ref(&new_id),
-        id: new_id,
-        machine: target.machine.clone(),
-    };
+    let old = checkout.revision(RevisionSide::Old, &options.old_revision, &target.machine)?;
+    let new = checkout.revision(RevisionSide::New, &options.new_revision, &target.machine)?;
 
     let old_kind = matching_kind(backend.detect_target(&old)?, target.explicit_kind);
     let new_kind = matching_kind(backend.detect_target(&new)?, target.explicit_kind);
@@ -129,17 +84,18 @@ pub(super) fn run_with_backend(
         (Some(kind), Some(_)) => kind,
     };
 
-    let generated_paths = if options.details {
-        if options.generated_paths.is_empty() {
-            default_generated_paths(kind)
-        } else {
-            options.generated_paths.clone()
-        }
-    } else {
-        Vec::new()
-    };
-
-    let workspace = BuildWorkspace::new()?;
+    let keep = env::var("DIFF_CONFIG_KEEP_TMP").is_ok_and(|value| value == "1");
+    let workspace = tempfile::Builder::new()
+        .prefix("diff-config.")
+        .disable_cleanup(keep)
+        .tempdir()?;
+    if keep {
+        writeln!(
+            stderr,
+            "Keeping temporary output links in {}",
+            workspace.path().display()
+        )?;
+    }
     let old_link = workspace.path().join("old");
     let new_link = workspace.path().join("new");
     build_revision(backend, kind, &old, &old_link, stderr)?;
@@ -157,6 +113,13 @@ pub(super) fn run_with_backend(
     let mut classification = backend.package_diff(&old_link, &new_link)?.report(stdout)?;
 
     if options.details {
+        let defaults;
+        let generated_paths = if options.generated_paths.is_empty() {
+            defaults = default_generated_paths(kind);
+            &defaults
+        } else {
+            &options.generated_paths
+        };
         let color = env::var("DIFF_CONFIG_DIFF_COLOR")
             .ok()
             .or_else(|| io::stdout().is_terminal().then(|| "always".to_owned()));
@@ -174,7 +137,7 @@ pub(super) fn run_with_backend(
             backend,
             kind,
             revisions,
-            &generated_paths,
+            generated_paths,
             workspace.path(),
             color.as_deref(),
             stderr,
