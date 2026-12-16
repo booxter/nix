@@ -85,12 +85,11 @@ func isInterrupted(output string) bool {
 		if !found || strings.TrimSpace(label) != "Status" {
 			continue
 		}
-		switch strings.ToLower(strings.TrimSpace(value)) {
-		case "interrupted", "cancelled", "canceled":
-			return true
-		default:
-			return false
-		}
+
+		// btrfs-progs reports a canceled scrub as "aborted" in the Status field.
+		// https://github.com/kdave/btrfs-progs/blob/v7.3/cmds/scrub.c#L340-L343
+		status := strings.TrimSpace(value)
+		return status == "interrupted" || status == "aborted"
 	}
 	return false
 }

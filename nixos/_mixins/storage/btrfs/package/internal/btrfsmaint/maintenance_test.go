@@ -99,8 +99,8 @@ func TestResumeInterruptedScrubUsesStructuredStatus(t *testing.T) {
 		wantResume bool
 	}{
 		{name: "interrupted", status: "UUID: id\nStatus: interrupted\n", wantResume: true},
-		{name: "british cancelled", status: "Status: cancelled\n", wantResume: true},
-		{name: "american canceled", status: "Status: canceled\n", wantResume: true},
+		{name: "aborted", status: "Status:           aborted\n", wantResume: true},
+		{name: "running", status: "Status: running\n"},
 		{name: "finished", status: "Status: finished\n"},
 		{name: "unrelated word", status: "Note: scrub was interrupted before\nStatus: finished\n"},
 	} {
