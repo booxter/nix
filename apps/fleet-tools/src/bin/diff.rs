@@ -10,6 +10,10 @@ const DETAILS: &str = "With --details, also diff generated system configuration,
 #[derive(Debug, Parser)]
 #[command(name = "diff", about = ABOUT, long_about = format!("{ABOUT}\n\n{DETAILS}"))]
 struct Arguments {
+    /// Emit one machine-readable report, including partial output on failure.
+    #[arg(long)]
+    json: bool,
+
     /// Include generated configuration details.
     #[arg(long)]
     details: bool,
@@ -37,7 +41,7 @@ fn main() -> ExitCode {
         old_revision: arguments.old_revision,
         new_revision: arguments.new_revision,
     };
-    match execute(&options) {
+    match execute(&options, arguments.json) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error:#}");

@@ -9,7 +9,7 @@ use tempfile::TempDir;
 use crate::HostInventory;
 
 use super::{
-    filter_dix_output, run_detail_diff, DiffBackend, DiffOptions, GeneratedPath, GitCheckout,
+    run_detail_diff, Classification, DiffBackend, DiffOptions, GeneratedPath, GitCheckout,
     NativeBackend, Revision, RevisionSide, TargetKind, TargetRequest,
 };
 
@@ -47,17 +47,33 @@ impl Drop for BuildWorkspace {
     }
 }
 
-pub fn execute(options: &DiffOptions) -> Result<()> {
-    let explicit_root = env::var_os("DIFF_CONFIG_REPO_ROOT").map(PathBuf::from);
-    let checkout = GitCheckout::discover(explicit_root.as_deref())?;
-    let backend = NativeBackend;
-    run_with_backend(
-        options,
-        &checkout,
-        &backend,
-        &mut io::stdout().lock(),
-        &mut io::stderr().lock(),
-    )
+pub fn execute(options: &DiffOptions, json: bool) -> Result<()> {
+    let run = |mut stdout: &mut dyn Write| {
+        let explicit_root = env::var_os("DIFF_CONFIG_REPO_ROOT").map(PathBuf::from);
+        let checkout = GitCheckout::discover(explicit_root.as_deref())?;
+        run_with_backend(
+            options,
+            &checkout,
+            &NativeBackend,
+            &mut stdout,
+            &mut io::stderr().lock(),
+        )
+    };
+    if !json {
+        return run(&mut io::stdout().lock()).map(|_| ());
+    }
+
+    let mut output = Vec::new();
+    let result = run(&mut output);
+    let classification = result.as_ref().copied().unwrap_or(Classification::Error);
+    let report = serde_json::json!({
+        "classification": classification,
+        "stdout": String::from_utf8(output)?,
+        "status": i32::from(result.is_err()),
+        "stderr": result.as_ref().err().map(|error| format!("{error:#}")),
+    });
+    println!("{report}");
+    result.map(|_| ())
 }
 
 pub(super) fn run_with_backend(
@@ -66,7 +82,7 @@ pub(super) fn run_with_backend(
     backend: &impl DiffBackend,
     stdout: &mut impl Write,
     stderr: &mut impl Write,
-) -> Result<()> {
+) -> Result<Classification> {
     let mut target = options.target.clone();
     resolve_known_target(&mut target)?;
 
@@ -94,7 +110,7 @@ pub(super) fn run_with_backend(
                 "Machine '{}' is present only in the new revision; no old configuration exists to diff.",
                 target.machine
             )?;
-            return Ok(());
+            return Ok(Classification::Major);
         }
         (Some(_), None) => {
             writeln!(
@@ -102,7 +118,7 @@ pub(super) fn run_with_backend(
                 "Machine '{}' is present only in the old revision; no new configuration exists to diff.",
                 target.machine
             )?;
-            return Ok(());
+            return Ok(Classification::Major);
         }
         (None, None) => bail!("Machine '{}' must exist in at least one revision.", target.machine),
         (Some(old_kind), Some(new_kind)) if old_kind != new_kind => bail!(
@@ -133,22 +149,13 @@ pub(super) fn run_with_backend(
         "Diffing {kind} configuration {}: {} -> {}",
         target.machine, old.id, new.id
     )?;
-    let dix_color = env::var("DIFF_CONFIG_DIX_COLOR").unwrap_or_else(|_| {
-        if io::stdout().is_terminal() {
-            "always".to_owned()
-        } else {
-            "auto".to_owned()
-        }
-    });
-    stdout.write_all(
-        filter_dix_output(&backend.package_diff(&old_link, &new_link, &dix_color)?).as_bytes(),
-    )?;
+    let mut classification = backend.package_diff(&old_link, &new_link)?.report(stdout)?;
 
     if options.details {
         let color = env::var("DIFF_CONFIG_DIFF_COLOR")
             .ok()
             .or_else(|| io::stdout().is_terminal().then(|| "always".to_owned()));
-        run_detail_diff(
+        if run_detail_diff(
             backend,
             kind,
             &old,
@@ -160,9 +167,11 @@ pub(super) fn run_with_backend(
             color.as_deref(),
             stdout,
             stderr,
-        )?;
+        )? {
+            classification = Classification::Major;
+        }
     }
-    Ok(())
+    Ok(classification)
 }
 
 fn matching_kind(found: Option<TargetKind>, requested: Option<TargetKind>) -> Option<TargetKind> {

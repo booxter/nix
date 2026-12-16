@@ -6,7 +6,7 @@ use std::process::{Command, Output, Stdio};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::Deserialize;
 
-use super::{filter_binary_diff_output, Revision, TargetKind};
+use super::{filter_binary_diff_output, PackageDiff, Revision, TargetKind};
 
 const NIX: &str = env!("DIFF_NIX");
 const NH: &str = env!("DIFF_NH");
@@ -44,7 +44,7 @@ pub(super) trait DiffBackend {
         diagnostics: &mut dyn Write,
     ) -> Result<()>;
 
-    fn package_diff(&self, old_link: &Path, new_link: &Path, color: &str) -> Result<String>;
+    fn package_diff(&self, old_link: &Path, new_link: &Path) -> Result<PackageDiff>;
 
     fn nginx_config(&self, revision: &Revision) -> Result<Option<PathBuf>>;
 
@@ -178,27 +178,14 @@ impl DiffBackend for NativeBackend {
         Ok(())
     }
 
-    fn package_diff(&self, old_link: &Path, new_link: &Path, color: &str) -> Result<String> {
+    fn package_diff(&self, old_link: &Path, new_link: &Path) -> Result<PackageDiff> {
         let mut command = Command::new(DIX);
         command
-            .arg("--color")
-            .arg(color)
-            // CI must see small size changes and changes in package counts.
-            .args(["diff", "--full"])
+            .args(["diff", "--full", "--output=json"])
             .arg(old_link)
             .arg(new_link);
-        let output = command
-            .output()
-            .with_context(|| format!("Unable to start {DIX}"))?;
-        match output.status.code() {
-            Some(0) | Some(1) => {
-                String::from_utf8(output.stdout).with_context(|| "dix returned non-UTF-8 output")
-            }
-            _ => Err(command_error(
-                "dix failed to compare the configurations",
-                &output,
-            )),
-        }
+        let json = checked_output(command, "dix failed to compare the configurations")?;
+        serde_json::from_str(&json).context("Invalid dix comparison")
     }
 
     fn nginx_config(&self, revision: &Revision) -> Result<Option<PathBuf>> {

@@ -23,7 +23,7 @@ pub(super) fn run_detail_diff(
     color: Option<&str>,
     stdout: &mut impl Write,
     stderr: &mut impl Write,
-) -> Result<()> {
+) -> Result<bool> {
     let root = workspace.join("details");
     let old_root = root.join("old");
     let new_root = root.join("new");
@@ -49,14 +49,19 @@ pub(super) fn run_detail_diff(
     }
 
     match backend.recursive_diff(&root, color)? {
-        RecursiveDiff::Identical => writeln!(stdout, "No generated config differences.")?,
-        RecursiveDiff::Different(output) => stdout.write_all(output.as_bytes())?,
+        RecursiveDiff::Identical => {
+            writeln!(stdout, "No generated config differences.")?;
+            Ok(false)
+        }
+        RecursiveDiff::Different(output) => {
+            stdout.write_all(output.as_bytes())?;
+            Ok(!output.is_empty())
+        }
         RecursiveDiff::Incomplete(output, reason) => {
             stdout.write_all(output.as_bytes())?;
             bail!("Incomplete comparison of generated configuration: {reason}");
         }
     }
-    Ok(())
 }
 
 fn materialize_system_details(

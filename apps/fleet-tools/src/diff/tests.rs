@@ -1,4 +1,4 @@
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
 use super::{
-    copy_generated_path, filter_binary_diff_output, filter_dix_output,
-    materialize_homebrew_revision, normalize_store_paths, run_with_backend, DiffBackend,
-    DiffOptions, GeneratedPath, GitCheckout, HomebrewManifest, RecursiveDiff, Revision,
+    copy_generated_path, filter_binary_diff_output, materialize_homebrew_revision,
+    normalize_store_paths, run_with_backend, Classification, DiffBackend, DiffOptions,
+    GeneratedPath, GitCheckout, HomebrewManifest, PackageDiff, RecursiveDiff, Revision,
     RevisionSide, TargetKind, TargetRequest,
 };
 
@@ -18,10 +18,8 @@ struct FakeBackend {
     old_kind: Option<TargetKind>,
     new_kind: Option<TargetKind>,
     builds: RefCell<Vec<(RevisionSide, TargetKind)>>,
-    package_diff: String,
     details: bool,
     fixture: TempDir,
-    recursive_diff_called: Cell<bool>,
 }
 
 impl FakeBackend {
@@ -58,16 +56,8 @@ impl FakeBackend {
             old_kind: Some(kind),
             new_kind: Some(kind),
             builds: RefCell::new(Vec::new()),
-            package_diff: concat!(
-                "<<< old\n",
-                ">>> new\n",
-                "[C.] source +1\n",
-                "[U.] package 1 -> 2\n"
-            )
-            .to_owned(),
             details,
             fixture,
-            recursive_diff_called: Cell::new(false),
         }
     }
 }
@@ -114,13 +104,13 @@ impl DiffBackend for FakeBackend {
         Ok(())
     }
 
-    fn package_diff(
-        &self,
-        _old_link: &Path,
-        _new_link: &Path,
-        _color: &str,
-    ) -> anyhow::Result<String> {
-        Ok(self.package_diff.clone())
+    fn package_diff(&self, _old_link: &Path, _new_link: &Path) -> anyhow::Result<PackageDiff> {
+        Ok(serde_json::from_str(
+            r#"{
+            "diffs": [], "size_old": 0, "size_new": 0,
+            "paths": {"old": 0, "new": 0, "added": 0, "removed": 0}
+        }"#,
+        )?)
     }
 
     fn nginx_config(&self, revision: &Revision) -> anyhow::Result<Option<PathBuf>> {
@@ -166,7 +156,6 @@ impl DiffBackend for FakeBackend {
     }
 
     fn recursive_diff(&self, root: &Path, _color: Option<&str>) -> anyhow::Result<RecursiveDiff> {
-        self.recursive_diff_called.set(true);
         assert_eq!(
             fs::read_to_string(root.join("old/system/etc/nix/nix.conf"))?,
             "store=/nix/store/<path>/bin\n"
@@ -188,7 +177,9 @@ impl DiffBackend for FakeBackend {
             ))?,
             "session=new\n"
         );
-        Ok(RecursiveDiff::Different("detail output\n".to_owned()))
+        Ok(RecursiveDiff::Different(
+            "@@ -1 +1 @@\n-before\n+No generated config differences.\n".to_owned(),
+        ))
     }
 }
 
@@ -250,7 +241,7 @@ fn target_parser_accepts_short_and_flake_attribute_names() {
 }
 
 #[test]
-fn workflow_builds_both_revisions_and_filters_package_diff() {
+fn workflow_reports_closure_totals_and_keeps_diagnostics_separate() {
     let (_directory, checkout, old, new) = test_checkout();
     let backend = FakeBackend::new(TargetKind::Nixos, false);
     let options = DiffOptions {
@@ -275,7 +266,7 @@ fn workflow_builds_both_revisions_and_filters_package_diff() {
     );
     assert_eq!(
         String::from_utf8(stdout).expect("UTF-8 output"),
-        "[U.] package 1 -> 2\n"
+        "PATHS: 0 -> 0 (+0, -0)\nSIZE: 0 -> 0 bytes (+0 bytes)\n"
     );
     let stderr = String::from_utf8(stderr).expect("UTF-8 diagnostics");
     assert!(stderr.contains("Building nixos configuration frame at old"));
@@ -354,14 +345,13 @@ fn detailed_workflow_materializes_system_nginx_and_home_manager_data() {
     };
     let mut stdout = Vec::new();
 
-    run_with_backend(&options, &checkout, &backend, &mut stdout, &mut Vec::new())
+    let result = run_with_backend(&options, &checkout, &backend, &mut stdout, &mut Vec::new())
         .expect("run detailed diff");
 
-    assert!(backend.recursive_diff_called.get());
-    assert_eq!(
-        String::from_utf8(stdout).expect("UTF-8 output"),
-        "[U.] package 1 -> 2\ndetail output\n"
-    );
+    assert_eq!(result, Classification::Major);
+    assert!(String::from_utf8(stdout)
+        .unwrap()
+        .contains("+No generated config differences."));
 }
 
 #[test]
@@ -418,27 +408,6 @@ fn native_git_checkout_resolves_commits_without_git_cli() {
         )
     );
     assert!(checkout.resolve_revision("old", "missing").is_err());
-}
-
-#[test]
-fn dix_filter_removes_headers_and_redundant_packages() {
-    let output = concat!(
-        "<<< /tmp/old\n",
-        ">>> /tmp/new\n",
-        "\n",
-        "CHANGED\n",
-        "[C.] source +14.8 KiB\n",
-        "\u{1b}[31m[C.]\u{1b}[0m \u{1b}[32msource\u{1b}[0m +14.8 KiB\n",
-        "[U.] nixos-system-frame 1 -> 2\n",
-        "[U.] package 1.0 -> 2.0\n",
-        "\n",
-        "SIZE: 1 -> 2\n",
-    );
-
-    assert_eq!(
-        filter_dix_output(output),
-        "CHANGED\n[U.] package 1.0 -> 2.0\n\nSIZE: 1 -> 2\n"
-    );
 }
 
 #[test]
