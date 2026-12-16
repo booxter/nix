@@ -5,105 +5,53 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const postConfigDiffs = require("../post-config-diffs.cjs");
+const {
+  postConfigDiffs,
+  autoMergeSkipReason,
+} = require("../post-config-diffs.cjs");
 
-async function fixture(t, machines = ["frame"]) {
-  const diffDir = await fs.mkdtemp(path.join(os.tmpdir(), "config-diffs-"));
-  t.after(() => fs.rm(diffDir, { recursive: true, force: true }));
+const scheduled = {
+  node_id: "pr",
+  changed_files: 1,
+  head: { sha: "current", ref: "ci/flake-update" },
+  title: "flake: update inputs",
+  body: "Automated update of flake inputs.\nTrigger: schedule",
+  draft: false,
+  state: "open",
+};
 
-  const pull = {
-    node_id: "pr",
-    head: { sha: "current", ref: "ci/flake-update" },
-    title: "flake: update inputs",
-    body: "Automated update of flake inputs.\nTrigger: schedule",
-    draft: false,
-    state: "open",
-  };
-  const files = [{ filename: ".tack/pins.lock.json" }];
-  const posted = [];
-  const previous = [];
-  const minimized = [];
-  const warnings = [];
-  const github = {
-    rest: {
-      pulls: {
-        async get() {
-          return { data: pull };
-        },
-        async listFiles() {
-          return { data: files };
-        },
-      },
-      issues: {
-        async createComment({ body }) {
-          posted.push(body);
-        },
-      },
-    },
-    async paginate(endpoint) {
-      return (await endpoint()).data;
-    },
-    async graphql(query, variables) {
-      if (query.includes("viewer")) {
-        return { viewer: { login: "github-actions" } };
-      }
-      if (query.includes("comments(")) {
-        const comments = { nodes: previous, pageInfo: { hasNextPage: false } };
-        return { repository: { pullRequest: { comments } } };
-      }
-      if (query.includes("minimizeComment")) {
-        minimized.push(variables.subjectId);
-        return;
-      }
-      if (query.includes("enablePullRequestAutoMerge")) {
-        pull.autoMerge = variables.pullRequestId;
-        return;
-      }
-      throw new Error("Unknown GraphQL operation");
-    },
-  };
+const lock = { filename: ".tack/pins.lock.json" };
 
-  const include = machines.map((name) => ({
-    name,
-    diff_machine: name,
-  }));
-  const options = {
-    github,
-    context: {
-      repo: { owner: "example", repo: "nix" },
-      payload: { pull_request: { number: 1 } },
-    },
-    core: {
-      notice() {},
-      warning(message) {
-        warnings.push(message);
-      },
-    },
-    env: {
-      BUILD_MATRIX: JSON.stringify({ include }),
-      BASE_SHA: "base",
-      HEAD_SHA: "merge",
-      PR_HEAD_SHA: "current",
-      RUN_URL: "https://example.org/run",
-    },
-    diffDir,
-  };
-  return {
-    pull,
-    files,
-    posted,
-    previous,
-    minimized,
-    warnings,
-    env: options.env,
-    async run(artifacts = {}) {
-      for (const [name, text] of Object.entries(artifacts)) {
-        await fs.writeFile(path.join(diffDir, name), JSON.stringify(text));
-      }
-      await postConfigDiffs(options);
-    },
-  };
-}
+test("only open scheduled lock updates with complete, non-major diffs qualify", () => {
+  const report = { hasTargets: true, major: [] };
+  assert.equal(autoMergeSkipReason(scheduled, report, [lock]), null);
+  const schema = { filename: "nixos/_mixins/bazarr/schema.json" };
+  for (const files of [[], [schema], [lock, schema]]) {
+    assert.ok(autoMergeSkipReason(scheduled, report, files));
+  }
+  for (const change of [
+    { draft: true },
+    { state: "closed" },
+    { title: "unrelated" },
+    { body: null },
+    { body: "Automated update of flake inputs.\nTrigger: workflow_dispatch" },
+    { head: { ref: "feature" } },
+  ]) {
+    assert.ok(autoMergeSkipReason({ ...scheduled, ...change }, report, [lock]));
+  }
+  assert.ok(
+    autoMergeSkipReason(scheduled, { ...report, hasTargets: false }, [lock]),
+  );
+  assert.ok(
+    autoMergeSkipReason(scheduled, { ...report, major: ["change"] }, [lock]),
+  );
+});
+
+const old = {
+  id: "old",
+  author: { login: "github-actions[bot]" },
+  body: "<!-- nix-config-diffs-comment -->",
+};
 
 const unchanged = {
   machine: "frame",
@@ -112,109 +60,159 @@ const unchanged = {
   stdout: "",
 };
 
-test("only visible config diffs from the same bot are marked outdated", async (t) => {
-  const f = await fixture(t);
-  const old = {
-    id: "old",
-    author: { login: "github-actions[bot]" },
-    body: "<!-- nix-config-diffs-comment -->",
+async function run(
+  t,
+  {
+    artifacts = [unchanged],
+    matrix = JSON.stringify({
+      include: [{ name: "frame", diff_machine: "frame" }],
+    }),
+    head = "current",
+    pages = [[old]],
+    failPart,
+    result = { posted: [], minimized: [] },
+  } = {},
+) {
+  const diffDir = await fs.mkdtemp(path.join(os.tmpdir(), "config-diffs-"));
+  t.after(() => fs.rm(diffDir, { recursive: true, force: true }));
+  for (const [i, artifact] of artifacts.entries()) {
+    await fs.writeFile(
+      path.join(diffDir, i + ".json"),
+      JSON.stringify(artifact),
+    );
+  }
+
+  const github = {
+    rest: {
+      pulls: {
+        get: async () => ({ data: scheduled }),
+        listFiles: async () => ({ data: [lock] }),
+      },
+      issues: {
+        async createComment({ body }) {
+          if (result.posted.length + 1 === failPart) {
+            throw new Error("publication failed");
+          }
+          result.posted.push(body);
+        },
+      },
+    },
+    async graphql(query, variables) {
+      if (variables.subjectId) {
+        result.minimized.push(variables.subjectId);
+        return;
+      }
+      if (variables.pullRequestId) {
+        result.autoMerge = variables.pullRequestId;
+        return;
+      }
+      const index = Number(variables.cursor);
+      const comments = {
+        nodes: pages[index],
+        pageInfo: {
+          hasNextPage: index + 1 < pages.length,
+          endCursor: String(index + 1),
+        },
+      };
+      return {
+        viewer: { login: "github-actions" },
+        repository: { pullRequest: { comments } },
+      };
+    },
   };
-  f.previous.push(
-    old,
-    { ...old, id: "hidden", isMinimized: true },
-    { ...old, id: "human", author: { login: "user" } },
-    { ...old, id: "unrelated", body: "Other report" },
-  );
-  await f.run({
-    "0.json": { ...unchanged, classification: "minor", stdout: "frame +1 MiB" },
+
+  await postConfigDiffs({
+    github,
+    context: {
+      repo: { owner: "example", repo: "nix" },
+      payload: { pull_request: { number: 1 } },
+    },
+    core: {
+      notice() {},
+      warning(message) {
+        result.warning = message;
+      },
+    },
+    env: { BUILD_MATRIX: matrix, PR_HEAD_SHA: head },
+    diffDir,
   });
+  return result;
+}
 
-  assert.deepEqual(f.minimized, ["old"]);
-  assert.equal(f.pull.autoMerge, "pr");
+test("only previous visible reports from this bot are minimized across pages", async (t) => {
+  const result = await run(t, {
+    pages: [
+      [
+        { ...old, id: "hidden", isMinimized: true },
+        { ...old, id: "human", author: { login: "user" } },
+      ],
+      [old, { ...old, id: "other", body: "unrelated" }],
+    ],
+  });
+  assert.deepEqual(result.minimized, ["old"]);
+  assert.equal(result.posted.length, 1);
+  assert.equal(result.autoMerge, "pr");
+  assert.equal(result.warning, undefined);
 });
 
-test("stale runs and incomplete artifacts leave the PR untouched", async (t) => {
-  for (const stale of [true, false]) {
-    const f = await fixture(t);
-    f.previous.push({
-      id: "old",
-      author: { login: "github-actions" },
-      body: "<!-- nix-config-diffs-comment -->",
-    });
-    if (stale) {
-      f.pull.head.sha = "newer";
-    }
-    await f.run(stale ? { "0.json": unchanged } : {});
-
-    assert.deepEqual(f.posted, []);
-    assert.deepEqual(f.minimized, []);
-    assert.equal(f.pull.autoMerge, undefined);
-  }
+test("a partial publication leaves the previous report visible and skips auto-merge", async (t) => {
+  const result = { posted: [], minimized: [] };
+  const minor = {
+    ...unchanged,
+    classification: "minor",
+    stdout: "x".repeat(70000),
+  };
+  await assert.rejects(
+    run(t, { artifacts: [minor], failPart: 2, result }),
+    /publication failed/,
+  );
+  assert.equal(result.posted.length, 1);
+  assert.deepEqual(result.minimized, []);
+  assert.equal(result.autoMerge, undefined);
 });
 
-test("invalid reports never publish or authorize auto-merge", async (t) => {
-  for (const artifacts of [
-    { "0.json": {} },
-    { "0.json": { ...unchanged, classification: "unknown" } },
-    { "0.json": { ...unchanged, classification: "major" } },
-    { "0.json": { ...unchanged, status: 1 } },
-    { "0.json": unchanged, "1.json": unchanged },
-    { "0.json": unchanged, "1.json": { ...unchanged, machine: "other" } },
+test("stale runs and invalid or missing input leave the PR untouched", async (t) => {
+  for (const options of [
+    { head: "older" },
+    { matrix: "bad json" },
+    { matrix: "{}" },
+    { matrix: '{"include":[{}]}' },
+    { artifacts: [] },
   ]) {
-    const f = await fixture(t);
-    await f.run(artifacts);
-    assert.equal(f.pull.autoMerge, undefined);
-    assert.deepEqual(f.posted, []);
-    assert.equal(f.warnings.length, 1);
+    const result = await run(t, options);
+    assert.deepEqual(result.minimized, []);
+    assert.deepEqual(result.posted, []);
+    assert.equal(result.autoMerge, undefined);
   }
+});
 
-  for (const matrix of ["invalid", "{}", '{"include":[{}]}']) {
-    const f = await fixture(t);
-    f.env.BUILD_MATRIX = matrix;
-    await f.run();
-    assert.deepEqual(f.posted, []);
-    assert.equal(f.pull.autoMerge, undefined);
+test("invalid artifacts cannot authorize auto-merge", async (t) => {
+  for (const artifacts of [
+    [{}],
+    [{ ...unchanged, classification: "unknown" }],
+    [{ ...unchanged, classification: "major" }],
+    [{ ...unchanged, status: 1 }],
+    [unchanged, unchanged],
+    [unchanged, { ...unchanged, machine: "other" }],
+  ]) {
+    const result = await run(t, { artifacts });
+    assert.ok(result.warning);
+    assert.deepEqual(result.posted, []);
+    assert.equal(result.autoMerge, undefined);
   }
 });
 
 test("diff failures are visible and block auto-merge", async (t) => {
-  const f = await fixture(t);
-  await f.run({
-    "0.json": {
-      ...unchanged,
-      status: 1,
-      classification: "error",
-      stderr: "timeout",
-    },
-  });
+  const error = {
+    ...unchanged,
+    status: 1,
+    classification: "error",
+    stderr: "timeout",
+  };
+  const result = await run(t, { artifacts: [error] });
   assert.match(
-    f.posted[0],
+    result.posted[0],
     /### Major changes[\s\S]*failed with exit code 1[\s\S]*timeout/,
   );
-  assert.equal(f.pull.autoMerge, undefined);
-});
-
-test("auto-merge requires an open scheduled lock-only update with diff targets", async (t) => {
-  const artifacts = { "0.json": unchanged };
-  for (const change of [
-    { draft: true },
-    { state: "closed" },
-    { body: "Automated update of flake inputs.\nTrigger: workflow_dispatch" },
-    { head: { sha: "current", ref: "feature" } },
-  ]) {
-    const f = await fixture(t);
-    Object.assign(f.pull, change);
-    await f.run(artifacts);
-    assert.equal(f.pull.autoMerge, undefined);
-    assert.equal(f.posted.length, 1);
-  }
-
-  const extraFile = await fixture(t);
-  extraFile.files.push({ filename: "nixos/_mixins/bazarr/schema.json" });
-  await extraFile.run(artifacts);
-  assert.equal(extraFile.pull.autoMerge, undefined);
-
-  const noTargets = await fixture(t, []);
-  await noTargets.run();
-  assert.equal(noTargets.pull.autoMerge, undefined);
+  assert.equal(result.autoMerge, undefined);
 });

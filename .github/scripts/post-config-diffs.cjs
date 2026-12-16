@@ -6,163 +6,117 @@ const {
   commentMarker,
 } = require("./config-diff-report.cjs");
 
-const normalizeLogin = (login) => (login || "").replace(/\[bot\]$/, "");
+const normalizeLogin = (login) => login?.replace(/\[bot\]$/, "");
 
-async function fetchBotLogin(github, core) {
-  try {
-    const result = await github.graphql(`
-      query {
-        viewer {
-          login
-        }
-      }
-    `);
-    return result.viewer.login;
-  } catch (error) {
-    core.warning(`Could not resolve authenticated bot user: ${error.message}`);
-    return "github-actions[bot]";
-  }
-}
-
-async function fetchPullRequestComments(github, pr) {
-  const comments = [];
+async function previousReports(github, pr) {
+  const previous = [];
   let cursor = null;
-  let hasNextPage = true;
-
-  while (hasNextPage) {
-    const result = await github.graphql(
+  do {
+    const { viewer, repository } = await github.graphql(
       `
-        query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+        query($owner: String!, $repo: String!, $pull_number: Int!, $cursor: String) {
+          viewer { login }
           repository(owner: $owner, name: $repo) {
-            pullRequest(number: $number) {
+            pullRequest(number: $pull_number) {
               comments(first: 100, after: $cursor) {
-                nodes {
-                  id
-                  body
-                  isMinimized
-                  url
-                  author {
-                    login
-                  }
-                }
-                pageInfo {
-                  hasNextPage
-                  endCursor
-                }
+                nodes { id body isMinimized author { login } }
+                pageInfo { hasNextPage endCursor }
               }
             }
           }
         }
       `,
-      {
-        ...pr,
-        cursor,
-      },
+      { ...pr, cursor },
     );
 
-    const connection = result.repository.pullRequest.comments;
-    comments.push(...connection.nodes);
-    hasNextPage = connection.pageInfo.hasNextPage;
-    cursor = connection.pageInfo.endCursor;
-  }
-
-  return comments;
+    const bot = normalizeLogin(viewer.login);
+    const { nodes, pageInfo } = repository.pullRequest.comments;
+    for (const comment of nodes) {
+      if (
+        !comment.isMinimized &&
+        normalizeLogin(comment.author?.login) === bot &&
+        comment.body.startsWith(commentMarker)
+      ) {
+        previous.push(comment.id);
+      }
+    }
+    cursor = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+  } while (cursor);
+  return previous;
 }
 
-async function minimizePreviousComments(github, core, pr) {
-  let previousComments = [];
+async function publishComments(github, core, pr, bodies) {
+  // Snapshot the old IDs first. Keep the last complete report visible if any part fails.
+  let previous = [];
   try {
-    const botLogin = await fetchBotLogin(github, core);
-    const comments = await fetchPullRequestComments(github, pr);
-    previousComments = comments.filter(
-      (comment) =>
-        !comment.isMinimized &&
-        normalizeLogin(comment.author?.login) === normalizeLogin(botLogin) &&
-        comment.body?.startsWith(commentMarker),
-    );
+    previous = await previousReports(github, pr);
   } catch (error) {
-    core.warning(
-      `Could not inspect previous config diff comments: ${error.message}`,
-    );
-    return;
+    core.warning(`Could not inspect previous config diffs: ${error.message}`);
   }
 
-  if (previousComments.length === 0) {
-    return;
+  for (const body of bodies) {
+    await github.rest.issues.createComment({
+      owner: pr.owner,
+      repo: pr.repo,
+      issue_number: pr.pull_number,
+      body,
+    });
   }
 
-  core.notice(
-    `Marking ${previousComments.length} previous config diff comment(s) as outdated.`,
-  );
-  for (const comment of previousComments) {
+  for (const subjectId of previous) {
     try {
       await github.graphql(
         `
           mutation($subjectId: ID!) {
             minimizeComment(input: {subjectId: $subjectId, classifier: OUTDATED}) {
-              minimizedComment {
-                isMinimized
-              }
+              minimizedComment { isMinimized }
             }
           }
         `,
-        { subjectId: comment.id },
+        { subjectId },
       );
     } catch (error) {
       core.warning(
-        `Could not mark previous config diff comment ${comment.url} as outdated: ${error.message}`,
+        `Could not minimize config diff ${subjectId}: ${error.message}`,
       );
     }
   }
 }
 
-async function isScheduledLockUpdate(github, pr, pull) {
-  const body = pull.body || "";
+function autoMergeSkipReason(pull, report, files) {
+  if (!report.hasTargets) {
+    return "no config diff targets";
+  }
+  if (report.major.length) {
+    return "major changes or failed diffs";
+  }
+  if (pull.draft || pull.state !== "open") {
+    return "draft or closed pull request";
+  }
   if (
     pull.head.ref !== "ci/flake-update" ||
     pull.title !== "flake: update inputs" ||
-    !body.includes("Automated update of flake inputs.") ||
-    !body.includes("Trigger: schedule")
+    !pull.body?.includes("Automated update of flake inputs.") ||
+    !pull.body?.includes("Trigger: schedule")
   ) {
-    return false;
+    return "not a scheduled flake input update";
   }
-
-  const files = await github.paginate(github.rest.pulls.listFiles, {
-    owner: pr.owner,
-    repo: pr.repo,
-    pull_number: pr.number,
-    per_page: 100,
-  });
-  return files.length === 1 && files[0].filename === ".tack/pins.lock.json";
+  if (files.length !== 1 || files[0].filename !== ".tack/pins.lock.json") {
+    return "the update is not lock-only";
+  }
+  return null;
 }
 
 async function enableAutoMerge(github, core, pr, pull, report) {
-  if (report.major.length || !report.hasTargets) {
-    core.notice(
-      report.major.length
-        ? "Skipping auto-merge because major config diff changes were detected."
-        : "Skipping auto-merge because the matrix has no config diff-capable targets.",
-    );
-    return;
-  }
-
-  if (pull.draft) {
-    core.notice("Skipping auto-merge because the pull request is a draft.");
-    return;
-  }
-
-  if (pull.state !== "open") {
-    core.notice(
-      `Skipping auto-merge because the pull request is ${pull.state}.`,
-    );
-    return;
-  }
-
   try {
-    if (!(await isScheduledLockUpdate(github, pr, pull))) {
-      core.notice(
-        "Skipping auto-merge because this is not a scheduled flake input update PR.",
-      );
+    // Only single-file PRs need a lookup. Request two to detect a newly added file.
+    const files =
+      pull.changed_files === 1
+        ? (await github.rest.pulls.listFiles({ ...pr, per_page: 2 })).data
+        : [];
+    const reason = autoMergeSkipReason(pull, report, files);
+    if (reason) {
+      core.notice(`Skipping auto-merge: ${reason}.`);
       return;
     }
 
@@ -176,30 +130,26 @@ async function enableAutoMerge(github, core, pr, pull, report) {
       `,
       { pullRequestId: pull.node_id },
     );
-    core.notice(
-      "Enabled auto-merge because no major config diff changes were detected.",
-    );
+    core.notice("Enabled auto-merge for the scheduled lock update.");
   } catch (error) {
     core.warning(`Could not enable auto-merge: ${error.message}`);
   }
 }
 
-module.exports = async function postConfigDiffs({
+async function postConfigDiffs({
   github,
   context,
   core,
   env = process.env,
   diffDir = "diff-output",
 }) {
-  const pr = { ...context.repo, number: context.payload.pull_request.number };
-  const { data: pull } = await github.rest.pulls.get({
+  const pr = {
     ...context.repo,
-    pull_number: pr.number,
-  });
+    pull_number: context.payload.pull_request.number,
+  };
+  const { data: pull } = await github.rest.pulls.get(pr);
   if (pull.head.sha !== env.PR_HEAD_SHA) {
-    core.notice(
-      `Skipping config diff comment for stale PR head ${env.PR_HEAD_SHA}; current head is ${pull.head.sha}.`,
-    );
+    core.notice(`Skipping config diff for stale PR head ${env.PR_HEAD_SHA}.`);
     return;
   }
 
@@ -211,15 +161,8 @@ module.exports = async function postConfigDiffs({
     return;
   }
 
-  const bodies = renderComments(report, env);
-  await minimizePreviousComments(github, core, pr);
-  for (const body of bodies) {
-    await github.rest.issues.createComment({
-      ...context.repo,
-      issue_number: pr.number,
-      body,
-    });
-  }
-
+  await publishComments(github, core, pr, renderComments(report, env));
   await enableAutoMerge(github, core, pr, pull, report);
-};
+}
+
+module.exports = { postConfigDiffs, autoMergeSkipReason };

@@ -281,7 +281,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         with:
-          script: await require("./.github/scripts/post-config-diffs.cjs")({ github, context, core });
+          script: await require("./.github/scripts/post-config-diffs.cjs").postConfigDiffs({ github, context, core });
 
   ci-success:
     name: CI (all jobs)
