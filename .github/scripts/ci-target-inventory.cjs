@@ -84,10 +84,14 @@ function toNixosTestMatrixEntries(checksBySystem) {
   );
 }
 
-module.exports = {
-  nixBuildCmd,
-  nixChecksBuildCmd,
-  toBuildMatrixEntries,
-  toCheckBatchMatrixEntries,
-  toNixosTestMatrixEntries,
+module.exports = function setMatrices(core, inventory) {
+  const { buildTargets, checks } = JSON.parse(inventory);
+  const matrices = {
+    build_matrix: toBuildMatrixEntries(buildTargets),
+    check_batch_matrix: toCheckBatchMatrixEntries(checks),
+    nixos_test_matrix: toNixosTestMatrixEntries(checks),
+  };
+  for (const [name, include] of Object.entries(matrices)) {
+    core.setOutput(name, JSON.stringify({ include }));
+  }
 };

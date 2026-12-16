@@ -2,11 +2,18 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const {
-  toBuildMatrixEntries,
-  toCheckBatchMatrixEntries,
-  toNixosTestMatrixEntries,
-} = require("../ci-target-inventory.cjs");
+const setMatrices = require("../ci-target-inventory.cjs");
+
+function matrices(buildTargets, checks) {
+  const output = {};
+  const core = {
+    setOutput(name, value) {
+      output[name] = JSON.parse(value).include;
+    },
+  };
+  setMatrices(core, JSON.stringify({ buildTargets, checks }));
+  return output;
+}
 
 test("only the first full system build for each host produces a config diff", () => {
   const system = "nixosConfigurations.frame.config.system.build.toplevel";
@@ -17,7 +24,7 @@ test("only the first full system build for each host produces a config diff", ()
     "darwinConfigurations.mair.system",
   ];
   const targets = attrs.map((attr) => ({ attr, name: attr, runner: "runner" }));
-  const entries = toBuildMatrixEntries(targets);
+  const entries = matrices(targets, {}).build_matrix;
 
   assert.deepEqual(
     entries.map((entry) => entry.diff_machine),
@@ -31,15 +38,18 @@ test("checks use their platform's runner, including VM tests on their own", () =
     "x86_64-linux": { batch: [], nixosTests: ["boot", "network"] },
   };
 
-  assert.deepEqual(toCheckBatchMatrixEntries(checks), [
-    {
-      cmd: 'nix run .#ci-build -- ".#checks.aarch64-darwin.formatter"',
-      name: "Other checks (aarch64-darwin)",
-      os: "nix-ci-darwin",
-    },
-  ]);
+  const { check_batch_matrix, nixos_test_matrix } = matrices([], checks);
   assert.deepEqual(
-    toNixosTestMatrixEntries(checks).map(({ name, os }) => [name, os]),
+    check_batch_matrix.map(({ name, os }) => ({ name, os })),
+    [
+      {
+        name: "Other checks (aarch64-darwin)",
+        os: "nix-ci-darwin",
+      },
+    ],
+  );
+  assert.deepEqual(
+    nixos_test_matrix.map(({ name, os }) => [name, os]),
     [
       ["boot (x86_64-linux)", "nix-ci"],
       ["network (x86_64-linux)", "nix-ci"],

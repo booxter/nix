@@ -72,21 +72,7 @@ jobs:
         env:
           CI_INVENTORY: ${{ steps.ci_inventory.outputs.inventory }}
         with:
-          script: |
-            const targetInventory = require("./.github/scripts/ci-target-inventory.cjs");
-            const inventory = JSON.parse(process.env.CI_INVENTORY);
-            const buildMatrix = {
-              include: targetInventory.toBuildMatrixEntries(inventory.buildTargets)
-            };
-            const checkBatchMatrix = {
-              include: targetInventory.toCheckBatchMatrixEntries(inventory.checks)
-            };
-            const nixosTestMatrix = {
-              include: targetInventory.toNixosTestMatrixEntries(inventory.checks)
-            };
-            core.setOutput("build_matrix", JSON.stringify(buildMatrix));
-            core.setOutput("check_batch_matrix", JSON.stringify(checkBatchMatrix));
-            core.setOutput("nixos_test_matrix", JSON.stringify(nixosTestMatrix));
+          script: require("./.github/scripts/ci-target-inventory.cjs")(core, process.env.CI_INVENTORY);
 
   check_batch:
     needs:
