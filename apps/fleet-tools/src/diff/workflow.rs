@@ -110,8 +110,8 @@ pub(super) fn run_with_backend(
         target.machine, old.id, new.id
     )?;
     let packages = backend.package_diff(&old_link, &new_link)?;
-    let mut classification = packages.classification();
-    packages.render(stdout)?;
+    let mut classification = packages.classification;
+    stdout.write_all(packages.output.as_bytes())?;
 
     if options.details {
         let defaults;

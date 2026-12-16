@@ -65,14 +65,12 @@ fn compare(old: &Snapshot, new: &Snapshot) -> Result<PackageDiff> {
 
 fn assert_classification(old: &Snapshot, new: &Snapshot, expected: Classification) -> String {
     let diff = compare(old, new).expect("packaged dix must compare valid snapshots");
-    let mut bytes = Vec::new();
-    diff.render(&mut bytes).unwrap();
-    let output = String::from_utf8(bytes).unwrap();
+    let output = diff.output;
     assert!(
         !output.is_empty(),
         "a successful comparison must produce a report"
     );
-    assert_eq!(diff.classification(), expected, "report:\n{output}");
+    assert_eq!(diff.classification, expected, "report:\n{output}");
     output
 }
 
@@ -124,6 +122,7 @@ fn packaged_dix_reports_darwin_metadata_updates_as_minor() {
 
     let output = assert_classification(&old, &new, Classification::Minor);
     assert!(!output.contains("darwin-system"), "report:\n{output}");
+    assert!(output.contains("CHANGED (1)"), "report:\n{output}");
     assert!(output.contains("taps-env"), "report:\n{output}");
 }
 
@@ -146,7 +145,7 @@ fn packaged_dix_reports_unversioned_packages_gaining_a_version() {
     let new = Snapshot::new(3, vec![Package::new(4, "example-1.0", MIB)]);
 
     let output = assert_classification(&old, &new, Classification::Major);
-    assert!(output.contains("example unversioned -> 1.0"), "{output}");
+    assert!(output.contains("example <none> -> 1.0"), "{output}");
 }
 
 #[test]
@@ -160,7 +159,7 @@ fn packaged_dix_reports_an_upgrade_as_major() {
         .find(|line| line.contains("example"))
         .expect("the upgraded package must appear in the report");
     assert!(
-        upgrade.contains("1.0") && upgrade.contains("2.0"),
+        upgrade.starts_with("[U*]") && upgrade.contains("1.0") && upgrade.contains("2.0"),
         "{upgrade}"
     );
 }
