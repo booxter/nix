@@ -384,6 +384,27 @@ fn store_paths_are_normalized_in_plain_and_roff_text() {
 }
 
 #[test]
+fn store_path_normalization_preserves_mount_options_and_separators() {
+    let hash = "0123456789abcdfghijklmnpqrsvwxyz";
+    for mode in ["ro", "rw"] {
+        let input = format!("/nix/store/{hash}-pkg+1_2.3?x=y:{mode},/nix/store/{hash}\\-pkg\\-2;");
+        assert_eq!(
+            normalize_store_paths(&input),
+            format!("/nix/store/<path>:{mode},/nix/store/<path>;")
+        );
+    }
+}
+
+#[test]
+fn a_broken_parent_is_not_a_missing_optional_path() {
+    let tree = TempDir::new().unwrap();
+    let path = tree.path().join("etc/config");
+    assert!(!super::path_exists(&path).unwrap());
+    symlink("etc", tree.path().join("etc")).unwrap();
+    assert!(super::path_exists(&path).is_err());
+}
+
+#[test]
 fn generated_tree_copy_normalizes_text_and_skips_package_noise() {
     let source = TempDir::new().expect("source tree");
     let destination = TempDir::new().expect("destination tree");

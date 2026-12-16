@@ -79,7 +79,7 @@ fn materialize_system(
         .map(GeneratedPath::as_path)
         .chain(artifacts.iter().map(Path::new));
     for path in paths {
-        if path_exists(&link.join(path)) {
+        if path_exists(&link.join(path))? {
             copy_generated_path(link, &system, path)?;
             found = true;
         }

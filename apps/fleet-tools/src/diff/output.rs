@@ -49,14 +49,17 @@ fn store_path_end(candidate: &str) -> Option<usize> {
     } else {
         return None;
     };
-    let end = bytes[name_start..]
-        .iter()
-        .position(|byte| {
-            matches!(
-                byte,
-                b'/' | b' ' | b'\t' | b'\r' | b'\n' | b'\'' | b'"' | b'<' | b'>'
-            )
-        })
-        .map_or(bytes.len(), |offset| name_start + offset);
+    // Stop at the first non-name byte so mount options and other adjacent
+    // configuration survive normalization. Roff also escapes internal dashes.
+    let mut end = name_start;
+    while let Some(&byte) = bytes.get(end) {
+        if byte.is_ascii_alphanumeric() || b"+-._?=".contains(&byte) {
+            end += 1;
+        } else if bytes[end..].starts_with(b"\\-") {
+            end += 2;
+        } else {
+            break;
+        }
+    }
     (end > name_start).then_some(end)
 }
