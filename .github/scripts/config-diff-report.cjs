@@ -21,7 +21,6 @@ function validDiff({ classification, status, stdout, stderr }) {
   if (status !== 0) {
     return false;
   }
-  // The classifier accepts empty stdout for a successful unchanged build.
   return (
     classification === "unchanged" ||
     (["major", "minor"].includes(classification) && stdout.trim().length > 0)
@@ -30,46 +29,56 @@ function validDiff({ classification, status, stdout, stderr }) {
 
 function readReport(diffDir, inventory, pull) {
   const targets = Object.entries(JSON.parse(inventory));
-  if (targets.some(([machine, name]) => !machine || typeof name !== "string" || !name)) {
+  if (
+    !targets.length ||
+    targets.some(
+      ([machine, name]) => !machine || typeof name !== "string" || !name,
+    )
+  ) {
     throw new Error("Invalid config diff inventory");
   }
-  const diffs = new Map();
-  const files = fs.existsSync(diffDir) ? fs.readdirSync(diffDir) : [];
-  for (const file of files) {
-    const diff = JSON.parse(fs.readFileSync(path.join(diffDir, file), "utf8"));
-    if (
-      diff.base !== pull.base.sha ||
-      diff.head !== pull.head.sha ||
-      diff.merge !== pull.merge_commit_sha
-    ) {
-      throw new Error(`Config diff revision mismatch in ${file}`);
-    }
-    if (!validDiff(diff) || diffs.has(diff.machine)) {
-      throw new Error(`Invalid or duplicate config diff in ${file}`);
-    }
-    diffs.set(diff.machine, diff);
-  }
-
+  const expected = new Map(targets);
   const report = {
     major: [],
     minor: [],
     unchanged: [],
+    problems: [],
     hasTargets: targets.length > 0,
   };
-  for (const [diff_machine, name] of targets) {
-    const diff = diffs.get(diff_machine);
-    if (!diff) {
-      throw new Error(`Missing config diff for ${name}`);
+  const folders = fs.existsSync(diffDir) ? fs.readdirSync(diffDir) : [];
+  for (const folder of folders) {
+    let diff;
+    try {
+      diff = JSON.parse(
+        fs.readFileSync(path.join(diffDir, folder, "report.json"), "utf8"),
+      );
+      if (
+        !validDiff(diff) ||
+        typeof diff.machine !== "string" ||
+        !/^[\w.-]+$/.test(diff.machine) ||
+        folder !== "config-diff-" + diff.machine ||
+        diff.base !== pull.base.sha ||
+        diff.head !== pull.head.sha ||
+        diff.merge !== pull.merge_commit_sha
+      ) {
+        throw new Error("Invalid comparison");
+      }
+    } catch {
+      report.problems.push("Ignored an invalid or stale comparison.");
+      continue;
     }
-    diffs.delete(diff_machine);
+
+    const name = expected.get(diff.machine);
+    if (!name) {
+      report.problems.push(`Unexpected target: ${diff.machine}`);
+    }
+    expected.delete(diff.machine);
     const group =
       diff.classification === "error" ? "major" : diff.classification;
-    report[group].push({ ...diff, name });
+    report[group].push({ ...diff, name: name ?? diff.machine });
   }
-  if (diffs.size) {
-    throw new Error(
-      `Unexpected config diffs for ${[...diffs.keys()].join(", ")}`,
-    );
+  for (const name of expected.values()) {
+    report.problems.push(`Missing comparison: ${name}`);
   }
   return report;
 }
@@ -100,8 +109,14 @@ function renderDiff(diff, limit) {
   return prefix + block + end;
 }
 
-function reportBlocks({ major, minor, unchanged, hasTargets }, limit) {
+function reportBlocks(
+  { major, minor, unchanged, hasTargets, problems = [] },
+  limit,
+) {
   const blocks = [];
+  if (problems.length) {
+    blocks.push("### Incomplete comparison\n\n" + problems.join("\n"));
+  }
   function section(title, entries, empty) {
     const heading = `### ${title}\n\n`;
     if (!entries.length) {

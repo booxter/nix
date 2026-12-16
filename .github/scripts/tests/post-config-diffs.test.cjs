@@ -79,8 +79,16 @@ async function run(
   const diffDir = await fs.mkdtemp(path.join(os.tmpdir(), "config-diffs-"));
   t.after(() => fs.rm(diffDir, { recursive: true, force: true }));
   for (const [i, artifact] of artifacts.entries()) {
+    const name = "config-diff-" + artifact.machine;
+    const folder = path.join(
+      diffDir,
+      artifacts.slice(0, i).some((a) => a.machine === artifact.machine)
+        ? name + "-duplicate"
+        : name,
+    );
+    await fs.mkdir(folder);
     await fs.writeFile(
-      path.join(diffDir, i + ".json"),
+      path.join(folder, "report.json"),
       JSON.stringify(artifact),
     );
   }
@@ -222,9 +230,22 @@ test("invalid artifacts cannot authorize auto-merge", async (t) => {
   ]) {
     const result = await run(t, { artifacts });
     assert.ok(result.warning);
-    assert.deepEqual(result.posted, []);
+    if (artifacts.length === 1) {
+      assert.deepEqual(result.posted, []);
+    } else {
+      assert.match(result.posted[0], /Incomplete comparison/);
+    }
     assert.equal(result.autoMerge, undefined);
   }
+});
+
+test("a missing host leaves valid comparisons visible without allowing merge", async (t) => {
+  const result = await run(t, {
+    matrix: JSON.stringify({ frame: "frame", mair: "mair" }),
+  });
+  assert.match(result.posted[0], /Missing comparison: mair/);
+  assert.match(result.posted[0], /No changes[\s\S]*frame/);
+  assert.equal(result.autoMerge, undefined);
 });
 
 test("diff failures are visible and block auto-merge", async (t) => {

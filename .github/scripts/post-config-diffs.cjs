@@ -208,6 +208,16 @@ async function postConfigDiffs({
     return;
   }
 
+  if (report.problems.length) {
+    core.warning(report.problems.join("\n"));
+    if (
+      !report.major.length &&
+      !report.minor.length &&
+      !report.unchanged.length
+    ) {
+      return;
+    }
+  }
   const bodies = renderComments(report, {
     BASE_SHA: pull.base.sha,
     HEAD_SHA: pull.merge_commit_sha,
@@ -215,7 +225,7 @@ async function postConfigDiffs({
     RUN_URL: run.html_url,
   });
   await publishComments(github, core, pr, bodies);
-  if (report.hasTargets && !report.major.length) {
+  if (report.hasTargets && !report.major.length && !report.problems.length) {
     core.setOutput("candidate", number);
     core.setOutput("merge", pull.merge_commit_sha);
   }
