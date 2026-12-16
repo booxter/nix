@@ -141,6 +141,15 @@ fn packaged_dix_reports_package_count_changes_as_major() {
 }
 
 #[test]
+fn packaged_dix_reports_unversioned_packages_gaining_a_version() {
+    let old = Snapshot::new(1, vec![Package::new(2, "example", MIB)]);
+    let new = Snapshot::new(3, vec![Package::new(4, "example-1.0", MIB)]);
+
+    let output = assert_classification(&old, &new, Classification::Major);
+    assert!(output.contains("example unversioned -> 1.0"), "{output}");
+}
+
+#[test]
 fn packaged_dix_reports_an_upgrade_as_major() {
     let old = Snapshot::new(1, vec![Package::new(2, "example-1.0", MIB)]);
     let new = Snapshot::new(3, vec![Package::new(4, "example-2.0", MIB)]);

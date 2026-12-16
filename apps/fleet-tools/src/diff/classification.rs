@@ -1,3 +1,4 @@
+use std::fmt;
 use std::io::Write;
 
 use serde::{Deserialize, Serialize};
@@ -38,7 +39,13 @@ struct Change {
 
 #[derive(Debug, Deserialize)]
 struct Version {
-    name: String,
+    name: Option<String>,
+}
+
+impl fmt::Display for Version {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name.as_deref().unwrap_or("unversioned"))
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -107,17 +114,15 @@ impl PackageDiff {
             write!(out, "{} {name}", change.status)?;
             for version in &change.versions {
                 match version {
-                    VersionChange::Added { version } => write!(out, " +{}", version.name)?,
-                    VersionChange::Removed { version } => write!(out, " -{}", version.name)?,
-                    VersionChange::Changed { old, new } => {
-                        write!(out, " {} -> {}", old.name, new.name)?
-                    }
+                    VersionChange::Added { version } => write!(out, " +{version}")?,
+                    VersionChange::Removed { version } => write!(out, " -{version}")?,
+                    VersionChange::Changed { old, new } => write!(out, " {old} -> {new}")?,
                     VersionChange::AmountChanged {
                         version,
                         old_amount,
                         new_amount,
                     } => {
-                        write!(out, " {} ({old_amount} -> {new_amount})", version.name)?;
+                        write!(out, " {version} ({old_amount} -> {new_amount})")?;
                     }
                 }
             }
