@@ -16,6 +16,8 @@ jobs:
   update:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: nix-ci
+    outputs:
+      prepared: ${{ steps.upload.outcome }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,26 +55,37 @@ jobs:
         with:
           script: await require("./.github/scripts/prepare-input-update.cjs")({ exec, core, context });
 
-      - name: Create update token
-        id: app-token
+      - name: Bundle prepared update
+        id: bundle
         if: ${{ !cancelled() && steps.prepare.outputs.publish == 'true' }}
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          UPDATE_APP: flake
+          TARGET: inputs
+          ADD_PATHS: ${{ steps.prepare.outputs.add-paths }}
+          SUMMARY: ${{ runner.temp }}/flake-update-body.md
         with:
-          client-id: ${{ vars.CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
+          script: await require("./.github/scripts/update-artifact.cjs").pack();
 
-      - name: Create pull request
-        if: ${{ !cancelled() && steps.prepare.outputs.publish == 'true' && steps.app-token.outcome == 'success' }}
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
+      - name: Upload prepared update
+        id: upload
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          token: ${{ steps.app-token.outputs.token }}
-          base: ${{ github.event.repository.default_branch }}
-          sign-commits: true
-          commit-message: "flake: update inputs"
-          title: "flake: update inputs"
-          body-path: ${{ runner.temp }}/flake-update-body.md
-          branch: ci/flake-update
-          delete-branch: true
-          add-paths: ${{ steps.prepare.outputs.add-paths }}
+          name: update-${{ github.run_attempt }}-flake-inputs
+          path: ${{ runner.temp }}/update.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    # Tack may retain successful pins even if another pin failed.
+    needs: update
+    if: ${{ !cancelled() && needs.update.outputs.prepared == 'success' }}
+    uses: ./.github/workflows/publish-update.yml
+    with:
+      app: flake
+      target: inputs
+      branch: ci/flake-update
+      title: "flake: update inputs"
+    secrets:
+      CI_APP_PRIVATE_KEY: ${{ secrets.CI_APP_PRIVATE_KEY }}
