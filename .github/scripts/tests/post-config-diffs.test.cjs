@@ -68,9 +68,7 @@ async function run(
   t,
   {
     artifacts = [unchanged],
-    matrix = JSON.stringify({
-      include: [{ name: "frame", diff_machine: "frame" }],
-    }),
+    matrix = JSON.stringify({ frame: "frame" }),
     head = "current",
     pages = [[old]],
     failPart,
@@ -150,7 +148,7 @@ async function run(
         result.warning = message;
       },
     },
-    env: { BUILD_MATRIX: matrix },
+    env: { DIFF_TARGETS: matrix },
     diffDir,
   };
   await postConfigDiffs(options);

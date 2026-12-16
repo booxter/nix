@@ -202,7 +202,7 @@ async function postConfigDiffs({
 
   let report;
   try {
-    report = readReport(diffDir, env.BUILD_MATRIX, pull);
+    report = readReport(diffDir, env.DIFF_TARGETS, pull);
   } catch (error) {
     core.warning(`Skipping config diff report: ${error.message}`);
     return;

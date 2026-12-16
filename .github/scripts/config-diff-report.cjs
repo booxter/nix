@@ -28,18 +28,11 @@ function validDiff({ classification, status, stdout, stderr }) {
   );
 }
 
-function readReport(diffDir, matrix, pull) {
-  const { include } = JSON.parse(matrix);
-  if (
-    !Array.isArray(include) ||
-    include.some(
-      (entry) => typeof entry?.diff_machine !== "string" || !entry.name,
-    )
-  ) {
-    throw new Error("Invalid config diff build matrix");
+function readReport(diffDir, inventory, pull) {
+  const targets = Object.entries(JSON.parse(inventory));
+  if (targets.some(([machine, name]) => !machine || typeof name !== "string" || !name)) {
+    throw new Error("Invalid config diff inventory");
   }
-
-  const targets = include.filter((entry) => entry.diff_machine);
   const diffs = new Map();
   const files = fs.existsSync(diffDir) ? fs.readdirSync(diffDir) : [];
   for (const file of files) {
@@ -63,7 +56,7 @@ function readReport(diffDir, matrix, pull) {
     unchanged: [],
     hasTargets: targets.length > 0,
   };
-  for (const { diff_machine, name } of targets) {
+  for (const [diff_machine, name] of targets) {
     const diff = diffs.get(diff_machine);
     if (!diff) {
       throw new Error(`Missing config diff for ${name}`);

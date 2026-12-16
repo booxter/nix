@@ -56,9 +56,7 @@ jobs:
     name: Format check
     runs-on: nix-ci
     outputs:
-      build_matrix: ${{ steps.ci_matrices.outputs.build_matrix }}
-      check_batch_matrix: ${{ steps.ci_matrices.outputs.check_batch_matrix }}
-      nixos_test_matrix: ${{ steps.ci_matrices.outputs.nixos_test_matrix }}
+      inventory: ${{ steps.ci_inventory.outputs.inventory }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,21 +86,13 @@ jobs:
           inventory="$(nix eval --json .#lib.ci)"
           printf 'inventory=%s\n' "${inventory}" >>"${GITHUB_OUTPUT}"
 
-      - name: Compute CI matrices
-        id: ci_matrices
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          CI_INVENTORY: ${{ steps.ci_inventory.outputs.inventory }}
-        with:
-          script: require("./.github/scripts/ci-target-inventory.cjs").setMatrices(core, process.env.CI_INVENTORY);
-
-  check_batch:
+  checks:
     needs:
       - format
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.format.outputs.check_batch_matrix) }}
+      matrix: ${{ fromJson(needs.format.outputs.inventory).check }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -115,59 +105,21 @@ jobs:
       - name: Materialize patched inputs
         run: nix-build .tack -A _patched -o .tack/patched
 
-      - name: Run batched checks
+      - name: Run checks
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           TARGETS: ${{ toJSON(matrix.targets) }}
         with:
-          script: await require("./.github/scripts/ci-target-inventory.cjs").build(exec, process.env.TARGETS);
-
-  nixos_test:
-    needs:
-      - format
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJson(needs.format.outputs.nixos_test_matrix) }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-
-      - name: Materialize patched inputs
-        run: nix-build .tack -A _patched -o .tack/patched
-
-      - name: Run NixOS test
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          TARGETS: ${{ toJSON(matrix.targets) }}
-        with:
-          script: await require("./.github/scripts/ci-target-inventory.cjs").build(exec, process.env.TARGETS);
+          script: await require("./.github/scripts/build.cjs").build(exec, process.env.TARGETS);
 
   check-success:
     name: Regular checks
     if: ${{ always() }}
-    needs:
-      - check_batch
-      - nixos_test
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.repository.id && 'ubuntu-latest' || 'nix-ci' }}
+    needs: checks
+    runs-on: ubuntu-latest
     steps:
-      - name: Check regular check results
-        run: |
-          set -euo pipefail
-
-          batch_result="${{ needs.check_batch.result }}"
-          nixos_test_result="${{ needs.nixos_test.result }}"
-          if [ "${batch_result}" != "success" ] || [ "${nixos_test_result}" != "success" ]; then
-            echo "Batched checks: ${batch_result}"
-            echo "NixOS tests: ${nixos_test_result}"
-            exit 1
-          fi
-          echo "All regular checks passed."
+      - if: needs.checks.result != 'success'
+        run: exit 1
 
   build:
     needs:
@@ -176,7 +128,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.format.outputs.build_matrix) }}
+      matrix: ${{ fromJson(needs.format.outputs.inventory).build }}
 
     timeout-minutes: 90
 
@@ -186,7 +138,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' && '0' || '1' }}
 
       - name: Materialize patched inputs
         run: nix-build .tack -A _patched -o .tack/patched
@@ -196,7 +148,7 @@ jobs:
         env:
           TARGETS: ${{ toJSON(matrix.targets) }}
         with:
-          script: await require("./.github/scripts/ci-target-inventory.cjs").build(exec, process.env.TARGETS);
+          script: await require("./.github/scripts/build.cjs").build(exec, process.env.TARGETS);
 
       - name: Generate config diff
         if: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' }}
@@ -226,24 +178,7 @@ jobs:
           path: diff-output/*.json
           if-no-files-found: warn
 
-  # TODO: Re-enable this job and its ci-success checks after completing the 26.11 switch.
-  # mair-vm:
-  #   needs:
-  #     - format
-  #   name: darwin vm mair (aarch64-darwin)
-  #   runs-on: nix-ci-darwin
-  #   timeout-minutes: 90
-  #   steps:
-  #     - name: Checkout
-  #       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-  #       with:
-  #         persist-credentials: false
-  #
-  #     - name: Boot and activate mair
-  #       shell: bash
-  #       # Replace the step shell so cancellation reaches the script.
-  #       run: exec .github/scripts/boot-mair-vm.sh
-
+  # TODO: Restore the mair VM boot test after the 26.11 switch.
   ci-success:
     name: CI (all jobs)
     if: ${{ always() }}
@@ -252,25 +187,7 @@ jobs:
       - format
       - check-success
       - build
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.repository.id && 'ubuntu-latest' || 'nix-ci' }}
+    runs-on: ubuntu-latest
     steps:
-      - name: Check job results
-        run: |
-          set -euo pipefail
-
-          results=(
-            "workflow-tests=${{ needs.workflow-tests.result }}"
-            "format=${{ needs.format.result }}"
-            "check-success=${{ needs.check-success.result }}"
-            "build=${{ needs.build.result }}"
-          )
-
-          for result in "${results[@]}"; do
-            if [[ "$result" != *=success ]]; then
-              echo "One or more CI jobs failed."
-              echo "$result"
-              exit 1
-            fi
-          done
-
-          echo "All CI jobs passed."
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1

@@ -17,7 +17,7 @@ jobs:
       github.event.workflow_run.path == '.github/workflows/build-targets.yml'
     runs-on: nix-ci
     outputs:
-      matrix: ${{ steps.inventory.outputs.build_matrix }}
+      targets: ${{ steps.targets.outputs.targets }}
     steps:
       # workflow_run uses the default branch. Never run the PR's code here.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,14 +27,8 @@ jobs:
       - run: nix-build .tack -A _patched -o .tack/patched
       - id: targets
         run: |
-          targets="$(nix eval --json .#lib.ci.buildTargets)"
+          targets="$(nix eval --json .#lib.ci.diffTargets)"
           printf 'targets=%s\n' "$targets" >> "$GITHUB_OUTPUT"
-      - id: inventory
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          TARGETS: ${{ steps.targets.outputs.targets }}
-        with:
-          script: require("./.github/scripts/ci-target-inventory.cjs").setBuildMatrix(core, process.env.TARGETS);
 
   report:
     needs: inventory
@@ -62,7 +56,7 @@ jobs:
       - id: report
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          BUILD_MATRIX: ${{ needs.inventory.outputs.matrix }}
+          DIFF_TARGETS: ${{ needs.inventory.outputs.targets }}
           DIFF_DIR: ${{ runner.temp }}/diff-output
         with:
           script: await require("./.github/scripts/post-config-diffs.cjs").postConfigDiffs({ github, context, core });
