@@ -78,4 +78,4 @@ jobs:
           TESTED_MERGE: ${{ needs.report.outputs.merge }}
           PR_NUMBER: ${{ needs.report.outputs.candidate }}
         with:
-          script: await require("./.github/scripts/post-config-diffs.cjs").enableAutoMerge({ github, context, core });
+          script: await require("./.github/scripts/merge-config-update.cjs").enableAutoMerge({ github, context, core });

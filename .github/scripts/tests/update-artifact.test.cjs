@@ -16,6 +16,7 @@ async function fixture(t, app = "flake", target = "inputs") {
   await fs.mkdir(root);
   const env = {
     GITHUB_SHA: "base",
+    GITHUB_EVENT_NAME: "schedule",
     GITHUB_RUN_ID: "100",
     GITHUB_RUN_ATTEMPT: "2",
     UPDATE_APP: app,
@@ -81,7 +82,7 @@ test("a fresh publisher restores pins, regenerated schemas and PR text", async (
   }
   assert.equal(
     await fs.readFile(path.join(f.env.RUNNER_TEMP, "body.md"), "utf8"),
-    "update summary",
+    "<!-- scheduled-flake-update -->\nupdate summary",
   );
   assert.equal(f.outputs["add-paths"].split("\n").length, 3);
 });

@@ -169,7 +169,14 @@ async function unpack({ core, env = process.env, root = process.cwd() }) {
       await fs.writeFile(destination, content);
     }
   }
-  await fs.writeFile(path.join(env.RUNNER_TEMP, "body.md"), update.body);
+  const marker =
+    env.UPDATE_APP === "flake"
+      ? `<!-- ${env.GITHUB_EVENT_NAME === "schedule" ? "scheduled" : "manual"}-flake-update -->\n`
+      : "";
+  await fs.writeFile(
+    path.join(env.RUNNER_TEMP, "body.md"),
+    marker + update.body,
+  );
   core.setOutput(
     "add-paths",
     entries.map(([name]) => `:(literal)${name}`).join("\n"),

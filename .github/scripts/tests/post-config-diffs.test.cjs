@@ -5,11 +5,11 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const { postConfigDiffs } = require("../post-config-diffs.cjs");
 const {
-  postConfigDiffs,
   autoMergeSkipReason,
   enableAutoMerge,
-} = require("../post-config-diffs.cjs");
+} = require("../merge-config-update.cjs");
 
 const scheduled = {
   node_id: "pr",
@@ -19,7 +19,7 @@ const scheduled = {
   merge_commit_sha: "merge",
   head: { sha: "current", ref: "ci/flake-update", repo: { id: 1 } },
   title: "flake: update inputs",
-  body: "Automated update of flake inputs.\nTrigger: schedule",
+  body: "<!-- scheduled-flake-update -->\nUpdated inputs",
   draft: false,
   state: "open",
 };
@@ -39,7 +39,7 @@ test("only open scheduled lock updates qualify for auto-merge", () => {
     { head: { ...scheduled.head, repo: { id: 2 } } },
     { draft: true },
     { state: "closed" },
-    { title: "unrelated" },
+    { body: "Automated update of flake inputs.\nTrigger: schedule" },
     { body: null },
     { body: "Automated update of flake inputs.\nTrigger: workflow_dispatch" },
     { head: { ...scheduled.head, ref: "feature" } },
