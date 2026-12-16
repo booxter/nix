@@ -83,13 +83,7 @@ async function publishComments(github, core, pr, bodies) {
   }
 }
 
-function autoMergeSkipReason(pull, report, files) {
-  if (!report.hasTargets) {
-    return "no config diff targets";
-  }
-  if (report.major.length) {
-    return "major changes or failed diffs";
-  }
+function autoMergeSkipReason(pull, files) {
   if (pull.draft || pull.state !== "open") {
     return "draft or closed pull request";
   }
@@ -107,14 +101,19 @@ function autoMergeSkipReason(pull, report, files) {
   return null;
 }
 
-async function enableAutoMerge(github, core, pr, pull, report) {
+async function enableAutoMerge({ github, context, core, env = process.env }) {
+  const pr = { ...context.repo, pull_number: Number(env.PR_NUMBER) };
+  const { data: pull } = await github.rest.pulls.get(pr);
+  if (pull.head.sha !== context.payload.workflow_run.head_sha) {
+    return;
+  }
   try {
     // Only single-file PRs need a lookup. Request two to detect a newly added file.
     const files =
       pull.changed_files === 1
         ? (await github.rest.pulls.listFiles({ ...pr, per_page: 2 })).data
         : [];
-    const reason = autoMergeSkipReason(pull, report, files);
+    const reason = autoMergeSkipReason(pull, files);
     if (reason) {
       core.notice(`Skipping auto-merge: ${reason}.`);
       return;
@@ -198,7 +197,9 @@ async function postConfigDiffs({
     RUN_URL: run.html_url,
   });
   await publishComments(github, core, pr, bodies);
-  await enableAutoMerge(github, core, pr, pull, report);
+  if (report.hasTargets && !report.major.length) {
+    core.setOutput("candidate", number);
+  }
 }
 
-module.exports = { postConfigDiffs, autoMergeSkipReason };
+module.exports = { postConfigDiffs, enableAutoMerge, autoMergeSkipReason };

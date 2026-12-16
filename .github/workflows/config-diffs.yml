@@ -38,9 +38,11 @@ jobs:
 
   report:
     needs: inventory
+    outputs:
+      candidate: ${{ steps.report.outputs.candidate }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       actions: read
       pull-requests: write
     steps:
@@ -56,9 +58,29 @@ jobs:
           merge-multiple: true
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - id: report
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           BUILD_MATRIX: ${{ needs.inventory.outputs.matrix }}
           DIFF_DIR: ${{ runner.temp }}/diff-output
         with:
           script: await require("./.github/scripts/post-config-diffs.cjs").postConfigDiffs({ github, context, core });
+
+  merge:
+    needs: report
+    if: needs.report.outputs.candidate != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ needs.report.outputs.candidate }}
+        with:
+          script: await require("./.github/scripts/post-config-diffs.cjs").enableAutoMerge({ github, context, core });

@@ -8,6 +8,7 @@ const test = require("node:test");
 const {
   postConfigDiffs,
   autoMergeSkipReason,
+  enableAutoMerge,
 } = require("../post-config-diffs.cjs");
 
 const scheduled = {
@@ -24,12 +25,11 @@ const scheduled = {
 
 const lock = { filename: ".tack/pins.lock.json" };
 
-test("only open scheduled lock updates with complete, non-major diffs qualify", () => {
-  const report = { hasTargets: true, major: [] };
-  assert.equal(autoMergeSkipReason(scheduled, report, [lock]), null);
+test("only open scheduled lock updates qualify for auto-merge", () => {
+  assert.equal(autoMergeSkipReason(scheduled, [lock]), null);
   const schema = { filename: "nixos/_mixins/bazarr/schema.json" };
   for (const files of [[], [schema], [lock, schema]]) {
-    assert.ok(autoMergeSkipReason(scheduled, report, files));
+    assert.ok(autoMergeSkipReason(scheduled, files));
   }
   for (const change of [
     { draft: true },
@@ -39,14 +39,8 @@ test("only open scheduled lock updates with complete, non-major diffs qualify", 
     { body: "Automated update of flake inputs.\nTrigger: workflow_dispatch" },
     { head: { ref: "feature" } },
   ]) {
-    assert.ok(autoMergeSkipReason({ ...scheduled, ...change }, report, [lock]));
+    assert.ok(autoMergeSkipReason({ ...scheduled, ...change }, [lock]));
   }
-  assert.ok(
-    autoMergeSkipReason(scheduled, { ...report, hasTargets: false }, [lock]),
-  );
-  assert.ok(
-    autoMergeSkipReason(scheduled, { ...report, major: ["change"] }, [lock]),
-  );
 });
 
 const old = {
@@ -126,7 +120,7 @@ async function run(
     },
   };
 
-  await postConfigDiffs({
+  const options = {
     github,
     context: {
       repo: { owner: "example", repo: "nix" },
@@ -140,6 +134,9 @@ async function run(
       },
     },
     core: {
+      setOutput(name, value) {
+        result[name] = value;
+      },
       notice() {},
       warning(message) {
         result.warning = message;
@@ -147,7 +144,11 @@ async function run(
     },
     env: { BUILD_MATRIX: matrix },
     diffDir,
-  });
+  };
+  await postConfigDiffs(options);
+  if (result.candidate) {
+    await enableAutoMerge({ ...options, env: { PR_NUMBER: result.candidate } });
+  }
   return result;
 }
 
