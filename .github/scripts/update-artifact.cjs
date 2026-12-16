@@ -4,6 +4,32 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { allowedPaths } = require("./update-paths.cjs");
 
+const prefixes = new Map([
+  ["update-packages", "ci/package-update-"],
+  ["update-oci-images", "ci/oci-image-update-"],
+  ["update-go-modules", "ci/go-module-update-"],
+  ["update-rust-crates", "ci/rust-crate-update-"],
+]);
+
+// The caller's matrix and the bundle both come from preparation jobs.
+// Check their destination against the publisher's own trusted inventory.
+function publicationScope(env) {
+  const { UPDATE_APP: app, TARGET: target } = env;
+  const flake = app === "flake" && target === "inputs";
+  const paths = flake ? null : allowedPaths(app, target);
+  const branch = flake
+    ? "ci/flake-update"
+    : prefixes.get(app) + target.replace(/[^A-Za-z0-9._-]/g, "-");
+  if (
+    branch !== env.UPDATE_BRANCH ||
+    !env.UPDATE_TITLE ||
+    /[\r\n\0]/.test(env.UPDATE_TITLE)
+  ) {
+    throw new Error("Invalid update destination");
+  }
+  return paths;
+}
+
 // The two preparation jobs already select literal Git pathspecs. Transfer only
 // those files, including a null entry for a removed Tack patch.
 async function pack(env = process.env, root = process.cwd()) {
@@ -31,6 +57,8 @@ async function pack(env = process.env, root = process.cwd()) {
     app: env.UPDATE_APP,
     target: env.TARGET,
     sha: env.GITHUB_SHA,
+    run: env.GITHUB_RUN_ID,
+    attempt: env.GITHUB_RUN_ATTEMPT,
     body,
     files,
   };
@@ -55,10 +83,30 @@ function flakeFile(file) {
   );
 }
 
-async function unpack({ core, env = process.env, root = process.cwd() }) {
-  const file = path.join(env.RUNNER_TEMP, "prepared", "update.json");
-  const update = JSON.parse(await fs.readFile(file, "utf8"));
+async function checkDestination(root, name) {
+  let current = root;
+  for (const component of name.split("/")) {
+    current = path.join(current, component);
+    try {
+      const stat = await fs.lstat(current);
+      const final = current === path.join(root, name);
+      if (final ? !stat.isFile() : !stat.isDirectory()) {
+        throw new Error(`Unsafe update destination: ${name}`);
+      }
+    } catch (error) {
+      if (error.code === "ENOENT" && tackPatch(name)) {
+        return;
+      }
+      throw error;
+    }
+  }
+}
+
+function validateBundle(update, env) {
   if (
+    !update ||
+    update.run !== env.GITHUB_RUN_ID ||
+    update.attempt !== env.GITHUB_RUN_ATTEMPT ||
     update.sha !== env.GITHUB_SHA ||
     update.app !== env.UPDATE_APP ||
     update.target !== env.TARGET
@@ -66,19 +114,50 @@ async function unpack({ core, env = process.env, root = process.cwd() }) {
     throw new Error("Unexpected update identity");
   }
 
-  const allowed =
-    update.app === "flake" ? null : allowedPaths(update.app, update.target);
-  const entries = Object.entries(update.files);
-  if (!entries.length || typeof update.body !== "string") {
+  const allowed = publicationScope(env);
+  if (
+    !update.files ||
+    typeof update.files !== "object" ||
+    Array.isArray(update.files) ||
+    typeof update.body !== "string" ||
+    !update.body.trim() ||
+    update.body.includes("\0")
+  ) {
     throw new Error("Incomplete update");
+  }
+  const entries = Object.entries(update.files);
+  if (
+    !entries.length ||
+    allowed?.some((file) => !Object.hasOwn(update.files, file))
+  ) {
+    throw new Error("Missing update files");
   }
   for (const [name, content] of entries) {
     if (!(allowed ? allowed.includes(name) : flakeFile(name))) {
       throw new Error(`Unexpected update path: ${name}`);
     }
-    if (typeof content !== "string" && !(content === null && tackPatch(name))) {
+    if (content === null && tackPatch(name)) {
+      continue;
+    }
+    if (typeof content !== "string" || content.includes("\0")) {
       throw new Error(`Invalid file contents: ${name}`);
     }
+    if (name.endsWith(".json")) {
+      JSON.parse(content);
+    }
+  }
+  return entries;
+}
+
+async function unpack({ core, env = process.env, root = process.cwd() }) {
+  const file = path.join(env.RUNNER_TEMP, "prepared", "update.json");
+  if (!(await fs.lstat(file)).isFile()) {
+    throw new Error("Expected a regular update artifact");
+  }
+  const update = JSON.parse(await fs.readFile(file, "utf8"));
+  const entries = validateBundle(update, env);
+  for (const [name] of entries) {
+    await checkDestination(root, name);
   }
 
   for (const [name, content] of entries) {

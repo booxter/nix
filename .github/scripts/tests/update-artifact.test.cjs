@@ -16,8 +16,13 @@ async function fixture(t, app = "flake", target = "inputs") {
   await fs.mkdir(root);
   const env = {
     GITHUB_SHA: "base",
+    GITHUB_RUN_ID: "100",
+    GITHUB_RUN_ATTEMPT: "2",
     UPDATE_APP: app,
     TARGET: target,
+    UPDATE_BRANCH:
+      app === "flake" ? "ci/flake-update" : "ci/rust-crate-update-fleet-tools",
+    UPDATE_TITLE: "update",
     RUNNER_TEMP: temp,
     SUMMARY: path.join(temp, "summary.md"),
   };
@@ -35,6 +40,11 @@ async function fixture(t, app = "flake", target = "inputs") {
     artifact,
     async publish() {
       await unpack({ core, env, root });
+    },
+    async original(name) {
+      const destination = path.join(root, name);
+      await fs.mkdir(path.dirname(destination), { recursive: true });
+      await fs.writeFile(destination, "original");
     },
     async bundle(files) {
       await fs.writeFile(env.SUMMARY, "update summary");
@@ -61,6 +71,9 @@ test("a fresh publisher restores pins, regenerated schemas and PR text", async (
     "nixos/_mixins/bazarr/schema.json": '{"version":"1.6.3"}',
     "nixos/_mixins/servarr/schema/sonarr.json": "{}",
   };
+  for (const name of Object.keys(files)) {
+    await f.original(name);
+  }
   await f.bundle(files);
   await f.publish();
   for (const [file, text] of Object.entries(files)) {
@@ -75,6 +88,7 @@ test("a fresh publisher restores pins, regenerated schemas and PR text", async (
 
 test("the publisher enforces the original target even after preparation", async (t) => {
   const f = await fixture(t, "update-rust-crates", "fleet-tools");
+  await f.original("apps/fleet-tools/Cargo.lock");
   await f.bundle({ "apps/fleet-tools/Cargo.lock": "version = 4\n" });
   await f.publish();
   assert.equal(
@@ -94,4 +108,52 @@ test("out-of-scope changes reject the entire update before files are written", a
   await assert.rejects(f.publish(), /Unexpected update path/);
   assert.deepEqual(await fs.readdir(f.root), []);
   assert.deepEqual(f.outputs, {});
+});
+
+test("stale, misdirected and malformed bundles never reach publication", async (t) => {
+  const file = ".tack/pins.lock.json";
+  for (const change of [
+    { run: "99" },
+    { attempt: "1" },
+    { sha: "older" },
+    { body: "" },
+    { files: {} },
+    { files: { [file]: null } },
+    { files: { [file]: "broken JSON" } },
+    { files: { ".tack/patches/../../bad.patch": "bad" } },
+  ]) {
+    const f = await fixture(t);
+    await f.original(file);
+    await f.bundle({ [file]: "{}" });
+    const update = JSON.parse(await fs.readFile(f.artifact, "utf8"));
+    await fs.writeFile(f.artifact, JSON.stringify({ ...update, ...change }));
+    await assert.rejects(f.publish());
+    assert.equal(
+      await fs.readFile(path.join(f.root, file), "utf8"),
+      "original",
+    );
+    assert.deepEqual(f.outputs, {});
+  }
+});
+
+test("a prepared update cannot select another publication branch", async (t) => {
+  const f = await fixture(t);
+  await f.bundle({ ".tack/pins.lock.json": "{}" });
+  f.env.UPDATE_BRANCH = "master";
+  await assert.rejects(f.publish(), /destination/);
+});
+
+test("the publisher rejects a symlinked destination before writing any files", async (t) => {
+  const f = await fixture(t);
+  await f.original(".tack/pins.lock.json");
+  await fs.symlink(f.env.RUNNER_TEMP, path.join(f.root, ".tack", "patches"));
+  await f.bundle({
+    ".tack/pins.lock.json": "{}",
+    ".tack/patches/input.patch": "change",
+  });
+  await assert.rejects(f.publish(), /Unsafe update destination/);
+  assert.equal(
+    await fs.readFile(path.join(f.root, ".tack/pins.lock.json"), "utf8"),
+    "original",
+  );
 });
