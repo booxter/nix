@@ -32,7 +32,27 @@ jobs:
           ref: ${{ github.sha }}
       - run: node --test .github/scripts/tests/*.test.cjs
 
+  authorize:
+    name: Authorize self-hosted builds
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Require owner approval of the exact fork revision
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.repository.id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" |
+            jq -e --arg owner "$GITHUB_REPOSITORY_OWNER" --arg sha "$HEAD_SHA" '
+              [ .[][] | select(.user.login == $owner and .state != "COMMENTED") ]
+              | last | .state == "APPROVED" and .commit_id == $sha
+            '
+
   format:
+    needs: authorize
     name: Format check
     runs-on: nix-ci
     outputs:
@@ -134,7 +154,7 @@ jobs:
     needs:
       - check_batch
       - nixos_test
-    runs-on: nix-ci
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.repository.id && 'ubuntu-latest' || 'nix-ci' }}
     steps:
       - name: Check regular check results
         run: |
@@ -290,7 +310,7 @@ jobs:
       - check-success
       - build
       - post-config-diffs
-    runs-on: nix-ci
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.repository.id && 'ubuntu-latest' || 'nix-ci' }}
     steps:
       - name: Check job results
         run: |
