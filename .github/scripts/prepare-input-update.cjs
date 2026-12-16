@@ -4,6 +4,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const failedInputs = require("./tack-report.cjs");
 
+const { pack } = require("./update-artifact.cjs");
 const { schemaPaths } = require("./update-paths.cjs");
 
 async function schemaVersion(root, file) {
@@ -136,6 +137,16 @@ module.exports = async function prepare({
     { cwd: root },
   );
 
-  core.setOutput("files", JSON.stringify(files));
+  await pack(
+    files,
+    path.join(temp, "flake-update-body.md"),
+    {
+      ...process.env,
+      RUNNER_TEMP: temp,
+      UPDATE_APP: "flake",
+      TARGET: "inputs",
+    },
+    root,
+  );
   core.setOutput("publish", true);
 };

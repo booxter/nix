@@ -2,7 +2,11 @@
 
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { allowedPaths, schemaPaths } = require("./update-paths.cjs");
+const {
+  allowedPaths,
+  schemaPaths,
+  checkPackagePaths,
+} = require("./update-paths.cjs");
 
 const prefixes = new Map([
   ["update-packages", "ci/package-update-"],
@@ -26,9 +30,14 @@ function publicationScope(env) {
   return { paths, branch };
 }
 
-async function pack(env = process.env, root = process.cwd()) {
+async function preparePackage(exec, env = process.env) {
+  const files = await checkPackagePaths({ exec, env });
+  await pack(files, env.SUMMARY, env);
+}
+
+async function pack(paths, summary, env = process.env, root = process.cwd()) {
   const files = {};
-  for (const file of JSON.parse(env.UPDATE_FILES)) {
+  for (const file of paths) {
     const source = path.join(root, file);
     try {
       if (!(await fs.lstat(source)).isFile()) {
@@ -42,7 +51,7 @@ async function pack(env = process.env, root = process.cwd()) {
       files[file] = null;
     }
   }
-  const body = await fs.readFile(env.SUMMARY, "utf8");
+  const body = await fs.readFile(summary, "utf8");
   const update = {
     app: env.UPDATE_APP,
     target: env.TARGET,
@@ -174,4 +183,4 @@ async function unpack({ core, env = process.env, root = process.cwd() }) {
   );
 }
 
-module.exports = { pack, unpack };
+module.exports = { preparePackage, pack, unpack };

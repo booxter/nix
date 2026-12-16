@@ -54,11 +54,9 @@ async function fixture(t, app = "flake", target = "inputs") {
         await fs.writeFile(source, content);
       }
       await pack(
-        {
-          ...env,
-          RUNNER_TEMP: prepared,
-          UPDATE_FILES: JSON.stringify(Object.keys(files)),
-        },
+        Object.keys(files),
+        env.SUMMARY,
+        { ...env, RUNNER_TEMP: prepared },
         path.join(temp, "source"),
       );
     },

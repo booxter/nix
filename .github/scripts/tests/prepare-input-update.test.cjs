@@ -75,6 +75,7 @@ async function fixture(
         if (args.includes(".#update-schemas")) {
           return refreshSchemas(root);
         }
+        await fs.writeFile(path.join(temp, "flake-update-body.md"), "summary");
       },
     },
   };
@@ -86,6 +87,13 @@ async function fixture(
   };
 }
 
+async function bundledFiles({ temp }) {
+  const update = JSON.parse(
+    await fs.readFile(path.join(temp, "update.json"), "utf8"),
+  );
+  return Object.keys(update.files);
+}
+
 async function writeSchemas(root, schemas) {
   for (const [file, schema] of Object.entries(schemas)) {
     const target = path.join(root, "nixos/_mixins", file);
@@ -95,7 +103,7 @@ async function writeSchemas(root, schemas) {
 }
 
 test("a partial nixpkgs update reports only changed schemas and their version bumps", async (t) => {
-  const { options, outputs, details } = await fixture(t, {
+  const { options, details } = await fixture(t, {
     updatedPin: "nixpkgs",
     refreshSchemas(root) {
       return writeSchemas(root, {
@@ -119,7 +127,7 @@ test("a partial nixpkgs update reports only changed schemas and their version bu
   });
 
   await prepare(options);
-  assert.deepEqual(JSON.parse(outputs.files), [
+  assert.deepEqual(await bundledFiles(options), [
     ".tack/pins.lock.json",
     "nixos/_mixins/bazarr/schema.json",
     "nixos/_mixins/seerr/schema/settings.json",
@@ -164,7 +172,7 @@ test("partial updates can be published with failed inputs named and rejected pat
   });
   await prepare(options);
   assert.equal(outputs.publish, true);
-  assert.deepEqual(JSON.parse(outputs.files), [
+  assert.deepEqual(await bundledFiles(options), [
     ".tack/pins.lock.json",
     ".tack/diffs/good.diff",
   ]);
@@ -196,7 +204,7 @@ test("an unchanged successful update still lets the PR action reconcile its bran
   options.outcome = "success";
   await prepare(options);
   assert.equal(outputs.publish, true);
-  assert.deepEqual(JSON.parse(outputs.files), [".tack/pins.lock.json"]);
+  assert.deepEqual(await bundledFiles(options), [".tack/pins.lock.json"]);
 });
 
 test("a broken summary fails preparation and never enables publication", async (t) => {

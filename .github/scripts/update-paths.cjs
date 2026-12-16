@@ -37,7 +37,7 @@ function allowedPaths(app, target) {
   throw new Error(`Unknown update target: ${app} ${target}`);
 }
 
-async function checkPackagePaths({ exec, core, env = process.env }) {
+async function checkPackagePaths({ exec, env = process.env }) {
   const allowed = allowedPaths(env.UPDATE_APP, env.TARGET);
   const commands = [
     ["diff", "--name-only", "--no-renames", "-z", "HEAD"],
@@ -52,7 +52,7 @@ async function checkPackagePaths({ exec, core, env = process.env }) {
     }
   }
 
-  core.setOutput("files", JSON.stringify(allowed));
+  return allowed;
 }
 
 module.exports = { allowedPaths, checkPackagePaths, schemaPaths };

@@ -56,25 +56,14 @@ jobs:
       - name: Format updated files
         run: nix fmt .
 
-      - name: Check update scope
-        id: scope
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          TARGET: ${{ inputs.target }}
-          UPDATE_APP: ${{ inputs.app }}
-        with:
-          script: await require("./.github/scripts/update-paths.cjs").checkPackagePaths({ exec, core });
-
-      - name: Bundle prepared update
-        id: bundle
+      - name: Validate and bundle package update
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           UPDATE_APP: ${{ inputs.app }}
           TARGET: ${{ inputs.target }}
-          UPDATE_FILES: ${{ steps.scope.outputs.files }}
           SUMMARY: ${{ runner.temp }}/package-update-pr-body.md
         with:
-          script: await require("./.github/scripts/update-artifact.cjs").pack();
+          script: await require("./.github/scripts/update-artifact.cjs").preparePackage(exec);
 
       - name: Upload prepared update
         id: upload

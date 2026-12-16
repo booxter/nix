@@ -122,9 +122,8 @@ test("real tack keeps a conflicting pin while publishing the other input's updat
     },
   });
   assert.equal(outputs.publish, true);
-  const body = await fs.readFile(
-    path.join(temp, "flake-update-body.md"),
-    "utf8",
+  const { body, files } = JSON.parse(
+    await fs.readFile(path.join(temp, "update.json"), "utf8"),
   );
   assert.match(body, /`good`/);
   assert.match(body, /`bad` stayed pinned/);
@@ -132,7 +131,7 @@ test("real tack keeps a conflicting pin while publishing the other input's updat
     "--literal-pathspecs",
     "add",
     "--",
-    ...JSON.parse(outputs.files),
+    ...Object.keys(files),
   ]);
   const proposedFiles = command(root, "git", [
     "diff",
