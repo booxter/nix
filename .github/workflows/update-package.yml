@@ -19,6 +19,10 @@ on:
       CI_APP_PRIVATE_KEY:
         required: true
 
+concurrency:
+  group: ${{ inputs.app }}-${{ inputs.target }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
