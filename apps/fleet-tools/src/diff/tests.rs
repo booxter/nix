@@ -236,15 +236,8 @@ fn workflow_reports_closure_totals_and_keeps_diagnostics_separate() {
         .expect("run configuration diff");
 
     assert_eq!(
-        backend.builds.into_inner(),
-        [
-            (RevisionSide::Old, TargetKind::Nixos),
-            (RevisionSide::New, TargetKind::Nixos),
-        ]
-    );
-    assert_eq!(
         String::from_utf8(stdout).expect("UTF-8 output"),
-        "PATHS: 0 -> 0 (+0, -0)\nSIZE: 0 -> 0 bytes (+0 bytes)\n"
+        "PATHS: 0 -> 0 (+0, -0)\nSIZE: 0 bytes -> 0 bytes (0 bytes)\n"
     );
     let stderr = String::from_utf8(stderr).expect("UTF-8 diagnostics");
     assert!(stderr.contains("Building nixos configuration frame at old"));

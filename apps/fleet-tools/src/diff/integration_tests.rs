@@ -88,7 +88,8 @@ fn packaged_dix_reports_size_only_changes_as_minor() {
     let old = Snapshot::new(1, vec![Package::new(2, "example-1.0", MIB)]);
     let new = Snapshot::new(3, vec![Package::new(4, "example-1.0", 3 * MIB)]);
 
-    assert_classification(&old, &new, Classification::Minor);
+    let report = assert_classification(&old, &new, Classification::Minor);
+    assert!(report.contains("1.00 MiB -> 3.00 MiB (+2.00 MiB)"));
 }
 
 #[test]

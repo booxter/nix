@@ -61,10 +61,31 @@ enum VersionChange {
     },
 }
 
+fn size(bytes: i128) -> String {
+    let mut amount = bytes as f64;
+    for unit in ["bytes", "KiB", "MiB", "GiB", "TiB"] {
+        if amount.abs() < 1024.0 {
+            return if unit == "bytes" {
+                format!("{bytes} bytes")
+            } else {
+                format!("{amount:.2} {unit}")
+            };
+        }
+        amount /= 1024.0;
+    }
+    format!("{amount:.2} PiB")
+}
+
+fn delta(bytes: i128) -> String {
+    let sign = if bytes > 0 { "+" } else { "" };
+    format!("{sign}{}", size(bytes))
+}
+
 impl PackageDiff {
     pub(super) fn report(&self, out: &mut impl Write) -> std::io::Result<Classification> {
         let paths = &self.paths;
-        let mut result = if paths.added + paths.removed == 0 && self.size_old == self.size_new {
+        let mut result = if paths.added == 0 && paths.removed == 0 && self.size_old == self.size_new
+        {
             Classification::Unchanged
         } else {
             Classification::Minor
@@ -95,7 +116,7 @@ impl PackageDiff {
                     }
                 }
             }
-            writeln!(out, " ({:+} bytes)", change.size_delta)?;
+            writeln!(out, " ({})", delta(change.size_delta.into()))?;
         }
 
         writeln!(
@@ -105,10 +126,10 @@ impl PackageDiff {
         )?;
         writeln!(
             out,
-            "SIZE: {} -> {} bytes ({:+} bytes)",
-            self.size_old,
-            self.size_new,
-            i128::from(self.size_new) - i128::from(self.size_old)
+            "SIZE: {} -> {} ({})",
+            size(self.size_old.into()),
+            size(self.size_new.into()),
+            delta(i128::from(self.size_new) - i128::from(self.size_old))
         )?;
         Ok(result)
     }
