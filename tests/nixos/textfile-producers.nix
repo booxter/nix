@@ -6,6 +6,7 @@ pkgs.testers.runNixOSTest {
     imports = [
       ../../common/_mixins/observability/textfiles.nix
       ../../nixos/_mixins/observability/node-exporter.nix
+      ../../nixos/_mixins/observability/systemd-expectations.nix
       ../../nixos/_mixins/observability/textfile-producers.nix
     ];
 
@@ -37,6 +38,10 @@ pkgs.testers.runNixOSTest {
     };
 
     config = {
+      systemd.services."sample@".serviceConfig.ExecStart = "${pkgs.coreutils}/bin/true";
+      systemd.timers."sample@".timerConfig.OnBootSec = "1h";
+      systemd.targets.timers.wants = [ "sample@bulk.timer" ];
+
       host.observability.nodeExporter = {
         mtls.enable = false;
         textfile.periodicProducers.lifecycle-test = {
@@ -64,6 +69,12 @@ pkgs.testers.runNixOSTest {
     machine.start()
     machine.wait_for_unit("prometheus-node-exporter.service")
     machine.wait_until_succeeds("curl -sf localhost:9100/metrics | grep '^test_configured_producer 1$'")
+
+    with subtest("monitor the active timer instance"):
+        machine.wait_for_unit("sample@bulk.timer")
+        metrics = machine.succeed("curl -sf localhost:9100/metrics")
+        assert 'nixos_systemd_unit_expected_active{name="sample@bulk.timer"} 1' in metrics
+        assert 'nixos_systemd_unit_expected_active{name="sample@.timer"}' not in metrics
 
     with subtest("shared parent is not scraped"):
         machine.succeed("echo 'test_orphaned_producer 1' > /var/lib/prometheus-node-exporter-textfile/orphan.prom")
