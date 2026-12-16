@@ -3,11 +3,10 @@ import Network
 
 public struct Configuration: Decodable {
   public let services: [Service]
-  public let nameserver: String
   public let interfaces: [String]
 
   public func validate() throws {
-    guard IPv4Address(nameserver) != nil, !interfaces.isEmpty,
+    guard !interfaces.isEmpty,
       Set(services.map { $0.hostname.lowercased() }).count == services.count
     else {
       throw ConfigurationError.invalid
@@ -26,7 +25,7 @@ public struct Service: Decodable {
     let labels = hostname.split(separator: ".", omittingEmptySubsequences: false)
     guard labels.count > 1, hostname.utf8.count <= 253,
       labels.allSatisfy({ label in
-        label.range(of: #"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$"#,
+        label.range(of: #"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\z"#,
                     options: .regularExpression) != nil
       }),
       IPv4Address(address) != nil

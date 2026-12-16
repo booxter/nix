@@ -19,20 +19,17 @@ let
         hostname = entry.value.public.hostName;
         address = lan.reservations.${entry.value.public.splitDnsHost}.address;
       }) publicServices;
-      nameserver = lan.gateway.address;
       interfaces = builtins.attrNames config.host.network.interfaces;
     }
   );
 in
 {
   options.host.network.homeSplitDns.enable =
-    lib.mkEnableOption "LAN DNS for public home services while on the home network";
+    lib.mkEnableOption "LAN addresses for public home services while on the home network";
 
   config = lib.mkIf cfg.enable {
     environment.etc."home-split-dns.json".source = configuration;
 
-    # The daemon owns resolver/<hostname> at runtime so it can remove the
-    # override when roaming. Do not declare that file through environment.etc.
     launchd.daemons.home-split-dns = {
       command = lib.escapeShellArgs [
         (lib.getExe package)
