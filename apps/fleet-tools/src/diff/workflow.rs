@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Context, Result};
 use tempfile::TempDir;
 
+use super::{details::BuiltRevision, RecursiveDiff};
 use crate::HostInventory;
 
 use super::{
@@ -155,20 +156,36 @@ pub(super) fn run_with_backend(
         let color = env::var("DIFF_CONFIG_DIFF_COLOR")
             .ok()
             .or_else(|| io::stdout().is_terminal().then(|| "always".to_owned()));
-        if run_detail_diff(
+        let revisions = [
+            BuiltRevision {
+                revision: &old,
+                link: &old_link,
+            },
+            BuiltRevision {
+                revision: &new,
+                link: &new_link,
+            },
+        ];
+        match run_detail_diff(
             backend,
             kind,
-            &old,
-            &new,
-            &old_link,
-            &new_link,
+            revisions,
             &generated_paths,
             workspace.path(),
             color.as_deref(),
-            stdout,
             stderr,
         )? {
-            classification = Classification::Major;
+            RecursiveDiff::Identical => writeln!(stdout, "No generated config differences.")?,
+            RecursiveDiff::Different(output) => {
+                if !output.is_empty() {
+                    stdout.write_all(output.as_bytes())?;
+                    classification = Classification::Major;
+                }
+            }
+            RecursiveDiff::Incomplete(output, reason) => {
+                stdout.write_all(output.as_bytes())?;
+                bail!("Incomplete comparison of generated configuration: {reason}");
+            }
         }
     }
     Ok(classification)

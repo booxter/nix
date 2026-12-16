@@ -14,10 +14,20 @@ const DIX: &str = env!("DIFF_DIX");
 const GNU_DIFF: &str = env!("DIFF_GNU_DIFF");
 
 const DETECT_TARGET_EXPRESSION: &str = include_str!("detect-target.nix");
-const HOME_MANAGER_PACKAGE_EXPRESSION: &str = include_str!("home-manager-package.nix");
-const HOME_MANAGER_USERS_EXPRESSION: &str = include_str!("home-manager-users.nix");
-const HOMEBREW_MANIFEST_EXPRESSION: &str = include_str!("homebrew-manifest.nix");
-const NGINX_CONFIG_EXPRESSION: &str = include_str!("nginx-config.nix");
+const INPUTS: &str = include_str!("inputs.nix");
+
+#[derive(Default, Deserialize)]
+pub(super) struct Inputs {
+    pub nginx: Option<PathBuf>,
+    pub users: BTreeMap<String, Home>,
+    pub homebrew: Option<HomebrewManifest>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Home {
+    pub activation: PathBuf,
+    pub session: PathBuf,
+}
 
 #[derive(Clone, Debug, Default, Deserialize)]
 pub(super) struct HomebrewManifest {
@@ -46,19 +56,7 @@ pub(super) trait DiffBackend {
 
     fn package_diff(&self, old_link: &Path, new_link: &Path) -> Result<PackageDiff>;
 
-    fn nginx_config(&self, revision: &Revision) -> Result<Option<PathBuf>>;
-
-    fn home_manager_users(&self, kind: TargetKind, revision: &Revision) -> Result<Vec<String>>;
-
-    fn home_manager_package(
-        &self,
-        kind: TargetKind,
-        revision: &Revision,
-        user: &str,
-        attribute: &str,
-    ) -> Result<PathBuf>;
-
-    fn homebrew_manifest(&self, revision: &Revision) -> Result<HomebrewManifest>;
+    fn inputs(&self, kind: TargetKind, revision: &Revision, link: &Path) -> Result<Inputs>;
 
     fn recursive_diff(&self, root: &Path, color: Option<&str>) -> Result<RecursiveDiff>;
 }
@@ -66,64 +64,14 @@ pub(super) trait DiffBackend {
 #[derive(Default)]
 pub(super) struct NativeBackend;
 
-impl NativeBackend {
-    fn nix_eval(
-        &self,
-        expression: &str,
-        json: bool,
-        environment: &[(&str, &str)],
-        description: &str,
-    ) -> Result<String> {
-        let mut command = nix_command("eval");
-        command.arg("--impure");
-        command.arg(if json { "--json" } else { "--raw" });
-        command.args(["--expr", expression]);
-        set_environment(&mut command, environment);
-        checked_output(command, description)
-    }
-
-    fn nix_build(
-        &self,
-        expression: &str,
-        environment: &[(&str, &str)],
-        description: &str,
-    ) -> Result<PathBuf> {
-        let mut command = nix_command("build");
-        command.args([
-            "--impure",
-            "--no-link",
-            "--print-out-paths",
-            "--expr",
-            expression,
-        ]);
-        set_environment(&mut command, environment);
-        let output = checked_output(command, description)?;
-        let mut paths = output.lines().filter(|line| !line.is_empty());
-        let path = paths
-            .next()
-            .with_context(|| format!("{description} produced no store path"))?;
-        if paths.next().is_some() {
-            bail!("{description} produced multiple store paths");
-        }
-        Ok(PathBuf::from(path))
-    }
-}
-
 impl DiffBackend for NativeBackend {
     fn detect_target(&self, revision: &Revision) -> Result<Option<TargetKind>> {
-        let value = self.nix_eval(
-            DETECT_TARGET_EXPRESSION,
-            false,
-            &[
-                ("DIFF_FLAKE_REF", &revision.flake_ref),
-                ("DIFF_MACHINE", &revision.machine),
-            ],
-            &format!(
-                "Unable to inspect {} revision for machine '{}'",
-                revision.side.label(),
-                revision.machine
-            ),
-        )?;
+        let mut command = nix_command("eval");
+        command
+            .args(["--impure", "--raw", "--expr", DETECT_TARGET_EXPRESSION])
+            .env("DIFF_FLAKE_REF", &revision.flake_ref)
+            .env("DIFF_MACHINE", &revision.machine);
+        let value = checked_output(command, "Unable to detect configuration kind")?;
         match value.trim() {
             "nixos" => Ok(Some(TargetKind::Nixos)),
             "darwin" => Ok(Some(TargetKind::Darwin)),
@@ -188,72 +136,20 @@ impl DiffBackend for NativeBackend {
         serde_json::from_str(&json).context("Invalid dix comparison")
     }
 
-    fn nginx_config(&self, revision: &Revision) -> Result<Option<PathBuf>> {
-        let value = self.nix_eval(
-            NGINX_CONFIG_EXPRESSION,
-            false,
-            &[
-                ("DIFF_FLAKE_REF", &revision.flake_ref),
-                ("DIFF_MACHINE", &revision.machine),
-            ],
+    fn inputs(&self, kind: TargetKind, revision: &Revision, link: &Path) -> Result<Inputs> {
+        let mut command = nix_command("build");
+        command
+            .args(["--impure", "--expr", INPUTS, "--out-link"])
+            .arg(link)
+            .envs(revision.environment(kind));
+        checked_output(
+            command,
             &format!(
-                "Unable to inspect rendered nginx configuration in {} revision",
+                "Unable to build {} comparison inputs",
                 revision.side.label()
             ),
         )?;
-        let value = value.trim();
-        Ok((!value.is_empty()).then(|| PathBuf::from(value)))
-    }
-
-    fn home_manager_users(&self, kind: TargetKind, revision: &Revision) -> Result<Vec<String>> {
-        let value = self.nix_eval(
-            HOME_MANAGER_USERS_EXPRESSION,
-            true,
-            &revision.environment(kind),
-            &format!(
-                "Unable to inspect Home Manager users in {} revision for machine '{}'",
-                revision.side.label(),
-                revision.machine
-            ),
-        )?;
-        serde_json::from_str(&value).context("Nix returned invalid Home Manager user JSON")
-    }
-
-    fn home_manager_package(
-        &self,
-        kind: TargetKind,
-        revision: &Revision,
-        user: &str,
-        attribute: &str,
-    ) -> Result<PathBuf> {
-        let mut environment = revision.environment(kind).to_vec();
-        environment.push(("DIFF_HOME_MANAGER_USER", user));
-        environment.push(("DIFF_HOME_MANAGER_ATTRIBUTE", attribute));
-        self.nix_build(
-            HOME_MANAGER_PACKAGE_EXPRESSION,
-            &environment,
-            &format!(
-                "Unable to build Home Manager {attribute} for {user} in {} revision",
-                revision.side.label()
-            ),
-        )
-    }
-
-    fn homebrew_manifest(&self, revision: &Revision) -> Result<HomebrewManifest> {
-        let value = self.nix_eval(
-            HOMEBREW_MANIFEST_EXPRESSION,
-            true,
-            &[
-                ("DIFF_FLAKE_REF", &revision.flake_ref),
-                ("DIFF_MACHINE", &revision.machine),
-            ],
-            &format!(
-                "Unable to inspect Homebrew configuration in {} revision for machine '{}'",
-                revision.side.label(),
-                revision.machine
-            ),
-        )?;
-        serde_json::from_str(&value).context("Nix returned invalid Homebrew manifest JSON")
+        serde_json::from_reader(std::fs::File::open(link)?).context("Invalid comparison inputs")
     }
 
     fn recursive_diff(&self, root: &Path, color: Option<&str>) -> Result<RecursiveDiff> {
@@ -293,12 +189,6 @@ fn nix_command(subcommand: &str) -> Command {
         subcommand,
     ]);
     command
-}
-
-fn set_environment(command: &mut Command, environment: &[(&str, &str)]) {
-    for (name, value) in environment {
-        command.env(name, value);
-    }
 }
 
 fn checked_output(mut command: Command, description: &str) -> Result<String> {

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::{symlink, PermissionsExt};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tempfile::TempDir;
 
@@ -113,46 +113,23 @@ impl DiffBackend for FakeBackend {
         )?)
     }
 
-    fn nginx_config(&self, revision: &Revision) -> anyhow::Result<Option<PathBuf>> {
-        Ok(self.details.then(|| {
-            self.fixture
-                .path()
-                .join(format!("nginx-{}.conf", revision.side.label()))
-        }))
-    }
-
-    fn home_manager_users(
-        &self,
-        _kind: TargetKind,
-        _revision: &Revision,
-    ) -> anyhow::Result<Vec<String>> {
-        Ok(if self.details {
-            vec!["ihrachyshka".to_owned()]
-        } else {
-            Vec::new()
-        })
-    }
-
-    fn home_manager_package(
+    fn inputs(
         &self,
         _kind: TargetKind,
         revision: &Revision,
-        _user: &str,
-        attribute: &str,
-    ) -> anyhow::Result<PathBuf> {
-        let prefix = match attribute {
-            "activationPackage" => "activation",
-            "sessionVariablesPackage" => "session",
-            _ => anyhow::bail!("unexpected Home Manager attribute: {attribute}"),
+        _link: &Path,
+    ) -> anyhow::Result<super::backend::Inputs> {
+        let label = revision.side.label();
+        let root = self.fixture.path();
+        let home = super::backend::Home {
+            activation: root.join(format!("activation-{label}")),
+            session: root.join(format!("session-{label}")),
         };
-        Ok(self
-            .fixture
-            .path()
-            .join(format!("{prefix}-{}", revision.side.label())))
-    }
-
-    fn homebrew_manifest(&self, _revision: &Revision) -> anyhow::Result<HomebrewManifest> {
-        Ok(HomebrewManifest::default())
+        Ok(super::backend::Inputs {
+            nginx: Some(root.join(format!("nginx-{label}.conf"))),
+            users: BTreeMap::from([("ihrachyshka".to_owned(), home)]),
+            homebrew: None,
+        })
     }
 
     fn recursive_diff(&self, root: &Path, _color: Option<&str>) -> anyhow::Result<RecursiveDiff> {
