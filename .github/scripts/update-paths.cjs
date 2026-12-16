@@ -5,7 +5,16 @@ const go = require("../../apps/package-updates/go-targets.json");
 const rust = require("../../apps/package-updates/rust-targets.json");
 
 const schemas = require("../../apps/settings-schemas.json");
-const schemaPaths = Object.values(schemas).flatMap(({ files }) => files);
+function schemaFiles(service) {
+  const { files, apiVersions } = schemas[service];
+  return (
+    files ??
+    Object.keys(apiVersions).map(
+      (app) => `nixos/_mixins/${service}/schema/${app}.json`,
+    )
+  );
+}
+const schemaPaths = Object.keys(schemas).flatMap(schemaFiles);
 const images = require("../../apps/package-updates/oci-targets.json");
 
 function allowedPaths(app, target) {
@@ -18,7 +27,7 @@ function allowedPaths(app, target) {
   }
   if (app === "update-oci-images" && Object.hasOwn(images, target)) {
     const { path, schema } = images[target];
-    return schema ? [path, ...schemas[schema].files] : [path];
+    return schema ? [path, ...schemaFiles(schema)] : [path];
   }
   if (app === "update-go-modules") {
     const mod = go.targets.find(matches);

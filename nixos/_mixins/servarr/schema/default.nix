@@ -1,4 +1,5 @@
 {
+  apiVersions,
   lib,
   pkgs,
   runCommand,
@@ -19,8 +20,5 @@ let
 in
 runCommand "servarr-schemas" { nativeBuildInputs = [ jq ]; } ''
   mkdir "$out"
-  ${generate "radarr" "3"}
-  ${generate "sonarr" "3"}
-  ${generate "lidarr" "1"}
-  ${generate "prowlarr" "1"}
+  ${lib.concatStringsSep "\n" (lib.mapAttrsToList generate apiVersions)}
 ''

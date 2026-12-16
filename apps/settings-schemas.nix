@@ -3,12 +3,18 @@ let
   inherit (pkgs) lib;
   inventory = builtins.fromJSON (builtins.readFile ./settings-schemas.json);
   schema =
-    service:
-    { files, description }:
+    service: entry:
     let
+      inherit (entry) description;
+      files =
+        entry.files or (map (app: "nixos/_mixins/${service}/schema/${app}.json") (
+          builtins.attrNames entry.apiVersions
+        ));
       directory = ../nixos/_mixins + "/${service}";
       generator = if builtins.pathExists (directory + "/schema.nix") then "schema.nix" else "schema";
-      generated = pkgs.callPackage (directory + "/${generator}") { };
+      generated = pkgs.callPackage (directory + "/${generator}") (
+        lib.optionalAttrs (entry ? apiVersions) { inherit (entry) apiVersions; }
+      );
       name = "${service}-schema" + lib.optionalString (service == "servarr") "s";
       source =
         file:
