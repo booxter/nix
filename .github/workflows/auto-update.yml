@@ -20,6 +20,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.sha }}
 
       - name: Materialize patched inputs
         run: nix-build .tack -A _patched -o .tack/patched
@@ -66,6 +67,7 @@ jobs:
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
         with:
           token: ${{ steps.app-token.outputs.token }}
+          base: ${{ github.event.repository.default_branch }}
           sign-commits: true
           commit-message: "flake: update inputs"
           title: "flake: update inputs"

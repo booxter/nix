@@ -29,6 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.sha }}
       - run: node --test .github/scripts/tests/*.test.cjs
 
   format:
@@ -43,7 +44,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+          ref: ${{ github.sha }}
 
       - name: Materialize patched inputs
         run: nix-build .tack -A _patched -o .tack/patched
@@ -89,7 +90,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+          ref: ${{ github.sha }}
 
       - name: Materialize patched inputs
         run: nix-build .tack -A _patched -o .tack/patched
@@ -111,7 +112,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+          ref: ${{ github.sha }}
 
       - name: Materialize patched inputs
         run: nix-build .tack -A _patched -o .tack/patched
@@ -156,7 +157,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Materialize patched inputs
@@ -165,19 +166,13 @@ jobs:
       - name: Build ${{ matrix.name }}
         run: ${{ matrix.cmd }}
 
-      - name: Resolve checked-out revision
-        if: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' }}
-        id: checked-out-revision
-        shell: bash
-        run: printf 'sha=%s\n' "$(git rev-parse HEAD)" >>"${GITHUB_OUTPUT}"
-
       - name: Generate config diff
         if: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' }}
         continue-on-error: true
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ steps.checked-out-revision.outputs.sha }}
+          HEAD_SHA: ${{ github.sha }}
           MACHINE: ${{ matrix.diff_machine }}
           INDEX: ${{ strategy.job-index }}
         run: |
@@ -252,6 +247,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.sha }}
           sparse-checkout: .github/scripts
 
       - name: Download config diff artifacts
@@ -267,7 +263,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BUILD_MATRIX: ${{ needs.format.outputs.build_matrix }}
-          HEAD_SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         with:
