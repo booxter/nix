@@ -24,13 +24,6 @@ let
         btrfs
       ]
     );
-  scrubCommand =
-    operation: mountPoint:
-    command [
-      operation
-      "--mount"
-      mountPoint
-    ];
   snapshotUnit = mountPoint: "${helpers.snapshotName mountPoint}-snapshots-dir";
   snapshotUnits = map snapshotUnit (builtins.attrNames snapshots);
 in
@@ -43,29 +36,28 @@ in
         interval = "monthly";
       };
 
-      systemd.services = lib.mkMerge (
+      systemd.services = {
+        # Keep %f outside the escaped arguments so systemd expands the mount path.
+        "btrfs-scrub@".serviceConfig.ExecStart = lib.mkForce (
+          command [ "scrub-start-or-resume" ] + " --mount %f"
+        );
+      }
+      // lib.listToAttrs (
         map (
           mountPoint:
-          let
-            suffix = helpers.scrubUnitSuffix mountPoint;
-          in
-          {
-            "btrfs-scrub-${suffix}" = {
-              after = [ (helpers.mountUnit mountPoint) ];
-              requires = [ (helpers.mountUnit mountPoint) ];
-              serviceConfig.ExecStart = lib.mkForce (scrubCommand "scrub-start-or-resume" mountPoint);
-            };
-
-            "btrfs-scrub-resume-${suffix}" = {
-              description = "Resume interrupted Btrfs scrub on ${mountPoint}";
-              after = [ (helpers.mountUnit mountPoint) ];
-              requires = [ (helpers.mountUnit mountPoint) ];
-              serviceConfig = {
-                Type = "simple";
-                ExecStart = scrubCommand "scrub-resume-if-interrupted" mountPoint;
-                IOSchedulingClass = "idle";
-                Nice = 19;
-              };
+          lib.nameValuePair (helpers.resumeUnit mountPoint) {
+            description = "Resume interrupted Btrfs scrub on ${mountPoint}";
+            after = [ (helpers.mountUnit mountPoint) ];
+            requires = [ (helpers.mountUnit mountPoint) ];
+            serviceConfig = {
+              Type = "simple";
+              ExecStart = command [
+                "scrub-resume-if-interrupted"
+                "--mount"
+                mountPoint
+              ];
+              IOSchedulingClass = "idle";
+              Nice = 19;
             };
           }
         ) scrubMountPoints
@@ -74,14 +66,11 @@ in
       systemd.timers = lib.listToAttrs (
         map (
           mountPoint:
-          let
-            suffix = helpers.scrubUnitSuffix mountPoint;
-          in
-          lib.nameValuePair "btrfs-scrub-resume-${suffix}" {
+          lib.nameValuePair (helpers.resumeUnit mountPoint) {
             wantedBy = [ "timers.target" ];
             timerConfig = {
               OnBootSec = "5min";
-              Unit = "btrfs-scrub-resume-${suffix}.service";
+              Unit = "${helpers.resumeUnit mountPoint}.service";
             };
           }
         ) scrubMountPoints

@@ -18,7 +18,7 @@
 
   mountUnit = mountPoint: "${utils.escapeSystemdPath mountPoint}.mount";
 
-  scrubUnitSuffix = utils.escapeSystemdPath;
+  resumeUnit = mountPoint: "btrfs-scrub-resume-${utils.escapeSystemdPath mountPoint}";
 
   snapshotsPath = mountPoint: if mountPoint == "/" then "/.snapshots" else "${mountPoint}/.snapshots";
 
