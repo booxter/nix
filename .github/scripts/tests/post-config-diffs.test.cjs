@@ -14,7 +14,8 @@ const {
 const scheduled = {
   node_id: "pr",
   changed_files: 1,
-  base: { sha: "base" },
+  user: { id: 361324065, type: "Bot" },
+  base: { sha: "base", ref: "master", repo: { id: 1 } },
   merge_commit_sha: "merge",
   head: { sha: "current", ref: "ci/flake-update", repo: { id: 1 } },
   title: "flake: update inputs",
@@ -32,12 +33,16 @@ test("only open scheduled lock updates qualify for auto-merge", () => {
     assert.ok(autoMergeSkipReason(scheduled, files));
   }
   for (const change of [
+    { user: { id: 42, type: "Bot" } },
+    { user: { id: 361324065, type: "User" } },
+    { base: { ...scheduled.base, ref: "other" } },
+    { head: { ...scheduled.head, repo: { id: 2 } } },
     { draft: true },
     { state: "closed" },
     { title: "unrelated" },
     { body: null },
     { body: "Automated update of flake inputs.\nTrigger: workflow_dispatch" },
-    { head: { ref: "feature" } },
+    { head: { ...scheduled.head, ref: "feature" } },
   ]) {
     assert.ok(autoMergeSkipReason({ ...scheduled, ...change }, [lock]));
   }

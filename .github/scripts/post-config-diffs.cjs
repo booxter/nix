@@ -83,7 +83,16 @@ async function publishComments(github, core, pr, bodies) {
   }
 }
 
+// Numeric GitHub identity of booxter-nix-updates[bot], independent of display names.
+const updateBotId = 361324065;
+
 function autoMergeSkipReason(pull, files) {
+  if (pull.user.id !== updateBotId || pull.user.type !== "Bot") {
+    return "unexpected PR author";
+  }
+  if (pull.base.ref !== "master" || pull.head.repo?.id !== pull.base.repo.id) {
+    return "unexpected base branch or fork";
+  }
   if (pull.draft || pull.state !== "open") {
     return "draft or closed pull request";
   }
