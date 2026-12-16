@@ -2,7 +2,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 
-use anyhow::{bail, Result};
+use anyhow::{bail, Context, Result};
 
 use super::{
     copy_generated_path, copy_store_path, path_exists, DiffBackend, GeneratedPath,
@@ -119,22 +119,14 @@ fn materialize_homebrew_recipe(
     let recipe = token.rsplit('/').next().expect("token is nonempty");
     let qualified_tap = (token.matches('/').count() >= 2)
         .then(|| token.rsplit_once('/').expect("qualified token").0);
-    let preferred_tap = match (qualified_tap, kind) {
-        (Some(tap), _) => Some(tap),
-        (None, "cask") => Some("homebrew/cask"),
-        (None, "brew") => Some("homebrew/core"),
-        _ => None,
-    };
-
-    let recipe_path = find_recipe(manifest, kind, recipe, preferred_tap)
-        .or_else(|| preferred_tap.and_then(|_| find_recipe(manifest, kind, recipe, None)));
-    let Some(recipe_path) = recipe_path else {
-        writeln!(
-            stderr,
-            "Unable to find Homebrew {kind} recipe '{token}' in Nix-managed taps."
-        )?;
-        return Ok(false);
-    };
+    if let Some(tap) = qualified_tap {
+        if !manifest.taps.keys().any(|name| canonical_tap(name) == tap) {
+            writeln!(stderr, "Skipping {token}: tap {tap} is not managed by Nix.")?;
+            return Ok(false);
+        }
+    }
+    let recipe_path = find_recipe(manifest, kind, recipe, qualified_tap)?
+        .with_context(|| format!("Missing Homebrew {kind} recipe '{token}' in Nix-managed taps"))?;
     let destination = destination
         .join("homebrew")
         .join(format!("{kind}s"))
@@ -146,39 +138,53 @@ fn materialize_homebrew_recipe(
     Ok(true)
 }
 
-pub(super) fn find_recipe(
+fn find_recipe(
     manifest: &HomebrewManifest,
     kind: &str,
     recipe: &str,
     required_tap: Option<&str>,
-) -> Option<PathBuf> {
-    let directory = match kind {
-        "brew" => "Formula",
-        "cask" => "Casks",
-        _ => return None,
+) -> Result<Option<PathBuf>> {
+    let (directory, preferred) = match kind {
+        "brew" => ("Formula", "homebrew/core"),
+        "cask" => ("Casks", "homebrew/cask"),
+        _ => bail!("Unknown Homebrew recipe kind: {kind}"),
     };
-    for (tap, root) in &manifest.taps {
-        if required_tap.is_some_and(|required| canonical_tap(tap) != required) {
-            continue;
-        }
-        let root = root.join(directory);
+    let filename = format!("{recipe}.rb");
+    let mut taps: Vec<_> = manifest
+        .taps
+        .iter()
+        .filter(|(tap, _)| required_tap.is_none_or(|required| canonical_tap(tap) == required))
+        .collect();
+    taps.sort_by_key(|(tap, _)| canonical_tap(tap) != preferred);
+
+    for (_, tap) in &taps {
+        let root = tap.join(directory);
+        let initial = recipe.chars().next().context("Empty Homebrew recipe")?;
         for candidate in [
-            root.join(recipe.chars().next()?.to_string())
-                .join(format!("{recipe}.rb")),
-            root.join(format!("{recipe}.rb")),
+            root.join(initial.to_string()).join(&filename),
+            root.join(&filename),
         ] {
-            if candidate.is_file() {
-                return Some(candidate);
+            if candidate.try_exists()? {
+                return Ok(Some(candidate));
             }
         }
-        if let Some(candidate) = find_file_recursive(&root, &format!("{recipe}.rb")) {
-            return Some(candidate);
+        // Some third-party taps keep formulae directly at the repository root.
+        if kind == "brew" && tap.join(&filename).try_exists()? {
+            return Ok(Some(tap.join(&filename)));
         }
     }
-    None
+    for (_, tap) in taps {
+        let root = tap.join(directory);
+        if root.try_exists()? {
+            if let Some(candidate) = find_file_recursive(&root, &filename)? {
+                return Ok(Some(candidate));
+            }
+        }
+    }
+    Ok(None)
 }
 
-pub(super) fn canonical_tap(tap: &str) -> String {
+fn canonical_tap(tap: &str) -> String {
     let Some((owner, repository)) = tap.split_once('/') else {
         return tap.to_owned();
     };
@@ -202,19 +208,18 @@ fn valid_homebrew_token(token: &str) -> bool {
             .all(|character| character.is_ascii_alphanumeric() || "@+._/-".contains(character))
 }
 
-fn find_file_recursive(root: &Path, filename: &str) -> Option<PathBuf> {
-    let mut entries: Vec<_> = fs::read_dir(root).ok()?.filter_map(Result::ok).collect();
+fn find_file_recursive(root: &Path, filename: &str) -> Result<Option<PathBuf>> {
+    let mut entries = fs::read_dir(root)?.collect::<std::io::Result<Vec<_>>>()?;
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let path = entry.path();
-        if path.is_file() && entry.file_name() == filename {
-            return Some(path);
-        }
-        if path.is_dir() {
-            if let Some(found) = find_file_recursive(&path, filename) {
-                return Some(found);
+        if entry.file_type()?.is_dir() {
+            if let Some(found) = find_file_recursive(&path, filename)? {
+                return Ok(Some(found));
             }
+        } else if entry.file_name() == filename {
+            return Ok(Some(path));
         }
     }
-    None
+    Ok(None)
 }

@@ -592,27 +592,51 @@ fn homebrew_tokens_reject_traversal_instead_of_writing_outside_tree() {
 }
 
 #[test]
-fn canonical_homebrew_tap_names_drop_repository_prefix() {
+fn managed_formulae_support_root_and_nested_recipes() {
+    let tap = TempDir::new().unwrap();
+    let destination = TempDir::new().unwrap();
+    fs::create_dir_all(tap.path().join("Formula/z/deep")).unwrap();
+    fs::write(tap.path().join("Formula/z/deep/tool.rb"), "nested").unwrap();
+    fs::write(tap.path().join("cocoa-way.rb"), "root").unwrap();
+    let manifest = HomebrewManifest {
+        enabled: true,
+        brews: vec!["owner/tap/tool".into(), "cocoa-way".into()],
+        taps: BTreeMap::from([("owner/homebrew-tap".into(), tap.path().to_owned())]),
+        ..HomebrewManifest::default()
+    };
+    materialize_homebrew_revision(&manifest, destination.path(), &mut Vec::new()).unwrap();
+    let brews = destination.path().join("homebrew/brews");
     assert_eq!(
-        super::canonical_tap("homebrew/homebrew-cask"),
-        "homebrew/cask"
+        fs::read_to_string(brews.join("owner/tap/tool.rb")).unwrap(),
+        "nested"
     );
-    assert_eq!(super::canonical_tap("owner/custom"), "owner/custom");
+    assert_eq!(
+        fs::read_to_string(brews.join("cocoa-way.rb")).unwrap(),
+        "root"
+    );
 }
 
 #[test]
-fn recursive_recipe_search_is_deterministic() {
-    let root = TempDir::new().expect("tap");
-    fs::create_dir_all(root.path().join("Formula/z/deep")).expect("nested directory");
-    let expected = root.path().join("Formula/z/deep/tool.rb");
-    fs::write(&expected, "formula\n").expect("recipe");
-    let manifest = HomebrewManifest {
-        taps: BTreeMap::from([("owner/tap".to_owned(), root.path().to_owned())]),
+fn missing_managed_recipes_cannot_fall_back_to_an_unrelated_tap() {
+    let tap = TempDir::new().unwrap();
+    let other = TempDir::new().unwrap();
+    let destination = TempDir::new().unwrap();
+    fs::write(other.path().join("tool.rb"), "wrong tap").unwrap();
+    let mut manifest = HomebrewManifest {
+        enabled: true,
+        taps: BTreeMap::from([
+            ("owner/homebrew-tap".into(), tap.path().to_owned()),
+            ("other/tap".into(), other.path().to_owned()),
+        ]),
         ..HomebrewManifest::default()
     };
-
-    assert_eq!(
-        super::find_recipe(&manifest, "brew", "tool", None),
-        Some(expected)
-    );
+    for token in ["owner/tap/tool", "missing"] {
+        manifest.brews = vec![token.into()];
+        let result = materialize_homebrew_revision(&manifest, destination.path(), &mut Vec::new());
+        assert!(result.unwrap_err().to_string().contains(token));
+    }
+    manifest.brews = vec!["external/tap/tool".into()];
+    let mut warnings = Vec::new();
+    assert!(!materialize_homebrew_revision(&manifest, destination.path(), &mut warnings).unwrap());
+    assert!(String::from_utf8(warnings).unwrap().contains("not managed"));
 }
