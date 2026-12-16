@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const setMatrices = require("../ci-target-inventory.cjs");
+const { setMatrices, build } = require("../ci-target-inventory.cjs");
 
 function matrices(buildTargets, checks) {
   const output = {};
@@ -26,6 +26,10 @@ test("only the first full system build for each host produces a config diff", ()
   const targets = attrs.map((attr) => ({ attr, name: attr, runner: "runner" }));
   const entries = matrices(targets, {}).build_matrix;
 
+  assert.deepEqual(
+    entries.flatMap((entry) => entry.targets),
+    attrs.map((attr) => `.#${attr}`),
+  );
   assert.deepEqual(
     entries.map((entry) => entry.diff_machine),
     ["", "frame", "", "mair"],
@@ -55,4 +59,13 @@ test("checks use their platform's runner, including VM tests on their own", () =
       ["network (x86_64-linux)", "nix-ci"],
     ],
   );
+});
+
+test("builds reject options and non-local installables", async () => {
+  for (const value of [[], ["--impure"], ["github:example/repo"], "command"]) {
+    await assert.rejects(
+      build({}, JSON.stringify(value)),
+      /local flake targets/,
+    );
+  }
 });

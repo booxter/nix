@@ -1,14 +1,5 @@
 "use strict";
 
-function nixBuildCmd(attr) {
-  return `nix run .#ci-build -- .#${attr}`;
-}
-
-function nixChecksBuildCmd(system, checks) {
-  const attributes = checks.map((check) => `".#checks.${system}.${check}"`);
-  return `nix run .#ci-build -- ${attributes.join(" ")}`;
-}
-
 function checkRunner(system) {
   const runners = {
     "aarch64-darwin": "nix-ci-darwin",
@@ -50,9 +41,8 @@ function toBuildMatrixEntries(targets) {
     }
 
     return {
-      attr: target.attr,
       name: target.name,
-      cmd: nixBuildCmd(target.attr),
+      targets: [`.#${target.attr}`],
       diff_machine: shouldDiff ? machine : "",
       os: target.runner,
     };
@@ -66,7 +56,7 @@ function toCheckBatchMatrixEntries(checksBySystem) {
     }
     return [
       {
-        cmd: nixChecksBuildCmd(system, groups.batch),
+        targets: groups.batch.map((name) => `.#checks.${system}.${name}`),
         name: `Other checks (${system})`,
         os: checkRunner(system),
       },
@@ -77,14 +67,14 @@ function toCheckBatchMatrixEntries(checksBySystem) {
 function toNixosTestMatrixEntries(checksBySystem) {
   return Object.entries(checksBySystem).flatMap(([system, groups]) =>
     groups.nixosTests.map((check) => ({
-      cmd: nixChecksBuildCmd(system, [check]),
+      targets: [`.#checks.${system}.${check}`],
       name: `${check} (${system})`,
       os: checkRunner(system),
     })),
   );
 }
 
-module.exports = function setMatrices(core, inventory) {
+function setMatrices(core, inventory) {
   const { buildTargets, checks } = JSON.parse(inventory);
   const matrices = {
     build_matrix: toBuildMatrixEntries(buildTargets),
@@ -94,4 +84,20 @@ module.exports = function setMatrices(core, inventory) {
   for (const [name, include] of Object.entries(matrices)) {
     core.setOutput(name, JSON.stringify({ include }));
   }
-};
+}
+
+async function build(exec, input) {
+  const targets = JSON.parse(input);
+  if (
+    !Array.isArray(targets) ||
+    !targets.length ||
+    targets.some(
+      (target) => typeof target !== "string" || !target.startsWith(".#"),
+    )
+  ) {
+    throw new Error("Expected local flake targets");
+  }
+  await exec.exec("nix", ["run", ".#ci-build", "--", ...targets]);
+}
+
+module.exports = { setMatrices, build };

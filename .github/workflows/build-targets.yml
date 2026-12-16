@@ -74,7 +74,7 @@ jobs:
         env:
           CI_INVENTORY: ${{ steps.ci_inventory.outputs.inventory }}
         with:
-          script: require("./.github/scripts/ci-target-inventory.cjs")(core, process.env.CI_INVENTORY);
+          script: require("./.github/scripts/ci-target-inventory.cjs").setMatrices(core, process.env.CI_INVENTORY);
 
   check_batch:
     needs:
@@ -96,7 +96,11 @@ jobs:
         run: nix-build .tack -A _patched -o .tack/patched
 
       - name: Run batched checks
-        run: ${{ matrix.cmd }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TARGETS: ${{ toJSON(matrix.targets) }}
+        with:
+          script: await require("./.github/scripts/ci-target-inventory.cjs").build(exec, process.env.TARGETS);
 
   nixos_test:
     needs:
@@ -118,7 +122,11 @@ jobs:
         run: nix-build .tack -A _patched -o .tack/patched
 
       - name: Run NixOS test
-        run: ${{ matrix.cmd }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TARGETS: ${{ toJSON(matrix.targets) }}
+        with:
+          script: await require("./.github/scripts/ci-target-inventory.cjs").build(exec, process.env.TARGETS);
 
   check-success:
     name: Regular checks
@@ -164,7 +172,11 @@ jobs:
         run: nix-build .tack -A _patched -o .tack/patched
 
       - name: Build ${{ matrix.name }}
-        run: ${{ matrix.cmd }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TARGETS: ${{ toJSON(matrix.targets) }}
+        with:
+          script: await require("./.github/scripts/ci-target-inventory.cjs").build(exec, process.env.TARGETS);
 
       - name: Generate config diff
         if: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' }}
