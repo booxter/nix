@@ -34,6 +34,9 @@ let
   batchChecks =
     appSet.packages
     // topologyChecks
+    // lib.mapAttrs' (name: schema: lib.nameValuePair "${name}-schema" schema.check) (
+      import ../../apps/settings-schemas.nix { inherit pkgs; }
+    )
     // {
       python-quality = pythonQualityCheck;
       agent-mcp = import ./agent-mcp.nix { inherit lib pkgs; };
@@ -56,38 +59,8 @@ let
       jellyfin-config-package = pkgs.callPackage ../../nixos/_mixins/jellyfin/applier { };
       servarr-config-package = pkgs.callPackage ../../nixos/_mixins/servarr/applier { };
       bazarr-config-package = pkgs.callPackage ../../nixos/_mixins/bazarr/package { };
-      bazarr-schema = pkgs.runCommand "bazarr-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/bazarr/schema.json} ${
-          pkgs.callPackage ../../nixos/_mixins/bazarr/schema.nix { }
-        }
-        touch "$out"
-      '';
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
       settings-schema = pkgs.callPackage ./settings-schema.nix { };
-      aurral-schema = pkgs.runCommand "aurral-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/aurral/schema.json} ${
-          pkgs.callPackage ../../nixos/_mixins/aurral/schema.nix { }
-        }
-        touch "$out"
-      '';
-      pinepods-schema = pkgs.runCommand "pinepods-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/pinepods/schema.json} ${
-          pkgs.callPackage ../../nixos/_mixins/pinepods/schema.nix { }
-        }
-        touch "$out"
-      '';
-      houndarr-schema = pkgs.runCommand "houndarr-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/houndarr/schema.json} ${
-          pkgs.callPackage ../../nixos/_mixins/houndarr/schema.nix { }
-        }
-        touch "$out"
-      '';
-      audiobookshelf-schema = pkgs.runCommand "audiobookshelf-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/audiobookshelf/schema.json} ${
-          pkgs.callPackage ../../nixos/_mixins/audiobookshelf/schema { }
-        }
-        touch "$out"
-      '';
       servarr-schemas = pkgs.runCommand "servarr-schemas-current" { } ''
         for schema in ${pkgs.callPackage ../../nixos/_mixins/servarr/schema { }}/*.json; do
           diff -u "${../../nixos/_mixins/servarr/schema}/$(basename "$schema")" "$schema"
@@ -96,11 +69,6 @@ let
       '';
       jellyfin-schema = pkgs.callPackage ../../nixos/_mixins/jellyfin/schema/check.nix { };
       seerr-schema = (pkgs.callPackage ../../nixos/_mixins/seerr/schema { }).tests.freshness;
-      shelfmark-schema = pkgs.runCommand "shelfmark-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/shelfmark/schema.json} \
-          ${(pkgs.callPackage ../../nixos/_mixins/shelfmark/schema.nix { })}/schema.json
-        touch "$out"
-      '';
       pass-indicator = import ./pass-indicator.nix { inherit pkgs; };
       proxmox-bootstrap = pkgs.proxmox-bootstrap;
       gpclient = pkgs.gpclient;
