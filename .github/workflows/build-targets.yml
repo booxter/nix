@@ -96,21 +96,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
-      - name: Checkout
+      - &checkout
+        name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-
-      - name: Materialize patched inputs
-        run: nix-build .tack -A _patched -o .tack/patched
-
-      - name: Run checks
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          TARGETS: ${{ toJSON(matrix.targets) }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && matrix.diff_machine && '0' || '1' }}
+      - uses: ./.github/actions/build
         with:
-          script: await require("./.github/scripts/build.cjs").build(exec, process.env.TARGETS);
+          targets: ${{ toJSON(matrix.targets) }}
 
   check-success:
     name: Regular checks
@@ -133,23 +128,11 @@ jobs:
     timeout-minutes: 90
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *checkout
+      - uses: ./.github/actions/build
         with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-          fetch-depth: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' && '0' || '1' }}
-
-      - name: Materialize patched inputs
-        run: nix-build .tack -A _patched -o .tack/patched
-
-      - name: Build ${{ matrix.name }}
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          TARGETS: ${{ toJSON(matrix.targets) }}
-          OUTPUT: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' && format('{0}/toplevel', runner.temp) || '' }}
-        with:
-          script: await require("./.github/scripts/build.cjs").build(exec, process.env.TARGETS, process.env.OUTPUT);
+          targets: ${{ toJSON(matrix.targets) }}
+          out-link: ${{ github.event_name == 'pull_request' && matrix.diff_machine && format('{0}/toplevel', runner.temp) || '' }}
 
       - name: Generate config diff
         if: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' }}
