@@ -103,6 +103,28 @@ async function associatedPull(github, repo, run) {
   }
 }
 
+// A failed upload can leave the previous attempt's artifact in place.
+// Only jobs that actually ran again need a fresh comparison.
+async function buildAttempts(github, repo, run) {
+  if (run.run_attempt === 1) {
+    return () => 1;
+  }
+  const jobs = await github.paginate(
+    github.rest.actions.listJobsForWorkflowRun,
+    {
+      ...repo,
+      run_id: run.id,
+      filter: "all",
+      per_page: 100,
+    },
+  );
+  const latest = new Map();
+  for (const job of jobs) {
+    latest.set(job.name, Math.max(latest.get(job.name) ?? 0, job.run_attempt));
+  }
+  return (name) => latest.get(name);
+}
+
 async function postConfigDiffs({
   github,
   context,
@@ -132,7 +154,8 @@ async function postConfigDiffs({
 
   let report;
   try {
-    report = readReport(diffDir, env.DIFF_TARGETS, pull);
+    const attempt = await buildAttempts(github, context.repo, run);
+    report = readReport(diffDir, env.DIFF_TARGETS, pull, attempt);
   } catch (error) {
     core.warning(`Skipping config diff report: ${error.message}`);
     return;

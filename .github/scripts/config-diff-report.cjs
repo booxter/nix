@@ -27,7 +27,7 @@ function validDiff({ classification, status, stdout, stderr }) {
   );
 }
 
-function readReport(diffDir, inventory, pull) {
+function readReport(diffDir, inventory, pull, attempt) {
   const targets = Object.entries(JSON.parse(inventory));
   if (
     !targets.length ||
@@ -68,6 +68,12 @@ function readReport(diffDir, inventory, pull) {
     }
 
     const name = expected.get(diff.machine);
+    if (
+      name &&
+      (!Number.isInteger(diff.attempt) || diff.attempt !== attempt(name))
+    ) {
+      continue;
+    }
     if (!name) {
       report.problems.push(`Unexpected target: ${diff.machine}`);
     }

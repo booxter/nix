@@ -169,11 +169,12 @@ jobs:
               jq -n '{classification:"error", status:1, stdout:"", stderr:"Could not run diff. See build logs."}' > "$report"
             fi
           fi
-          jq -e '. + {machine: env.MACHINE, base: env.BASE_SHA, head: env.PR_HEAD_SHA, merge: env.GITHUB_SHA}' \
+          jq -e '. + {attempt: (env.GITHUB_RUN_ATTEMPT | tonumber), machine: env.MACHINE, base: env.BASE_SHA, head: env.PR_HEAD_SHA, merge: env.GITHUB_SHA}' \
             "$report" > "diff-output/report.json"
           jq -r '.classification, .stdout, (.stderr // empty)' "$report"
 
       - name: Upload config diff artifact
+        continue-on-error: true
         if: ${{ github.event_name == 'pull_request' && matrix.diff_machine != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

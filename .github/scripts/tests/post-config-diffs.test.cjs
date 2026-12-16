@@ -61,6 +61,7 @@ const old = {
 };
 
 const unchanged = {
+  attempt: 1,
   base: "base",
   head: "current",
   merge: "merge",
@@ -74,6 +75,7 @@ async function run(
   t,
   {
     artifacts = [unchanged],
+    jobs,
     matrix = JSON.stringify({ frame: "frame" }),
     head = "current",
     pages = [[old]],
@@ -100,7 +102,9 @@ async function run(
   }
 
   const github = {
+    paginate: async () => jobs,
     rest: {
+      actions: {},
       pulls: {
         get: async () => ({
           data: result.posted.length ? afterPublication : scheduled,
@@ -146,6 +150,7 @@ async function run(
       repo: { owner: "example", repo: "nix" },
       payload: {
         workflow_run: {
+          run_attempt: jobs ? 2 : 1,
           head_repository: { id: 1 },
           head_branch: "ci/flake-update",
           head_sha: head,
@@ -243,6 +248,23 @@ test("invalid artifacts cannot authorize auto-merge", async (t) => {
     }
     assert.equal(result.autoMerge, undefined);
   }
+});
+
+test("a failed re-upload cannot reuse an earlier comparison for that job", async (t) => {
+  const jobs = [
+    { name: "frame", run_attempt: 2 },
+    { name: "mair", run_attempt: 1 },
+    { name: "frame", run_attempt: 1 },
+  ];
+  const matrix = JSON.stringify({ frame: "frame", mair: "mair" });
+  const artifacts = [unchanged, { ...unchanged, machine: "mair" }];
+  const stale = await run(t, { jobs, matrix, artifacts });
+  assert.match(stale.posted[0], /Missing comparison: frame/);
+  assert.equal(stale.autoMerge, undefined);
+
+  artifacts[0] = { ...unchanged, attempt: 2 };
+  const fresh = await run(t, { jobs, matrix, artifacts });
+  assert.equal(fresh.autoMerge, "pr");
 });
 
 test("a missing host leaves valid comparisons visible without allowing merge", async (t) => {
