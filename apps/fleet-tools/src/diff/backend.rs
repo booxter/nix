@@ -30,6 +30,7 @@ pub(super) struct HomebrewManifest {
 pub(super) enum RecursiveDiff {
     Identical,
     Different(String),
+    Incomplete(String, String),
 }
 
 pub(super) trait DiffBackend {
@@ -282,9 +283,13 @@ impl DiffBackend for NativeBackend {
 
         match output.status.code() {
             Some(0) => Ok(RecursiveDiff::Identical),
-            Some(1 | 2) => Ok(RecursiveDiff::Different(filter_binary_diff_output(
+            Some(1) => Ok(RecursiveDiff::Different(filter_binary_diff_output(
                 &String::from_utf8_lossy(&output.stdout),
             ))),
+            Some(2) => Ok(RecursiveDiff::Incomplete(
+                filter_binary_diff_output(&String::from_utf8_lossy(&output.stdout)),
+                String::from_utf8_lossy(&output.stderr).into_owned(),
+            )),
             _ => Err(command_error(
                 "diff failed to compare generated configuration",
                 &output,

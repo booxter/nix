@@ -202,3 +202,13 @@ fn packaged_dix_rejects_an_unsupported_snapshot() {
     assert!(diagnostic.contains("snapshot"), "{diagnostic}");
     assert_eq!(classify("", 1), Classification::Error);
 }
+
+#[test]
+fn missing_detail_tree_is_an_incomplete_comparison() {
+    let directory = TempDir::new().unwrap();
+    std::fs::create_dir(directory.path().join("old")).unwrap();
+    match NativeBackend.recursive_diff(directory.path(), None).unwrap() {
+        super::RecursiveDiff::Incomplete(_, reason) => assert!(reason.contains("new")),
+        _ => panic!("missing comparison input was silently accepted"),
+    }
+}

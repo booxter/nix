@@ -51,6 +51,10 @@ pub(super) fn run_detail_diff(
     match backend.recursive_diff(&root, color)? {
         RecursiveDiff::Identical => writeln!(stdout, "No generated config differences.")?,
         RecursiveDiff::Different(output) => stdout.write_all(output.as_bytes())?,
+        RecursiveDiff::Incomplete(output, reason) => {
+            stdout.write_all(output.as_bytes())?;
+            bail!("Incomplete comparison of generated configuration: {reason}");
+        }
     }
     Ok(())
 }
