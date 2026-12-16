@@ -13,26 +13,6 @@ type FinalizationReader interface {
 	ReadReleaseTracks(context.Context, int64, int64) ([]Track, error)
 }
 
-type FinalizationQueueReader interface {
-	ReadQueue(context.Context) ([]QueueRecord, error)
-	AlbumIdentityReader
-}
-
-func ReadFinalizationEntries(
-	ctx context.Context,
-	reader FinalizationQueueReader,
-) ([]queuefinalize.Entry, error) {
-	records, err := readFinalizationQueue(ctx, reader)
-	if err != nil {
-		return nil, err
-	}
-	entries := make([]queuefinalize.Entry, len(records))
-	for index, record := range records {
-		entries[index] = FinalizationEntry(record)
-	}
-	return entries, nil
-}
-
 func FinalizationCandidates(
 	ctx context.Context,
 	reader FinalizationReader,
@@ -65,17 +45,6 @@ func FinalizationCandidates(
 		}
 	}
 	return result, nil
-}
-
-func readFinalizationQueue(
-	ctx context.Context,
-	reader FinalizationQueueReader,
-) ([]QueueRecord, error) {
-	records, err := reader.ReadQueue(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return recoverFinalizationIdentities(ctx, reader, records)
 }
 
 func recoverFinalizationIdentities(

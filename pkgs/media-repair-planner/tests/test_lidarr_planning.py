@@ -417,7 +417,7 @@ async def test_lidarr_planning_with_guidance(include_prior: bool) -> None:
     assert decode_decision(response.content) == repair_decision()
     context = planner.contexts[0]
     assert context is not None
-    content = json.loads(context.user_content)
+    content = context.user_content
     assert content["prior_decision"] == payload.get("prior_decision")
     assert content["selected_release_id"] == 4
     assert content["operator_guidance"] == {

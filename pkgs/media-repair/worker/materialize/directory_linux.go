@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -56,6 +57,19 @@ type directoryFile struct {
 	components []string
 	relative   string
 	snapshot   fileidentity.Snapshot
+}
+
+// Lidarr recognizes WavPack as .wv. Keep the original name for source and CUE lookups.
+func (file directoryFile) workspaceName() string {
+	ext := path.Ext(file.relative)
+	if !strings.EqualFold(ext, ".wvp") {
+		return file.relative
+	}
+	name := strings.TrimSuffix(file.relative, ext)
+	if strings.EqualFold(path.Ext(name), ".wv") {
+		return name
+	}
+	return name + ".wv"
 }
 
 func (executor *Executor) ExecuteDirectory(ctx context.Context, request Request) Response {
@@ -388,6 +402,11 @@ func directoryFingerprint(files []directoryFile) string {
 	for _, file := range files {
 		_, _ = io.WriteString(hash, file.relative)
 		_, _ = hash.Write([]byte{0})
+		// Invalidate cached copies that Lidarr could not recognize.
+		if name := file.workspaceName(); name != file.relative {
+			_, _ = io.WriteString(hash, name)
+			_, _ = hash.Write([]byte{0})
+		}
 		_, _ = io.WriteString(hash, file.snapshot.StableFingerprint())
 		_, _ = hash.Write([]byte{0})
 	}
@@ -439,10 +458,13 @@ func (executor *Executor) copyAndProbeDirectory(
 			)
 		}
 		evidence, err := executor.prober.Probe(
-			ctx, filepath.Join(workspacePath, filepath.FromSlash(sourceFile.relative)),
+			ctx, filepath.Join(workspacePath, filepath.FromSlash(artifact.RelativePath)),
 		)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", errDirectoryProbe, err)
+		}
+		if artifact.RelativePath != sourceFile.relative && !slices.Contains(evidence.Format.Names, "wv") {
+			return nil, fmt.Errorf("%w: expected WavPack audio", errDirectoryProbe)
 		}
 		if source.cue != nil {
 			addCueTags(&evidence, source.cue.tracks[sourceFile.relative])
@@ -548,7 +570,8 @@ func copyDirectoryFile(
 	source directoryFile,
 	groupID int,
 ) (Artifact, error) {
-	destination := filepath.Join(workspacePath, filepath.FromSlash(source.relative))
+	relative := source.workspaceName()
+	destination := filepath.Join(workspacePath, filepath.FromSlash(relative))
 	if err := ensureWorkspaceDirectory(filepath.Dir(destination), groupID); err != nil {
 		return Artifact{}, err
 	}
@@ -570,10 +593,10 @@ func copyDirectoryFile(
 	}
 	digest := hex.EncodeToString(hash.Sum(nil))
 	fingerprint := "sha256:" + digest
-	components := appendCopy(workspaceComponents, strings.Split(source.relative, "/")...)
+	components := appendCopy(workspaceComponents, strings.Split(relative, "/")...)
 	return Artifact{
-		ArtifactID: ArtifactID(source.relative, fingerprint), PathComponents: components,
-		RelativePath: source.relative, SizeBytes: written,
+		ArtifactID: ArtifactID(relative, fingerprint), PathComponents: components,
+		RelativePath: relative, SizeBytes: written,
 		Fingerprint: fingerprint,
 	}, nil
 }

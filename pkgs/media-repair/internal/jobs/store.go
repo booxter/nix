@@ -85,6 +85,7 @@ type Job struct {
 	// empty value means queue-only removal. Older requests have no value.
 	RemovalFingerprint *string
 	RemovalBlocklist   bool `gorm:"not null;default:false"`
+	AutomaticCleanup   bool `gorm:"not null;default:false"`
 	// Retain a successful DELETE acknowledgement while queue confirmation retries.
 	RemovalAccepted bool
 	Revision        int64
@@ -223,7 +224,8 @@ func (store *Store) Observe(ctx context.Context, observed Job) (Job, error) {
 				changed = true
 				changes = append(changes, "source changed since the repair stopped")
 			}
-			if changed && job.State != Imported && job.State != Removed && !removalPending {
+			terminal := job.State == Removed || (job.State == Imported && job.Service != Lidarr)
+			if changed && !terminal && !removalPending {
 				job.Plan = nil
 				job.PlanResult = nil
 				job.AttemptQuestion = nil

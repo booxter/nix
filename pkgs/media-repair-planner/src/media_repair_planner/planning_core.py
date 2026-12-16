@@ -5,6 +5,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from pydantic import JsonValue
+
 from .decision_validation_core import DecisionViolation, describe_violations
 
 ATTEMPT_LIMIT = 2
@@ -40,7 +42,7 @@ class DecisionGenerator[CaseT, DecisionT](Protocol):
 @dataclass(frozen=True)
 class PlanningContext:
     system_instruction: str
-    user_content: str
+    user_content: dict[str, JsonValue]
 
 
 def _attempt_error(attempt: int, detail: str) -> str:

@@ -18,6 +18,29 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
+func TestPartialAlbumReopensWhenMissingTracksChange(t *testing.T) {
+	ctx := t.Context()
+	engine, _, job := readyJobFixture(t, jobs.Lidarr)
+	attempt, err := engine.Store.Start(ctx, job.ID, engine.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempt.State = jobs.Imported
+	if err := engine.Store.UpdateAttempt(ctx, attempt); err != nil {
+		t.Fatal(err)
+	}
+
+	job.Evidence = json.RawMessage(`{"files":"remaining"}`)
+	current, err := engine.Store.Observe(ctx, job)
+	if err != nil || current.State != jobs.Observed || current.Plan != nil {
+		t.Fatalf("partial album retained its old plan: %+v, %v", current, err)
+	}
+	previous, err := engine.Store.LatestAttempt(ctx, job.ID)
+	if err != nil || previous.State != jobs.Imported {
+		t.Fatalf("lost confirmed attempt: %+v, %v", previous, err)
+	}
+}
+
 func TestTemporaryPreparationReadIsRetriedWithExistingPlan(t *testing.T) {
 	for _, app := range []jobs.Service{jobs.Radarr, jobs.Lidarr} {
 		for _, stage := range []string{"authorization", "history"} {

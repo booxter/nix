@@ -1,6 +1,7 @@
 package lidarrrepair
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -8,6 +9,76 @@ import (
 	"github.com/booxter/nix-config/media-repair/lidarrcontracts"
 	"golift.io/starr"
 )
+
+func TestPartialImportOffersOnlyUnusedAudio(t *testing.T) {
+	planned, fresh := testPlannedImport(t, false)
+	if ready, err := planned.ConfirmTracks(planned.Decision, fresh.Case.Tracks); err != nil || ready {
+		t.Fatalf("reopened before the catalog reflected the import: ready=%t, err=%v", ready, err)
+	}
+
+	c := &fresh.Case
+	c.Tracks[0].HasFile = true
+	c.Tracks = append(c.Tracks, lidarrcontracts.Track{
+		TrackID: 12, ReleaseID: 7, Number: "3", AbsoluteNumber: 3,
+		MediumNumber: 1, Title: "Remaining", DurationMS: 9000,
+	})
+	c.Releases[0].TrackCount = 2
+	if ready, err := planned.ConfirmTracks(planned.Decision, c.Tracks); err != nil || !ready {
+		t.Fatalf("confirmed tracks: ready=%t, err=%v", ready, err)
+	}
+
+	// The original audio is now second in the refreshed inventory.
+	next := c.Artifacts[0]
+	next.Fingerprint = "sha256:" + strings.Repeat("b", 64)
+	next.RelativePath = "01.flac"
+	c.Artifacts[0].ArtifactID = "artifact:two"
+	c.Artifacts = append([]lidarrcontracts.Artifact{next}, c.Artifacts...)
+	c.Assessments = append(c.Assessments, c.Assessments[0])
+	c.Assessments[1].ArtifactID = "artifact:two"
+	c.Capabilities[0].TrackIDs = []int64{12}
+	c.Capabilities[0].ArtifactIDs = []string{"artifact:one", "artifact:two"}
+	fresh.Bindings = append(fresh.Bindings, fresh.Bindings[0])
+	fresh.Bindings[1].ArtifactID = "artifact:two"
+	fresh.Bindings[0].Path = "/downloads/staged/01.flac"
+	planned.Bindings = fresh.Bindings
+
+	var err error
+	c.CaseID, err = lidarrcontracts.CalculateCaseID(*c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	planned.Case, err = lidarrcontracts.EncodeCase(*c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remaining, err := planned.PlanningCase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(remaining.Artifacts) != 1 || remaining.Artifacts[0].RelativePath != "01.flac" ||
+		len(remaining.Assessments) != 1 || len(remaining.Capabilities[0].ArtifactIDs) != 1 {
+		t.Fatalf("unexpected remaining evidence: %+v", remaining)
+	}
+
+	decision, err := lidarrcontracts.DecodeDecision(planned.Decision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision.ImportMissingTracks.CaseID = remaining.CaseID
+	decision.ImportMissingTracks.Mappings[0].TrackID = 12
+	planned.Decision, err = lidarrcontracts.EncodeDecision(decision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authorized, ok, err := AuthorizeImport(planned, fresh)
+	if err != nil || !ok || len(authorized.Tracks) != 1 || authorized.Tracks[0].Path != fresh.Bindings[0].Path {
+		t.Fatalf("remaining import: %+v, %v", authorized, err)
+	}
+	decision.ImportMissingTracks.Mappings[0].ArtifactID = "artifact:two"
+	if err := ValidateDecision(remaining, decision); err == nil {
+		t.Fatal("allowed an imported recording to fill a second track")
+	}
+}
 
 func TestAuthorizeImportControlsReleaseSwitchingFromCurrentLibrary(t *testing.T) {
 	t.Parallel()

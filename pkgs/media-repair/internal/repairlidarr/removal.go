@@ -18,8 +18,18 @@ func (adapter *Adapter) FinalizeQueue(ctx context.Context, id int64, options ser
 	return adapter.Client.FinalizeQueue(ctx, id, options)
 }
 
-func (adapter *Adapter) RemovalQueue(ctx context.Context) ([]queuefinalize.Entry, error) {
-	return lidarr.ReadFinalizationEntries(ctx, adapter.Client)
+func (adapter *Adapter) RemovalEntry(ctx context.Context, key jobs.QueueKey) (queuefinalize.Entry, error) {
+	steps := adapter.recheckSteps()
+	record, err := repair.ReadQueueEntry(ctx, key, steps.ReadQueue, steps.Key)
+	if err != nil {
+		return queuefinalize.Entry{}, err
+	}
+
+	record, err = lidarr.RecoverQueueIdentity(ctx, adapter.Client, record)
+	if err != nil {
+		return queuefinalize.Entry{}, err
+	}
+	return lidarr.FinalizationEntry(record), nil
 }
 
 // Inspect the download itself. The saved workspace used for import can

@@ -26,21 +26,16 @@ func (adapter *Adapter) InspectRemoval(ctx context.Context, key jobs.QueueKey) (
 	return encodeCase(assembly)
 }
 
-func (adapter *Adapter) RemovalQueue(ctx context.Context) ([]queuefinalize.Entry, error) {
-	queue, err := adapter.Client.ReadQueue(ctx)
+func (adapter *Adapter) RemovalEntry(ctx context.Context, key jobs.QueueKey) (queuefinalize.Entry, error) {
+	steps := adapter.recheckSteps()
+	record, err := repair.ReadQueueEntry(ctx, key, steps.ReadQueue, steps.Key)
 	if err != nil {
-		return nil, err
+		return queuefinalize.Entry{}, err
 	}
 
-	entries := make([]queuefinalize.Entry, 0, len(queue))
-	for _, record := range queue {
-		record, err := radarr.ResolveQueueMovie(ctx, adapter.Client, record)
-		if err != nil {
-			return nil, err
-		}
-
-		entries = append(entries, radarr.FinalizationEntry(record))
+	record, err = radarr.ResolveQueueMovie(ctx, adapter.Client, record)
+	if err != nil {
+		return queuefinalize.Entry{}, err
 	}
-
-	return entries, nil
+	return radarr.FinalizationEntry(record), nil
 }

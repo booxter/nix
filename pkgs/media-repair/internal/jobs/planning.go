@@ -20,12 +20,12 @@ func (job Job) AcceptsActions() bool {
 }
 
 func (store *Store) RequestReconsideration(ctx context.Context, expected Job, answer planning.Answer, at time.Time) error {
-	return store.requestAction(ctx, expected, Reconsider, answer, nil, false, at)
+	return store.requestAction(ctx, expected, Reconsider, answer, removalRequest{}, at)
 }
 
 // Observation and repair continue while a request is being handled. Check
 // the case again in the transaction that queues the action.
-func (store *Store) requestAction(ctx context.Context, expected Job, action string, answer planning.Answer, removalFingerprint *string, blocklist bool, at time.Time) error {
+func (store *Store) requestAction(ctx context.Context, expected Job, action string, answer planning.Answer, removal removalRequest, at time.Time) error {
 	return store.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var job Job
 		if err := tx.First(&job, expected.ID).Error; err != nil {
@@ -46,8 +46,9 @@ func (store *Store) requestAction(ctx context.Context, expected Job, action stri
 		job.Revision++
 		job.PendingAction = action
 		job.AttemptQuestion = nil
-		job.RemovalFingerprint = removalFingerprint
-		job.RemovalBlocklist = blocklist
+		job.RemovalFingerprint = removal.fingerprint
+		job.RemovalBlocklist = removal.blocklist
+		job.AutomaticCleanup = removal.automatic
 		job.RemovalAccepted = false
 		job.Reason = ""
 		job.Outcome = ""

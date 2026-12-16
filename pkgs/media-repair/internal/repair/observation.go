@@ -3,6 +3,7 @@ package repair
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/pipeline"
@@ -19,6 +20,7 @@ type QueuePoll[Entry, Case any] struct {
 	FindComplete func(context.Context, []Entry) ([]queuefinalize.Entry, error)
 	NewJob       func(Entry) jobs.Job
 	Inspect      func(context.Context, Entry, json.RawMessage) pipeline.Result[Case]
+	AfterImport  func(jobs.Job, *Case) (bool, error)
 	ErrorOutcome func(error) jobs.Outcome
 	EncodeCase   func(Case) (jobs.InspectedCase, error)
 }
@@ -53,10 +55,23 @@ func (poll QueuePoll[Entry, Case]) Observe(ctx context.Context, saved []jobs.Job
 		job := &observed.Jobs[i]
 		prior := previous[job.QueueKey()]
 		switch prior.State {
-		case jobs.Running, jobs.Importing, jobs.Imported:
+		case jobs.Running, jobs.Importing:
 			continue
+		case jobs.Imported:
+			// A Lidarr receipt confirms the selected tracks, not the whole album.
+			if poll.AfterImport == nil || slices.Contains(observed.Complete, job.QueueKey()) {
+				continue
+			}
 		}
 		result := poll.Inspect(ctx, entry, prior.Evidence)
+		if prior.State == jobs.Imported && result.Case != nil {
+			ready, err := poll.AfterImport(prior, result.Case)
+			if err != nil {
+				result = pipeline.Result[Case]{Err: err}
+			} else if !ready {
+				continue
+			}
+		}
 		if err := poll.recordInspection(job, result); err != nil {
 			return Observation{}, err
 		}

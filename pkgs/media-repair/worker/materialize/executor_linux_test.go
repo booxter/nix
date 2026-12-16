@@ -113,6 +113,49 @@ func TestMaterializeDirectoryAudio(t *testing.T) {
 	}
 }
 
+func TestMaterializeWavPackTracks(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	for _, name := range []string{workspaceDirectory, "Album"} {
+		if err := os.Mkdir(filepath.Join(root, name), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	source := filepath.Join(root, "Album", "01.wv.wvp")
+	cmd := exec.CommandContext(t.Context(), cueToolPath(t, "ffmpeg"),
+		"-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-f", "wv", source)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("create WavPack track: %v: %s", err, output)
+	}
+	if err := os.Link(source, filepath.Join(root, "Album", "02.WVP")); err != nil {
+		t.Fatal(err)
+	}
+
+	executor, _ := cueImageExecutor(t, root)
+	request := Request{
+		SchemaVersion: SchemaVersion, RequestID: "request:wavpack",
+		Operation: OperationMaterializeDirectory, RootID: "root:test",
+		SourceComponents: []string{"Album"}, WorkspaceID: "workspace:wavpack",
+	}
+	result := executor.ExecuteDirectory(t.Context(), request)
+	if result.Success == nil || len(result.Success.Artifacts) != 2 {
+		t.Fatalf("staging WavPack tracks: %+v", result.Failure)
+	}
+	for i, name := range []string{"01.wv", "02.wv"} {
+		track := result.Success.Artifacts[i]
+		if track.RelativePath != name {
+			t.Fatalf("staged %q, want %q", track.RelativePath, name)
+		}
+	}
+
+	if err := os.Link(source, filepath.Join(root, "Album", "01.wv")); err != nil {
+		t.Fatal(err)
+	}
+	if result := executor.ExecuteDirectory(t.Context(), request); result.Failure == nil {
+		t.Fatal("published two tracks under the same name")
+	}
+}
+
 func TestDirectoryFailuresCleanWorkspace(t *testing.T) {
 	t.Parallel()
 	for _, reason := range []string{"directory_contains_symlink", "probe_failed", "source_changed"} {

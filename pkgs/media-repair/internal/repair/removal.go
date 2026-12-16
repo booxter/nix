@@ -10,32 +10,19 @@ import (
 )
 
 type QueueRemover interface {
-	RemovalQueue(context.Context) ([]queuefinalize.Entry, error)
+	RemovalEntry(context.Context, jobs.QueueKey) (queuefinalize.Entry, error)
 	InspectRemoval(context.Context, jobs.QueueKey) (jobs.InspectedCase, error)
 	FinalizeQueue(context.Context, int64, servarr.QueueRemovalOptions) error
 }
 
 func RemoveTracking(ctx context.Context, client QueueRemover, job jobs.Job) error {
-	entries, err := client.RemovalQueue(ctx)
+	selected, err := client.RemovalEntry(ctx, job.QueueKey())
+	if err == errQueueItemAbsent && (job.AutomaticCleanup || job.RemovalAccepted) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-
-	keys := make([]jobs.QueueKey, len(entries))
-	for index, entry := range entries {
-		keys[index] = jobs.QueueKey{QueueID: entry.QueueID, DownloadID: entry.DownloadID}
-	}
-	index, err := jobs.MatchQueue(job.QueueKey(), keys)
-	if err != nil {
-		return err
-	}
-	if index < 0 {
-		if job.RemovalAccepted {
-			return nil
-		}
-		return errQueueItemAbsent
-	}
-	selected := entries[index]
 	if !selected.Eligible() {
 		return fmt.Errorf("queue identity or completion status changed; removal not performed")
 	}
@@ -53,19 +40,14 @@ func RemoveTracking(ctx context.Context, client QueueRemover, job jobs.Job) erro
 	if err := client.FinalizeQueue(ctx, selected.QueueID, options); err != nil {
 		return err
 	}
-	remaining, err := client.RemovalQueue(ctx)
-	if err != nil {
-		return &jobs.RemovalAcceptedError{Err: err}
+	_, err = client.RemovalEntry(ctx, key)
+	if err == errQueueItemAbsent {
+		return nil
 	}
-	for _, entry := range remaining {
-		if entry.DownloadID == job.DownloadID {
-			return &jobs.RemovalAcceptedError{
-				Err: fmt.Errorf("queue removal accepted but the item is still present"),
-			}
-		}
+	if err == nil {
+		err = fmt.Errorf("queue removal accepted but the item is still present")
 	}
-
-	return nil
+	return &jobs.RemovalAcceptedError{Err: err}
 }
 
 // Run on every attempt, including retries after restart. A read failure can
