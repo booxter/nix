@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 import pytest
 from flake_input_update_summary import app
@@ -225,3 +226,100 @@ def test_main_reports_unreadable_lock(tmp_path, capsys):
 
     assert raised.value.code == 2
     assert "failed to read" in capsys.readouterr().err
+
+
+def test_summary_includes_schema_changes_and_literal_patch_failures(tmp_path):
+    pins = tmp_path / "pins.json"
+    pins.write_text("{}")
+    paths = [
+        tmp_path / "nixos/_mixins/bazarr/schema.json",
+        tmp_path / "nixos/_mixins/servarr/schema/sonarr.json",
+        tmp_path / "nixos/_mixins/seerr/schema/settings.json",
+    ]
+    for path in paths:
+        path.parent.mkdir(parents=True)
+        path.write_text('{"version":"1"}')
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "nixos"], cwd=tmp_path, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.org",
+            "commit",
+            "-qm",
+            "baseline",
+        ],
+        cwd=tmp_path,
+        check=True,
+    )
+    paths[0].write_text('{"info":{"version":"2"}}')
+    paths[1].write_text('{"version":"1","changed":true}')
+    paths[2].write_text("{}")
+
+    report = tmp_path / "report.json"
+    error = "hunk #1\n`````\nrun `tack update`"
+    report.write_text(
+        json.dumps(
+            {
+                "kind": "tack-update",
+                "pins": [
+                    {"name": "bad", "status": "failed", "error": error},
+                    {"name": "good", "status": "updated", "error": None},
+                ],
+            }
+        )
+    )
+    output = tmp_path / "summary.md"
+    assert (
+        app.main(
+            [
+                str(pins),
+                str(pins),
+                "--trigger",
+                "schedule",
+                "--output",
+                str(output),
+                "--schema",
+                str(paths[0]),
+                "--schema",
+                str(paths[1]),
+                "--schema",
+                str(paths[2]),
+                "--tack-report",
+                str(report),
+                "--run-url",
+                "https://example.org/run",
+            ]
+        )
+        == 0
+    )
+    body = output.read_text()
+    assert "**Updated settings schemas**\n\n- Bazarr 1 → 2\n- Sonarr\n- Seerr\n" in body
+    assert f"`bad` stayed pinned.\n\n``````\n{error}\n``````" in body
+    assert "[Failed update run](https://example.org/run)" in body
+    assert "`good` stayed pinned" not in body
+
+
+def test_invalid_tack_report_cannot_produce_a_summary(tmp_path):
+    pins = tmp_path / "pins.json"
+    pins.write_text("{}")
+    output = tmp_path / "body"
+    with pytest.raises(SystemExit):
+        app.main(
+            [
+                str(pins),
+                str(pins),
+                "--trigger",
+                "schedule",
+                "--tack-report",
+                str(pins),
+                "--run-url",
+                "url",
+                "--output",
+                str(output),
+            ]
+        )
+    assert not output.exists()

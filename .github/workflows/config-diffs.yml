@@ -1,0 +1,81 @@
+name: Config diffs
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    if: >-
+      github.event.workflow_run.repository.id == github.event.repository.id &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.path == '.github/workflows/build-targets.yml'
+    runs-on: nix-ci
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      # workflow_run uses the default branch. Never run the PR's code here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - run: nix-build .tack -A _patched -o .tack/patched
+      - id: targets
+        run: |
+          targets="$(nix eval --json .#lib.ci.diffTargets)"
+          printf 'targets=%s\n' "$targets" >> "$GITHUB_OUTPUT"
+
+  report:
+    needs: inventory
+    outputs:
+      merge: ${{ steps.report.outputs.merge }}
+      candidate: ${{ steps.report.outputs.candidate }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: config-diff-*
+          path: ${{ runner.temp }}/diff-output
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - id: report
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DIFF_TARGETS: ${{ needs.inventory.outputs.targets }}
+          DIFF_DIR: ${{ runner.temp }}/diff-output
+        with:
+          script: await require("./.github/scripts/post-config-diffs.cjs").postConfigDiffs({ github, context, core });
+
+  merge:
+    needs: report
+    if: needs.report.outputs.candidate != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TESTED_MERGE: ${{ needs.report.outputs.merge }}
+          PR_NUMBER: ${{ needs.report.outputs.candidate }}
+        with:
+          script: await require("./.github/scripts/merge-config-update.cjs").enableAutoMerge({ github, context, core });

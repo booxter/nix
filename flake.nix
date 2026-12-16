@@ -97,8 +97,8 @@
 
       lib = {
         inputs = import ./.tack;
-        ci = {
-          inherit (import ./ci { inherit hosts lib; }) buildTargets;
+        ci = import ./ci {
+          inherit hosts lib;
           checks = selectPerSystem "ci-checks";
         };
       };

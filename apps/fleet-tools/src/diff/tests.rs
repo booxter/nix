@@ -1,16 +1,15 @@
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Write;
 use std::os::unix::fs::{symlink, PermissionsExt};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tempfile::TempDir;
 
 use super::{
-    copy_generated_path, filter_binary_diff_output, filter_dix_output,
-    materialize_homebrew_revision, normalize_store_paths, run_with_backend, DiffBackend,
-    DiffOptions, GeneratedPath, GitCheckout, HomebrewManifest, RecursiveDiff, Revision,
+    copy_generated_path, filter_binary_diff_output, materialize_homebrew_revision,
+    normalize_store_paths, run_with_backend, Classification, DiffBackend, DiffOptions,
+    GeneratedPath, GitCheckout, HomebrewManifest, PackageDiff, RecursiveDiff, Revision,
     RevisionSide, TargetKind, TargetRequest,
 };
 
@@ -18,10 +17,8 @@ struct FakeBackend {
     old_kind: Option<TargetKind>,
     new_kind: Option<TargetKind>,
     builds: RefCell<Vec<(RevisionSide, TargetKind)>>,
-    package_diff: String,
     details: bool,
     fixture: TempDir,
-    recursive_diff_called: Cell<bool>,
 }
 
 impl FakeBackend {
@@ -58,16 +55,8 @@ impl FakeBackend {
             old_kind: Some(kind),
             new_kind: Some(kind),
             builds: RefCell::new(Vec::new()),
-            package_diff: concat!(
-                "<<< old\n",
-                ">>> new\n",
-                "[C.] source +1\n",
-                "[U.] package 1 -> 2\n"
-            )
-            .to_owned(),
             details,
             fixture,
-            recursive_diff_called: Cell::new(false),
         }
     }
 }
@@ -85,13 +74,7 @@ impl DiffBackend for FakeBackend {
         kind: TargetKind,
         revision: &Revision,
         out_link: &Path,
-        diagnostics: &mut dyn Write,
     ) -> anyhow::Result<()> {
-        writeln!(
-            diagnostics,
-            "backend build output for {}",
-            revision.side.label()
-        )?;
         self.builds.borrow_mut().push((revision.side, kind));
         if self.details {
             fs::create_dir_all(out_link.join("etc/nix"))?;
@@ -114,59 +97,35 @@ impl DiffBackend for FakeBackend {
         Ok(())
     }
 
-    fn package_diff(
-        &self,
-        _old_link: &Path,
-        _new_link: &Path,
-        _color: &str,
-    ) -> anyhow::Result<String> {
-        Ok(self.package_diff.clone())
+    fn package_diff(&self, _old_link: &Path, _new_link: &Path) -> anyhow::Result<PackageDiff> {
+        Ok(serde_json::from_str(
+            r#"{
+            "diffs": [], "size_old": 0, "size_new": 0,
+            "paths": {"old": 0, "new": 0, "added": 0, "removed": 0}
+        }"#,
+        )?)
     }
 
-    fn nginx_config(&self, revision: &Revision) -> anyhow::Result<Option<PathBuf>> {
-        Ok(self.details.then(|| {
-            self.fixture
-                .path()
-                .join(format!("nginx-{}.conf", revision.side.label()))
-        }))
-    }
-
-    fn home_manager_users(
-        &self,
-        _kind: TargetKind,
-        _revision: &Revision,
-    ) -> anyhow::Result<Vec<String>> {
-        Ok(if self.details {
-            vec!["ihrachyshka".to_owned()]
-        } else {
-            Vec::new()
-        })
-    }
-
-    fn home_manager_package(
+    fn inputs(
         &self,
         _kind: TargetKind,
         revision: &Revision,
-        _user: &str,
-        attribute: &str,
-    ) -> anyhow::Result<PathBuf> {
-        let prefix = match attribute {
-            "activationPackage" => "activation",
-            "sessionVariablesPackage" => "session",
-            _ => anyhow::bail!("unexpected Home Manager attribute: {attribute}"),
+        _link: &Path,
+    ) -> anyhow::Result<super::backend::Inputs> {
+        let label = revision.side.label();
+        let root = self.fixture.path();
+        let home = super::backend::Home {
+            activation: root.join(format!("activation-{label}")),
+            session: root.join(format!("session-{label}")),
         };
-        Ok(self
-            .fixture
-            .path()
-            .join(format!("{prefix}-{}", revision.side.label())))
-    }
-
-    fn homebrew_manifest(&self, _revision: &Revision) -> anyhow::Result<HomebrewManifest> {
-        Ok(HomebrewManifest::default())
+        Ok(super::backend::Inputs {
+            nginx: Some(root.join(format!("nginx-{label}.conf"))),
+            users: BTreeMap::from([("ihrachyshka".to_owned(), home)]),
+            homebrew: None,
+        })
     }
 
     fn recursive_diff(&self, root: &Path, _color: Option<&str>) -> anyhow::Result<RecursiveDiff> {
-        self.recursive_diff_called.set(true);
         assert_eq!(
             fs::read_to_string(root.join("old/system/etc/nix/nix.conf"))?,
             "store=/nix/store/<path>/bin\n"
@@ -188,7 +147,9 @@ impl DiffBackend for FakeBackend {
             ))?,
             "session=new\n"
         );
-        Ok(RecursiveDiff::Different("detail output\n".to_owned()))
+        Ok(RecursiveDiff::Different(
+            "@@ -1 +1 @@\n-before\n+No generated config differences.\n".to_owned(),
+        ))
     }
 }
 
@@ -250,7 +211,7 @@ fn target_parser_accepts_short_and_flake_attribute_names() {
 }
 
 #[test]
-fn workflow_builds_both_revisions_and_filters_package_diff() {
+fn workflow_reports_closure_totals_and_keeps_diagnostics_separate() {
     let (_directory, checkout, old, new) = test_checkout();
     let backend = FakeBackend::new(TargetKind::Nixos, false);
     let options = DiffOptions {
@@ -259,6 +220,7 @@ fn workflow_builds_both_revisions_and_filters_package_diff() {
         target: "frame".parse().expect("known target"),
         old_revision: old,
         new_revision: new,
+        new_output: None,
     };
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
@@ -267,21 +229,12 @@ fn workflow_builds_both_revisions_and_filters_package_diff() {
         .expect("run configuration diff");
 
     assert_eq!(
-        backend.builds.into_inner(),
-        [
-            (RevisionSide::Old, TargetKind::Nixos),
-            (RevisionSide::New, TargetKind::Nixos),
-        ]
-    );
-    assert_eq!(
         String::from_utf8(stdout).expect("UTF-8 output"),
-        "[U.] package 1 -> 2\n"
+        "PATHS: 0 -> 0 (+0, -0)\nSIZE: 0 bytes -> 0 bytes (0 bytes)\n"
     );
     let stderr = String::from_utf8(stderr).expect("UTF-8 diagnostics");
     assert!(stderr.contains("Building nixos configuration frame at old"));
-    assert!(stderr.contains("backend build output for old"));
     assert!(stderr.contains("Building nixos configuration frame at new"));
-    assert!(stderr.contains("backend build output for new"));
     assert!(stderr.contains("Diffing nixos configuration frame:"));
 }
 
@@ -296,6 +249,7 @@ fn workflow_reports_new_only_machine_without_building() {
         target: "frame".parse().expect("known target"),
         old_revision: old,
         new_revision: new,
+        new_output: None,
     };
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
@@ -312,7 +266,7 @@ fn workflow_reports_new_only_machine_without_building() {
 }
 
 #[test]
-fn workflow_detects_bare_darwin_target() {
+fn workflow_reuses_the_supplied_darwin_output() {
     let (_directory, checkout, old, new) = test_checkout();
     let backend = FakeBackend::new(TargetKind::Darwin, false);
     let options = DiffOptions {
@@ -321,6 +275,7 @@ fn workflow_detects_bare_darwin_target() {
         target: "mair".parse().expect("known target"),
         old_revision: old,
         new_revision: new,
+        new_output: Some(backend.fixture.path().to_owned()),
     };
 
     run_with_backend(
@@ -334,10 +289,7 @@ fn workflow_detects_bare_darwin_target() {
 
     assert_eq!(
         backend.builds.into_inner(),
-        [
-            (RevisionSide::Old, TargetKind::Darwin),
-            (RevisionSide::New, TargetKind::Darwin),
-        ]
+        [(RevisionSide::Old, TargetKind::Darwin)]
     );
 }
 
@@ -351,17 +303,17 @@ fn detailed_workflow_materializes_system_nginx_and_home_manager_data() {
         target: "frame".parse().expect("known target"),
         old_revision: old,
         new_revision: new,
+        new_output: None,
     };
     let mut stdout = Vec::new();
 
-    run_with_backend(&options, &checkout, &backend, &mut stdout, &mut Vec::new())
+    let result = run_with_backend(&options, &checkout, &backend, &mut stdout, &mut Vec::new())
         .expect("run detailed diff");
 
-    assert!(backend.recursive_diff_called.get());
-    assert_eq!(
-        String::from_utf8(stdout).expect("UTF-8 output"),
-        "[U.] package 1 -> 2\ndetail output\n"
-    );
+    assert_eq!(result, Classification::Major);
+    assert!(String::from_utf8(stdout)
+        .unwrap()
+        .contains("+No generated config differences."));
 }
 
 #[test]
@@ -400,14 +352,12 @@ fn native_git_checkout_resolves_commits_without_git_cli() {
     drop(repository);
 
     let checkout = GitCheckout::discover(Some(directory.path())).expect("discover checkout");
+    let revision = checkout
+        .revision(RevisionSide::New, "HEAD", "frame")
+        .expect("resolve HEAD");
+    assert_eq!(revision.id, commit.to_string());
     assert_eq!(
-        checkout
-            .resolve_revision("new", "HEAD")
-            .expect("resolve HEAD"),
-        commit.to_string()
-    );
-    assert_eq!(
-        checkout.flake_ref(&commit.to_string()),
+        revision.flake_ref,
         format!(
             "git+file://{}?rev={commit}",
             directory
@@ -417,28 +367,9 @@ fn native_git_checkout_resolves_commits_without_git_cli() {
                 .display()
         )
     );
-    assert!(checkout.resolve_revision("old", "missing").is_err());
-}
-
-#[test]
-fn dix_filter_removes_headers_and_redundant_packages() {
-    let output = concat!(
-        "<<< /tmp/old\n",
-        ">>> /tmp/new\n",
-        "\n",
-        "CHANGED\n",
-        "[C.] source +14.8 KiB\n",
-        "\u{1b}[31m[C.]\u{1b}[0m \u{1b}[32msource\u{1b}[0m +14.8 KiB\n",
-        "[U.] nixos-system-frame 1 -> 2\n",
-        "[U.] package 1.0 -> 2.0\n",
-        "\n",
-        "SIZE: 1 -> 2\n",
-    );
-
-    assert_eq!(
-        filter_dix_output(output),
-        "CHANGED\n[U.] package 1.0 -> 2.0\n\nSIZE: 1 -> 2\n"
-    );
+    assert!(checkout
+        .revision(RevisionSide::Old, "missing", "frame")
+        .is_err());
 }
 
 #[test]
@@ -450,6 +381,27 @@ fn store_paths_are_normalized_in_plain_and_roff_text() {
         )),
         "plain=/nix/store/<path>/bin roff=/nix/store/<path>/modules\n"
     );
+}
+
+#[test]
+fn store_path_normalization_preserves_mount_options_and_separators() {
+    let hash = "0123456789abcdfghijklmnpqrsvwxyz";
+    for mode in ["ro", "rw"] {
+        let input = format!("/nix/store/{hash}-pkg+1_2.3?x=y:{mode},/nix/store/{hash}\\-pkg\\-2;");
+        assert_eq!(
+            normalize_store_paths(&input),
+            format!("/nix/store/<path>:{mode},/nix/store/<path>;")
+        );
+    }
+}
+
+#[test]
+fn a_broken_parent_is_not_a_missing_optional_path() {
+    let tree = TempDir::new().unwrap();
+    let path = tree.path().join("etc/config");
+    assert!(!super::path_exists(&path).unwrap());
+    symlink("etc", tree.path().join("etc")).unwrap();
+    assert!(super::path_exists(&path).is_err());
 }
 
 #[test]
@@ -640,27 +592,51 @@ fn homebrew_tokens_reject_traversal_instead_of_writing_outside_tree() {
 }
 
 #[test]
-fn canonical_homebrew_tap_names_drop_repository_prefix() {
+fn managed_formulae_support_root_and_nested_recipes() {
+    let tap = TempDir::new().unwrap();
+    let destination = TempDir::new().unwrap();
+    fs::create_dir_all(tap.path().join("Formula/z/deep")).unwrap();
+    fs::write(tap.path().join("Formula/z/deep/tool.rb"), "nested").unwrap();
+    fs::write(tap.path().join("cocoa-way.rb"), "root").unwrap();
+    let manifest = HomebrewManifest {
+        enabled: true,
+        brews: vec!["owner/tap/tool".into(), "cocoa-way".into()],
+        taps: BTreeMap::from([("owner/homebrew-tap".into(), tap.path().to_owned())]),
+        ..HomebrewManifest::default()
+    };
+    materialize_homebrew_revision(&manifest, destination.path(), &mut Vec::new()).unwrap();
+    let brews = destination.path().join("homebrew/brews");
     assert_eq!(
-        super::canonical_tap("homebrew/homebrew-cask"),
-        "homebrew/cask"
+        fs::read_to_string(brews.join("owner/tap/tool.rb")).unwrap(),
+        "nested"
     );
-    assert_eq!(super::canonical_tap("owner/custom"), "owner/custom");
+    assert_eq!(
+        fs::read_to_string(brews.join("cocoa-way.rb")).unwrap(),
+        "root"
+    );
 }
 
 #[test]
-fn recursive_recipe_search_is_deterministic() {
-    let root = TempDir::new().expect("tap");
-    fs::create_dir_all(root.path().join("Formula/z/deep")).expect("nested directory");
-    let expected = root.path().join("Formula/z/deep/tool.rb");
-    fs::write(&expected, "formula\n").expect("recipe");
-    let manifest = HomebrewManifest {
-        taps: BTreeMap::from([("owner/tap".to_owned(), root.path().to_owned())]),
+fn missing_managed_recipes_cannot_fall_back_to_an_unrelated_tap() {
+    let tap = TempDir::new().unwrap();
+    let other = TempDir::new().unwrap();
+    let destination = TempDir::new().unwrap();
+    fs::write(other.path().join("tool.rb"), "wrong tap").unwrap();
+    let mut manifest = HomebrewManifest {
+        enabled: true,
+        taps: BTreeMap::from([
+            ("owner/homebrew-tap".into(), tap.path().to_owned()),
+            ("other/tap".into(), other.path().to_owned()),
+        ]),
         ..HomebrewManifest::default()
     };
-
-    assert_eq!(
-        super::find_recipe(&manifest, "brew", "tool", None),
-        Some(expected)
-    );
+    for token in ["owner/tap/tool", "missing"] {
+        manifest.brews = vec![token.into()];
+        let result = materialize_homebrew_revision(&manifest, destination.path(), &mut Vec::new());
+        assert!(result.unwrap_err().to_string().contains(token));
+    }
+    manifest.brews = vec!["external/tap/tool".into()];
+    let mut warnings = Vec::new();
+    assert!(!materialize_homebrew_revision(&manifest, destination.path(), &mut warnings).unwrap());
+    assert!(String::from_utf8(warnings).unwrap().contains("not managed"));
 }

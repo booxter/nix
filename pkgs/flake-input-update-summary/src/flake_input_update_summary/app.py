@@ -1,7 +1,10 @@
 import argparse
+import re
+import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal, Protocol
 from urllib.parse import quote, urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError, model_validator
@@ -172,6 +175,63 @@ def render_body(old_lock: PinsLock, new_lock: PinsLock, trigger: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+class SchemaInfo(BaseModel):
+    version: str | None = None
+
+
+class Schema(SchemaInfo):
+    info: SchemaInfo | None = None
+    shelfmark: str | None = Field(default=None, alias="x-shelfmark-version")
+
+    def release(self) -> str | None:
+        return self.version or (self.info.version if self.info else None) or self.shelfmark
+
+
+class Baseline(Protocol):
+    def read(self, path: Path) -> bytes: ...
+
+
+class GitHead:
+    def read(self, path: Path) -> bytes:
+        return subprocess.check_output(["git", "show", f"HEAD:./{path.name}"], cwd=path.parent)
+
+
+def schema_change(path: Path, baseline: Baseline) -> str:
+    service = path.parent.name if path.name == "schema.json" else path.parent.parent.name
+    if service == "servarr":
+        service = path.stem
+    name = "PinePods" if service == "pinepods" else service.capitalize()
+    before = Schema.model_validate_json(baseline.read(path)).release()
+    after = Schema.model_validate_json(path.read_bytes()).release()
+    if before and after and before != after:
+        return f"- {name} {before} → {after}"
+    return f"- {name}"
+
+
+class PinResult(BaseModel):
+    name: str
+    status: str
+    error: str | None
+
+
+class TackReport(BaseModel):
+    kind: Literal["tack-update"]
+    pins: list[PinResult]
+
+
+def render_failures(report: TackReport, url: str) -> str:
+    lines = ["", "Some inputs failed to update. Successful updates are included above.", ""]
+    for pin in report.pins:
+        if pin.error is None:
+            continue
+        # Patch diagnostics can contain Markdown fences of their own.
+        longest = max((len(run) for run in re.findall(r"`+", pin.error)), default=0)
+        fence = "`" * max(3, longest + 1)
+        lines.extend([f"`{pin.name}` stayed pinned.", "", fence, pin.error, fence, ""])
+    lines.append(f"[Failed update run]({url})")
+    return "\n".join(lines) + "\n"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Generate a pull request body for flake input updates."
@@ -179,6 +239,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("old_lock", type=Path)
     parser.add_argument("new_lock", type=Path)
     parser.add_argument("--trigger", required=True)
+    parser.add_argument("--schema", type=Path, action="append", default=[])
+    parser.add_argument("--tack-report", type=Path)
+    parser.add_argument("--run-url")
     parser.add_argument("--output", required=True, type=Path)
     return parser
 
@@ -188,8 +251,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         body = render_body(load_lock(args.old_lock), load_lock(args.new_lock), args.trigger)
+        if args.schema:
+            baseline = GitHead()
+            changes = [schema_change(path, baseline) for path in args.schema]
+            body += "\n**Updated settings schemas**\n\n" + "\n".join(changes) + "\n"
+        if args.tack_report:
+            if not args.run_url:
+                parser.error("--tack-report requires --run-url")
+            report = TackReport.model_validate_json(args.tack_report.read_bytes())
+            body += render_failures(report, args.run_url)
         args.output.write_text(body, encoding="utf-8")
-    except Error as exc:
+    except (Error, OSError, subprocess.CalledProcessError, ValidationError) as exc:
         parser.error(str(exc))
     return 0
 

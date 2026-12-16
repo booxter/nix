@@ -30,6 +30,7 @@ permissions:
 
 jobs:
   plan:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     name: Plan update targets
     runs-on: nix-ci
     outputs:
@@ -37,6 +38,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
 
       - name: Plan targets
         id: plan
@@ -57,62 +61,18 @@ jobs:
           printf 'matrix=%s\n' "${matrix}" >> "${GITHUB_OUTPUT}"
 
   update:
-    name: ${{ matrix.title }}
-    needs:
-      - plan
-    runs-on: ${{ matrix.runner }}
+    needs: plan
+    permissions:
+      contents: read
+      pull-requests: read
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Update target
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-          UPDATE_APP: ${{ matrix.app }}
-        run: |
-          set -euo pipefail
-
-          # .NET needs a private runtime directory for NuGet's named mutexes.
-          XDG_RUNTIME_DIR=$(mktemp -d "${RUNNER_TEMP}/xdg-runtime.XXXXXX")
-          export XDG_RUNTIME_DIR
-          trap 'rm -rf -- "$XDG_RUNTIME_DIR"' EXIT
-
-          nix run ".#${UPDATE_APP}" -- \
-            --summary-file "${RUNNER_TEMP}/package-update-pr-body.md" \
-            --target "${TARGET}"
-
-      - name: Format updated files
-        run: nix fmt .
-
-      - name: Create update token
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-
-      - name: Create update pull request
-        id: pull-request
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          sign-commits: true
-          commit-message: ${{ matrix.title }}
-          title: ${{ matrix.title }}
-          body-path: ${{ runner.temp }}/package-update-pr-body.md
-          branch: ${{ matrix.branch }}
-          delete-branch: true
-
-      - name: Enable auto-merge
-        if: ${{ steps.pull-request.outputs.pull-request-number && steps.pull-request.outputs.pull-request-operation != 'closed' }}
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          GH_REPO: ${{ github.repository }}
-          PULL_REQUEST_NUMBER: ${{ steps.pull-request.outputs.pull-request-number }}
-        run: nix shell nixpkgs#gh --command gh pr merge --merge --auto "$PULL_REQUEST_NUMBER"
+    uses: ./.github/workflows/update-package.yml
+    with:
+      runner: ${{ matrix.runner }}
+      app: ${{ matrix.app }}
+      target: ${{ matrix.target }}
+      title: ${{ matrix.title }}
+    secrets:
+      CI_APP_PRIVATE_KEY: ${{ secrets.CI_APP_PRIVATE_KEY }}

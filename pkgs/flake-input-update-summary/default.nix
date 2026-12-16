@@ -1,5 +1,6 @@
 {
   lib,
+  git,
   python3,
   pythonRuffCheckHook,
 }:
@@ -17,7 +18,15 @@ pythonPackages.buildPythonApplication {
 
   dependencies = [ pythonPackages.pydantic ];
 
+  makeWrapperArgs = [
+    "--prefix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [ git ])
+  ];
+
   nativeCheckInputs = with pythonPackages; [
+    git
     pythonRuffCheckHook
     mypy
     pytestCheckHook

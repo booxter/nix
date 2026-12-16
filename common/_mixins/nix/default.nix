@@ -37,7 +37,6 @@ in
       ];
       fallback = true;
       connect-timeout = 2;
-      download-attempts = 1;
       gc-reserved-space = GiB;
       keep-derivations = false;
       max-jobs = 5;

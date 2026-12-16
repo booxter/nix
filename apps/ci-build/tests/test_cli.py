@@ -44,11 +44,21 @@ def config(tmp_path: Path) -> str:
     return str(path)
 
 
+@pytest.mark.parametrize("value", [[], ["--impure"], ["github:repo"], "command", [".#ok", 1]])
+def test_rejects_invalid_local_targets_before_building(config: str, value: object) -> None:
+    commands = FakeCommands()
+    assert main(["--targets-json", json.dumps(value)], config_file=config, commands=commands) == 1
+    assert commands.builds == 0
+
+
 def test_publishes_all_requested_outputs_including_existing_results(config: str) -> None:
     commands = FakeCommands(
         result=json.dumps([{"outputs": {"out": OUTPUT, "dev": DEV}}, {"outputs": {"out": OUTPUT}}])
     )
-    assert main([".#first", ".#second"], config_file=config, commands=commands) == 0
+    assert (
+        main(["--targets-json", '[".#first", ".#second"]'], config_file=config, commands=commands)
+        == 0
+    )
     assert commands.uploads == [OUTPUT, DEV]
     assert UNRELATED not in commands.uploads
 
@@ -58,14 +68,14 @@ def test_publishes_all_requested_outputs_including_existing_results(config: str)
 )
 def test_build_failure_does_not_publish(config: str, error: Exception) -> None:
     commands = FakeCommands(build_error=error)
-    assert main([".#target"], config_file=config, commands=commands) != 0
+    assert main(["--targets-json", '[".#target"]'], config_file=config, commands=commands) != 0
     assert commands.uploads == []
 
 
 @pytest.mark.parametrize("status", [1, -15])
 def test_upload_failure_fails_the_job(config: str, status: int) -> None:
     commands = FakeCommands(upload_error=subprocess.CalledProcessError(status, "attic"))
-    assert main([".#target"], config_file=config, commands=commands) == 1
+    assert main(["--targets-json", '[".#target"]'], config_file=config, commands=commands) == 1
 
 
 @pytest.mark.parametrize(
@@ -74,13 +84,20 @@ def test_upload_failure_fails_the_job(config: str, status: int) -> None:
 )
 def test_invalid_results_are_never_uploaded(config: str, result: str) -> None:
     commands = FakeCommands(result=result)
-    assert main([".#target"], config_file=config, commands=commands) == 1
+    assert main(["--targets-json", '[".#target"]'], config_file=config, commands=commands) == 1
     assert commands.uploads == []
 
 
 def test_missing_credential_prevents_building(tmp_path: Path) -> None:
     commands = FakeCommands()
-    assert main([".#target"], config_file=str(tmp_path / "missing"), commands=commands) == 1
+    assert (
+        main(
+            ["--targets-json", '[".#target"]'],
+            config_file=str(tmp_path / "missing"),
+            commands=commands,
+        )
+        == 1
+    )
     assert commands.builds == 0
 
 
@@ -125,7 +142,14 @@ def test_real_attic_uses_runner_credential(tmp_path: Path) -> None:
         thread = Thread(target=server.serve_forever)
         thread.start()
         try:
-            assert main([".#target"], config_file=str(config), commands=RealAtticCommands()) != 0
+            assert (
+                main(
+                    ["--targets-json", '[".#target"]'],
+                    config_file=str(config),
+                    commands=RealAtticCommands(),
+                )
+                != 0
+            )
             assert len(requests) == 1
             path, authorization = requests[0]
             assert path == "/_api/v1/cache-config/github"

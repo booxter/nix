@@ -3,6 +3,7 @@
     {
       "attr": "grafana-dashboards",
       "directory": "nixos/_mixins/observability/grafana/dashboard-generator",
+      "hash_file": "package.nix",
       "system": "x86_64-linux"
     },
     {

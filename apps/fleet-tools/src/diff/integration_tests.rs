@@ -4,7 +4,7 @@ use anyhow::Result;
 use serde::Serialize;
 use tempfile::TempDir;
 
-use super::{classify, filter_dix_output, Classification, DiffBackend, NativeBackend};
+use super::{Classification, DiffBackend, NativeBackend, PackageDiff};
 
 const MIB: u64 = 1024 * 1024;
 
@@ -52,7 +52,7 @@ impl Snapshot {
     }
 }
 
-fn compare(old: &Snapshot, new: &Snapshot) -> Result<String> {
+fn compare(old: &Snapshot, new: &Snapshot) -> Result<PackageDiff> {
     let directory = TempDir::new()?;
     let old_path = directory.path().join("old.json");
     let new_path = directory.path().join("new.json");
@@ -60,18 +60,19 @@ fn compare(old: &Snapshot, new: &Snapshot) -> Result<String> {
     serde_json::to_writer(File::create(&new_path)?, new)?;
 
     // Snapshots exercise the packaged executable without a daemon or host builds.
-    // Use the production invocation and output filter, not a test command line.
-    let output = NativeBackend.package_diff(&old_path, &new_path, "never")?;
-    Ok(filter_dix_output(&output))
+    NativeBackend.package_diff(&old_path, &new_path)
 }
 
 fn assert_classification(old: &Snapshot, new: &Snapshot, expected: Classification) -> String {
-    let output = compare(old, new).expect("packaged dix must compare valid snapshots");
+    let diff = compare(old, new).expect("packaged dix must compare valid snapshots");
+    let mut bytes = Vec::new();
+    diff.render(&mut bytes).unwrap();
+    let output = String::from_utf8(bytes).unwrap();
     assert!(
         !output.is_empty(),
         "a successful comparison must produce a report"
     );
-    assert_eq!(classify(&output, 0), expected, "report:\n{output}");
+    assert_eq!(diff.classification(), expected, "report:\n{output}");
     output
 }
 
@@ -87,7 +88,8 @@ fn packaged_dix_reports_size_only_changes_as_minor() {
     let old = Snapshot::new(1, vec![Package::new(2, "example-1.0", MIB)]);
     let new = Snapshot::new(3, vec![Package::new(4, "example-1.0", 3 * MIB)]);
 
-    assert_classification(&old, &new, Classification::Minor);
+    let report = assert_classification(&old, &new, Classification::Minor);
+    assert!(report.contains("1.00 MiB -> 3.00 MiB (+2.00 MiB)"));
 }
 
 #[test]
@@ -179,19 +181,6 @@ fn packaged_dix_reports_a_removed_package_as_major() {
 }
 
 #[test]
-fn generated_config_changes_are_major_with_an_unchanged_closure() {
-    let snapshot = Snapshot::new(1, vec![Package::new(2, "example-1.0", MIB)]);
-    let mut output = compare(&snapshot, &snapshot).expect("compare identical closures");
-    output.push_str("--- old/etc/config\n+++ new/etc/config\n@@ -1 +1 @@\n-before\n+after\n");
-
-    assert_eq!(
-        classify(&output, 0),
-        Classification::Major,
-        "report:\n{output}"
-    );
-}
-
-#[test]
 fn packaged_dix_rejects_an_unsupported_snapshot() {
     let old = Snapshot::new(1, vec![Package::new(2, "example-1.0", MIB)]);
     let mut invalid = old.clone();
@@ -200,5 +189,18 @@ fn packaged_dix_rejects_an_unsupported_snapshot() {
     let error = compare(&old, &invalid).expect_err("invalid snapshots must fail");
     let diagnostic = format!("{error:#}");
     assert!(diagnostic.contains("snapshot"), "{diagnostic}");
-    assert_eq!(classify("", 1), Classification::Error);
+}
+
+#[test]
+fn unreadable_detail_tree_is_an_incomplete_comparison() {
+    let directory = TempDir::new().unwrap();
+    std::fs::create_dir(directory.path().join("old")).unwrap();
+    std::os::unix::fs::symlink("new", directory.path().join("new")).unwrap();
+    match NativeBackend
+        .recursive_diff(directory.path(), None)
+        .unwrap()
+    {
+        super::RecursiveDiff::Incomplete(_, reason) => assert!(reason.contains("new")),
+        _ => panic!("unreadable comparison input was silently accepted"),
+    }
 }

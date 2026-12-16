@@ -1,4 +1,5 @@
 {
+  checks,
   hosts,
   lib,
 }:
@@ -12,53 +13,50 @@ let
     # prx2-lab covers the shared Proxmox node profile.
     "prx3-lab"
   ];
-  runners = {
-    aarch64-darwin = "nix-ci";
-    x86_64-linux = "nix-ci";
-  };
+  # Both system builds use the distributed builder pool. Darwin checks run locally on mmini.
   mkTarget =
     {
       attr,
-      host,
       name,
-      system,
+      diff_machine ? "",
     }:
     {
-      inherit
-        attr
-        host
-        name
-        system
-        ;
-      runner = runners.${system} or (throw "No CI runner configured for ${system}");
+      inherit name diff_machine;
+      targets = [ ".#${attr}" ];
+      os = "nix-ci";
     };
+  checkEntries =
+    system: groups:
+    let
+      entry = label: names: {
+        name = "${label} (${system})";
+        targets = map (name: ".#checks.${system}.${name}") names;
+        os = if system == darwinSystem then "nix-ci-darwin" else "nix-ci";
+      };
+    in
+    lib.optional (groups.batch != [ ]) (entry "Other checks" groups.batch)
+    ++ map (name: entry name [ name ]) groups.nixosTests;
   mkNixosTarget =
     name: _module:
     mkTarget {
       attr = "nixosConfigurations.${name}.config.system.build.toplevel";
-      host = name;
+      diff_machine = name;
       name = "${name} (${nixosSystem})";
-      system = nixosSystem;
     };
   mkDarwinTarget =
     name: _spec:
     mkTarget {
       attr = "darwinConfigurations.${name}.system";
-      host = name;
+      diff_machine = name;
       name = "${name} (${darwinSystem})";
-      system = darwinSystem;
     };
   mkDarwinVmTarget =
     name: _spec:
     mkTarget {
       attr = "darwinConfigurations.${name}.config.virtualisation.vmVariant.system.build.toplevel";
-      host = name;
       name = "darwin vm ${name} (${darwinSystem})";
-      system = darwinSystem;
     };
-in
-{
-  buildTargets =
+  builds =
     lib.mapAttrsToList mkNixosTarget nixosBuildHosts
     ++ lib.mapAttrsToList mkDarwinTarget hosts.darwin
     ++ lib.mapAttrsToList mkDarwinVmTarget (removeAttrs hosts.darwin [ "mair" ])
@@ -66,39 +64,36 @@ in
       # Build the Tart runner without downloading the macOS restore image.
       (mkTarget {
         attr = "darwinConfigurations.mair.config.system.build.vmSsh";
-        host = "mair";
         name = "darwin vm runner (${darwinSystem})";
-        system = darwinSystem;
       })
       (mkTarget {
         attr = "nixosConfigurations.builder1.config.system.build.vm";
-        host = "builder1";
         name = "nixos vm builder1 (${nixosSystem})";
-        system = nixosSystem;
       })
       (mkTarget {
         attr = "nixosConfigurations.builder1.config.virtualisation.vmVariant.virtualisation.host.pkgs.qemu";
-        host = "builder1";
         name = "nixos vm qemu (${nixosSystem})";
-        system = nixosSystem;
       })
       (mkTarget {
         attr = "packages.aarch64-darwin.qemu-host-package";
-        host = "builder1";
         name = "nixos vm qemu (aarch64-darwin)";
-        system = darwinSystem;
       })
       (mkTarget {
         attr = "packages.${nixosSystem}.disko-install";
-        host = "builder1";
         name = "disko-install (${nixosSystem})";
-        system = nixosSystem;
       })
       (mkTarget {
         attr = "nixosConfigurations.builder1.config.virtualisation.proxmox.iso";
-        host = "builder1";
         name = "nixos vm proxmox iso (${nixosSystem})";
-        system = nixosSystem;
       })
     ];
+in
+{
+  build.include = builds;
+  check.include = lib.concatLists (lib.mapAttrsToList checkEntries checks);
+  diffTargets = builtins.listToAttrs (
+    map (entry: lib.nameValuePair entry.diff_machine entry.name) (
+      builtins.filter (entry: entry.diff_machine != "") builds
+    )
+  );
 }

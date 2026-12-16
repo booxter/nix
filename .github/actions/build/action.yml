@@ -1,0 +1,26 @@
+name: Build local targets
+description: Materialize patched inputs, build local targets and publish their closures.
+inputs:
+  targets:
+    description: JSON array of local flake targets
+    required: true
+  out-link:
+    description: Keep the system output rooted for comparison
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Materialize patched inputs
+      shell: bash
+      run: nix-build .tack -A _patched -o .tack/patched
+    - name: Build targets
+      shell: bash
+      env:
+        TARGETS: ${{ inputs.targets }}
+        OUT_LINK: ${{ inputs.out-link }}
+      run: |
+        args=(--targets-json "$TARGETS")
+        if [[ -n "$OUT_LINK" ]]; then
+          args+=(--out-link "$OUT_LINK")
+        fi
+        nix run .#ci-build -- "${args[@]}"

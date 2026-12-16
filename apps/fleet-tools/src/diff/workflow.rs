@@ -4,60 +4,43 @@ use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use tempfile::TempDir;
 
+use super::{details::BuiltRevision, RecursiveDiff};
 use crate::HostInventory;
 
 use super::{
-    filter_dix_output, run_detail_diff, DiffBackend, DiffOptions, GeneratedPath, GitCheckout,
+    run_detail_diff, Classification, DiffBackend, DiffOptions, GeneratedPath, GitCheckout,
     NativeBackend, Revision, RevisionSide, TargetKind, TargetRequest,
 };
 
 const TARGET_ALIASES_JSON: &str = env!("DIFF_TARGET_ALIASES_JSON");
 
-struct BuildWorkspace {
-    directory: Option<TempDir>,
-    keep: bool,
-}
-
-impl BuildWorkspace {
-    fn new() -> Result<Self> {
-        Ok(Self {
-            directory: Some(tempfile::Builder::new().prefix("diff-config.").tempdir()?),
-            keep: env::var("DIFF_CONFIG_KEEP_TMP").is_ok_and(|value| value == "1"),
-        })
+pub fn execute(options: &DiffOptions, json: bool) -> Result<()> {
+    let run = |mut stdout: &mut dyn Write| {
+        let explicit_root = env::var_os("DIFF_CONFIG_REPO_ROOT").map(PathBuf::from);
+        let checkout = GitCheckout::discover(explicit_root.as_deref())?;
+        run_with_backend(
+            options,
+            &checkout,
+            &NativeBackend,
+            &mut stdout,
+            &mut io::stderr().lock(),
+        )
+    };
+    if !json {
+        return run(&mut io::stdout().lock()).map(|_| ());
     }
 
-    fn path(&self) -> &Path {
-        self.directory
-            .as_ref()
-            .expect("workspace is present")
-            .path()
-    }
-}
-
-impl Drop for BuildWorkspace {
-    fn drop(&mut self) {
-        if self.keep {
-            if let Some(directory) = self.directory.take() {
-                let path = directory.keep();
-                eprintln!("Keeping temporary output links in {}", path.display());
-            }
-        }
-    }
-}
-
-pub fn execute(options: &DiffOptions) -> Result<()> {
-    let explicit_root = env::var_os("DIFF_CONFIG_REPO_ROOT").map(PathBuf::from);
-    let checkout = GitCheckout::discover(explicit_root.as_deref())?;
-    let backend = NativeBackend;
-    run_with_backend(
-        options,
-        &checkout,
-        &backend,
-        &mut io::stdout().lock(),
-        &mut io::stderr().lock(),
-    )
+    let mut output = Vec::new();
+    let result = run(&mut output);
+    let classification = result.as_ref().copied().unwrap_or(Classification::Error);
+    let report = serde_json::json!({
+        "classification": classification,
+        "output": String::from_utf8(output)?,
+        "error": result.as_ref().err().map(|error| format!("{error:#}")),
+    });
+    println!("{report}");
+    result.map(|_| ())
 }
 
 pub(super) fn run_with_backend(
@@ -66,24 +49,12 @@ pub(super) fn run_with_backend(
     backend: &impl DiffBackend,
     stdout: &mut impl Write,
     stderr: &mut impl Write,
-) -> Result<()> {
+) -> Result<Classification> {
     let mut target = options.target.clone();
     resolve_known_target(&mut target)?;
 
-    let old_id = checkout.resolve_revision("old", &options.old_revision)?;
-    let new_id = checkout.resolve_revision("new", &options.new_revision)?;
-    let old = Revision {
-        side: RevisionSide::Old,
-        flake_ref: checkout.flake_ref(&old_id),
-        id: old_id,
-        machine: target.machine.clone(),
-    };
-    let new = Revision {
-        side: RevisionSide::New,
-        flake_ref: checkout.flake_ref(&new_id),
-        id: new_id,
-        machine: target.machine.clone(),
-    };
+    let old = checkout.revision(RevisionSide::Old, &options.old_revision, &target.machine)?;
+    let new = checkout.revision(RevisionSide::New, &options.new_revision, &target.machine)?;
 
     let old_kind = matching_kind(backend.detect_target(&old)?, target.explicit_kind);
     let new_kind = matching_kind(backend.detect_target(&new)?, target.explicit_kind);
@@ -94,7 +65,7 @@ pub(super) fn run_with_backend(
                 "Machine '{}' is present only in the new revision; no old configuration exists to diff.",
                 target.machine
             )?;
-            return Ok(());
+            return Ok(Classification::Major);
         }
         (Some(_), None) => {
             writeln!(
@@ -102,7 +73,7 @@ pub(super) fn run_with_backend(
                 "Machine '{}' is present only in the old revision; no new configuration exists to diff.",
                 target.machine
             )?;
-            return Ok(());
+            return Ok(Classification::Major);
         }
         (None, None) => bail!("Machine '{}' must exist in at least one revision.", target.machine),
         (Some(old_kind), Some(new_kind)) if old_kind != new_kind => bail!(
@@ -112,57 +83,80 @@ pub(super) fn run_with_backend(
         (Some(kind), Some(_)) => kind,
     };
 
-    let generated_paths = if options.details {
-        if options.generated_paths.is_empty() {
-            default_generated_paths(kind)
-        } else {
-            options.generated_paths.clone()
-        }
-    } else {
-        Vec::new()
-    };
-
-    let workspace = BuildWorkspace::new()?;
+    let keep = env::var("DIFF_CONFIG_KEEP_TMP").is_ok_and(|value| value == "1");
+    let workspace = tempfile::Builder::new()
+        .prefix("diff-config.")
+        .disable_cleanup(keep)
+        .tempdir()?;
+    if keep {
+        writeln!(
+            stderr,
+            "Keeping temporary output links in {}",
+            workspace.path().display()
+        )?;
+    }
     let old_link = workspace.path().join("old");
     let new_link = workspace.path().join("new");
     build_revision(backend, kind, &old, &old_link, stderr)?;
-    build_revision(backend, kind, &new, &new_link, stderr)?;
+    if let Some(output) = &options.new_output {
+        std::os::unix::fs::symlink(output.canonicalize()?, &new_link)?;
+    } else {
+        build_revision(backend, kind, &new, &new_link, stderr)?;
+    }
 
     writeln!(
         stderr,
         "Diffing {kind} configuration {}: {} -> {}",
         target.machine, old.id, new.id
     )?;
-    let dix_color = env::var("DIFF_CONFIG_DIX_COLOR").unwrap_or_else(|_| {
-        if io::stdout().is_terminal() {
-            "always".to_owned()
-        } else {
-            "auto".to_owned()
-        }
-    });
-    stdout.write_all(
-        filter_dix_output(&backend.package_diff(&old_link, &new_link, &dix_color)?).as_bytes(),
-    )?;
+    let packages = backend.package_diff(&old_link, &new_link)?;
+    let mut classification = packages.classification();
+    packages.render(stdout)?;
 
     if options.details {
+        let defaults;
+        let generated_paths = if options.generated_paths.is_empty() {
+            defaults = default_generated_paths(kind);
+            &defaults
+        } else {
+            &options.generated_paths
+        };
         let color = env::var("DIFF_CONFIG_DIFF_COLOR")
             .ok()
             .or_else(|| io::stdout().is_terminal().then(|| "always".to_owned()));
-        run_detail_diff(
+        let revisions = [
+            BuiltRevision {
+                revision: &old,
+                link: &old_link,
+            },
+            BuiltRevision {
+                revision: &new,
+                link: &new_link,
+            },
+        ];
+        match run_detail_diff(
             backend,
             kind,
-            &old,
-            &new,
-            &old_link,
-            &new_link,
-            &generated_paths,
+            revisions,
+            generated_paths,
             workspace.path(),
             color.as_deref(),
-            stdout,
             stderr,
-        )?;
+        )? {
+            RecursiveDiff::Identical => writeln!(stdout, "No generated config differences.")?,
+            RecursiveDiff::Different(output) => {
+                if !output.is_empty() {
+                    stdout.write_all(output.as_bytes())?;
+                    classification = Classification::Major;
+                }
+            }
+            RecursiveDiff::Incomplete(output, reason) => {
+                stdout.write_all(output.as_bytes())?;
+                bail!("Incomplete comparison of generated configuration: {reason}");
+            }
+        }
     }
-    Ok(())
+    Ok(classification)
 }
 
 fn matching_kind(found: Option<TargetKind>, requested: Option<TargetKind>) -> Option<TargetKind> {
@@ -208,7 +202,7 @@ fn build_revision(
         revision.side.label(),
         revision.id
     )?;
-    backend.build_toplevel(kind, revision, out_link, stderr)
+    backend.build_toplevel(kind, revision, out_link)
 }
 
 fn default_generated_paths(kind: TargetKind) -> Vec<GeneratedPath> {

@@ -116,11 +116,17 @@
           },
           "type": "array"
         },
+        "prefer_embedded": {
+          "type": "boolean"
+        },
         "timeout": {
           "minimum": 1,
           "type": "integer"
         },
         "unknown_as_fallback": {
+          "type": "boolean"
+        },
+        "use_mediainfo": {
           "type": "boolean"
         }
       },
@@ -149,6 +155,12 @@
             "4w"
           ],
           "type": "string"
+        },
+        "allowed_hosts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "chmod": {
           "type": "string"
@@ -338,6 +350,12 @@
           ],
           "type": "string"
         },
+        "trusted_proxy": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "upgrade_frequency": {
           "type": "integer"
         },
@@ -354,6 +372,9 @@
           "type": "boolean"
         },
         "use_jellyfin": {
+          "type": "boolean"
+        },
+        "use_m49_language_tag": {
           "type": "boolean"
         },
         "use_plex": {
@@ -378,6 +399,9 @@
           "type": "boolean"
         },
         "use_whisper_fallback": {
+          "type": "boolean"
+        },
+        "use_whisper_fallback_on_import": {
           "type": "boolean"
         },
         "use_whisper_fallback_series": {
@@ -502,6 +526,14 @@
           "type": "boolean"
         },
         "use_hash": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "prijevodionline": {
+      "properties": {
+        "allow_paid_translations": {
           "type": "boolean"
         }
       },
@@ -699,6 +731,14 @@
       },
       "type": "object"
     },
+    "subhd": {
+      "properties": {
+        "base_url": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "subsarr": {
       "properties": {
         "base_url": {
@@ -720,14 +760,31 @@
         "auto_use_original_language": {
           "type": "boolean"
         },
+        "concurrent_syncs": {
+          "minimum": 1,
+          "type": "integer"
+        },
         "debug": {
           "type": "boolean"
+        },
+        "engine": {
+          "enum": [
+            "ffsubsync",
+            "lapse"
+          ],
+          "type": "string"
         },
         "force_audio": {
           "type": "boolean"
         },
         "gss": {
           "type": "boolean"
+        },
+        "lapse_path": {
+          "type": "string"
+        },
+        "lapse_url": {
+          "type": "string"
         },
         "max_offset_seconds": {
           "enum": [
@@ -759,7 +816,10 @@
             20,
             30,
             45,
-            60
+            60,
+            120,
+            300,
+            600
           ],
           "type": "integer"
         },
@@ -836,7 +896,31 @@
         "gemini_model": {
           "type": "string"
         },
+        "lingarr_timeout": {
+          "minimum": 1,
+          "type": "integer"
+        },
         "lingarr_url": {
+          "type": "string"
+        },
+        "openai_base_url": {
+          "type": "string"
+        },
+        "openai_batch_size": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "openai_model": {
+          "type": "string"
+        },
+        "openai_timeout": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "translate_fallback_enabled": {
+          "type": "boolean"
+        },
+        "translate_fallback_source_language": {
           "type": "string"
         },
         "translator_info": {
@@ -890,6 +974,7 @@
     "addic7ed.cookies",
     "addic7ed.password",
     "addic7ed.username",
+    "altyazidb.api_key",
     "anticaptcha.anti_captcha_key",
     "assrt.token",
     "avistaz.cookies",
@@ -920,6 +1005,7 @@
     "opensubtitlescom.username",
     "pipocas.password",
     "pipocas.username",
+    "prijevodionline.api_key",
     "proxy.password",
     "proxy.username",
     "radarr.apikey",
@@ -934,9 +1020,10 @@
     "titulky.password",
     "titulky.username",
     "translator.lingarr_token",
+    "translator.openai_api_key",
     "turkcealtyaziorg.cookies",
     "xsubs.password",
     "xsubs.username"
   ],
-  "version": "1.6.2"
+  "version": "1.6.3"
 }

@@ -5,6 +5,9 @@ and builds the full fleet. `ci-success` is the required merge gate.
 
 - Configuration diffs are advisory and compare the base with the merge result
   that CI built.
+- Fork builds require the repository owner's approval on the current PR head.
+  If authorization ran first, rerun failed jobs after approval. Keep GitHub's
+  approval requirement for all external contributors enabled as well.
 - Runner hosts also serve interactive users. Linux jobs have an isolated
   filesystem; workspaces are disposable, but Nix caches persist between jobs.
 - Only outputs selected by CI build and check jobs go to the public Attic cache.

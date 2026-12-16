@@ -2,16 +2,25 @@
   "targets": [
     {
       "attr": "aiosqlitepool",
+      "files": [
+        "pkgs/aiosqlitepool/default.nix"
+      ],
       "nixUpdateArgs": [],
       "system": "x86_64-linux"
     },
     {
       "attr": "ebook-converter-cli",
+      "files": [
+        "nixos/_mixins/shelfmark/ebook-converter/cli/default.nix"
+      ],
       "nixUpdateArgs": [],
       "system": "x86_64-linux"
     },
     {
       "attr": "firefox-devtools-mcp",
+      "files": [
+        "pkgs/firefox-devtools-mcp/default.nix"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -19,6 +28,9 @@
     },
     {
       "attr": "houndarr",
+      "files": [
+        "pkgs/houndarr/default.nix"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -26,6 +38,9 @@
     },
     {
       "attr": "ismc",
+      "files": [
+        "darwin/_mixins/thermal-accounting/pkgs/ismc/default.nix"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -33,6 +48,10 @@
     },
     {
       "attr": "jellyfin-plugin-language-tags",
+      "files": [
+        "nixos/beast/pkgs/jellyfin-plugins/language-tags/package.nix",
+        "nixos/beast/pkgs/jellyfin-plugins/language-tags/deps.json"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -40,6 +59,10 @@
     },
     {
       "attr": "jellyfin-plugin-letterboxd",
+      "files": [
+        "nixos/beast/pkgs/jellyfin-plugins/letterboxd/package.nix",
+        "nixos/beast/pkgs/jellyfin-plugins/letterboxd/deps.json"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases",
         "--version-regex",
@@ -49,6 +72,10 @@
     },
     {
       "attr": "jellyfin-plugin-lrclib",
+      "files": [
+        "nixos/beast/pkgs/jellyfin-plugins/lrclib/package.nix",
+        "nixos/beast/pkgs/jellyfin-plugins/lrclib/deps.json"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -56,6 +83,10 @@
     },
     {
       "attr": "jellyfin-plugin-meilisearch",
+      "files": [
+        "nixos/beast/pkgs/jellyfin-plugins/meilisearch/package.nix",
+        "nixos/beast/pkgs/jellyfin-plugins/meilisearch/deps.json"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -63,6 +94,10 @@
     },
     {
       "attr": "jellyfin-plugin-polyglot",
+      "files": [
+        "nixos/beast/pkgs/jellyfin-plugins/polyglot/package.nix",
+        "nixos/beast/pkgs/jellyfin-plugins/polyglot/deps.json"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -70,6 +105,10 @@
     },
     {
       "attr": "jellyfin-plugin-porndb",
+      "files": [
+        "nixos/beast/pkgs/jellyfin-plugins/porndb/package.nix",
+        "nixos/beast/pkgs/jellyfin-plugins/porndb/deps.json"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -77,6 +116,10 @@
     },
     {
       "attr": "jellyfin-plugin-tvdb",
+      "files": [
+        "nixos/beast/pkgs/jellyfin-plugins/tvdb/package.nix",
+        "nixos/beast/pkgs/jellyfin-plugins/tvdb/deps.json"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -84,6 +127,10 @@
     },
     {
       "attr": "jellyfin-plugin-webhook",
+      "files": [
+        "nixos/beast/pkgs/jellyfin-plugins/webhook/package.nix",
+        "nixos/beast/pkgs/jellyfin-plugins/webhook/deps.json"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -91,11 +138,18 @@
     },
     {
       "attr": "nico-cli",
+      "files": [
+        "hm/_mixins/dev/nvidia/pkgs/nico-cli/default.nix"
+      ],
       "nixUpdateArgs": [],
       "system": "x86_64-linux"
     },
     {
       "attr": "opentelemetry-dotnet-instrumentation",
+      "files": [
+        "pkgs/opentelemetry-dotnet-instrumentation/default.nix",
+        "pkgs/opentelemetry-dotnet-instrumentation/deps.json"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases",
         "--version-regex",
@@ -105,11 +159,17 @@
     },
     {
       "attr": "paperless-llm-ocr",
+      "files": [
+        "nixos/_mixins/paperless/pkgs/paperless-llm-ocr/default.nix"
+      ],
       "nixUpdateArgs": [],
       "system": "x86_64-linux"
     },
     {
       "attr": "pinepods-yt-dlp",
+      "files": [
+        "nixos/_mixins/pinepods/yt-dlp.nix"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -117,6 +177,9 @@
     },
     {
       "attr": "prometheus-paperless-exporter",
+      "files": [
+        "nixos/_mixins/paperless/pkgs/prometheus-paperless-exporter/default.nix"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],
@@ -124,6 +187,9 @@
     },
     {
       "attr": "ts-json-schema-generator",
+      "files": [
+        "nixos/_mixins/seerr/schema/generator.nix"
+      ],
       "nixUpdateArgs": [
         "--use-github-releases"
       ],

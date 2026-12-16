@@ -1,11 +1,14 @@
 use std::path::{Path, PathBuf};
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result};
+
+pub(crate) fn discover(start: &Path) -> Result<gix::Repository> {
+    gix::discover(start)
+        .with_context(|| format!("{} is not inside a Git checkout", start.display()))
+}
 
 pub(crate) fn checkout_root(start: &Path) -> Result<PathBuf> {
-    let repository = gix::discover(start)
-        .map_err(|_| anyhow!("{} is not inside a Git checkout", start.display()))?;
-    repository
+    discover(start)?
         .workdir()
         .map(Path::to_path_buf)
         .context("Git repository is bare and has no checkout")

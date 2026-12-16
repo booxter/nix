@@ -34,8 +34,37 @@ let
   batchChecks =
     appSet.packages
     // topologyChecks
+    // (import ../../apps/settings-schemas.nix { inherit pkgs; }).checks
     // {
       python-quality = pythonQualityCheck;
+      tack-update =
+        let
+          source = lib.fileset.toSource {
+            root = ../..;
+            fileset = lib.fileset.unions [
+              ../../.github/scripts
+              ../../apps/settings-schemas.json
+              (lib.fileset.fileFilter (file: file.hasExt "json") ../../apps/package-updates)
+            ];
+          };
+        in
+        pkgs.runCommand "tack-update"
+          {
+            nativeBuildInputs = [
+              pkgs.git
+              pkgs.nodejs_24
+              pkgs.nix
+              pkgs.patch
+            ];
+            TACK_BIN = lib.getExe' pkgs.tack-json "tack";
+            SUMMARY_BIN = lib.getExe pkgs.flake-input-update-summary;
+          }
+          ''
+            export HOME="$TMPDIR"
+            export NIX_REMOTE="local?root=$TMPDIR/store"
+            node --test ${source}/.github/scripts/tests/tack.integration.cjs
+            touch "$out"
+          '';
       agent-mcp = import ./agent-mcp.nix { inherit lib pkgs; };
       auth-request = pkgs.auth-request;
       check-commit-message = pkgs.callPackage ../../hm/_mixins/dev/scm/pkgs/check-commit-message { };
@@ -56,51 +85,8 @@ let
       jellyfin-config-package = pkgs.callPackage ../../nixos/_mixins/jellyfin/applier { };
       servarr-config-package = pkgs.callPackage ../../nixos/_mixins/servarr/applier { };
       bazarr-config-package = pkgs.callPackage ../../nixos/_mixins/bazarr/package { };
-      bazarr-schema = pkgs.runCommand "bazarr-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/bazarr/schema.json} ${
-          pkgs.callPackage ../../nixos/_mixins/bazarr/schema.nix { }
-        }
-        touch "$out"
-      '';
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
       settings-schema = pkgs.callPackage ./settings-schema.nix { };
-      aurral-schema = pkgs.runCommand "aurral-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/aurral/schema.json} ${
-          pkgs.callPackage ../../nixos/_mixins/aurral/schema.nix { }
-        }
-        touch "$out"
-      '';
-      pinepods-schema = pkgs.runCommand "pinepods-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/pinepods/schema.json} ${
-          pkgs.callPackage ../../nixos/_mixins/pinepods/schema.nix { }
-        }
-        touch "$out"
-      '';
-      houndarr-schema = pkgs.runCommand "houndarr-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/houndarr/schema.json} ${
-          pkgs.callPackage ../../nixos/_mixins/houndarr/schema.nix { }
-        }
-        touch "$out"
-      '';
-      audiobookshelf-schema = pkgs.runCommand "audiobookshelf-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/audiobookshelf/schema.json} ${
-          pkgs.callPackage ../../nixos/_mixins/audiobookshelf/schema { }
-        }
-        touch "$out"
-      '';
-      servarr-schemas = pkgs.runCommand "servarr-schemas-current" { } ''
-        for schema in ${pkgs.callPackage ../../nixos/_mixins/servarr/schema { }}/*.json; do
-          diff -u "${../../nixos/_mixins/servarr/schema}/$(basename "$schema")" "$schema"
-        done
-        touch "$out"
-      '';
-      jellyfin-schema = pkgs.callPackage ../../nixos/_mixins/jellyfin/schema/check.nix { };
-      seerr-schema = (pkgs.callPackage ../../nixos/_mixins/seerr/schema { }).tests.freshness;
-      shelfmark-schema = pkgs.runCommand "shelfmark-schema-current" { } ''
-        diff -u ${../../nixos/_mixins/shelfmark/schema.json} \
-          ${(pkgs.callPackage ../../nixos/_mixins/shelfmark/schema.nix { })}/schema.json
-        touch "$out"
-      '';
       pass-indicator = import ./pass-indicator.nix { inherit pkgs; };
       proxmox-bootstrap = pkgs.proxmox-bootstrap;
       gpclient = pkgs.gpclient;

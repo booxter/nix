@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{bail, Context, Result};
 use gix::bstr::ByteSlice;
 use gix::object::tree::EntryKind;
 use tempfile::TempDir;
@@ -57,12 +57,8 @@ pub fn prepare_source(request: SourceRequest<'_>) -> Result<PreparedSource> {
 }
 
 fn prepare_local(start: &Path, merge_master: bool) -> Result<PreparedSource> {
-    let repository = gix::discover(start).map_err(|_| {
-        anyhow!(
-            "--local must be run from inside a Git checkout: {}",
-            start.display()
-        )
-    })?;
+    let repository = crate::repository::discover(start)
+        .context("--local must be run from inside a Git checkout")?;
     // Linked worktrees share refs and objects. Hold a common-repository lock
     // through fetching, merging, and materializing the deployment snapshot.
     let lock_path = repository.common_dir().join("fleet-deploy.lock");

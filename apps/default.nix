@@ -26,10 +26,12 @@ let
           builtins.readDir ./specs
         )
       );
+  declarations =
+    lib.mapAttrs (_: path: import path commonArgs) specPaths
+    // (import ./settings-schemas.nix { inherit pkgs; }).apps;
   appSpecs = lib.mapAttrs (
-    name: path:
+    name: declaration:
     let
-      declaration = import path commonArgs;
       fields = builtins.attrNames declaration;
     in
     assert lib.assertMsg (builtins.isAttrs declaration) "app spec ${name} must return an attribute set";
@@ -44,7 +46,7 @@ let
     assert lib.assertMsg (builtins.isString declaration.description)
       "app spec ${name} description must be a string";
     declaration // { program = "${declaration.package}/bin/${name}"; }
-  ) specPaths;
+  ) declarations;
   mkApp = _name: appSpec: {
     type = "app";
     inherit (appSpec) program;

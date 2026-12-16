@@ -8,8 +8,12 @@ use anyhow::{Context, Result};
 
 use super::normalize_store_paths;
 
-pub(super) fn path_exists(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok()
+pub(super) fn path_exists(path: &Path) -> Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error).with_context(|| format!("inspecting {}", path.display())),
+    }
 }
 
 pub(super) fn copy_generated_path(

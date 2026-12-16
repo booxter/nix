@@ -17,13 +17,6 @@ impl TargetKind {
             Self::Darwin => "darwin",
         }
     }
-
-    pub(super) fn nh_subcommand(self) -> &'static str {
-        match self {
-            Self::Nixos => "os",
-            Self::Darwin => "darwin",
-        }
-    }
 }
 
 impl fmt::Display for TargetKind {
@@ -117,4 +110,5 @@ pub struct DiffOptions {
     pub target: TargetRequest,
     pub old_revision: String,
     pub new_revision: String,
+    pub new_output: Option<PathBuf>,
 }
