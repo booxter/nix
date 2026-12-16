@@ -13,6 +13,8 @@ const {
 const scheduled = {
   node_id: "pr",
   changed_files: 1,
+  base: { sha: "base" },
+  merge_commit_sha: "merge",
   head: { sha: "current", ref: "ci/flake-update" },
   title: "flake: update inputs",
   body: "Automated update of flake inputs.\nTrigger: schedule",
@@ -125,7 +127,9 @@ async function run(
     github,
     context: {
       repo: { owner: "example", repo: "nix" },
-      payload: { pull_request: { number: 1 } },
+      payload: {
+        workflow_run: { head_sha: head, pull_requests: [{ number: 1 }] },
+      },
     },
     core: {
       notice() {},
@@ -133,7 +137,7 @@ async function run(
         result.warning = message;
       },
     },
-    env: { BUILD_MATRIX: matrix, PR_HEAD_SHA: head },
+    env: { BUILD_MATRIX: matrix },
     diffDir,
   });
   return result;

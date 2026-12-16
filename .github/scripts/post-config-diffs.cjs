@@ -141,15 +141,17 @@ async function postConfigDiffs({
   context,
   core,
   env = process.env,
-  diffDir = "diff-output",
+  diffDir = env.DIFF_DIR,
 }) {
-  const pr = {
-    ...context.repo,
-    pull_number: context.payload.pull_request.number,
-  };
+  const run = context.payload.workflow_run;
+  if (run.pull_requests.length !== 1) {
+    core.warning("No unique PR for this CI run.");
+    return;
+  }
+  const pr = { ...context.repo, pull_number: run.pull_requests[0].number };
   const { data: pull } = await github.rest.pulls.get(pr);
-  if (pull.head.sha !== env.PR_HEAD_SHA) {
-    core.notice(`Skipping config diff for stale PR head ${env.PR_HEAD_SHA}.`);
+  if (pull.head.sha !== run.head_sha) {
+    core.notice(`Skipping config diff for stale PR head ${run.head_sha}.`);
     return;
   }
 
@@ -161,7 +163,13 @@ async function postConfigDiffs({
     return;
   }
 
-  await publishComments(github, core, pr, renderComments(report, env));
+  const bodies = renderComments(report, {
+    BASE_SHA: pull.base.sha,
+    HEAD_SHA: pull.merge_commit_sha,
+    PR_HEAD_SHA: run.head_sha,
+    RUN_URL: run.html_url,
+  });
+  await publishComments(github, core, pr, bodies);
   await enableAutoMerge(github, core, pr, pull, report);
 }
 

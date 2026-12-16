@@ -255,52 +255,6 @@ jobs:
   #       # Replace the step shell so cancellation reaches the script.
   #       run: exec .github/scripts/boot-mair-vm.sh
 
-  post-config-diffs:
-    name: post config diffs
-    needs:
-      - format
-      - build
-    if: >-
-      ${{
-        always() &&
-        github.event_name == 'pull_request' &&
-        needs.format.result == 'success' &&
-        needs.build.result == 'success'
-      }}
-    runs-on: nix-ci
-    continue-on-error: true
-    permissions:
-      actions: read
-      contents: write
-      issues: write
-      pull-requests: write
-    steps:
-      - name: Checkout config diff script
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-          sparse-checkout: .github/scripts
-
-      - name: Download config diff artifacts
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: config-diff-*
-          path: diff-output
-          merge-multiple: true
-
-      - name: Post config diffs
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          BUILD_MATRIX: ${{ needs.format.outputs.build_matrix }}
-          HEAD_SHA: ${{ github.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        with:
-          script: await require("./.github/scripts/post-config-diffs.cjs").postConfigDiffs({ github, context, core });
-
   ci-success:
     name: CI (all jobs)
     if: ${{ always() }}
@@ -309,7 +263,6 @@ jobs:
       - format
       - check-success
       - build
-      - post-config-diffs
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.repository.id && 'ubuntu-latest' || 'nix-ci' }}
     steps:
       - name: Check job results

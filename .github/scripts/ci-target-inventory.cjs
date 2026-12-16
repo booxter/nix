@@ -100,4 +100,9 @@ async function build(exec, input) {
   await exec.exec("nix", ["run", ".#ci-build", "--", ...targets]);
 }
 
-module.exports = { setMatrices, build };
+function setBuildMatrix(core, targets) {
+  const include = toBuildMatrixEntries(JSON.parse(targets));
+  core.setOutput("build_matrix", JSON.stringify({ include }));
+}
+
+module.exports = { setMatrices, setBuildMatrix, build };
