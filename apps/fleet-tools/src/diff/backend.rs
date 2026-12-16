@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
-use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
 
 use anyhow::{anyhow, bail, Context, Result};
 use serde::Deserialize;
@@ -9,7 +8,6 @@ use serde::Deserialize;
 use super::{filter_binary_diff_output, PackageDiff, Revision, TargetKind};
 
 const NIX: &str = env!("DIFF_NIX");
-const NH: &str = env!("DIFF_NH");
 const DIX: &str = env!("DIFF_DIX");
 const GNU_DIFF: &str = env!("DIFF_GNU_DIFF");
 
@@ -46,13 +44,7 @@ pub(super) enum RecursiveDiff {
 pub(super) trait DiffBackend {
     fn detect_target(&self, revision: &Revision) -> Result<Option<TargetKind>>;
 
-    fn build_toplevel(
-        &self,
-        kind: TargetKind,
-        revision: &Revision,
-        out_link: &Path,
-        diagnostics: &mut dyn Write,
-    ) -> Result<()>;
+    fn build_toplevel(&self, kind: TargetKind, revision: &Revision, out_link: &Path) -> Result<()>;
 
     fn package_diff(&self, old_link: &Path, new_link: &Path) -> Result<PackageDiff>;
 
@@ -80,47 +72,24 @@ impl DiffBackend for NativeBackend {
         }
     }
 
-    fn build_toplevel(
-        &self,
-        kind: TargetKind,
-        revision: &Revision,
-        out_link: &Path,
-        diagnostics: &mut dyn Write,
-    ) -> Result<()> {
-        let mut command = Command::new(NH);
-        command
-            .args([
-                kind.nh_subcommand(),
-                "build",
-                "--no-rom",
-                "--diff",
-                "never",
-                "--hostname",
-            ])
-            .arg(&revision.machine)
-            .arg("--out-link")
+    fn build_toplevel(&self, kind: TargetKind, revision: &Revision, out_link: &Path) -> Result<()> {
+        let machine = &revision.machine;
+        let attr = match kind {
+            TargetKind::Nixos => {
+                format!("nixosConfigurations.{machine}.config.system.build.toplevel")
+            }
+            TargetKind::Darwin => format!("darwinConfigurations.{machine}.system"),
+        };
+        let status = nix_command("build")
+            .args(["--print-build-logs", "--show-trace", "--out-link"])
             .arg(out_link)
-            .args(["--print-build-logs", "--show-trace"])
-            .arg(&revision.flake_ref)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit());
-        let mut child = command
-            .spawn()
-            .with_context(|| format!("Unable to start {NH}"))?;
-        let mut stdout = child
-            .stdout
-            .take()
-            .context("Unable to capture nh build output")?;
-        let copy_result = io::copy(&mut stdout, diagnostics);
-        let status = child
-            .wait()
-            .with_context(|| format!("Unable to wait for {NH}"))?;
-        copy_result.context("Unable to write nh build diagnostics")?;
+            .arg(format!("{}#{attr}", revision.flake_ref))
+            .status()
+            .context("Unable to start nix build")?;
         if !status.success() {
             bail!(
-                "Unable to build the {} {} configuration (exit status {status})",
-                revision.side.label(),
-                kind
+                "Unable to build the {} {kind} configuration ({status})",
+                revision.side.label()
             );
         }
         Ok(())

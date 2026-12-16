@@ -238,7 +238,7 @@ fn build_revision(
         revision.side.label(),
         revision.id
     )?;
-    backend.build_toplevel(kind, revision, out_link, stderr)
+    backend.build_toplevel(kind, revision, out_link)
 }
 
 fn default_generated_paths(kind: TargetKind) -> Vec<GeneratedPath> {

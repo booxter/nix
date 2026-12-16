@@ -39,7 +39,6 @@ rustPlatform.buildRustPackage {
 
   DIFF_DIX = lib.getExe dix;
   DIFF_GNU_DIFF = lib.getExe' diffutils "diff";
-  DIFF_NH = lib.getExe nh;
   DIFF_NIX = lib.getExe nix;
   DIFF_TARGET_ALIASES_JSON = builtins.toJSON vmTargets;
   DEPLOY_NH = lib.getExe nh;

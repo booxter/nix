@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use fleet_tools::diff::{execute, DiffOptions, GeneratedPath, TargetRequest};
 
-const ABOUT: &str = "Build a NixOS or nix-darwin configuration at two Git revisions with nh, then render its package and closure-size diff with dix.";
+const ABOUT: &str = "Build a NixOS or nix-darwin configuration at two Git revisions with Nix, then render its package and closure-size diff with dix.";
 
 const DETAILS: &str = "With --details, also diff generated system configuration, rendered nginx configuration, selected Homebrew recipes, and embedded Home Manager users. CA bundles, SSH moduli, terminfo, time zone databases, profile/manpage trees, and release metadata are omitted because their package changes are already covered by dix.";
 
