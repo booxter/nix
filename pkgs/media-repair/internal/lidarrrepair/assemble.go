@@ -45,7 +45,9 @@ func assembleAlbum(
 			)
 		}
 		assessments = append(assessments, contractAssessment(artifact.ArtifactID, item))
-		bindings = append(bindings, bindingFromImport(artifact.ArtifactID, item, queue.DownloadID))
+		binding := bindingFromImport(artifact.ArtifactID, item, queue.DownloadID)
+		binding.CueSegment = workspace.cueSegments[artifact.ArtifactID]
+		bindings = append(bindings, binding)
 		artifactIDs = append(artifactIDs, artifact.ArtifactID)
 	}
 	return assembleCase(

@@ -91,6 +91,7 @@ type Artifact struct {
 	RelativePath   string                    `json:"relative_path"`
 	SizeBytes      int64                     `json:"size_bytes"`
 	Fingerprint    string                    `json:"fingerprint"`
+	CueSegment     string                    `json:"cue_segment,omitempty"`
 	Evidence       *workercontracts.Evidence `json:"evidence,omitempty"`
 }
 

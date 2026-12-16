@@ -40,10 +40,24 @@ func (record *Record) ConfirmTracks(plan json.RawMessage, tracks []lidarrcontrac
 		record.ImportedFiles = make(map[string]bool)
 	}
 	fingerprints := artifactFingerprints(previous.Artifacts)
+	segments := record.cueSegments()
 	for _, mapping := range selected.Mappings {
 		record.ImportedFiles[fingerprints[mapping.ArtifactID]] = true
+		if segment := segments[mapping.ArtifactID]; segment != "" {
+			record.ImportedFiles[segment] = true
+		}
 	}
 	return true, nil
+}
+
+func (record Record) cueSegments() map[string]string {
+	segments := make(map[string]string)
+	for _, binding := range record.Bindings {
+		if binding.CueSegment != "" {
+			segments[binding.ArtifactID] = binding.CueSegment
+		}
+	}
+	return segments
 }
 
 func artifactFingerprints(files []lidarrcontracts.Artifact) map[string]string {
@@ -69,6 +83,11 @@ func (record Record) remaining(c lidarrcontracts.Case) (lidarrcontracts.Case, er
 		return c, nil
 	}
 	used := make(map[string]bool)
+	for _, binding := range record.Bindings {
+		if record.ImportedFiles[binding.CueSegment] {
+			used[binding.ArtifactID] = true
+		}
+	}
 	for _, file := range c.Artifacts {
 		if record.ImportedFiles[file.Fingerprint] {
 			used[file.ArtifactID] = true

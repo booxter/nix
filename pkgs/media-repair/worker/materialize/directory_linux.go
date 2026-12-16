@@ -245,8 +245,8 @@ func (executor *Executor) scanDirectory(
 		append(append([]directoryFile(nil), result.files...), result.cueFiles...),
 	)
 	if plan != nil && len(plan.images) > 0 {
-		// Older splits omitted the cue tags even for the same source files.
-		sum := sha256.Sum256([]byte("tagged-cue-split/v1\x00" + result.fingerprint))
+		// Rebuild cached splits when their manifest format changes.
+		sum := sha256.Sum256([]byte("cue-split/v2\x00" + result.fingerprint))
 		result.fingerprint = "sha256:" + hex.EncodeToString(sum[:])
 	}
 	return result, nil
@@ -497,14 +497,26 @@ func (executor *Executor) splitAndProbeDirectory(
 			return nil, err
 		}
 	}
+	// Generated FLAC bytes depend on tags and the encoder. Identify each
+	// recording by its original image and the interval passed to FFmpeg.
+	hash := sha256.New()
+	size := plan.image.snapshot.SizeBytes
+	if _, err := io.CopyN(hash, io.NewSectionReader(image, 0, size), size); err != nil {
+		return nil, fmt.Errorf("%w: hash cue image: %v", errDirectoryRead, err)
+	}
+	imageID := hex.EncodeToString(hash.Sum(nil))
 	outputs, splitErr := executor.cue.Split(ctx, image, plan.plan, destination)
 	verifyErr := executor.files.Verify(image, plan.image.snapshot.StrictFingerprint())
 	if splitErr != nil || verifyErr != nil {
 		return nil, fmt.Errorf("%w: %v", errDirectoryCue, errors.Join(splitErr, verifyErr))
 	}
+	segments := plan.plan.Segments
+	if len(outputs) != len(segments) {
+		return nil, fmt.Errorf("%w: split output count changed", errDirectoryCue)
+	}
 	artifacts := make([]Artifact, 0, len(outputs))
 	var total int64
-	for _, name := range outputs {
+	for i, name := range outputs {
 		if _, err := safeArchiveName(name, false); err != nil || strings.Contains(name, "/") {
 			return nil, fmt.Errorf("%w: unsafe split output", errDirectoryCue)
 		}
@@ -526,15 +538,17 @@ func (executor *Executor) splitAndProbeDirectory(
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", errDirectoryCopy, err)
 		}
+		end := int64(-1)
+		if i+1 < len(segments) {
+			end = segments[i+1].Start.Microseconds()
+		}
+		artifact.CueSegment = fmt.Sprintf("cue:%s:%d:%d", imageID, segments[i].Start.Microseconds(), end)
 		evidence, err := executor.prober.Probe(ctx, output)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", errDirectoryProbe, err)
 		}
 		artifact.Evidence = new(mediaevidence.FromProbe(evidence))
 		artifacts = append(artifacts, artifact)
-	}
-	if len(artifacts) != len(plan.plan.Segments) {
-		return nil, fmt.Errorf("%w: split output count changed", errDirectoryCue)
 	}
 	return artifacts, nil
 }
