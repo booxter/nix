@@ -39,6 +39,24 @@ let
     )
     // {
       python-quality = pythonQualityCheck;
+      tack-update =
+        pkgs.runCommand "tack-update"
+          {
+            nativeBuildInputs = [
+              pkgs.git
+              pkgs.nodejs_24
+              pkgs.nix
+              pkgs.patch
+            ];
+            TACK_BIN = lib.getExe' pkgs.tack-json "tack";
+            SUMMARY_BIN = lib.getExe pkgs.flake-input-update-summary;
+          }
+          ''
+            export HOME="$TMPDIR"
+            export NIX_REMOTE="local?root=$TMPDIR/store"
+            node --test ${../../.github/scripts}/tests/tack.integration.cjs
+            touch "$out"
+          '';
       agent-mcp = import ./agent-mcp.nix { inherit lib pkgs; };
       auth-request = pkgs.auth-request;
       check-commit-message = pkgs.callPackage ../../hm/_mixins/dev/scm/pkgs/check-commit-message { };
