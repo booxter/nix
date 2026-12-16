@@ -4,6 +4,9 @@
     "lidarr": {
       "additionalProperties": false,
       "properties": {
+        "inheritMonitoringDefaults": {
+          "type": "boolean"
+        },
         "rootFolder": {
           "type": "string"
         }
