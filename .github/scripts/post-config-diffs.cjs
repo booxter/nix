@@ -45,11 +45,13 @@ async function previousReports(github, pr) {
   return previous;
 }
 
-async function publishComments(github, core, pr, bodies) {
+async function publishComments(github, core, pr, bodies, replacePrevious) {
   // Snapshot the old IDs first. Keep the last complete report visible if any part fails.
   let previous = [];
   try {
-    previous = await previousReports(github, pr);
+    if (replacePrevious) {
+      previous = await previousReports(github, pr);
+    }
   } catch (error) {
     core.warning(`Could not inspect previous config diffs: ${error.message}`);
   }
@@ -83,26 +85,6 @@ async function publishComments(github, core, pr, bodies) {
   }
 }
 
-async function associatedPull(github, repo, run) {
-  if (run.pull_requests.length === 1) {
-    return run.pull_requests[0].number;
-  }
-  // Fork runs can have an empty pull_requests list. Use GitHub's PR records,
-  // never a PR number from downloaded data.
-  if (run.pull_requests.length || !run.head_repository) {
-    return;
-  }
-  const { data } = await github.rest.pulls.list({
-    ...repo,
-    state: "open",
-    head: `${run.head_repository.owner.login}:${run.head_branch}`,
-  });
-  const matches = data.filter((pull) => pull.head.sha === run.head_sha);
-  if (matches.length === 1) {
-    return matches[0].number;
-  }
-}
-
 // A failed upload can leave the previous attempt's artifact in place.
 // Only jobs that actually ran again need a fresh comparison.
 async function buildAttempts(github, repo, run) {
@@ -133,29 +115,19 @@ async function postConfigDiffs({
   diffDir = env.DIFF_DIR,
 }) {
   const run = context.payload.workflow_run;
-  const number = await associatedPull(github, context.repo, run);
-  if (!number) {
+  if (run.pull_requests.length !== 1) {
     core.warning("No unique PR for this CI run.");
     return;
   }
+
+  const { number } = run.pull_requests[0];
   const pr = { ...context.repo, pull_number: number };
   const { data: pull } = await github.rest.pulls.get(pr);
-  if (
-    pull.state !== "open" ||
-    !pull.merge_commit_sha ||
-    pull.head.sha !== run.head_sha ||
-    !run.head_repository ||
-    pull.head.repo?.id !== run.head_repository.id ||
-    pull.head.ref !== run.head_branch
-  ) {
-    core.notice(`Skipping config diff for stale PR head ${run.head_sha}.`);
-    return;
-  }
 
   let report;
   try {
     const attempt = await buildAttempts(github, context.repo, run);
-    report = readReport(diffDir, env.DIFF_TARGETS, pull, attempt);
+    report = readReport(diffDir, env.DIFF_TARGETS, run.head_sha, attempt);
   } catch (error) {
     core.warning(`Skipping config diff report: ${error.message}`);
     return;
@@ -172,16 +144,24 @@ async function postConfigDiffs({
     }
   }
   const bodies = renderComments(report, {
-    BASE_SHA: pull.base.sha,
-    HEAD_SHA: pull.merge_commit_sha,
+    BASE_SHA: report.base,
+    HEAD_SHA: report.merge,
     PR_HEAD_SHA: run.head_sha,
     RUN_URL: run.html_url,
   });
-  await publishComments(github, core, pr, bodies);
+  // Only a complete comparison of the current revisions can replace prior reports.
+  const canReplace =
+    !report.problems.length &&
+    pull.head.sha === run.head_sha &&
+    pull.base.sha === report.base &&
+    pull.merge_commit_sha === report.merge;
+  await publishComments(github, core, pr, bodies, canReplace);
+
   if (
+    canReplace &&
+    pull.state === "open" &&
     run.conclusion === "success" &&
-    !report.major.length &&
-    !report.problems.length
+    !report.major.length
   ) {
     core.setOutput("candidate", number);
     core.setOutput("merge", pull.merge_commit_sha);

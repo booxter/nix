@@ -25,7 +25,11 @@ function validDiff({ classification, output, error }) {
   );
 }
 
-function readReport(diffDir, inventory, pull, attempt) {
+function validRevision(revision) {
+  return typeof revision === "string" && /^[0-9a-f]{40}$/.test(revision);
+}
+
+function readReport(diffDir, inventory, head, attempt) {
   const targets = Object.entries(JSON.parse(inventory));
   if (
     !targets.length ||
@@ -37,6 +41,9 @@ function readReport(diffDir, inventory, pull, attempt) {
   }
   const expected = new Map(targets);
   const report = {
+    // Comments describe this CI run even if the PR has since changed or closed.
+    base: null,
+    merge: null,
     major: [],
     minor: [],
     unchanged: [],
@@ -54,9 +61,11 @@ function readReport(diffDir, inventory, pull, attempt) {
         typeof diff.machine !== "string" ||
         !/^[\w.-]+$/.test(diff.machine) ||
         folder !== "config-diff-" + diff.machine ||
-        diff.base !== pull.base.sha ||
-        diff.head !== pull.head.sha ||
-        diff.merge !== pull.merge_commit_sha
+        diff.head !== head ||
+        !validRevision(diff.base) ||
+        !validRevision(diff.merge) ||
+        (report.base !== null && diff.base !== report.base) ||
+        (report.merge !== null && diff.merge !== report.merge)
       ) {
         throw new Error("Invalid comparison");
       }
@@ -75,6 +84,8 @@ function readReport(diffDir, inventory, pull, attempt) {
     if (!name) {
       report.problems.push(`Unexpected target: ${diff.machine}`);
     }
+    report.base = diff.base;
+    report.merge = diff.merge;
     expected.delete(diff.machine);
     const group =
       diff.classification === "error" ? "major" : diff.classification;

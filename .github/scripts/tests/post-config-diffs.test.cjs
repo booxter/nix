@@ -11,13 +11,17 @@ const {
   enableAutoMerge,
 } = require("../merge-config-update.cjs");
 
+const baseSha = "b".repeat(40);
+const headSha = "c".repeat(40);
+const mergeSha = "d".repeat(40);
+
 const scheduled = {
   node_id: "pr",
   changed_files: 1,
   user: { id: 361324065, type: "Bot" },
-  base: { sha: "base", ref: "master", repo: { id: 1 } },
-  merge_commit_sha: "merge",
-  head: { sha: "current", ref: "ci/flake-update", repo: { id: 1 } },
+  base: { sha: baseSha, ref: "master", repo: { id: 1 } },
+  merge_commit_sha: mergeSha,
+  head: { sha: headSha, ref: "ci/flake-update", repo: { id: 1 } },
   title: "flake: update inputs",
   body: "<!-- scheduled-flake-update -->\nUpdated inputs",
   draft: false,
@@ -62,9 +66,9 @@ const old = {
 
 const unchanged = {
   attempt: 1,
-  base: "base",
-  head: "current",
-  merge: "merge",
+  base: baseSha,
+  head: headSha,
+  merge: mergeSha,
   machine: "frame",
   classification: "unchanged",
   output: "",
@@ -77,7 +81,9 @@ async function run(
     conclusion = "success",
     jobs,
     matrix = JSON.stringify({ frame: "frame" }),
-    head = "current",
+    head = headSha,
+    pull = scheduled,
+    pullRequests = [{ number: 1 }],
     pages = [[old]],
     failPart,
     afterPublication = scheduled,
@@ -107,7 +113,7 @@ async function run(
       actions: {},
       pulls: {
         get: async () => ({
-          data: result.posted.length ? afterPublication : scheduled,
+          data: result.posted.length ? afterPublication : pull,
         }),
         listFiles: async () => ({ data: [lock] }),
       },
@@ -152,10 +158,9 @@ async function run(
         workflow_run: {
           conclusion,
           run_attempt: jobs ? 2 : 1,
-          head_repository: { id: 1 },
           head_branch: "ci/flake-update",
           head_sha: head,
-          pull_requests: [{ number: 1 }],
+          pull_requests: pullRequests,
         },
       },
     },
@@ -203,6 +208,84 @@ test("failed CI publishes valid comparisons without enabling auto-merge", async 
   assert.equal(result.autoMerge, undefined);
 });
 
+test("a failed rerun publishes partial results and keeps the previous report visible", async (t) => {
+  const result = await run(t, {
+    conclusion: "failure",
+    matrix: JSON.stringify({ frame: "frame", mair: "mair" }),
+    jobs: [
+      { name: "frame", run_attempt: 2 },
+      { name: "mair", run_attempt: 2 },
+    ],
+    artifacts: [{ ...unchanged, attempt: 2 }, { ...unchanged, machine: "mair" }],
+  });
+
+  assert.match(result.posted[0], /Missing comparison: mair/);
+  assert.match(result.posted[0], /No changes[\s\S]*frame/);
+  assert.deepEqual(result.minimized, []);
+  assert.equal(result.candidate, undefined);
+});
+
+test("closed or changed PRs still receive the diff for the tested revisions", async (t) => {
+  for (const change of [
+    { state: "closed", merged: true, merge_commit_sha: "final-merge" },
+    { state: "closed", merged: false, merge_commit_sha: null },
+    { base: { ...scheduled.base, sha: "new-base" } },
+    { head: { ...scheduled.head, sha: "new-head", ref: "renamed" } },
+    { merge_commit_sha: "new-merge" },
+  ]) {
+    const result = await run(t, { pull: { ...scheduled, ...change } });
+    assert.equal(result.posted.length, 1);
+    assert.ok(result.posted[0].includes("Base: `" + baseSha + "`"));
+    assert.ok(result.posted[0].includes("Head: `" + mergeSha + "`"));
+    assert.ok(result.posted[0].includes("PR head: `" + headSha + "`"));
+    assert.match(result.posted[0], /No changes[\s\S]*frame/);
+    assert.deepEqual(result.minimized, []);
+    assert.equal(result.candidate, undefined);
+    assert.equal(result.warning, undefined);
+  }
+});
+
+test("merged PRs reject artifacts for another head or inconsistent revisions", async (t) => {
+  const pull = {
+    ...scheduled,
+    state: "closed",
+    merged: true,
+    merge_commit_sha: "final-merge",
+  };
+  for (const options of [
+    { head: "older" },
+    { artifacts: [{ ...unchanged, head: "older" }] },
+    { artifacts: [{ ...unchanged, merge: "" }] },
+  ]) {
+    const result = await run(t, { pull, ...options });
+    assert.deepEqual(result.posted, []);
+    assert.equal(result.candidate, undefined);
+  }
+
+  for (const change of [
+    { base: "e".repeat(40) },
+    { merge: "e".repeat(40) },
+  ]) {
+    const result = await run(t, {
+      pull,
+      matrix: JSON.stringify({ frame: "frame", mair: "mair" }),
+      artifacts: [unchanged, { ...unchanged, machine: "mair", ...change }],
+    });
+    assert.match(result.posted[0], /Incomplete comparison/);
+    assert.match(result.posted[0], /Missing comparison: mair/);
+    assert.equal(result.candidate, undefined);
+  }
+});
+
+test("missing or ambiguous PR associations skip publication", async (t) => {
+  for (const pullRequests of [[], [{ number: 1 }, { number: 2 }]]) {
+    const result = await run(t, { pullRequests });
+    assert.deepEqual(result.posted, []);
+    assert.equal(result.candidate, undefined);
+    assert.ok(result.warning);
+  }
+});
+
 test("a partial publication leaves the previous report visible and skips auto-merge", async (t) => {
   const result = { posted: [], minimized: [] };
   const minor = {
@@ -219,7 +302,7 @@ test("a partial publication leaves the previous report visible and skips auto-me
   assert.equal(result.autoMerge, undefined);
 });
 
-test("stale runs and invalid or missing input leave the PR untouched", async (t) => {
+test("artifacts for another run and invalid or missing input leave the PR untouched", async (t) => {
   for (const options of [
     { head: "older" },
     { matrix: "bad json" },
@@ -237,9 +320,9 @@ test("stale runs and invalid or missing input leave the PR untouched", async (t)
 test("invalid artifacts cannot authorize auto-merge", async (t) => {
   for (const artifacts of [
     [{}],
-    [{ ...unchanged, base: "stale" }],
+    [{ ...unchanged, base: null }],
     [{ ...unchanged, head: "stale" }],
-    [{ ...unchanged, merge: "stale" }],
+    [{ ...unchanged, merge: null }],
     [{ ...unchanged, classification: "unknown" }],
     [{ ...unchanged, classification: "major" }],
     [{ ...unchanged, error: "unexpected failure" }],
