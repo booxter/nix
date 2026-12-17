@@ -15,8 +15,10 @@ diff --git a/core/config.schema.json b/core/config.schema.json
 index b99d436..92b4a0a 100644
 --- a/core/config.schema.json
 +++ b/core/config.schema.json
-@@ -5524,7 +5524,8 @@
+@@ -5774,11 +5774,12 @@
                "prompt_stack_back": null,
+               "scroll_down": null,
+               "scroll_up": null,
                "skip_question": null,
                "toggle_voice": null,
 -              "toggle_voice_mute": null
@@ -25,6 +27,8 @@ index b99d436..92b4a0a 100644
              },
              "composer": {
                "history_search_next": null,
+               "history_search_previous": null,
+               "queue": null,
 @@ -6148,6 +6149,14 @@
              }
            ],
@@ -40,8 +44,10 @@ index b99d436..92b4a0a 100644
          }
        },
        "type": "object"
-@@ -6733,7 +6742,8 @@
+@@ -7030,11 +7039,12 @@
              "prompt_stack_back": null,
+             "scroll_down": null,
+             "scroll_up": null,
              "skip_question": null,
              "toggle_voice": null,
 -            "toggle_voice_mute": null
@@ -50,6 +56,8 @@ index b99d436..92b4a0a 100644
            }
          },
          "composer": {
+           "allOf": [
+             {
 diff --git a/tui/src/app.rs b/tui/src/app.rs
 index a83022f..99a611b 100644
 --- a/tui/src/app.rs
@@ -104,8 +112,8 @@ diff --git a/tui/src/app/voice_owner.rs b/tui/src/app/voice_owner.rs
 index e72cd69..a894137 100644
 --- a/tui/src/app/voice_owner.rs
 +++ b/tui/src/app/voice_owner.rs
-@@ -48,6 +48,16 @@ impl App {
-         (self.chat_widget.thread_id() == Some(thread_id)).then_some(&mut self.chat_widget)
+@@ -124,6 +124,16 @@ impl App {
+         &mut self.thread_views.current_mut().chat_widget
      }
  
 +    pub(super) fn voice_mute_shortcut(&self, key: KeyEvent) -> Option<VoiceControl> {
