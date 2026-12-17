@@ -45,11 +45,13 @@ async function previousReports(github, pr) {
   return previous;
 }
 
-async function publishComments(github, core, pr, bodies) {
+async function publishComments(github, core, pr, bodies, replacePrevious) {
   // Snapshot the old IDs first. Keep the last complete report visible if any part fails.
   let previous = [];
   try {
-    previous = await previousReports(github, pr);
+    if (replacePrevious) {
+      previous = await previousReports(github, pr);
+    }
   } catch (error) {
     core.warning(`Could not inspect previous config diffs: ${error.message}`);
   }
@@ -92,12 +94,28 @@ async function associatedPull(github, repo, run) {
   if (run.pull_requests.length || !run.head_repository) {
     return;
   }
-  const { data } = await github.rest.pulls.list({
+  // Commit lookup omits PRs closed without merging. Check all branch heads first.
+  const branches = await github.paginate(github.rest.pulls.list, {
     ...repo,
-    state: "open",
+    state: "all",
     head: `${run.head_repository.owner.login}:${run.head_branch}`,
+    per_page: 100,
   });
-  const matches = data.filter((pull) => pull.head.sha === run.head_sha);
+  const exact = branches.filter((pull) => pull.head.sha === run.head_sha);
+  if (exact.length) {
+    return exact.length === 1 ? exact[0].number : undefined;
+  }
+
+  // The branch may have advanced since the run started.
+  const pulls = await github.paginate(
+    github.rest.repos.listPullRequestsAssociatedWithCommit,
+    { ...repo, commit_sha: run.head_sha, per_page: 100 },
+  );
+  const matches = pulls.filter(
+    (pull) =>
+      pull.head.repo?.id === run.head_repository.id &&
+      pull.head.ref === run.head_branch,
+  );
   if (matches.length === 1) {
     return matches[0].number;
   }
@@ -141,21 +159,18 @@ async function postConfigDiffs({
   const pr = { ...context.repo, pull_number: number };
   const { data: pull } = await github.rest.pulls.get(pr);
   if (
-    pull.state !== "open" ||
-    !pull.merge_commit_sha ||
-    pull.head.sha !== run.head_sha ||
     !run.head_repository ||
     pull.head.repo?.id !== run.head_repository.id ||
     pull.head.ref !== run.head_branch
   ) {
-    core.notice(`Skipping config diff for stale PR head ${run.head_sha}.`);
+    core.warning("CI run does not match the PR repository and branch.");
     return;
   }
 
   let report;
   try {
     const attempt = await buildAttempts(github, context.repo, run);
-    report = readReport(diffDir, env.DIFF_TARGETS, pull, attempt);
+    report = readReport(diffDir, env.DIFF_TARGETS, run.head_sha, attempt);
   } catch (error) {
     core.warning(`Skipping config diff report: ${error.message}`);
     return;
@@ -172,16 +187,24 @@ async function postConfigDiffs({
     }
   }
   const bodies = renderComments(report, {
-    BASE_SHA: pull.base.sha,
-    HEAD_SHA: pull.merge_commit_sha,
+    BASE_SHA: report.base,
+    HEAD_SHA: report.merge,
     PR_HEAD_SHA: run.head_sha,
     RUN_URL: run.html_url,
   });
-  await publishComments(github, core, pr, bodies);
+  // Only a complete comparison of the current revisions can replace prior reports.
+  const canReplace =
+    !report.problems.length &&
+    pull.head.sha === run.head_sha &&
+    pull.base.sha === report.base &&
+    pull.merge_commit_sha === report.merge;
+  await publishComments(github, core, pr, bodies, canReplace);
+
   if (
+    canReplace &&
+    pull.state === "open" &&
     run.conclusion === "success" &&
-    !report.major.length &&
-    !report.problems.length
+    !report.major.length
   ) {
     core.setOutput("candidate", number);
     core.setOutput("merge", pull.merge_commit_sha);
