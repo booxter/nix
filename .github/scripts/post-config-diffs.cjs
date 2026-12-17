@@ -85,42 +85,6 @@ async function publishComments(github, core, pr, bodies, replacePrevious) {
   }
 }
 
-async function associatedPull(github, repo, run) {
-  if (run.pull_requests.length === 1) {
-    return run.pull_requests[0].number;
-  }
-  // Fork runs can have an empty pull_requests list. Use GitHub's PR records,
-  // never a PR number from downloaded data.
-  if (run.pull_requests.length || !run.head_repository) {
-    return;
-  }
-  // Commit lookup omits PRs closed without merging. Check all branch heads first.
-  const branches = await github.paginate(github.rest.pulls.list, {
-    ...repo,
-    state: "all",
-    head: `${run.head_repository.owner.login}:${run.head_branch}`,
-    per_page: 100,
-  });
-  const exact = branches.filter((pull) => pull.head.sha === run.head_sha);
-  if (exact.length) {
-    return exact.length === 1 ? exact[0].number : undefined;
-  }
-
-  // The branch may have advanced since the run started.
-  const pulls = await github.paginate(
-    github.rest.repos.listPullRequestsAssociatedWithCommit,
-    { ...repo, commit_sha: run.head_sha, per_page: 100 },
-  );
-  const matches = pulls.filter(
-    (pull) =>
-      pull.head.repo?.id === run.head_repository.id &&
-      pull.head.ref === run.head_branch,
-  );
-  if (matches.length === 1) {
-    return matches[0].number;
-  }
-}
-
 // A failed upload can leave the previous attempt's artifact in place.
 // Only jobs that actually ran again need a fresh comparison.
 async function buildAttempts(github, repo, run) {
@@ -151,21 +115,14 @@ async function postConfigDiffs({
   diffDir = env.DIFF_DIR,
 }) {
   const run = context.payload.workflow_run;
-  const number = await associatedPull(github, context.repo, run);
-  if (!number) {
+  if (run.pull_requests.length !== 1) {
     core.warning("No unique PR for this CI run.");
     return;
   }
+
+  const { number } = run.pull_requests[0];
   const pr = { ...context.repo, pull_number: number };
   const { data: pull } = await github.rest.pulls.get(pr);
-  if (
-    !run.head_repository ||
-    pull.head.repo?.id !== run.head_repository.id ||
-    pull.head.ref !== run.head_branch
-  ) {
-    core.warning("CI run does not match the PR repository and branch.");
-    return;
-  }
 
   let report;
   try {

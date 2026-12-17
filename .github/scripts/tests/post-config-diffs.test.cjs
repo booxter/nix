@@ -16,7 +16,6 @@ const headSha = "c".repeat(40);
 const mergeSha = "d".repeat(40);
 
 const scheduled = {
-  number: 1,
   node_id: "pr",
   changed_files: 1,
   user: { id: 361324065, type: "Bot" },
@@ -84,8 +83,7 @@ async function run(
     matrix = JSON.stringify({ frame: "frame" }),
     head = headSha,
     pull = scheduled,
-    associated = true,
-    associatedPulls = [pull],
+    pullRequests = [{ number: 1 }],
     pages = [[old]],
     failPart,
     afterPublication = scheduled,
@@ -110,25 +108,10 @@ async function run(
   }
 
   const github = {
-    async paginate(endpoint, parameters) {
-      const { data } = await endpoint(parameters);
-      return data.jobs ?? data;
-    },
+    paginate: async () => jobs,
     rest: {
-      actions: {
-        listJobsForWorkflowRun: async () => ({ data: { jobs } }),
-      },
-      repos: {
-        listPullRequestsAssociatedWithCommit: async () => ({
-          data: associatedPulls.filter((pr) => pr.state === "open" || pr.merged),
-        }),
-      },
+      actions: {},
       pulls: {
-        list: async () => ({
-          data: associatedPulls.filter(
-            (pr) => pr.head.repo.id === 1 && pr.head.ref === scheduled.head.ref,
-          ),
-        }),
         get: async () => ({
           data: result.posted.length ? afterPublication : pull,
         }),
@@ -175,10 +158,9 @@ async function run(
         workflow_run: {
           conclusion,
           run_attempt: jobs ? 2 : 1,
-          head_repository: { id: 1, owner: { login: "example" } },
           head_branch: "ci/flake-update",
           head_sha: head,
-          pull_requests: associated ? [{ number: 1 }] : [],
+          pull_requests: pullRequests,
         },
       },
     },
@@ -248,23 +230,18 @@ test("closed or changed PRs still receive the diff for the tested revisions", as
     { state: "closed", merged: true, merge_commit_sha: "final-merge" },
     { state: "closed", merged: false, merge_commit_sha: null },
     { base: { ...scheduled.base, sha: "new-base" } },
-    { head: { ...scheduled.head, sha: "new-head" } },
+    { head: { ...scheduled.head, sha: "new-head", ref: "renamed" } },
     { merge_commit_sha: "new-merge" },
   ]) {
-    for (const associated of [true, false]) {
-      const result = await run(t, {
-        associated,
-        pull: { ...scheduled, ...change },
-      });
-      assert.equal(result.posted.length, 1);
-      assert.ok(result.posted[0].includes("Base: `" + baseSha + "`"));
-      assert.ok(result.posted[0].includes("Head: `" + mergeSha + "`"));
-      assert.ok(result.posted[0].includes("PR head: `" + headSha + "`"));
-      assert.match(result.posted[0], /No changes[\s\S]*frame/);
-      assert.deepEqual(result.minimized, []);
-      assert.equal(result.candidate, undefined);
-      assert.equal(result.warning, undefined);
-    }
+    const result = await run(t, { pull: { ...scheduled, ...change } });
+    assert.equal(result.posted.length, 1);
+    assert.ok(result.posted[0].includes("Base: `" + baseSha + "`"));
+    assert.ok(result.posted[0].includes("Head: `" + mergeSha + "`"));
+    assert.ok(result.posted[0].includes("PR head: `" + headSha + "`"));
+    assert.match(result.posted[0], /No changes[\s\S]*frame/);
+    assert.deepEqual(result.minimized, []);
+    assert.equal(result.candidate, undefined);
+    assert.equal(result.warning, undefined);
   }
 });
 
@@ -300,14 +277,9 @@ test("merged PRs reject artifacts for another head or inconsistent revisions", a
   }
 });
 
-test("ambiguous or unrelated PR associations cannot receive the report", async (t) => {
-  for (const associatedPulls of [
-    [],
-    [scheduled, { ...scheduled, number: 2 }],
-    [{ ...scheduled, head: { ...scheduled.head, repo: { id: 2 } } }],
-    [{ ...scheduled, head: { ...scheduled.head, ref: "other" } }],
-  ]) {
-    const result = await run(t, { associated: false, associatedPulls });
+test("missing or ambiguous PR associations skip publication", async (t) => {
+  for (const pullRequests of [[], [{ number: 1 }, { number: 2 }]]) {
+    const result = await run(t, { pullRequests });
     assert.deepEqual(result.posted, []);
     assert.equal(result.candidate, undefined);
     assert.ok(result.warning);
