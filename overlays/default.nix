@@ -152,6 +152,9 @@
         # direction, stalling both sides.
         # https://github.com/NixOS/nix/pull/16666
         ../patches/nix-forward-tunnel-messages-asynchronously.patch
+        # Share one collection across workers even when free space stays below min-free.
+        # Alternative upstream approach: https://github.com/NixOS/nix/pull/15879
+        ../patches/nix-coalesce-auto-gc.patch
       ];
 
       jiratui = prev.jiratui.overrideAttrs (old: {

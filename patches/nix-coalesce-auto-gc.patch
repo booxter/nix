@@ -1,0 +1,32 @@
+--- a/src/libstore/gc.cc
++++ b/src/libstore/gc.cc
+@@ -986,15 +986,22 @@ void LocalStore::autoGC(bool sync)
+                     promise.set_value();
+                 });
+
+-                GCOptions options;
+-                options.maxFreed = gcSettings.maxFree - avail;
++                // Only auto-GC takes this lock. collectGarbage still takes the
++                // global GC lock, which also protects operations that free no space.
++                auto fd = openLockFile(config->stateDir.get() / "auto-gc.lock", true);
++                FdLock collector(fd.get(), ltWrite, false, "");
++                if (collector.acquired) {
++                    GCOptions options;
++                    options.maxFreed = gcSettings.maxFree - avail;
++                    printInfo("running auto-GC to free %d bytes", options.maxFreed);
+
+-                printInfo("running auto-GC to free %d bytes", options.maxFreed);
+-
+-                GCResults results;
+-
+-                collectGarbage(options, results);
++                    GCResults results;
++                    collectGarbage(options, results);
++                } else {
++                    // Let all waiters resume together without another traversal.
++                    FdLock wait(fd.get(), ltRead, true, "waiting for another auto-GC to finish...");
++                }
+
+                 _state->lock()->availAfterGC = getAvail();
+
+             } catch (...) {

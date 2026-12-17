@@ -192,9 +192,9 @@ pkgs.testers.runNixOSTest {
     )
     machine.wait_until_succeeds("test -e /run/gc-ready")
 
-    # Wait for the substitution thread's auto-GC to block on the helper's lock,
+    # Wait for the substitution thread to block on the helper's auto-GC,
     # then make the worker abandon its goals before releasing the collector.
-    machine.wait_until_succeeds("grep -F 'waiting for the big garbage collector lock' /run/client.log")
+    machine.wait_until_succeeds("grep -F 'waiting for another auto-GC' /run/client.log")
     machine.succeed("touch /run/fail-build")
     machine.wait_until_succeeds("grep -F 'Reason: builder failed with exit code 1' /run/client.log")
     machine.succeed("touch /run/release-gc")
