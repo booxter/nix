@@ -5,125 +5,112 @@ public protocol ServiceProbing: AnyObject {
   func cancel()
 }
 
-public protocol ResolverWriting {
-  func setEnabled(_ enabled: Bool) throws -> Bool
-}
-
-public struct ResolverFile: ResolverWriting {
-  // Keep ownership stable across daemon renames so upgrades can remove stale files.
-  private static let marker = "# Managed by home-cache-dns.\n"
+public struct HostsFile {
   private let url: URL
-  private let contents: String
+  private let begin = "# BEGIN home-split-dns"
+  private let end = "# END home-split-dns"
 
-  public init(url: URL, nameserver: String) {
+  public init(url: URL) {
     self.url = url
-    contents = Self.marker + "nameserver \(nameserver)\n"
   }
 
-  public static func removeOwnedFiles(in directory: URL) throws -> Bool {
-    let manager = FileManager.default
-    guard manager.fileExists(atPath: directory.path) else {
-      return false
+  private func unmanagedContents(_ contents: String) throws -> String {
+    let lines = contents.components(separatedBy: "\n")
+    let markers = lines.indices.filter {
+      let line = lines[$0].trimmingCharacters(in: .whitespaces)
+      return line.hasPrefix(begin) || line.hasPrefix(end)
     }
-    let files = try manager.contentsOfDirectory(
-      at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]
-    )
-    var changed = false
-    for file in files {
-      let properties = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-      guard properties.isRegularFile == true, properties.isSymbolicLink != true else {
-        continue
-      }
-      let contents = try String(contentsOf: file, encoding: .utf8)
-      if contents.hasPrefix(marker) {
-        try manager.removeItem(at: file)
-        changed = true
-      }
+    guard !markers.isEmpty else {
+      return contents
     }
-    return changed
+    guard markers.count == 2, lines[markers[0]] == begin, lines[markers[1]] == end else {
+      throw HostsError.invalidMarkers
+    }
+    return (lines[..<markers[0]] + lines[(markers[1] + 1)...]).joined(separator: "\n")
   }
 
-  public func setEnabled(_ enabled: Bool) throws -> Bool {
+  public func update(_ services: [Service]) throws -> Bool {
     let manager = FileManager.default
-    let existing: String?
-    do {
-      existing = try String(contentsOf: url, encoding: .utf8)
-    } catch CocoaError.fileReadNoSuchFile {
-      existing = nil
+    let attributes = try manager.attributesOfItem(atPath: url.path)
+    guard attributes[.type] as? FileAttributeType == .typeRegular else {
+      throw HostsError.notRegularFile
     }
-
-    // Refuse to replace an operator's resolver or a nix-darwin static file.
-    if let existing, !existing.hasPrefix(Self.marker) {
-      throw ResolverError.foreignFile(url.path)
+    let original = try String(contentsOf: url, encoding: .utf8)
+    var contents = try unmanagedContents(original)
+    if !services.isEmpty {
+      // Prepend so even an unterminated last line survives a round trip.
+      let entries = services.map { "\($0.address) \($0.hostname)" }
+      contents = ([begin] + entries + [end, contents]).joined(separator: "\n")
     }
-
-    if enabled {
-      guard existing != contents else {
-        return false
-      }
-      try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try contents.write(to: url, atomically: true, encoding: .utf8)
-      return true
-    }
-
-    guard existing != nil else {
+    guard contents != original else {
       return false
     }
-    try manager.removeItem(at: url)
+
+    let temporary = url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+    try Data(contents.utf8).write(to: temporary, options: .withoutOverwriting)
+    defer {
+      try? manager.removeItem(at: temporary)
+    }
+    let permissions = attributes.filter {
+      [.ownerAccountID, .groupOwnerAccountID, .posixPermissions].contains($0.key)
+    }
+    try manager.setAttributes(permissions, ofItemAtPath: temporary.path)
+    guard try String(contentsOf: url, encoding: .utf8) == original else {
+      throw HostsError.concurrentEdit
+    }
+    _ = try manager.replaceItemAt(url, withItemAt: temporary)
     return true
   }
 }
 
-enum ResolverError: Error {
-  case foreignFile(String)
+enum HostsError: Error {
+  case invalidMarkers
+  case notRegularFile
+  case concurrentEdit
 }
 
-// All callbacks run on the main queue. A new path invalidates any probe still
-// completing on the previous network, including a late successful handshake.
+// All callbacks run on the main queue. Publish one snapshot per network path,
+// ignoring late replies from checks started before a path change or shutdown.
 public final class ResolverController {
-  private let probe: ServiceProbing
-  private let resolver: ResolverWriting
-  private let reportError: (Error) -> Void
-  private let reportChange: (Bool) -> Void
+  private let probes: [(Service, ServiceProbing)]
+  private let publish: ([Service]) -> Void
   private var generation = 0
 
-  public init(
-    probe: ServiceProbing,
-    resolver: ResolverWriting,
-    reportError: @escaping (Error) -> Void,
-    reportChange: @escaping (Bool) -> Void = { _ in }
-  ) {
-    self.probe = probe
-    self.resolver = resolver
-    self.reportError = reportError
-    self.reportChange = reportChange
+  public init(probes: [(Service, ServiceProbing)], publish: @escaping ([Service]) -> Void) {
+    self.probes = probes
+    self.publish = publish
   }
 
   public func refresh() {
-    generation += 1
+    cancel()
     let currentGeneration = generation
-    probe.cancel()
-    probe.check { [weak self] reachable in
-      guard let self, self.generation == currentGeneration else {
-        return
+    var remaining = probes.count
+    var reachable = Set<String>()
+    if remaining == 0 {
+      publish([])
+      return
+    }
+    for (service, probe) in probes {
+      probe.check { [weak self] success in
+        guard let self, self.generation == currentGeneration else {
+          return
+        }
+        if success {
+          reachable.insert(service.hostname)
+        }
+        remaining -= 1
+        if remaining == 0 {
+          let services = self.probes.map { $0.0 }
+          self.publish(services.filter { reachable.contains($0.hostname) })
+        }
       }
-      self.apply(reachable)
     }
   }
 
-  public func stop() {
+  public func cancel() {
     generation += 1
-    probe.cancel()
-    apply(false)
-  }
-
-  private func apply(_ enabled: Bool) {
-    do {
-      if try resolver.setEnabled(enabled) {
-        reportChange(enabled)
-      }
-    } catch {
-      reportError(error)
+    for (_, probe) in probes {
+      probe.cancel()
     }
   }
 }

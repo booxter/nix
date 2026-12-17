@@ -2,7 +2,6 @@ import Darwin
 import Foundation
 import HomeSplitDNS
 import Network
-import SystemConfiguration
 
 func log(_ message: String) {
   FileHandle.standardError.write(Data("home-split-dns: \(message)\n".utf8))
@@ -13,83 +12,49 @@ func fail(_ error: Error) -> Never {
   exit(1)
 }
 
-func notifyResolverChange() {
-  // Ask configd to rebuild DNS configuration after an /etc/resolver change.
-  // The work Mac initially omitted the override from its active DNS configuration.
-  guard let store = SCDynamicStoreCreate(nil, "home-split-dns" as CFString, nil, nil),
-    SCDynamicStoreNotifyValue(store, "State:/Network/MulticastDNS" as CFString)
-  else {
-    fail(NSError(domain: NSOSStatusErrorDomain, code: Int(SCError())))
-  }
-}
-
-struct ServiceSession {
-  let hostname: String
-  let probe: LANProbe
-  let controller: ResolverController
-
-  init(service: Service, configuration: Configuration, directory: URL) {
-    hostname = service.hostname
-    probe = LANProbe(service: service, interfaces: configuration.interfaces)
-    controller = ResolverController(
-      probe: probe,
-      resolver: ResolverFile(
-        url: directory.appendingPathComponent(service.hostname),
-        nameserver: configuration.nameserver
-      ),
-      reportError: { log("\(service.hostname): \($0)") },
-      reportChange: { enabled in
-        notifyResolverChange()
-        log(enabled ? "LAN DNS enabled for \(service.hostname)" : "using default DNS for \(service.hostname)")
-      }
-    )
-  }
-}
-
-func checkServices(_ sessions: [ServiceSession], monitor: NWPathMonitor) -> Never {
-  guard !sessions.isEmpty else {
-    exit(0)
-  }
-  monitor.pathUpdateHandler = { path in
-    monitor.cancel()
-    var remaining = sessions.count
-    var allReachable = true
-    for session in sessions {
-      session.probe.interfaces = path.availableInterfaces
-      session.probe.check { reachable in
-        print("\(session.hostname): \(reachable ? "LAN TLS identity verified" : "unavailable over LAN")")
-        allReachable = allReachable && reachable
-        remaining -= 1
-        if remaining == 0 {
-          exit(allReachable ? 0 : 1)
-        }
-      }
+func updateHosts(_ services: [Service]) {
+  let hosts = HostsFile(url: URL(fileURLWithPath: "/etc/hosts"))
+  do {
+    if try hosts.update(services) {
+      log("updated /etc/hosts with \(services.count) LAN services")
     }
+  } catch {
+    log("cannot update /etc/hosts: \(error)")
+  }
+}
+
+func run(_ configuration: Configuration, checkOnly: Bool) -> Never {
+  let probes = configuration.services.map { service in
+    (service, LANProbe(service: service, interfaces: configuration.interfaces))
+  }
+  let controller = ResolverController(probes: probes) { reachable in
+    if checkOnly {
+      for service in configuration.services {
+        let available = reachable.contains { $0.hostname == service.hostname }
+        print("\(service.hostname): \(available ? "LAN TLS identity verified" : "unavailable over LAN")")
+      }
+      exit(reachable.count == probes.count ? 0 : 1)
+    }
+    updateHosts(reachable)
+  }
+
+  let monitor = NWPathMonitor()
+  monitor.pathUpdateHandler = { path in
+    for (_, probe) in probes {
+      probe.interfaces = path.availableInterfaces
+    }
+    controller.refresh()
   }
   monitor.start(queue: .main)
-  dispatchMain()
-}
-
-func runDaemon(_ sessions: [ServiceSession], monitor: NWPathMonitor, directory: URL) throws -> Never {
-  // Also remove overrides for services no longer present in the inventory.
-  if try ResolverFile.removeOwnedFiles(in: directory) {
-    notifyResolverChange()
+  if checkOnly {
+    dispatchMain()
   }
-  monitor.pathUpdateHandler = { path in
-    for session in sessions {
-      session.probe.interfaces = path.availableInterfaces
-      session.controller.refresh()
-    }
-  }
-  monitor.start(queue: .main)
 
   // Retry transient outages even if the network path itself has not changed.
   let retry = DispatchSource.makeTimerSource(queue: .main)
   retry.schedule(deadline: .now() + 30, repeating: 30)
   retry.setEventHandler {
-    for session in sessions {
-      session.controller.refresh()
-    }
+    controller.refresh()
   }
   retry.resume()
 
@@ -99,15 +64,14 @@ func runDaemon(_ sessions: [ServiceSession], monitor: NWPathMonitor, directory: 
     source.setEventHandler {
       monitor.cancel()
       retry.cancel()
-      for session in sessions {
-        session.controller.stop()
-      }
+      controller.cancel()
+      updateHosts([])
       exit(0)
     }
     source.resume()
     return source
   }
-  withExtendedLifetime((sessions, retry, signals)) {
+  withExtendedLifetime((monitor, retry, signals)) {
     dispatchMain()
   }
 }
@@ -130,15 +94,7 @@ do {
     Configuration.self, from: Data(contentsOf: URL(fileURLWithPath: arguments[1]))
   )
   try configuration.validate()
-  let directory = URL(fileURLWithPath: "/etc/resolver")
-  let sessions = configuration.services.map {
-    ServiceSession(service: $0, configuration: configuration, directory: directory)
-  }
-  let monitor = NWPathMonitor()
-  if arguments.count == 3 {
-    checkServices(sessions, monitor: monitor)
-  }
-  try runDaemon(sessions, monitor: monitor, directory: directory)
+  run(configuration, checkOnly: arguments.count == 3)
 } catch {
   fail(error)
 }

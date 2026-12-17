@@ -27,148 +27,96 @@ final class FakeProbe: ServiceProbing {
 }
 
 func testRoaming(_ root: URL) throws {
-  let path = root.appendingPathComponent("roaming/cache.example.com")
-  let probe = FakeProbe()
+  let path = root.appendingPathComponent("hosts")
+  let original = "127.0.0.1 localhost\n# operator comment"
+  try original.write(to: path, atomically: true, encoding: .utf8)
+  try FileManager.default.setAttributes([.posixPermissions: 0o640], ofItemAtPath: path.path)
+  let hosts = HostsFile(url: path)
+  let services = try configuration([
+    ["hostname": "cache.example.com", "address": "192.168.16.3"],
+    ["hostname": "dash.example.com", "address": "192.168.20.2"],
+  ]).services
+  let cache = FakeProbe()
+  let dash = FakeProbe()
   var errors: [Error] = []
-  let controller = ResolverController(
-    probe: probe,
-    resolver: ResolverFile(url: path, nameserver: "192.168.0.1"),
-    reportError: { errors.append($0) }
-  )
-  let exists = { FileManager.default.fileExists(atPath: path.path) }
+  let controller = ResolverController(probes: [(services[0], cache), (services[1], dash)]) { reachable in
+    do {
+      _ = try hosts.update(reachable)
+    } catch {
+      errors.append(error)
+    }
+  }
+  func contents() throws -> String {
+    try String(contentsOf: path, encoding: .utf8)
+  }
 
   controller.refresh()
-  probe.reply(true)
-  try expect(exists(), "home network must enable LAN DNS")
-  let contents = try String(contentsOf: path)
-  try expect(contents.contains("nameserver 192.168.0.1\n"), "resolver must use the configured DNS server")
+  dash.reply(true)
+  try expect(contents() == original, "do not publish partial probe results")
+  cache.reply(true)
+  let home = try contents()
+  try expect(home.contains("192.168.16.3 cache.example.com\n"), "cache must use LAN address")
+  try expect(home.contains("192.168.20.2 dash.example.com\n"), "dashboard must use LAN address")
+  try expect(home.hasSuffix(original), "operator entries must survive")
+  try expect(!hosts.update(services), "unchanged addresses need no write")
+  let attributes = try FileManager.default.attributesOfItem(atPath: path.path)
+  try expect(attributes[.posixPermissions] as? Int == 0o640, "preserve file permissions")
+
+  let extra = "\n::1 localhost\n"
+  try (home + extra).write(to: path, atomically: true, encoding: .utf8)
+  controller.refresh()
+  cache.reply(false)
+  dash.reply(true)
+  try expect(!contents().contains("cache.example.com"), "failed service must lose its override")
+  try expect(contents().contains("dash.example.com"), "reachable service must keep its override")
 
   controller.refresh()
-  probe.reply(false)
-  try expect(!exists(), "leaving home must restore default DNS")
+  controller.refresh()
+  cache.replies.removeLast()(false)
+  dash.replies.removeLast()(false)
+  cache.reply(true)
+  dash.reply(true)
+  try expect(contents() == original + extra, "late success must not override the new network")
 
   controller.refresh()
-  probe.reply(true)
-  try expect(exists(), "a retry must recover after a failed probe")
-
+  cache.reply(true)
+  dash.reply(true)
+  try expect(contents() == home + extra, "returning home must restore LAN addresses")
   controller.refresh()
-  controller.refresh()
-  probe.replies.removeLast()(false)
-  probe.reply(true)
-  try expect(!exists(), "late success on the old network must not enable LAN DNS")
-
-  controller.refresh()
-  controller.refresh()
-  probe.replies.removeLast()(true)
-  probe.reply(false)
-  try expect(exists(), "late failure on the old network must not disable LAN DNS")
-
-  controller.refresh()
-  controller.stop()
-  probe.reply(true)
-  try expect(!exists(), "shutdown must remove the override despite pending probes")
+  controller.cancel()
+  _ = try hosts.update([])
+  cache.reply(true)
+  dash.reply(true)
+  try expect(contents() == original + extra, "shutdown must restore operator entries")
   try expect(errors.isEmpty, "roaming should not report errors")
 }
 
-func testRestartAndConfigurationChange(_ root: URL) throws {
-  let path = root.appendingPathComponent("restart/cache.example.com")
-  let oldResolver = ResolverFile(url: path, nameserver: "192.168.0.1")
-  _ = try oldResolver.setEnabled(true)
-  let newResolver = ResolverFile(url: path, nameserver: "192.168.1.1")
-  _ = try newResolver.setEnabled(true)
-  try expect(
-    String(contentsOf: path).contains("nameserver 192.168.1.1\n"),
-    "a new configuration must replace an owned override"
-  )
+func testExistingFiles(_ root: URL) throws {
+  let path = root.appendingPathComponent("existing")
+  let hosts = HostsFile(url: path)
+  let begin = "# BEGIN home-split-dns\n"
+  let end = "# END home-split-dns\n"
+  let stale = begin + "192.168.0.2 old.example.com\n" + end
+  try ("# before\n" + stale + "# after\n").write(to: path, atomically: true, encoding: .utf8)
+  try expect(hosts.update([]), "empty inventory must remove stale entries")
+  try expect(String(contentsOf: path) == "# before\n# after\n", "preserve surrounding lines")
 
-  var errors: [Error] = []
-  let controller = ResolverController(
-    probe: FakeProbe(), resolver: newResolver, reportError: { errors.append($0) }
-  )
-  controller.stop()
-  try expect(!FileManager.default.fileExists(atPath: path.path), "startup must remove stale state")
-  try expect(errors.isEmpty, "stale state cleanup should succeed")
-}
-
-func testForeignResolverIsPreserved(_ root: URL) throws {
-  let path = root.appendingPathComponent("operator-resolver")
-  let contents = "nameserver 10.0.0.1\n"
-  try contents.write(to: path, atomically: true, encoding: .utf8)
-  let probe = FakeProbe()
-  var errors: [Error] = []
-  let controller = ResolverController(
-    probe: probe,
-    resolver: ResolverFile(url: path, nameserver: "192.168.0.1"),
-    reportError: { errors.append($0) }
-  )
-
-  controller.refresh()
-  probe.reply(true)
-  try expect(!errors.isEmpty, "conflicting resolver must report an error")
-  try expect(String(contentsOf: path) == contents, "operator resolver must not be overwritten")
-
-  errors.removeAll()
-  controller.stop()
-  try expect(!errors.isEmpty, "conflicting resolver cleanup must report an error")
-  try expect(String(contentsOf: path) == contents, "operator resolver must not be deleted")
-}
-
-func testIndependentServices(_ root: URL) throws {
-  let firstPath = root.appendingPathComponent("first.example.com")
-  let secondPath = root.appendingPathComponent("second.example.com")
-  let firstProbe = FakeProbe()
-  let secondProbe = FakeProbe()
-  var errors: [Error] = []
-  let first = ResolverController(
-    probe: firstProbe,
-    resolver: ResolverFile(url: firstPath, nameserver: "192.168.0.1"),
-    reportError: { errors.append($0) }
-  )
-  let second = ResolverController(
-    probe: secondProbe,
-    resolver: ResolverFile(url: secondPath, nameserver: "192.168.0.1"),
-    reportError: { errors.append($0) }
-  )
-
-  first.refresh()
-  second.refresh()
-  firstProbe.reply(true)
-  secondProbe.reply(false)
-  try expect(FileManager.default.fileExists(atPath: firstPath.path), "reachable service must use LAN DNS")
-  try expect(!FileManager.default.fileExists(atPath: secondPath.path), "unreachable service must use default DNS")
-
-  second.refresh()
-  secondProbe.reply(true)
-  first.refresh()
-  firstProbe.reply(false)
-  try expect(!FileManager.default.fileExists(atPath: firstPath.path), "failed service must lose its override")
-  try expect(FileManager.default.fileExists(atPath: secondPath.path), "another service must remain on LAN DNS")
-  second.stop()
-  try expect(errors.isEmpty, "independent service transitions should succeed")
-}
-
-func testOwnedResolverCleanup(_ root: URL) throws {
-  let directory = root.appendingPathComponent("cleanup")
-  try expect(!ResolverFile.removeOwnedFiles(in: directory), "missing resolver directory needs no cleanup")
-  let stale = directory.appendingPathComponent("removed.example.com")
-  _ = try ResolverFile(url: stale, nameserver: "192.168.0.1").setEnabled(true)
-  let foreign = directory.appendingPathComponent("operator.example.com")
-  let foreignContents = "nameserver 10.0.0.1\n"
-  try foreignContents.write(to: foreign, atomically: true, encoding: .utf8)
-  let link = directory.appendingPathComponent("linked.example.com")
-  try FileManager.default.createSymbolicLink(at: link, withDestinationURL: foreign)
-
-  try expect(ResolverFile.removeOwnedFiles(in: directory), "restart must remove owned files absent from inventory")
-  try expect(!FileManager.default.fileExists(atPath: stale.path), "stale override must be removed")
-  try expect(String(contentsOf: foreign) == foreignContents, "operator resolver must be preserved")
-  try expect(link.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true, "static symlink must be preserved")
-  try expect(!ResolverFile.removeOwnedFiles(in: directory), "repeated cleanup must be a no-op")
+  for invalid in [begin, end, end + begin, stale + stale] {
+    try invalid.write(to: path, atomically: true, encoding: .utf8)
+    var rejected = false
+    do {
+      _ = try hosts.update([])
+    } catch {
+      rejected = true
+    }
+    try expect(rejected, "ambiguous markers must be rejected")
+    try expect(String(contentsOf: path) == invalid, "malformed file must remain intact")
+  }
 }
 
 func configuration(_ services: [[String: String]]) throws -> Configuration {
   let data = try JSONSerialization.data(withJSONObject: [
     "services": services,
-    "nameserver": "192.168.0.1",
     "interfaces": ["en0"],
   ])
   return try JSONDecoder().decode(Configuration.self, from: data)
@@ -182,6 +130,7 @@ func testConfiguration() throws {
   ]).validate()
 
   let invalidServices = [
+    [["hostname": "cache.example.com\n", "address": "192.168.16.3"]],
     [["hostname": "../cache", "address": "192.168.16.3"]],
     [["hostname": "cache.example.com", "address": "invalid"]],
     [
@@ -200,21 +149,6 @@ func testConfiguration() throws {
   }
 }
 
-func testWriteFailureIsReported(_ root: URL) throws {
-  let parent = root.appendingPathComponent("not-a-directory")
-  try Data().write(to: parent)
-  let probe = FakeProbe()
-  var errors: [Error] = []
-  let controller = ResolverController(
-    probe: probe,
-    resolver: ResolverFile(url: parent.appendingPathComponent("cache.example.com"), nameserver: "192.168.0.1"),
-    reportError: { errors.append($0) }
-  )
-  controller.refresh()
-  probe.reply(true)
-  try expect(!errors.isEmpty, "filesystem failures must be reported")
-}
-
 do {
   let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -222,11 +156,7 @@ do {
     try? FileManager.default.removeItem(at: root)
   }
   try testRoaming(root)
-  try testRestartAndConfigurationChange(root)
-  try testForeignResolverIsPreserved(root)
-  try testWriteFailureIsReported(root)
-  try testIndependentServices(root)
-  try testOwnedResolverCleanup(root)
+  try testExistingFiles(root)
   try testConfiguration()
   print("Home split DNS behavior checks passed.")
 } catch {
