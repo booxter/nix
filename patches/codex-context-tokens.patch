@@ -263,14 +263,16 @@ index 8852fc7..0025a02 100644
      ) {
          self.send_event(
              turn_context,
-@@ -5739,6 +5740,7 @@ impl Session {
+@@ -6206,8 +6207,9 @@ impl Session {
                  response_id: response_id.to_string(),
+                 guardian: None,
                  token_usage: usage.cloned(),
                  usage_metadata: usage_metadata.cloned(),
 +                service_duration_ms,
              }),
          )
          .await;
+         self.record_response_token_usage(
 diff --git a/core/src/session/session.rs b/core/src/session/session.rs
 index c8d6395..f252bb8 100644
 --- a/core/src/session/session.rs
@@ -297,7 +299,7 @@ index fd555b5..3e24280 100644
      let outcome: CodexResult<SamplingRequestResult> = loop {
          if response_completed && resampling.accepted_output.is_empty() {
              if resampling.update_usage_boundary {
-@@ -3461,7 +3462,8 @@ async fn try_run_sampling_request(
+@@ -3579,7 +3580,8 @@ async fn try_run_sampling_request(
  
          match event {
              ResponseEvent::Created { response_id } => {
@@ -305,7 +307,7 @@ index fd555b5..3e24280 100644
                  answer_moderation = None;
                  pending_assessment = None;
                  response_id_for_assessment.clone_from(&response_id);
-                 if let Some(response_id) = response_id {
+                 if let Some(sampled_text) = &sampled_text {
 @@ -3584,6 +3586,9 @@ async fn try_run_sampling_request(
                  sess.record_rate_limits_info(snapshot).await;
                  should_emit_token_count = true;
@@ -356,8 +358,12 @@ diff --git a/protocol/src/protocol.rs b/protocol/src/protocol.rs
 index 6218afc..75a57ac 100644
 --- a/protocol/src/protocol.rs
 +++ b/protocol/src/protocol.rs
-@@ -2214,6 +2214,9 @@ pub struct RawResponseCompletedEvent {
+@@ -2220,14 +2220,17 @@ pub struct RawResponseCompletedEvent {
      pub response_id: String,
+     /// Rollout-only Guardian usage can come from completed or incomplete responses.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     #[ts(optional)]
+     pub guardian: Option<GuardianResponseAttribution>,
      pub token_usage: Option<TokenUsage>,
      pub usage_metadata: Option<crate::ResponseUsageMetadata>,
 +    /// Server processing time for this response, including overhead but excluding client tools.
@@ -366,6 +372,10 @@ index 6218afc..75a57ac 100644
  }
  
  #[derive(Debug, Clone, Deserialize, Serialize, TS, JsonSchema)]
+ pub struct ItemStartedEvent {
+     pub thread_id: ThreadId,
+     pub turn_id: String,
+     pub item: TurnItem,
 diff --git a/tui/src/chatwidget.rs b/tui/src/chatwidget.rs
 index 2220514..37bfb84 100644
 --- a/tui/src/chatwidget.rs
