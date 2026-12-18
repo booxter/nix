@@ -45,6 +45,18 @@
         patches = (old.patches or [ ]) ++ [ ../patches/tack-update-json.patch ];
       });
 
+      hydra-check = prev.hydra-check.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [
+          # Drop the tested job rename with 2.1.1.
+          (prev.fetchpatch {
+            url = "https://github.com/nix-community/hydra-check/commit/c7904b21eb2c37e12cb0109a06c8b558739a5b9a.patch";
+            hash = "sha256-ujaCfKTOoavHC3mBr41fUMHhT7anpBH/wpSF9jRBy2I=";
+          })
+          # https://github.com/nix-community/hydra-check/pull/115
+          ../patches/hydra-check-darwin-26.11.patch
+        ];
+      });
+
       attic-client = prev.attic-client.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
           # Drop when the packaged client honors NIX_SSL_CERT_FILE.
