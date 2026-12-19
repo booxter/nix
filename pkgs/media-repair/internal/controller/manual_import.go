@@ -1,6 +1,10 @@
 package controller
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/booxter/nix-config/media-repair/internal/servarr"
+)
 
 type RadarrImportMode string
 
@@ -78,7 +82,7 @@ func BindRadarrManualImportFile(
 	quality := cloneRadarrQuality(manualImport.Quality)
 	languages := cloneRadarrLanguages(manualImport.Languages)
 	if quality == nil {
-		grab := latestMatchingGrab(history, manualImport.MovieID, manualImport.DownloadID)
+		grab := LatestMatchingGrab(history, manualImport.MovieID, manualImport.DownloadID)
 		if grab != nil {
 			quality = cloneRadarrQuality(grab.Quality)
 			if len(languages) == 0 {
@@ -114,7 +118,7 @@ func BuildRadarrPublishedFileImport(
 	downloadID string,
 	history []RadarrHistoryEvent,
 ) (RadarrManualImportCommand, bool) {
-	grab := latestMatchingGrab(history, movieID, downloadID)
+	grab := LatestMatchingGrab(history, movieID, downloadID)
 	if grab == nil || grab.Quality == nil {
 		return RadarrManualImportCommand{}, false
 	}
@@ -131,24 +135,17 @@ func BuildRadarrPublishedFileImport(
 	return command, command.Complete()
 }
 
-func latestMatchingGrab(
-	history []RadarrHistoryEvent,
-	movieID int64,
-	downloadID string,
-) *RadarrHistoryEvent {
-	var latest *RadarrHistoryEvent
-	for index := range history {
-		event := &history[index]
-		if event.EventType != RadarrHistoryEventGrabbed || event.MovieID != movieID ||
-			!strings.EqualFold(event.DownloadID, downloadID) {
-			continue
+func LatestMatchingGrab(history []RadarrHistoryEvent, movieID int64, downloadID string) *RadarrHistoryEvent {
+	index := servarr.LatestGrabIndex(history, movieID, downloadID, func(event RadarrHistoryEvent) servarr.HistoryKey {
+		return servarr.HistoryKey{
+			ID: event.ID, SubjectID: event.MovieID, DownloadID: event.DownloadID,
+			EventType: string(event.EventType), OccurredAt: event.OccurredAt,
 		}
-		if latest == nil || event.OccurredAt.After(latest.OccurredAt) ||
-			(event.OccurredAt.Equal(latest.OccurredAt) && event.ID > latest.ID) {
-			latest = event
-		}
+	})
+	if index < 0 {
+		return nil
 	}
-	return latest
+	return &history[index]
 }
 
 func cloneRadarrQuality(quality *RadarrQualityModel) *RadarrQualityModel {
