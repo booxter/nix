@@ -66,21 +66,20 @@ func mapRadarr(
 	}, nil
 }
 
-func mapGrab(observation Observation) *contracts.Grab {
+func (observation Observation) latestGrab() *controller.RadarrHistoryEvent {
 	queue := observation.Queue
 	if queue.MovieID == nil {
 		return nil
 	}
-	grab := controller.LatestMatchingGrab(observation.History, *queue.MovieID, queue.DownloadID)
+	return controller.LatestMatchingGrab(observation.History, *queue.MovieID, queue.DownloadID)
+}
+
+func mapGrab(observation Observation) *contracts.Grab {
+	grab := observation.latestGrab()
 	if grab == nil {
 		return nil
 	}
-	return &contracts.Grab{
-		EvidenceID:  opaqueID("evidence", "history", strconv.FormatInt(grab.ID, 10)),
-		SourceTitle: grab.SourceTitle,
-		Quality:     qualityName(grab.Quality),
-		Languages:   append([]string(nil), languageNames(grab.Languages)...),
-	}
+	return contracts.NewGrab(grab.SourceTitle, qualityName(grab.Quality), languageNames(grab.Languages))
 }
 
 func mapMovie(movie *controller.RadarrMovie) *contracts.MovieClass {

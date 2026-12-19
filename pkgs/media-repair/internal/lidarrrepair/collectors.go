@@ -63,11 +63,11 @@ func collectGrab(ctx context.Context, in collectionInput) (addFact, error) {
 		if record == nil {
 			return
 		}
-		grab := &contracts.Grab{EvidenceID: fmt.Sprintf("evidence:grab:%d", record.ID), SourceTitle: record.SourceTitle}
+		var quality *string
 		if record.Quality != nil && record.Quality.Quality != nil && strings.TrimSpace(record.Quality.Quality.Name) != "" {
-			grab.Quality = &record.Quality.Quality.Name
+			quality = &record.Quality.Quality.Name
 		}
-		facts.grab = grab
+		facts.grab = contracts.NewGrab(record.SourceTitle, quality, nil)
 	}, nil
 }
 

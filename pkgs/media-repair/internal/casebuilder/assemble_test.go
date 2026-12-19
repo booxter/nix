@@ -58,6 +58,37 @@ func TestSavedPlanAfterRadarrBlocksImport(t *testing.T) {
 	}
 }
 
+func TestSavedPlanSurvivesRegrabButChecksImportMetadata(t *testing.T) {
+	observation := testObservation()
+	planned, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeated := observation.History[0]
+	repeated.ID++
+	repeated.OccurredAt = repeated.OccurredAt.Add(time.Hour)
+	observation.History = append(observation.History, repeated)
+	fresh, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, ok := fresh.ForSavedPlan(planned)
+	if !ok || len(current.LocalSnapshot.Observation.History) != 2 {
+		t.Fatal("identical grab invalidated the plan or lost fresh history")
+	}
+
+	quality := *repeated.Quality
+	quality.Revision = &controller.RadarrQualityRevision{Version: 3}
+	observation.History[1].Quality = &quality
+	changed, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := changed.ForSavedPlan(planned); ok {
+		t.Fatal("accepted a different import quality revision")
+	}
+}
+
 func TestRepeatedGrabsSupplyOnlyLatestReleaseToPlanner(t *testing.T) {
 	observation := testObservation()
 	event := observation.History[0]

@@ -4,6 +4,18 @@ type RepairCaseV3 = RadarrRepairCaseVersion3
 type DVDOverlap = OverlapElement
 type DVDOverlapRange = RangeElement
 
+// A case has at most one grab. Its reference stays local to the case so a
+// repeated grab of the same release cannot change the case or plan identity.
+func NewGrab(title string, quality *string, languages []string) *Grab {
+	if len(languages) == 0 {
+		languages = nil
+	}
+	return &Grab{
+		EvidenceID: "evidence:grab", SourceTitle: title,
+		Quality: quality, Languages: languages,
+	}
+}
+
 type DecisionAction string
 
 const (

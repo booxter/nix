@@ -4,6 +4,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"time"
 
 	"github.com/booxter/nix-config/media-repair/contracts"
 	"github.com/booxter/nix-config/media-repair/internal/controller"
@@ -56,6 +57,17 @@ func sameCaseState(left, right Assembly) bool {
 // the fresh snapshot's device numbers and reason codes for live safety checks.
 // Rejection messages remain part of case identity.
 func snapshotForComparison(snapshot LocalSnapshot) LocalSnapshot {
+	// Published-file imports use the latest grab's full quality revision
+	// and language IDs. Compare those even when the displayed names match.
+	grab := snapshot.Observation.latestGrab()
+	snapshot.Observation.History = nil
+	if grab != nil {
+		release := *grab
+		release.ID = 0
+		release.OccurredAt = time.Time{}
+		snapshot.Observation.History = []controller.RadarrHistoryEvent{release}
+	}
+
 	files := slices.Clone(snapshot.Observation.Inventory.Files)
 	for index := range files {
 		files[index].Fingerprint.Device = 0

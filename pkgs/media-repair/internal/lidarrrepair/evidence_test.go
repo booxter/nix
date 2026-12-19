@@ -247,6 +247,12 @@ func TestEvidenceCollectorMaterializesSourcesAndRefreshesEvidence(t *testing.T) 
 				t.Fatalf("unexpected import option: %+v", option)
 			}
 
+			client.grab.ID++
+			repeated := requireAlbumEvidence(t, collector.Inspect(t.Context(), queue, nil))
+			if repeated.Case.CaseID != first.Case.CaseID {
+				t.Fatal("identical album grab changed the case identity")
+			}
+
 			queue.ErrorMessage = "New planning evidence"
 			second := requireAlbumEvidence(t, collector.Inspect(context.Background(), queue, nil))
 			if first.Case.CaseID == second.Case.CaseID {
