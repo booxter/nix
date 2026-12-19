@@ -10,12 +10,10 @@
 let
   inherit (pinepodsModel)
     cfg
-    cachePort
-    databaseName
+    dataDir
     downloadsDir
     image
     imageFile
-    serviceAddress
     oidcClient
     port
     storageGroup
@@ -26,8 +24,6 @@ let
     pinepodsModel.bootstrapReady && downloadsDir != null && storageGroup != null && oidcClient != null;
   dependencies = [
     "network-online.target"
-    "pinepods-postgresql-password.service"
-    "pinepods-valkey.service"
     "sops-install-secrets.service"
   ];
   readinessCommand = utils.escapeSystemdExecArgs [
@@ -56,8 +52,6 @@ in
       group = "root";
       mode = "0400";
       content = ''
-        DB_PASSWORD=${config.sops.placeholder."pinepods/postgresql/password"}
-        VALKEY_PASSWORD=${config.sops.placeholder."pinepods/valkey/password"}
         OIDC_CLIENT_SECRET=${oidcClient.secret.placeholder}
       '';
       restartUnits = [ "podman-pinepods.service" ];
@@ -70,13 +64,8 @@ in
           inherit image imageFile;
           pull = "never";
           environment = {
-            DB_TYPE = "postgresql";
-            DB_HOST = serviceAddress;
-            DB_PORT = "5432";
-            DB_USER = user;
-            DB_NAME = databaseName;
-            VALKEY_HOST = serviceAddress;
-            VALKEY_PORT = toString cachePort;
+            DB_TYPE = "sqlite";
+            VALKEY_MODE = "memory";
             HOSTNAME = pinepodsModel.service.public.url;
             PINEPODS_PORT = "443";
             PROXY_PROTOCOL = "https";
@@ -115,6 +104,7 @@ in
           ports = [ "127.0.0.1:${toString port}:8040" ];
           networks = [ "pinepods" ];
           volumes = [
+            "${dataDir}:/opt/pinepods/data:rw"
             "${downloadsDir}:/opt/pinepods/downloads:rw"
             "${ytDlp}/bin:/opt/pinepods/yt-dlp:ro"
           ];
@@ -136,10 +126,6 @@ in
     };
 
     systemd.services.podman-pinepods = {
-      requires = [
-        "pinepods-postgresql-password.service"
-        "pinepods-valkey.service"
-      ];
       wants = dependencies;
       after = dependencies;
       environment.PINEPODS_LISTEN_PORT = toString port;

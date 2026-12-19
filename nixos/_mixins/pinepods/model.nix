@@ -30,9 +30,8 @@ in
   package = pkgs.callPackage ./package { };
   apiKeyFile = "/run/pinepods-reconcile/api-key";
   user = "pinepods";
-  databaseName = "pinepods";
+  dataDir = "/var/lib/pinepods";
   port = 8040;
-  cachePort = 6382;
   ollamaTunnelPort = 11436;
   containerSubnet = "10.89.42.0/28";
   serviceAddress = "10.89.42.16";

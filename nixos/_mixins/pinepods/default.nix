@@ -31,9 +31,7 @@ in
     ./assertions.nix
     ./auth.nix
     ./bootstrap.nix
-    ./cache.nix
     ./container.nix
-    ./database.nix
     ./network.nix
     ./storage.nix
     ./web.nix

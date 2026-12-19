@@ -7,7 +7,7 @@ let
     mkdir -p "$out/_artwork"
     for name in first later other; do
       mkdir -p "$out/$name"
-      ${lib.getExe' pkgs.sox "sox"} -n -r 8000 -c 1 "$out/$name/episode.wav" trim 0 1
+      ${lib.getExe' pkgs.sox "sox"} -n -r 8000 -c 1 "$out/$name/episode.wav" trim 0 60
     done
   '';
   testPki = import ./lib/tls-pki.nix {
@@ -23,9 +23,11 @@ pkgs.testers.runNixOSTest {
     imports = [
       inputs.sops-nix.nixosModules.sops
       ../../nixos/_mixins/pinepods/composition.nix
+      ../../nixos/_mixins/backups/artifacts.nix
       ./lib/sops.nix
     ];
 
+    _module.args.backupTopology = { };
     _module.args.storageConfigurations = { };
     _module.args.outputs.nixosConfigurations.ollama.config.host = {
       realm = "test";
@@ -123,16 +125,10 @@ pkgs.testers.runNixOSTest {
       web.services.pinepods.public.hostName = "pod.example.invalid";
     };
 
-    sops.placeholder = {
-      "pinepods/postgresql/password" = "database-password";
-      "pinepods/valkey/password" = "cache-password";
-      "pinepods/oidc/client_secret" = "oidc-secret";
-    };
+    sops.placeholder."pinepods/oidc/client_secret" = "oidc-secret";
 
     testSupport.sops.values = {
       "pinepods/subscriptions/api_key" = "stale-test-key";
-      "pinepods/postgresql/password" = "database-password";
-      "pinepods/valkey/password" = "cache-password";
       "pinepods/bootstrap/password" = "test-password";
       "directory/users/owner/mail" = "owner@example.invalid";
       "pinepods/oidc/client_secret" = "oidc-secret";
