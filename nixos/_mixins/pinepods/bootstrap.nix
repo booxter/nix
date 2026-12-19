@@ -11,14 +11,14 @@ let
     bootstrapOwnerName
     cfg
     package
-    port
+    apiUrl
     ;
   passwordSecret = "pinepods/bootstrap/password";
   keySecret = "pinepods/subscriptions/api_key";
   command = utils.escapeSystemdExecArgs [
     (lib.getExe' package "pinepods-bootstrap-admin")
     "--url"
-    "http://127.0.0.1:${toString port}"
+    apiUrl
     "--username"
     bootstrapOwnerName
     "--full-name"
@@ -55,11 +55,11 @@ in
     systemd.services.pinepods-bootstrap-admin = {
       description = "Create the initial PinePods administrator";
       wantedBy = [ "multi-user.target" ];
-      requires = [ "podman-pinepods.service" ];
-      partOf = [ "podman-pinepods.service" ];
+      requires = [ "pinepods.service" ];
+      partOf = [ "pinepods.service" ];
       wants = [ "sops-install-secrets.service" ];
       after = [
-        "podman-pinepods.service"
+        "pinepods.service"
         "sops-install-secrets.service"
       ];
       serviceConfig = {

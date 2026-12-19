@@ -7,10 +7,8 @@
 let
   inherit (pinepodsModel)
     cfg
-    containerSubnet
     package
-    port
-    serviceAddress
+    apiUrl
     ollamaTunnelPort
     ;
   settings = pkgs.writeText "pinepods-settings.json" (
@@ -20,7 +18,7 @@ let
         ai = cfg.settings.ai // {
           llm_backend = "remote";
           llm_model = cfg.adDetectionModel;
-          llm_url = "http://${serviceAddress}:${toString ollamaTunnelPort}/v1";
+          llm_url = "http://127.0.0.1:${toString ollamaTunnelPort}/v1";
         };
       }
     )
@@ -34,7 +32,7 @@ let
         [
           (lib.getExe' package executable)
           "--url"
-          "http://127.0.0.1:${toString port}"
+          apiUrl
           "--api-key-file"
           "%d/api-key"
         ]
@@ -50,11 +48,7 @@ let
       ProtectHome = true;
       ProtectSystem = "strict";
       RestrictAddressFamilies = [ "AF_INET" ];
-      # Podman translates the loopback port to the container address before filtering.
-      IPAddressAllow = [
-        "localhost"
-        containerSubnet
-      ];
+      IPAddressAllow = [ "localhost" ];
       IPAddressDeny = "any";
     };
   };

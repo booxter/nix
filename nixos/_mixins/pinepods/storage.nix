@@ -21,9 +21,10 @@ in
       uid = storageIdentities.users.${user}.uid;
     };
 
-    systemd.tmpfiles.rules = lib.optional (
-      storageGroup != null
-    ) "d ${dataDir} 0700 ${user} ${storageGroup} - -";
+    systemd.tmpfiles.rules = lib.optionals (storageGroup != null) [
+      "d ${dataDir} 0700 ${user} ${storageGroup} - -"
+      "d ${dataDir}/backups 0700 ${user} ${storageGroup} - -"
+    ];
 
     host.backups.sources.pinepods = {
       title = "PinePods";
@@ -39,7 +40,7 @@ in
         owner = user;
         mode = "0750";
       };
-      attachments.podman-pinepods = { };
+      attachments.pinepods = { };
     };
   };
 }

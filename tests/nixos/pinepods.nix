@@ -1,7 +1,6 @@
 { inputs, pkgs, ... }:
 let
   fixtures = ./pinepods;
-  ytDlp = pkgs.callPackage ../../nixos/_mixins/pinepods/yt-dlp.nix { };
   inherit (pkgs) lib;
   localMedia = pkgs.runCommand "pinepods-test-media" { } ''
     mkdir -p "$out/_artwork"
@@ -35,14 +34,10 @@ pkgs.testers.runNixOSTest {
       web.services.ollama.internal.serverName = "ollama";
     };
 
-    virtualisation = {
-      memorySize = 4096;
-      # Podman unpacks both images into the VM's writable root filesystem.
-      diskSize = 8192;
-      oci-containers.containers.pinepods.volumes = [
-        "${localMedia}:/opt/pinepods/local-media:ro"
-      ];
-    };
+    virtualisation.memorySize = 4096;
+    systemd.services.pinepods.serviceConfig.BindReadOnlyPaths = [
+      "${localMedia}:/opt/pinepods/local-media"
+    ];
 
     networking.hostName = "podcast-node";
 
@@ -173,7 +168,8 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     JQ = ${builtins.toJSON (lib.getExe pkgs.jq)}
-    YT_DLP_VERSION = ${builtins.toJSON ytDlp.version}
+    YT_DLP = ${builtins.toJSON (lib.getExe pkgs.yt-dlp)}
+    YT_DLP_VERSION = ${builtins.toJSON pkgs.yt-dlp.version}
   ''
   + builtins.readFile (fixtures + "/test.py");
 }

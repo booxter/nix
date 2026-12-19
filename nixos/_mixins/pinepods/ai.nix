@@ -2,15 +2,13 @@
   config,
   lib,
   pinepodsModel,
-  pkgs,
-  storageIdentities,
   ...
 }:
 let
   inherit (pinepodsModel)
     aiProvider
     cfg
-    serviceAddress
+    server
     downloadsDir
     ollamaTunnelPort
     storageGroup
@@ -18,10 +16,6 @@ let
     ;
   client = config.host.pki.clients.pinepods-ollama;
   serverName = aiProvider.host.web.services.ollama.internal.serverName;
-  containerImage = import ../../_lib/oci-image.nix {
-    image = import ./ai-image-pin.nix;
-    inherit pkgs;
-  };
 in
 {
   config = lib.mkIf (cfg != null) {
@@ -53,7 +47,7 @@ in
       user = null;
       group = null;
       clients.pinepods-ollama = {
-        accept = "${serviceAddress}:${toString ollamaTunnelPort}";
+        accept = "127.0.0.1:${toString ollamaTunnelPort}";
         connect = "${serverName}:443";
         cert = client.materializations.default.certificatePath;
         key = client.materializations.default.keyPath;
@@ -65,50 +59,37 @@ in
       };
     };
 
-    host.storage.claims.media.attachments.podman-pinepods-ai = { };
+    host.storage.claims.media.attachments.pinepods-ai = { };
     systemd.tmpfiles.rules = [
       "d /var/lib/pinepods-ai 0750 ${user} ${storageGroup} - -"
     ];
 
-    virtualisation.oci-containers.containers = {
-      pinepods.environment.PINEPODS_AI_URL = "http://pinepods-ai:8100";
-      pinepods-ai = {
-        image = containerImage.ref;
-        inherit (containerImage) imageFile;
-        pull = "never";
-        user = "${toString storageIdentities.users.${user}.uid}:${
-          toString config.users.groups.${storageGroup}.gid
-        }";
-        environment = {
-          WHISPER_MODEL = "base";
-          WHISPER_DEVICE = "cpu";
-          WHISPER_COMPUTE_TYPE = "int8";
-        };
-        networks = [ "pinepods" ];
-        volumes = [
-          "${downloadsDir}:/opt/pinepods/downloads:ro"
-          "/var/lib/pinepods-ai:/models:rw"
-        ];
-        extraOptions = [
-          "--cap-drop=all"
-          "--security-opt=no-new-privileges"
-          "--no-healthcheck"
-        ];
-      };
+    systemd.services.stunnel = {
+      wants = [ "sops-install-secrets.service" ];
+      after = [ "sops-install-secrets.service" ];
     };
-
-    systemd.services = {
-      stunnel = {
-        wants = [ "sops-install-secrets.service" ];
-        after = [ "sops-install-secrets.service" ];
+    systemd.services.pinepods-ai = {
+      description = "PinePods transcription worker";
+      wantedBy = [ "multi-user.target" ];
+      environment = {
+        HF_HOME = "/var/lib/pinepods-ai";
+        WHISPER_MODEL = "base";
+        WHISPER_DEVICE = "cpu";
+        WHISPER_COMPUTE_TYPE = "int8";
       };
-      podman-pinepods = {
-        wants = [ "podman-pinepods-ai.service" ];
-        after = [ "podman-pinepods-ai.service" ];
-      };
-      podman-pinepods-ai = {
-        wants = [ "stunnel.service" ];
-        after = [ "stunnel.service" ];
+      serviceConfig = {
+        User = user;
+        Group = storageGroup;
+        ExecStart = "${server.ai}/bin/pinepods-ai --host 127.0.0.1 --port 8100";
+        Restart = "on-failure";
+        RestartSec = 5;
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectHome = true;
+        ProtectSystem = "strict";
+        ReadWritePaths = [ "/var/lib/pinepods-ai" ];
+        InaccessiblePaths = [ pinepodsModel.dataDir ];
+        BindReadOnlyPaths = [ "${downloadsDir}:/opt/pinepods/downloads" ];
       };
     };
   };
