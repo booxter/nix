@@ -27,7 +27,6 @@ in
   apiKeyFile = "/run/pinepods-reconcile/api-key";
   user = "pinepods";
   dataDir = "/var/lib/pinepods";
-  port = 8040;
   ollamaTunnelPort = 11436;
   apiUrl = "http://127.0.0.1:8032";
   downloadsDir = if claim == null then null else "${claim.mountPoint}/podcasts/pinepods";

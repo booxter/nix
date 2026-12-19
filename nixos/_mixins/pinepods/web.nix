@@ -1,43 +1,49 @@
 {
-  config,
   lib,
   pinepodsModel,
+  webModel,
   ...
 }:
 let
   inherit (pinepodsModel)
     cfg
-    port
     apiUrl
     server
     ;
-  service = config.host.web.services.pinepods;
+  service = webModel.normalizedInternalServices.pinepods;
+  vhosts = [ "internal-https-${service.internal.endpointName}" ] ++ service.internal.publicAliases;
   proxy = {
     proxyPass = apiUrl;
     recommendedProxySettings = false;
     extraConfig = ''
       proxy_set_header Host ${service.public.hostName};
-      proxy_set_header X-Real-IP $http_x_real_ip;
-      proxy_set_header X-Forwarded-For $http_x_forwarded_for;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
       proxy_set_header X-Forwarded-Host ${service.public.hostName};
-      proxy_set_header X-Forwarded-Proto https;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-Server $hostname;
     '';
   };
 in
 {
   config = lib.mkIf (cfg != null) {
-    services.nginx.enable = true;
-    services.nginx.virtualHosts."pinepods.localhost" = {
-      listen = [
-        {
-          addr = "127.0.0.1";
-          inherit port;
-        }
-      ];
+    host.web.services.pinepods = {
+      upstream = apiUrl;
+      health.backend = {
+        path = "/api/health";
+        title = "PinePods API health";
+      };
+      internal = {
+        path = "/api";
+        inherit (proxy) recommendedProxySettings;
+        locationExtraConfig = proxy.extraConfig;
+      };
+    };
+
+    services.nginx.virtualHosts = lib.genAttrs vhosts (_: {
       root = "${server.web}/html";
       extraConfig = ''
         access_log off;
-        client_max_body_size 0;
         gzip_static on;
         gzip_proxied any;
         proxy_read_timeout 300s;
@@ -52,7 +58,6 @@ in
       locations = {
         "/".tryFiles = "$uri $uri/ /index.html";
         "= /index.html".extraConfig = "expires -1;";
-        "/api" = proxy;
         "/api/gpodder" = proxy // {
           extraConfig = proxy.extraConfig + ''
             proxy_read_timeout 1800s;
@@ -75,27 +80,6 @@ in
           '';
         };
       };
-    };
-
-    host.web.services.pinepods = {
-      upstream = "http://127.0.0.1:${toString port}";
-      health.backend = {
-        path = "/api/health";
-        title = "PinePods API health";
-      };
-      internal = {
-        recommendedProxySettings = false;
-        locationExtraConfig = ''
-          proxy_set_header Host ${service.public.hostName};
-          proxy_set_header X-Real-IP $remote_addr;
-          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-          proxy_set_header X-Forwarded-Proto https;
-          proxy_set_header X-Forwarded-Host ${service.public.hostName};
-          proxy_set_header X-Forwarded-Server $hostname;
-          proxy_read_timeout 300s;
-          proxy_send_timeout 300s;
-        '';
-      };
-    };
+    });
   };
 }

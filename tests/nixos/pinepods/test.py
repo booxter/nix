@@ -6,17 +6,21 @@ import re
 import shlex
 from urllib.parse import urlsplit
 
-base = "http://127.0.0.1:8040/api/data"
+curl_args = ["curl", "--cacert", WEB_CA, "--cert", CLIENT_CERT, "--key", CLIENT_KEY]
+curl = shlex.join(curl_args)
+internal = "https://pinepods.example.invalid"
+public = "https://pod.example.invalid"
+base = f"{internal}/api/data"
 
 
 def login(credentials: str) -> dict:
-    return json.loads(machine.succeed(f"curl -sf -u {credentials} {base}/get_key"))
+    return json.loads(machine.succeed(f"{curl} -sf -u {credentials} {base}/get_key"))
 
 
 def request(
     account: dict, endpoint: str, payload: dict | None = None, *, method: str | None = None
 ):
-    args = ["curl", "-sS", "--fail-with-body", "-H", "Api-Key: " + account["retrieved_key"]]
+    args = [*curl_args, "-sS", "--fail-with-body", "-H", "Api-Key: " + account["retrieved_key"]]
     if method:
         args.extend(["-X", method])
     if payload is not None:
@@ -85,22 +89,25 @@ with subtest("Start PinePods and bootstrap the administrator"):
     ollama.wait_for_unit("nginx.service")
     machine.wait_for_unit("pinepods.service")
     machine.wait_for_unit("nginx.service")
-    machine.succeed(f"curl -sf http://127.0.0.1:8040/api/health | {JQ} -e '.status == \"healthy\"'")
+    machine.succeed(f"{curl} -sf {internal}:9443/api/health | {JQ} -e '.status == \"healthy\"'")
+    machine.fail(f"{curl} -sf {internal}:9443/home")
     machine.wait_for_unit("pinepods-bootstrap-admin.service")
     machine.succeed(
-        "curl -sf http://127.0.0.1:8040/api/data/self_service_status"
-        f" | {JQ} -e '.first_admin_created == true'"
+        f"{curl} -sf {base}/self_service_status | {JQ} -e '.first_admin_created == true'"
     )
 
-with subtest("Serve the web app and its WebAssembly bundle on browser routes"):
-    page = machine.succeed("curl -isf http://127.0.0.1:8040/home")
-    assert "content-security-policy: script-src" in page.lower(), page
-    bundle = re.search(r"""[\w-]+\.wasm""", page)
-    assert bundle, page
-    machine.succeed(
-        f"curl -sf http://127.0.0.1:8040/{bundle.group()} -o /tmp/app.wasm"
-        " && head -c4 /tmp/app.wasm | od -An -tx1 | grep '00 61 73 6d'"
-    )
+with subtest("Serve the app and API on both HTTPS names only with a client certificate"):
+    for origin in (internal, public):
+        machine.fail(f"curl --cacert {WEB_CA} -sf {origin}/home")
+        machine.succeed(f"{curl} -sf {origin}/api/health | {JQ} -e '.status == \"healthy\"'")
+        page = machine.succeed(f"{curl} -isf {origin}/home")
+        assert "content-security-policy: script-src" in page.lower(), page
+        bundle = re.search(r"[\w-]+\.wasm", page)
+        assert bundle, page
+        machine.succeed(
+            f"{curl} -sf {origin}/{bundle.group()} -o /tmp/app.wasm"
+            " && head -c4 /tmp/app.wasm | od -An -tx1 | grep '00 61 73 6d'"
+        )
 
 with subtest("Share downloads read-only with the transcription worker"):
     downloads = "/opt/pinepods/downloads"
@@ -114,7 +121,7 @@ with subtest("Share downloads read-only with the transcription worker"):
 with subtest("Sign in as the owner and wait for AI services"):
     machine.wait_for_unit("pinepods-config.service")
     owner = login("owner:test-password")
-    api = "curl -sf -H " + shlex.quote("Api-Key: " + owner["retrieved_key"])
+    api = f"{curl} -sf -H " + shlex.quote("Api-Key: " + owner["retrieved_key"])
     machine.wait_until_succeeds(
         f"{api} {base}/ai_status | {JQ} -e "
         "'.available and .transcription_ready and .ad_removal_ready'"
@@ -125,7 +132,7 @@ with subtest("Keep the API, AI service and Ollama tunnel private"):
     settings = request(owner, "ai_settings")["settings"]
     tunnel = urlsplit(settings["llm_url"])
     assert tunnel.hostname == "127.0.0.1" and tunnel.port, tunnel
-    for port in (8032, 8040, 8100, tunnel.port):
+    for port in (8032, 8100, tunnel.port):
         ollama.fail(f"nc -z -w 2 podcast-node {port}")
 
 with subtest("Allow outbound connections for feed updates"):
