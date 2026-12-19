@@ -112,6 +112,7 @@ class State:
                 "is_favorite": False,
                 "is_video": False,
                 "play_count": 0,
+                "unplayed_count": 0,
             }
             for p in self.podcasts
         ]
