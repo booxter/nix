@@ -13,6 +13,7 @@ type caseIdentity struct {
 	Capabilities  []Capability  `json:"capabilities"`
 	Download      Download      `json:"download"`
 	Files         []FileElement `json:"files"`
+	Grab          *Grab         `json:"grab,omitempty"`
 	Radarr        Radarr        `json:"radarr"`
 	SchemaVersion SchemaVersion `json:"schema_version"`
 }
@@ -115,6 +116,7 @@ func canonicalCaseIdentity(repairCase RepairCaseV3) ([]byte, error) {
 		Capabilities:  repairCase.Capabilities,
 		Download:      repairCase.Download,
 		Files:         repairCase.Files,
+		Grab:          repairCase.Grab,
 		Radarr:        repairCase.Radarr,
 		SchemaVersion: repairCase.SchemaVersion,
 	}

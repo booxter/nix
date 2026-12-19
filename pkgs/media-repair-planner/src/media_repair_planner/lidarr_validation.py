@@ -39,14 +39,13 @@ def _invalid(
 
 
 def _reference_ids(repair_case: LidarrRepairCaseV3) -> tuple[str, ...]:
-    return tuple(
-        sorted(
-            {
-                *(item.artifact_id.root for item in repair_case.artifacts),
-                *(item.capability_id.root for item in repair_case.capabilities),
-            }
-        )
-    )
+    values = {
+        *(item.artifact_id.root for item in repair_case.artifacts),
+        *(item.capability_id.root for item in repair_case.capabilities),
+    }
+    if repair_case.grab is not None:
+        values.add(repair_case.grab.evidence_id.root)
+    return tuple(sorted(values))
 
 
 def validate_decision_for_case(

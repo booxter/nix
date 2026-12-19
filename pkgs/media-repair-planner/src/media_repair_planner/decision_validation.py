@@ -75,6 +75,8 @@ def _reference_ids(repair_case: RepairCaseV3) -> tuple[str, ...]:
             for rejection in manual_import.rejections
         ),
     }
+    if repair_case.grab is not None:
+        values.add(repair_case.grab.evidence_id.root)
     return tuple(sorted(values))
 
 

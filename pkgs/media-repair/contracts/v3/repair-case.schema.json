@@ -450,6 +450,36 @@
       ],
       "type": "object"
     },
+    "grab": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "$ref": "#/$defs/opaqueId"
+        },
+        "languages": {
+          "$ref": "#/$defs/stringList"
+        },
+        "quality": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/nonEmptyText"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_title": {
+          "$ref": "#/$defs/nonEmptyText"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "source_title",
+        "quality"
+      ],
+      "type": "object"
+    },
     "historyEvent": {
       "additionalProperties": false,
       "properties": {
@@ -1336,6 +1366,9 @@
       "maxItems": 1024,
       "minItems": 1,
       "type": "array"
+    },
+    "grab": {
+      "$ref": "#/$defs/grab"
     },
     "observed_at": {
       "$ref": "#/$defs/timestamp"

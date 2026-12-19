@@ -1,22 +1,27 @@
 package lidarrcontracts
 
-import "time"
+import (
+	"time"
+
+	"github.com/booxter/nix-config/media-repair/contracts"
+)
 
 const (
-	SchemaVersion  = "lidarr-repair/v3"
+	SchemaVersion = "lidarr-repair/v3"
 )
 
 type Case struct {
-	SchemaVersion string       `json:"schema_version"`
-	CaseID        string       `json:"case_id"`
-	ObservedAt    time.Time    `json:"observed_at"`
-	Queue         Queue        `json:"queue"`
-	Album         Album        `json:"album"`
-	Releases      []Release    `json:"releases"`
-	Tracks        []Track      `json:"tracks"`
-	Artifacts     []Artifact   `json:"artifacts"`
-	Assessments   []Assessment `json:"assessments"`
-	Capabilities  []Capability `json:"capabilities"`
+	SchemaVersion string          `json:"schema_version"`
+	CaseID        string          `json:"case_id"`
+	ObservedAt    time.Time       `json:"observed_at"`
+	Grab          *contracts.Grab `json:"grab,omitempty"`
+	Queue         Queue           `json:"queue"`
+	Album         Album           `json:"album"`
+	Releases      []Release       `json:"releases"`
+	Tracks        []Track         `json:"tracks"`
+	Artifacts     []Artifact      `json:"artifacts"`
+	Assessments   []Assessment    `json:"assessments"`
+	Capabilities  []Capability    `json:"capabilities"`
 }
 
 type Queue struct {

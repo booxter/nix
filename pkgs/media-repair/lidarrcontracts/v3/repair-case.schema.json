@@ -210,6 +210,33 @@
       ],
       "type": "object"
     },
+    "grab": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "$ref": "#/$defs/opaqueId"
+        },
+        "quality": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_title": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "source_title",
+        "quality"
+      ],
+      "type": "object"
+    },
     "id": {
       "maximum": 9007199254740991,
       "minimum": 1,
@@ -476,6 +503,9 @@
     },
     "case_id": {
       "$ref": "#/$defs/sha256Id"
+    },
+    "grab": {
+      "$ref": "#/$defs/grab"
     },
     "observed_at": {
       "format": "date-time",

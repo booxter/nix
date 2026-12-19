@@ -29,6 +29,21 @@ def repair_decision(name: str = "repair-decision-join.json") -> RepairDecisionV3
     return decode_decision((FIXTURES / name).read_bytes())
 
 
+def test_only_a_supplied_grab_can_be_cited() -> None:
+    case = repair_case()
+    decision = repair_decision()
+    decision.root.evidence_refs.root[0].root = "evidence:grab"
+    assert validate_decision_for_case(case, decision)[0].code == ViolationCode.UNKNOWN_EVIDENCE
+
+    data = case.model_dump(mode="json", by_alias=True, exclude_unset=True)
+    data["grab"] = {
+        "evidence_id": "evidence:grab",
+        "source_title": "Example Movie 2024",
+        "quality": None,
+    }
+    assert validate_decision_for_case(decode_case(json.dumps(data).encode()), decision) == ()
+
+
 def test_matching_decision_has_no_violations() -> None:
     assert validate_decision_for_case(repair_case(), repair_decision()) == ()
     assert (

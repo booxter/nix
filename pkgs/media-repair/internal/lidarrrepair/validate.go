@@ -87,6 +87,9 @@ func decisionVersion(decision lidarrcontracts.Decision) string {
 
 func validateEvidenceReferences(repairCase lidarrcontracts.Case, references []string) error {
 	allowed := make(map[string]struct{}, len(repairCase.Artifacts)+len(repairCase.Capabilities))
+	if repairCase.Grab != nil {
+		allowed[repairCase.Grab.EvidenceID] = struct{}{}
+	}
 	for _, artifact := range repairCase.Artifacts {
 		allowed[artifact.ArtifactID] = struct{}{}
 	}
