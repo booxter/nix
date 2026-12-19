@@ -194,6 +194,18 @@
         "--use-github-releases"
       ],
       "system": "x86_64-linux"
+    },
+    {
+      "attr": "watchstate",
+      "files": [
+        "nixos/_mixins/watchstate/packages/server/default.nix"
+      ],
+      "nixUpdateArgs": [
+        "--use-github-releases",
+        "--custom-dep",
+        "webDeps"
+      ],
+      "system": "x86_64-linux"
     }
   ]
 }

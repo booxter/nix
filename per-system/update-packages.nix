@@ -43,6 +43,7 @@ lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
   prometheus-paperless-exporter =
     plainPkgs.callPackage ../nixos/_mixins/paperless/pkgs/prometheus-paperless-exporter
       { };
+  watchstate = plainPkgs.callPackage ../nixos/_mixins/watchstate/packages/server { };
 }
 // lib.optionalAttrs (lib.hasSuffix "-linux" system) (
   lib.mapAttrs' (
