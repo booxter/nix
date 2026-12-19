@@ -8,35 +8,44 @@ pkgs.testers.runNixOSTest {
     imports = [
       inputs.sops-nix.nixosModules.sops
       ./lib/sops.nix
+      ../../nixos/_mixins/jellyfin/declarative.nix
       module
     ];
-    disabledModules = map (file: module + "/${file}.nix") [
-      "assertions"
-      "webhook"
-      "backups"
-      "web"
-    ];
-    options.host = lib.genAttrs [ "site" "sso" "jellyfin" "web" ] (
-      _: lib.mkOption { type = lib.types.attrs; }
-    );
+    options.host =
+      lib.genAttrs [ "site" "sso" "jellyfin" "backups" ] (_: lib.mkOption { type = lib.types.attrs; })
+      // {
+        web.services = lib.mkOption { type = lib.types.attrsOf lib.types.attrs; };
+      };
 
     config = {
+      users.groups.restic-cloud = { };
+      environment.systemPackages = [
+        pkgs.redis
+        pkgs.sqlite
+        pkgs.jq
+      ];
       services.jellyfin.enable = true;
-      networking.firewall.allowedTCPPorts = [ 8096 ];
       # Issue the test API key after completing Jellyfin's startup wizard.
       systemd.services.watchstate-config.wantedBy = lib.mkForce [ ];
       virtualisation = {
         memorySize = 4096;
-        diskSize = 8192;
+        # Jellyfin requires at least 2 GiB free at startup.
+        diskSize = 4096;
       };
       host = {
         site.timeZone = "Etc/UTC";
-        sso.applications.watchstate.bootstrapOwner = "owner";
+        sso = {
+          applications.watchstate = {
+            bootstrapOwner = "owner";
+            roles.admin = "admins";
+          };
+          users.owner.groups = [ "admins" ];
+        };
         jellyfin.media.mountPoint = "/media";
         web.services.jellyfin.upstream = "http://127.0.0.1:8096";
         watchstate = {
           backupStagingDirectory = "/backup";
-          backendUrl = "http://host.containers.internal:8096";
+          backendUrl = "http://127.0.0.1:8096";
           settings = {
             import.enabled = true;
             export.enabled = true;
@@ -55,5 +64,15 @@ pkgs.testers.runNixOSTest {
     };
   };
 
-  testScript = builtins.readFile ./lib/jellyfin.py + builtins.readFile ./watchstate.py;
+  testScript =
+    { nodes, ... }:
+    let
+      plugin = builtins.head nodes.machine.services.jellyfin.declarative.plugins;
+      webhook = builtins.head plugin.configuration.GenericOptions;
+    in
+    ''
+      WEBHOOK = ${builtins.toJSON webhook.WebhookUri}
+    ''
+    + builtins.readFile ./lib/jellyfin.py
+    + builtins.readFile ./watchstate.py;
 }

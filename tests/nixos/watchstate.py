@@ -1,5 +1,7 @@
 # ruff: noqa: F821
 
+import re
+
 base = "http://127.0.0.1:8080/v1/api/"
 key = "0123456789abcdef0123456789abcdef"
 probe = f"curl -fsS -H 'Authorization: Bearer {key}' {base}backends"
@@ -10,18 +12,29 @@ def login(password):
     return f"curl -fsS --json {shlex.quote(data)} {base}system/auth/login"
 
 
-machine.wait_for_unit("podman-watchstate.service")
-machine.wait_until_succeeds(probe)
+with subtest("Serve the application and start the scheduler"):
+    machine.wait_for_unit("watchstate.service")
+    machine.wait_for_unit("watchstate-worker.service")
+    machine.wait_until_succeeds(probe)
+    page = machine.succeed("curl -fsS http://127.0.0.1:8080/")
+    script = re.search(r"/assets/[\w.-]+\.js", page)
+    assert script, page[:500]
+    machine.succeed(f"curl -fsS http://127.0.0.1:8080{script.group()} -o /dev/null")
+    machine.wait_until_succeeds(
+        f"curl -fsS -H 'Authorization: Bearer {key}' {base}system/scheduler | jq -e .status"
+    )
+
+
 with subtest("A saved password cannot override a rotated secret"):
     assert json.loads(machine.succeed(login("original-password")))["token"]
     machine.succeed(
-        "systemctl stop podman-watchstate",
+        "systemctl stop watchstate",
         "cd /var/lib/watchstate/config && "
         "grep '^WS_SYSTEM_PASSWORD=' /run/watchstate-auth/auth.env >> .env && "
         "chown watchstate:watchstate .env",
         "echo rotated-password > /run/secrets/watchstate/system/password",
         "systemctl restart watchstate-password-env",
-        "systemctl start podman-watchstate",
+        "systemctl start watchstate",
     )
     machine.wait_until_succeeds(probe)
     machine.fail(login("original-password"))
@@ -73,3 +86,44 @@ with subtest("Repair drift without resetting sync history"):
     assert repaired["options"]["client"]["timeout"] == 42
     machine.succeed("systemctl restart watchstate-config")
     assert backend() == repaired
+
+with subtest("Queue a Jellyfin webhook and process it after a restart"):
+    machine.succeed("systemctl stop watchstate-worker")
+    event = {
+        "ServerId": created["uuid"],
+        "UserId": viewer["Id"],
+        "NotificationType": "PlaybackStop",
+        "ItemType": "Movie",
+        "ItemId": "a" * 32,
+        "Played": True,
+        "provider_imdb": "tt1234567",
+    }
+    queued = "redis-cli XLEN watchstate:events"
+    before = int(machine.succeed(queued))
+    machine.succeed(
+        f"curl -fsS -A Jellyfin-Server/10.11 --json {shlex.quote(json.dumps(event))} {WEBHOOK}"
+    )
+    pending = int(machine.succeed(queued))
+    assert pending > before
+    machine.succeed("systemctl stop watchstate redis-watchstate")
+    machine.succeed("systemctl start redis-watchstate")
+    assert int(machine.succeed(queued)) == pending
+    machine.succeed("systemctl start watchstate")
+    machine.wait_for_unit("watchstate-worker.service")
+    machine.wait_until_succeeds(f"test $({queued}) -eq 0", timeout=150)
+    assert backend()["uuid"] == created["uuid"]
+
+with subtest("Restore the library and backend settings from the backup"):
+    machine.succeed("systemctl start watchstate-native-backup")
+    machine.succeed("systemctl stop watchstate redis-watchstate")
+    machine.succeed(
+        "mv /var/lib/watchstate /var/lib/watchstate-before-restore",
+        "install -d -m 0700 -o watchstate -g watchstate /var/lib/watchstate",
+        "tar -xzf /backup/watchstate-backup-*.tar.gz -C /var/lib/watchstate --strip-components=1",
+        "runuser -u watchstate -- sqlite3 /var/lib/watchstate/db/watchstate_v02.db "
+        "'PRAGMA integrity_check' | grep -qx ok",
+        "systemctl start watchstate",
+    )
+    machine.wait_until_succeeds(probe)
+    assert backend()["uuid"] == created["uuid"]
+    assert backend()["user"] == viewer["Id"]
