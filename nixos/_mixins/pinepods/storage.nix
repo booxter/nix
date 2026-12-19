@@ -5,7 +5,12 @@
   ...
 }:
 let
-  inherit (pinepodsModel) cfg storageGroup user;
+  inherit (pinepodsModel)
+    cfg
+    dataDir
+    storageGroup
+    user
+    ;
 in
 {
   config = lib.mkIf (cfg != null) {
@@ -14,6 +19,19 @@ in
       group = storageGroup;
       home = "/var/empty";
       uid = storageIdentities.users.${user}.uid;
+    };
+
+    systemd.tmpfiles.rules = lib.optional (
+      storageGroup != null
+    ) "d ${dataDir} 0700 ${user} ${storageGroup} - -";
+
+    host.backups.sources.pinepods = {
+      title = "PinePods";
+      database = {
+        type = "sqlite";
+        path = "${dataDir}/pinepods.db";
+        stagingDir = "/var/lib/pinepods-backup/latest";
+      };
     };
 
     host.storage.claims.media = {

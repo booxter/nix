@@ -3,13 +3,12 @@
 
 import json
 import shlex
+from urllib.parse import urlsplit
 
 start_all()
 ollama.wait_for_unit("nginx.service")
-machine.wait_for_unit("postgresql.service")
-machine.wait_for_unit("pinepods-valkey.service")
 machine.wait_for_unit("podman-pinepods.service")
-machine.succeed(f"curl -sf http://127.0.0.1:8040/api/health | {JQ} -e '.database and .redis'")
+machine.succeed(f"curl -sf http://127.0.0.1:8040/api/health | {JQ} -e '.status == \"healthy\"'")
 machine.wait_for_unit("pinepods-bootstrap-admin.service")
 machine.succeed(
     "curl -sf http://127.0.0.1:8040/api/data/self_service_status"
@@ -49,14 +48,14 @@ machine.wait_until_succeeds(
 
 # Check both the host's LAN address and an explicit route to the private listeners.
 ollama.succeed("getent hosts podcast-node")
-service_address = machine.succeed("podman exec pinepods printenv DB_HOST").strip()
+settings = request(owner, "ai_settings")["settings"]
+tunnel = urlsplit(settings["llm_url"])
+assert tunnel.hostname and tunnel.port, tunnel
 host_address = ollama.succeed("getent ahostsv4 podcast-node").split()[0]
-ollama.succeed(f"ip route replace {service_address}/32 via {host_address}")
-backend_ports = (5432, 6382, 11436)
-for port in (8040, 8100, *backend_ports):
+ollama.succeed(f"ip route replace {tunnel.hostname}/32 via {host_address}")
+for port in (8040, 8100, tunnel.port):
     ollama.fail(f"nc -z -w 2 podcast-node {port}")
-for port in backend_ports:
-    ollama.fail(f"nc -z -w 2 {service_address} {port}")
+ollama.fail(f"nc -z -w 2 {tunnel.hostname} {tunnel.port}")
 
 # The app also needs outbound connectivity for fetching feeds. Use the second VM
 # so this exercises the container's external route without depending on the internet.
@@ -67,7 +66,6 @@ machine.succeed(
     + f" -- timeout 5 bash -c 'true > /dev/tcp/{remote_address}/443'"
 )
 
-settings = json.loads(machine.succeed(f"{api} {base}/ai_settings"))["settings"]
 assert settings["llm_backend"] == "remote", settings
 assert settings["llm_model"] == "test-model", settings
 assert not settings["has_api_key"], settings
@@ -188,6 +186,15 @@ first = subscribe(owner, "first")
 enforce_subscriptions()
 assert preferences(owner, first) == desired
 
+episode_query = f"podcast_episodes?user_id={owner['user_id']}&podcast_id={first}"
+episode = request(owner, episode_query)["episodes"][0]
+request(
+    owner,
+    "record_listen_duration",
+    {"user_id": owner["user_id"], "episode_id": episode["Episodeid"], "listen_duration": 15},
+)
+machine.succeed("systemctl start pinepods-backup.service")
+
 # A later run picks up new subscriptions and restores the approval requirement.
 later = subscribe(owner, "later")
 request(
@@ -208,7 +215,22 @@ machine.succeed("systemctl is-active pinepods-subscriptions.timer")
 machine.succeed("systemctl stop podman-pinepods.service podman-pinepods-ai.service")
 machine.succeed("systemctl start podman-pinepods.service")
 machine.wait_until_succeeds(f"{api} {base}/ai_status | {JQ} -e '.available'")
-machine.succeed(f"curl -fsS http://127.0.0.1:8040/api/health | {JQ} -e '.database and .redis'")
+assert preferences(owner, later) == desired
 enforce_subscriptions()
 assert machine.succeed(key_digest) == before_restart
 check_server_policy()
+
+# Restore the live snapshot without carrying over the newer database's WAL.
+machine.succeed("systemctl stop pinepods-subscriptions.timer podman-pinepods.service")
+machine.succeed("mv /var/lib/pinepods /var/lib/pinepods-after-backup")
+machine.succeed("install -d -m 0700 -o pinepods -g media /var/lib/pinepods")
+machine.succeed(
+    "install -m 0600 -o pinepods -g media "
+    "/var/lib/pinepods-backup/latest/pinepods.db /var/lib/pinepods/"
+)
+machine.succeed("systemctl start pinepods-config.service")
+pods = request(owner, f"return_pods/{owner['user_id']}")["pods"]
+assert [pod["podcastid"] for pod in pods] == [first], pods
+assert request(owner, episode_query)["episodes"][0]["Listenduration"] == 15
+assert preferences(owner, first) == desired
+assert preferences(listener, other) == original

@@ -4,19 +4,13 @@ let
     cfg
     serviceAddress
     containerSubnet
-    cachePort
     ollamaTunnelPort
     ;
   bridge = "podman-pinepods";
-  backends = [
-    "postgresql.service"
-    "pinepods-valkey.service"
-    "stunnel.service"
-  ];
 in
 {
   config = lib.mkIf (cfg != null) {
-    # Bind before Podman creates its bridge and keep listeners up when it disappears.
+    # Let stunnel bind before Podman creates its bridge and survive its removal.
     # An address outside the container subnet makes clients route through the gateway.
     networking.interfaces.lo.ipv4.addresses = [
       {
@@ -25,14 +19,10 @@ in
       }
     ];
     systemd.services.network-addresses-lo = {
-      before = backends;
-      requiredBy = backends;
+      before = [ "stunnel.service" ];
+      requiredBy = [ "stunnel.service" ];
     };
-    networking.firewall.interfaces.${bridge}.allowedTCPPorts = [
-      5432
-      cachePort
-      ollamaTunnelPort
-    ];
+    networking.firewall.interfaces.${bridge}.allowedTCPPorts = [ ollamaTunnelPort ];
 
     environment.etc."containers/networks/pinepods.json".text = builtins.toJSON {
       name = "pinepods";
