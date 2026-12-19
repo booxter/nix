@@ -17,6 +17,7 @@ import (
 type Lidarr interface {
 	ReadQueue(context.Context) ([]lidarr.QueueRecord, error)
 	RecoverAlbumIdentity(context.Context, string) (lidarr.AlbumIdentity, bool, error)
+	ReadGrab(context.Context, lidarr.AlbumIdentity, string) (*servarr.HistoryRecord, error)
 	ReadAlbum(context.Context, int64) (lidarr.Album, error)
 	ReadReleaseTracks(context.Context, int64, int64) ([]lidarr.Track, error)
 	ReadManualImports(context.Context, lidarr.ManualImportQuery) ([]lidarr.ManualImport, error)
@@ -76,7 +77,8 @@ func (inspection albumInspection) collectEvidence(ctx context.Context, entry res
 
 	input := collectionInput{
 		client:      inspection.lidarr,
-		albumID:     *queue.AlbumID,
+		album:       lidarr.AlbumIdentity{AlbumID: *queue.AlbumID, ArtistID: *queue.ArtistID},
+		downloadID:  queue.DownloadID,
 		importQuery: lidarr.ManualImportQuery{Folder: workspace.root, ArtistID: *queue.ArtistID},
 	}
 	var facts albumFacts

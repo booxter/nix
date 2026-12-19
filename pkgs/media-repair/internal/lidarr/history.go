@@ -79,6 +79,34 @@ func (client *Client) RecoverAlbumIdentity(
 	})
 }
 
+func (client *Client) ReadGrab(ctx context.Context, album AlbumIdentity, downloadID string) (*servarr.HistoryRecord, error) {
+	if album.AlbumID <= 0 || album.ArtistID <= 0 || strings.TrimSpace(downloadID) == "" {
+		return nil, fmt.Errorf("Lidarr grab requires an album, artist and download")
+	}
+	query := &starr.PageReq{SortKey: "date", SortDir: starr.SortDescend}
+	query.Set("albumId", strconv.FormatInt(album.AlbumID, 10))
+	query.Set("downloadId", downloadID)
+	query.Set("eventType", strconv.Itoa(int(starrLidarr.FilterGrabbed)))
+	records, err := servarr.ReadHistory(ctx, client.api, "Lidarr", starrLidarr.APIver, query)
+	if err != nil {
+		return nil, err
+	}
+
+	index := servarr.LatestGrabIndex(records, album.AlbumID, downloadID, func(record *servarr.HistoryRecord) servarr.HistoryKey {
+		if record.ArtistID != album.ArtistID {
+			return servarr.HistoryKey{}
+		}
+		return servarr.HistoryKey{
+			ID: record.ID, SubjectID: record.AlbumID, DownloadID: record.DownloadID,
+			EventType: record.EventType, OccurredAt: record.Date,
+		}
+	})
+	if index < 0 || strings.TrimSpace(records[index].SourceTitle) == "" {
+		return nil, nil
+	}
+	return records[index], nil
+}
+
 func (client *Client) ReadImportedTracks(
 	ctx context.Context,
 	albumID int64,

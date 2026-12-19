@@ -51,20 +51,20 @@ func assembleAlbum(
 		artifactIDs = append(artifactIDs, artifact.ArtifactID)
 	}
 	return assembleCase(
-		observedAt, queue, facts.album, facts.tracks, workspace.files, assessments, bindings, artifactIDs,
+		observedAt, queue, facts, workspace.files, assessments, bindings, artifactIDs,
 	)
 }
 
 func assembleCase(
 	observedAt time.Time,
 	queue lidarr.QueueRecord,
-	album lidarr.Album,
-	tracks []lidarr.Track,
+	facts albumFacts,
 	artifacts []lidarrcontracts.Artifact,
 	assessments []lidarrcontracts.Assessment,
 	bindings []ImportBinding,
 	artifactIDs []string,
 ) (lidarrcontracts.Case, []ImportBinding, error) {
+	album, tracks := facts.album, facts.tracks
 	if queue.AlbumID == nil || queue.ArtistID == nil || album.ID != *queue.AlbumID ||
 		album.ArtistID != *queue.ArtistID || len(artifacts) == 0 {
 		return lidarrcontracts.Case{}, nil, fmt.Errorf("Lidarr repair evidence is incomplete")
@@ -107,6 +107,7 @@ func assembleCase(
 
 	repairCase := lidarrcontracts.Case{
 		SchemaVersion: lidarrcontracts.SchemaVersion, ObservedAt: observedAt.UTC(),
+		Grab: facts.grab,
 		Queue: lidarrcontracts.Queue{
 			QueueID: queue.ID, Title: queue.Title, DownloadRef: opaqueDownloadRef(queue.DownloadID),
 			Messages: queueMessages(queue),

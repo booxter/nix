@@ -3,23 +3,28 @@ package lidarrrepair
 import (
 	"context"
 	"fmt"
+	"strings"
 
+	"github.com/booxter/nix-config/media-repair/contracts"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
 	"github.com/booxter/nix-config/media-repair/internal/pipeline"
 )
 
 var albumCollectors = pipeline.Collectors[collectionInput, albumFacts]{
 	collectCatalog,
+	collectGrab,
 	collectManualImports,
 }
 
 type collectionInput struct {
 	client      Lidarr
-	albumID     int64
+	album       lidarr.AlbumIdentity
+	downloadID  string
 	importQuery lidarr.ManualImportQuery
 }
 
 type albumFacts struct {
+	grab    *contracts.Grab
 	album   lidarr.Album
 	tracks  []lidarr.Track
 	imports []lidarr.ManualImport
@@ -30,7 +35,7 @@ type addFact = pipeline.AddFact[albumFacts]
 // Lidarr lists tracks by release. Read every release so the planner sees
 // which tracks are missing from each edition of the album.
 func collectCatalog(ctx context.Context, in collectionInput) (addFact, error) {
-	album, err := in.client.ReadAlbum(ctx, in.albumID)
+	album, err := in.client.ReadAlbum(ctx, in.album.AlbumID)
 	if err != nil {
 		return nil, fmt.Errorf("read album: %w", err)
 	}
@@ -46,6 +51,23 @@ func collectCatalog(ctx context.Context, in collectionInput) (addFact, error) {
 	return func(facts *albumFacts) {
 		facts.album = album
 		facts.tracks = tracks
+	}, nil
+}
+
+func collectGrab(ctx context.Context, in collectionInput) (addFact, error) {
+	record, err := in.client.ReadGrab(ctx, in.album, in.downloadID)
+	if err != nil {
+		return nil, fmt.Errorf("read album grab: %w", err)
+	}
+	return func(facts *albumFacts) {
+		if record == nil {
+			return
+		}
+		grab := &contracts.Grab{EvidenceID: fmt.Sprintf("evidence:grab:%d", record.ID), SourceTitle: record.SourceTitle}
+		if record.Quality != nil && record.Quality.Quality != nil && strings.TrimSpace(record.Quality.Quality.Name) != "" {
+			grab.Quality = &record.Quality.Quality.Name
+		}
+		facts.grab = grab
 	}, nil
 }
 
