@@ -14,6 +14,7 @@ import (
 const (
 	maximumStatusMessages = 32
 	maximumMessageDetails = 16
+	maximumHistoryEvents  = 32
 )
 
 func mapRadarr(
@@ -40,7 +41,11 @@ func mapRadarr(
 		}
 	}
 
-	history := make([]contracts.HistoryElement, len(observation.History))
+	// Radarr history arrives oldest first. Validate every event, but send
+	// only the most recent ones that fit in the planner's repair case.
+	count := min(len(observation.History), maximumHistoryEvents)
+	first := len(observation.History) - count
+	history := make([]contracts.HistoryElement, count)
 	for index, event := range observation.History {
 		if failure.MovieID == nil || event.MovieID != *failure.MovieID {
 			return contracts.Radarr{}, fmt.Errorf("history event %d refers to another movie", event.ID)
@@ -48,7 +53,10 @@ func mapRadarr(
 		if !strings.EqualFold(event.DownloadID, failure.DownloadID) {
 			return contracts.Radarr{}, fmt.Errorf("history event %d refers to another download", event.ID)
 		}
-		history[index] = contracts.HistoryElement{
+		if index < first {
+			continue
+		}
+		history[index-first] = contracts.HistoryElement{
 			EvidenceID:  opaqueID("evidence", "history", strconv.FormatInt(event.ID, 10)),
 			EventType:   string(event.EventType),
 			OccurredAt:  event.OccurredAt.UTC(),

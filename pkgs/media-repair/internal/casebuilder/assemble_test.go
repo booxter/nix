@@ -59,6 +59,33 @@ func TestSavedPlanAfterRadarrBlocksImport(t *testing.T) {
 	}
 }
 
+func TestRepeatedGrabsKeepRecentHistoryInRepairCase(t *testing.T) {
+	observation := testObservation()
+	event := observation.History[0]
+	for i := range 60 {
+		event.ID++
+		event.OccurredAt = event.OccurredAt.Add(time.Minute)
+		event.EventType = "downloadIgnored"
+		if i%2 == 1 {
+			event.EventType = "grabbed"
+		}
+		observation.History = append(observation.History, event)
+	}
+
+	assembly, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	history := assembly.Request.Radarr.History
+	if len(history) != 32 || !history[0].OccurredAt.Equal(observation.History[29].OccurredAt) ||
+		!history[31].OccurredAt.Equal(event.OccurredAt) {
+		t.Fatal("expected the most recent 32 events in the repair case")
+	}
+	if len(assembly.LocalSnapshot.Observation.History) != 61 {
+		t.Fatal("lost local import history")
+	}
+}
+
 func TestAssembleProducesRedactedValidatedCase(t *testing.T) {
 	t.Parallel()
 
