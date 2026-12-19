@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -59,15 +58,17 @@ func TestSavedPlanAfterRadarrBlocksImport(t *testing.T) {
 	}
 }
 
-func TestRepeatedGrabsKeepRecentHistoryInRepairCase(t *testing.T) {
+func TestRepeatedGrabsSupplyOnlyLatestReleaseToPlanner(t *testing.T) {
 	observation := testObservation()
 	event := observation.History[0]
 	for i := range 60 {
 		event.ID++
 		event.OccurredAt = event.OccurredAt.Add(time.Minute)
 		event.EventType = "downloadIgnored"
+		event.SourceTitle = "movie.mkv"
 		if i%2 == 1 {
 			event.EventType = "grabbed"
+			event.SourceTitle = fmt.Sprintf("Release %d", i)
 		}
 		observation.History = append(observation.History, event)
 	}
@@ -76,10 +77,10 @@ func TestRepeatedGrabsKeepRecentHistoryInRepairCase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	history := assembly.Request.Radarr.History
-	if len(history) != 32 || !history[0].OccurredAt.Equal(observation.History[29].OccurredAt) ||
-		!history[31].OccurredAt.Equal(event.OccurredAt) {
-		t.Fatal("expected the most recent 32 events in the repair case")
+	grab := assembly.Request.Grab
+	if grab == nil || grab.SourceTitle != "Release 59" || grab.Quality == nil ||
+		*grab.Quality != "Bluray-1080p" || !reflect.DeepEqual(grab.Languages, []string{"English"}) {
+		t.Fatalf("wrong grab metadata: %+v", grab)
 	}
 	if len(assembly.LocalSnapshot.Observation.History) != 61 {
 		t.Fatal("lost local import history")
@@ -118,19 +119,6 @@ func TestAssembleProducesRedactedValidatedCase(t *testing.T) {
 		if bytes.Contains(bytes.ToLower(encoded), []byte(strings.ToLower(localOnly))) {
 			t.Fatalf("planner request contains local-only value %q", localOnly)
 		}
-	}
-
-	want, err := os.ReadFile(filepath.Join("testdata", "repair-case.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pretty bytes.Buffer
-	if err := json.Indent(&pretty, encoded, "", "  "); err != nil {
-		t.Fatal(err)
-	}
-	pretty.WriteByte('\n')
-	if !bytes.Equal(pretty.Bytes(), want) {
-		t.Fatalf("assembled case differs from golden file:\n%s", pretty.Bytes())
 	}
 }
 

@@ -1,7 +1,7 @@
 {
   "action": "manual_import_file_v1",
   "capability_id": "capability_manual_import_01",
-  "case_id": "sha256:ed6719dc68bd093a1dc54fff6b97307d2972c214e1bd10134e3592eb8b22761a",
+  "case_id": "sha256:69371cb3259f8a34e29079da57501a189db40fbaf6d7b4fea0a7e1821e230a63",
   "evidence_refs": [
     "file_manual_01",
     "evidence_manual_queue_01"

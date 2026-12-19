@@ -137,6 +137,7 @@ func Assemble(observation Observation) (Assembly, error) {
 		SchemaVersion: contracts.RadarrRepairV3,
 		ObservedAt:    observation.ObservedAt.UTC(),
 		Radarr:        radarrEvidence,
+		Grab:          mapGrab(observation),
 		Download:      mapDownload(observation.Correlation.Download, downloadRef, len(files)),
 		Files:         files,
 		Capabilities:  capabilities,

@@ -210,6 +210,45 @@ func radarrObservation(t *testing.T, variant string) jobs.Job {
 	return jobs.Job{QueueID: 1, SourceFingerprint: repairCase.CaseID, Evidence: evidence}
 }
 
+func TestFreshObservationReplacesObsoleteMovieCase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "jobs.db")
+	old, err := jobs.Open(path, func(_ jobs.Service, data json.RawMessage) (planning.Inputs, error) {
+		return planning.NewInputs(data)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := old.Observe(t.Context(), jobs.Job{
+		Service: jobs.Radarr, QueueID: 1, SourceFingerprint: "old",
+		Evidence: json.RawMessage(`{"Case":{"case_id":"old","radarr":{"history":[]}}}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved.State = jobs.Blocked
+	if err := old.FinishPlanning(t.Context(), saved); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	adapter := &repairradarr.Adapter{}
+	store, err := jobs.Open(path, func(_ jobs.Service, data json.RawMessage) (planning.Inputs, error) {
+		return adapter.PlanningInputs(data)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	fresh := radarrObservation(t, "original")
+	fresh.Service = jobs.Radarr
+	job, err := store.Observe(t.Context(), fresh)
+	if err != nil || job.ID != saved.ID || job.State != jobs.Observed || job.SourceFingerprint != fresh.SourceFingerprint {
+		t.Fatalf("could not refresh old case: %+v, %v", job, err)
+	}
+}
+
 func TestIncompleteAlbumWithNoUnusedAudioStopsWithoutInference(t *testing.T) {
 	adapter := &repairlidarr.Adapter{}
 	decision, err := adapter.Plan(t.Context(), lidarrObservation(t, "exhausted"))

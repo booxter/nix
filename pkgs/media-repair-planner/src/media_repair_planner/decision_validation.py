@@ -68,7 +68,6 @@ def _reference_ids(repair_case: RepairCaseV3) -> tuple[str, ...]:
         *(media_file.file_id.root for media_file in repair_case.files),
         *(manual_import.file_id.root for manual_import in repair_case.radarr.manual_imports),
         *(message.evidence_id.root for message in repair_case.radarr.failure.status_messages),
-        *(event.evidence_id.root for event in repair_case.radarr.history),
         *(
             rejection.evidence_id.root
             for manual_import in repair_case.radarr.manual_imports

@@ -480,45 +480,6 @@
       ],
       "type": "object"
     },
-    "historyEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "event_type": {
-          "$ref": "#/$defs/nonEmptyText"
-        },
-        "evidence_id": {
-          "$ref": "#/$defs/opaqueId"
-        },
-        "languages": {
-          "$ref": "#/$defs/stringList"
-        },
-        "occurred_at": {
-          "$ref": "#/$defs/timestamp"
-        },
-        "quality": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/nonEmptyText"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "source_title": {
-          "$ref": "#/$defs/nonEmptyText"
-        }
-      },
-      "required": [
-        "evidence_id",
-        "event_type",
-        "occurred_at",
-        "source_title",
-        "quality",
-        "languages"
-      ],
-      "type": "object"
-    },
     "joinCapability": {
       "additionalProperties": false,
       "properties": {
@@ -1179,13 +1140,6 @@
         "failure": {
           "$ref": "#/$defs/queueFailure"
         },
-        "history": {
-          "items": {
-            "$ref": "#/$defs/historyEvent"
-          },
-          "maxItems": 32,
-          "type": "array"
-        },
         "manual_imports": {
           "items": {
             "$ref": "#/$defs/manualImport"
@@ -1207,7 +1161,6 @@
       "required": [
         "failure",
         "movie",
-        "history",
         "manual_imports"
       ],
       "type": "object"

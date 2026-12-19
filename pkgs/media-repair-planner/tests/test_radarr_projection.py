@@ -26,7 +26,10 @@ def test_projects_case_local_identifiers_and_omits_runtime_guards() -> None:
     assert value["case_id"] == MODEL_CASE_ID
     assert [item["file_id"] for item in value["files"]] == ["file:1", "file:2"]
     assert value["capabilities"][0]["capability_id"] == "capability:1"
-    assert value["radarr"]["failure"]["status_messages"][0]["evidence_id"] == "evidence:1"
+    message = value["radarr"]["failure"]["status_messages"][0]
+    assert value["grab"]["source_title"] == "Example.Movie.2024.1080p.BluRay-GROUP"
+    assert value["grab"]["evidence_id"] != message["evidence_id"]
+    assert "history" not in value["radarr"]
     assert "download_ref" not in value["download"]
     assert "download_ref" not in value["radarr"]["failure"]
     assert "queue_id" not in value["radarr"]["failure"]

@@ -14,7 +14,6 @@ import (
 const (
 	maximumStatusMessages = 32
 	maximumMessageDetails = 16
-	maximumHistoryEvents  = 32
 )
 
 func mapRadarr(
@@ -41,28 +40,12 @@ func mapRadarr(
 		}
 	}
 
-	// Radarr history arrives oldest first. Validate every event, but send
-	// only the most recent ones that fit in the planner's repair case.
-	count := min(len(observation.History), maximumHistoryEvents)
-	first := len(observation.History) - count
-	history := make([]contracts.HistoryElement, count)
-	for index, event := range observation.History {
+	for _, event := range observation.History {
 		if failure.MovieID == nil || event.MovieID != *failure.MovieID {
 			return contracts.Radarr{}, fmt.Errorf("history event %d refers to another movie", event.ID)
 		}
 		if !strings.EqualFold(event.DownloadID, failure.DownloadID) {
 			return contracts.Radarr{}, fmt.Errorf("history event %d refers to another download", event.ID)
-		}
-		if index < first {
-			continue
-		}
-		history[index-first] = contracts.HistoryElement{
-			EvidenceID:  opaqueID("evidence", "history", strconv.FormatInt(event.ID, 10)),
-			EventType:   string(event.EventType),
-			OccurredAt:  event.OccurredAt.UTC(),
-			SourceTitle: event.SourceTitle,
-			Quality:     qualityName(event.Quality),
-			Languages:   languageNames(event.Languages),
 		}
 	}
 
@@ -79,9 +62,25 @@ func mapRadarr(
 			StatusMessageCount:    int64(len(failure.StatusMessages)),
 		},
 		Movie:         mapMovie(observation.Movie),
-		History:       history,
 		ManualImports: mapManualImports(manualImports),
 	}, nil
+}
+
+func mapGrab(observation Observation) *contracts.Grab {
+	queue := observation.Queue
+	if queue.MovieID == nil {
+		return nil
+	}
+	grab := controller.LatestMatchingGrab(observation.History, *queue.MovieID, queue.DownloadID)
+	if grab == nil {
+		return nil
+	}
+	return &contracts.Grab{
+		EvidenceID:  opaqueID("evidence", "history", strconv.FormatInt(grab.ID, 10)),
+		SourceTitle: grab.SourceTitle,
+		Quality:     qualityName(grab.Quality),
+		Languages:   append([]string(nil), languageNames(grab.Languages)...),
+	}
 }
 
 func mapMovie(movie *controller.RadarrMovie) *contracts.MovieClass {

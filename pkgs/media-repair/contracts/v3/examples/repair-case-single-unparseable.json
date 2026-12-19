@@ -1,6 +1,6 @@
 {
   "capabilities": [],
-  "case_id": "sha256:2b85e60abc6f15921af7888d790ce683918eb2f4d035556a8c98119811bf0ddb",
+  "case_id": "sha256:e80b27a796faabcacd779cc2a71b98f206a46ddf41cf75f3d067d97c24f7b6db",
   "download": {
     "client": "transmission",
     "completed_at": "2026-09-07T12:00:00Z",
@@ -101,7 +101,6 @@
       "tracked_download_state": "importPending",
       "tracked_download_status": "warning"
     },
-    "history": [],
     "manual_imports": [
       {
         "file_id": "file_single_01",

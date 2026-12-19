@@ -58,7 +58,10 @@ func (store *Store) observePlanning(tx *gorm.DB, job *Job, observed Job) (bool, 
 	if len(job.Evidence) != 0 {
 		previous, err = store.planningInputs(*job)
 		if err != nil {
-			return false, nil, err
+			// A contract change can invalidate a saved case ID. Use the
+			// validated fresh observation and retire the old decision.
+			job.PlanningFingerprint = current.Fingerprint()
+			return true, []string{"saved planning evidence is obsolete"}, nil
 		}
 	}
 	if job.PlanningFingerprint == "" {
