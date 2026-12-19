@@ -22,9 +22,12 @@
         "type": "object"
       },
       "AiSettingsUpdate": {
-        "description": "Update payload from the settings page. `llm_api_key` is only written when `Some(non-empty)`,\nso leaving the field blank preserves the stored key; `clear_api_key` removes it.",
+        "description": "Update payload from the settings page. An API key is only written when `Some(non-empty)`,\nso leaving the field blank preserves the stored key; `clear_api_key` /\n`clear_transcription_api_key` remove it. The `transcription_*` fields keep their stored value\nwhen absent, so older clients don't reset them; `Some(\"\")` clears one.",
         "properties": {
           "clear_api_key": {
+            "type": "boolean"
+          },
+          "clear_transcription_api_key": {
             "type": "boolean"
           },
           "llm_api_key": {
@@ -48,8 +51,45 @@
               "null"
             ]
           },
+          "transcription_api_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcription_backend": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcription_chunk_seconds": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "transcription_language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "transcription_model": {
             "type": "string"
+          },
+          "transcription_remote_model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcription_url": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "whisper_compute_type": {
             "type": [
@@ -398,6 +438,11 @@
           "podcastname": {
             "type": "string"
           },
+          "unplayed_count": {
+            "description": "Episodes (and videos) of this podcast the user hasn't finished.",
+            "format": "int64",
+            "type": "integer"
+          },
           "websiteurl": {
             "type": [
               "string",
@@ -412,7 +457,8 @@
           "explicit",
           "is_favorite",
           "is_video",
-          "play_count"
+          "play_count",
+          "unplayed_count"
         ],
         "type": "object"
       },
@@ -511,7 +557,7 @@
   },
   "info": {
     "title": "PinePods API",
-    "version": "0.9.2"
+    "version": "0.9.3"
   },
   "openapi": "3.1.0",
   "paths": {}
