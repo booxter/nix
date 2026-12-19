@@ -272,13 +272,6 @@
         ];
       });
 
-      aurral = prev.aurral.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [
-          # Drop when upgrading to 3.3.0, which fixes the test clock upstream.
-          ../patches/aurral-fix-mix-test-clock.patch
-        ];
-      });
-
       audiobookshelf = prev.audiobookshelf.overrideAttrs (old: {
         nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ prev.makeWrapper ];
         patches = (old.patches or [ ]) ++ [
