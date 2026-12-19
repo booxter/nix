@@ -7,10 +7,6 @@ on:
         description: Optional package attr from apps/package-updates/targets.json.
         required: false
         type: string
-      oci_target:
-        description: Optional service-owned OCI image target.
-        required: false
-        type: string
       go_target:
         description: Optional Go module attr from apps/package-updates/go-targets.json.
         required: false
@@ -47,7 +43,6 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ github.event.inputs.target || '' }}
-          OCI_TARGET: ${{ github.event.inputs.oci_target || '' }}
           GO_TARGET: ${{ github.event.inputs.go_target || '' }}
           RUST_TARGET: ${{ github.event.inputs.rust_target || '' }}
         run: |
@@ -55,7 +50,6 @@ jobs:
 
           matrix="$(nix run .#plan-package-updates -- \
             --target "${TARGET}" \
-            --oci-target "${OCI_TARGET}" \
             --go-target "${GO_TARGET}" \
             --rust-target "${RUST_TARGET}")"
           printf 'matrix=%s\n' "${matrix}" >> "${GITHUB_OUTPUT}"

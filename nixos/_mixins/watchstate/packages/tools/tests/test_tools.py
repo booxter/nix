@@ -7,18 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import bcrypt
-import pytest
 from watchstate_tools.auth import clear_overrides
 from watchstate_tools.cli import run_auth, run_backup
-from watchstate_tools.runtime import PodmanRuntime
-
-
-class InMemoryRuntime:
-    def __init__(self) -> None:
-        self.triggered = False
-
-    def trigger_backup(self) -> None:
-        self.triggered = True
 
 
 def test_authentication_environment_is_atomic_and_verifiable(tmp_path: Path) -> None:
@@ -84,7 +74,6 @@ def test_backup_snapshots_database_archives_state_and_prunes(tmp_path: Path) -> 
     (data_dir / "settings.json").write_text("{}", encoding="utf-8")
     (data_dir / "db/watchstate_v02.db-wal").write_bytes(b"not-a-real-wal")
     create_old_archives(staging_dir, 8)
-    runtime = InMemoryRuntime()
 
     destination = run_backup(
         [
@@ -95,11 +84,9 @@ def test_backup_snapshots_database_archives_state_and_prunes(tmp_path: Path) -> 
             "--keep",
             "7",
         ],
-        lambda _socket, _container: runtime,
         now=lambda: datetime(2026, 8, 4, 12, 30, tzinfo=UTC),
     )
 
-    assert runtime.triggered is True
     assert destination.name == "watchstate-backup-20260804T123000Z.tar.gz"
     assert destination.stat().st_mode & 0o777 == 0o640
     assert len(tuple(staging_dir.glob("watchstate-backup-*.tar.gz"))) == 7
@@ -111,13 +98,3 @@ def test_backup_snapshots_database_archives_state_and_prunes(tmp_path: Path) -> 
     assert not (extract_dir / "state/db/watchstate_v02.db-wal").exists()
     with closing(sqlite3.connect(extract_dir / "state/db/watchstate_v02.db")) as database:
         assert database.execute("SELECT name FROM state").fetchone() == ("preserved",)
-
-
-def test_native_podman_boundary_reports_unavailable_socket(tmp_path: Path) -> None:
-    runtime = PodmanRuntime(
-        f"http+unix://{tmp_path}/missing.sock",
-        "watchstate",
-    )
-
-    with pytest.raises(RuntimeError, match="Unable to trigger"):
-        runtime.trigger_backup()

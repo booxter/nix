@@ -10,7 +10,6 @@ const {
 
 const prefixes = new Map([
   ["update-packages", "ci/package-update-"],
-  ["update-oci-images", "ci/oci-image-update-"],
   ["update-go-modules", "ci/go-module-update-"],
   ["update-rust-crates", "ci/rust-crate-update-"],
 ]);

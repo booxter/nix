@@ -31,7 +31,7 @@ in
         options.backendUrl = lib.mkOption {
           type = lib.types.str;
           default = "https://${config.host.web.services.jellyfin.public.hostName}";
-          description = "Jellyfin URL reachable from the WatchState container.";
+          description = "Jellyfin URL reachable from WatchState.";
         };
         options.settings = lib.mkOption {
           type = (pkgs.formats.json { }).type;
@@ -52,7 +52,7 @@ in
     backupStagingDirectory = if cfg == null then null else cfg.backupStagingDirectory;
     dataDirectory = "/var/lib/watchstate";
     localUrl = "http://127.0.0.1:${toString port}";
-    inherit port;
+    server = pkgs.callPackage ./packages/server { };
     tools = pkgs.callPackage ./packages/tools { inherit atomicFileWrites; };
   };
 }

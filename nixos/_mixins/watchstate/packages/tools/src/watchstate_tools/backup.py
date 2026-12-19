@@ -10,8 +10,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .runtime import ContainerRuntime
-
 
 @dataclass(frozen=True)
 class BackupResult:
@@ -54,9 +52,16 @@ def snapshot_database(source: Path, destination: Path) -> None:
         source_database.backup(destination_database)
 
 
-def archive_state(state_dir: Path, destination: Path) -> None:
+def archive_state(state_dir: Path, destination: Path, data_dir: Path) -> None:
+    # The privileged staging copy is owned by root. Restore files as the service
+    # account so both WatchState and Redis can open their private directories.
+    owner = data_dir.stat()
+
+    def service_owner(entry: tarfile.TarInfo) -> tarfile.TarInfo:
+        return entry.replace(uid=owner.st_uid, gid=owner.st_gid, uname="", gname="", deep=False)
+
     with tarfile.open(destination, "w:gz") as archive:
-        archive.add(state_dir, arcname="state")
+        archive.add(state_dir, arcname="state", filter=service_owner)
 
 
 def prune_archives(staging_dir: Path, keep: int) -> tuple[Path, ...]:
@@ -74,14 +79,12 @@ def prune_archives(staging_dir: Path, keep: int) -> tuple[Path, ...]:
 
 
 def create_backup(
-    runtime: ContainerRuntime,
     *,
     data_dir: Path,
     staging_dir: Path,
     keep: int,
     now: Callable[[], datetime],
 ) -> BackupResult:
-    runtime.trigger_backup()
     timestamp = now().astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
     archive_name = f"watchstate-backup-{timestamp}.tar.gz"
     with tempfile.TemporaryDirectory(prefix=".watchstate-backup.", dir=staging_dir) as work:
@@ -93,7 +96,7 @@ def create_backup(
             state_dir / "db/watchstate_v02.db",
         )
         temporary_archive = work_dir / archive_name
-        archive_state(state_dir, temporary_archive)
+        archive_state(state_dir, temporary_archive, data_dir)
         destination = staging_dir / archive_name
         shutil.copyfile(temporary_archive, destination)
         destination.chmod(0o640)
