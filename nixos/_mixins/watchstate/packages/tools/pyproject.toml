@@ -7,7 +7,7 @@ name = "watchstate-tools"
 version = "0.1.0"
 description = "Configure and back up WatchState"
 requires-python = ">=3.13"
-dependencies = ["atomic-file-writes", "bcrypt", "config-reconcile", "httpx", "podman", "pydantic"]
+dependencies = ["atomic-file-writes", "bcrypt", "config-reconcile", "httpx", "pydantic"]
 
 [project.scripts]
 watchstate-config = "watchstate_tools.reconcile:main"

@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   utils,
   watchstateModel,
   ...
@@ -38,28 +37,15 @@ in
           mode = "0400";
           restartUnits = [
             "watchstate-password-env.service"
-            "podman-watchstate.service"
+            "watchstate.service"
           ];
         });
-
-    # WatchState loads its writable .env over the container environment.
-    # Only touch that file as its owner while the container is stopped.
-    systemd.services.podman-watchstate.serviceConfig.ExecStartPre = lib.mkAfter [
-      (utils.escapeSystemdExecArgs [
-        (lib.getExe' pkgs.util-linux "runuser")
-        "-u"
-        "watchstate"
-        "--"
-        (lib.getExe' tools "watchstate-clear-overrides")
-        "${watchstateModel.dataDirectory}/config/.env"
-      ])
-    ];
 
     systemd.services.watchstate-password-env = {
       description = "Render the WatchState authentication environment";
       requires = [ "sops-install-secrets.service" ];
       after = [ "sops-install-secrets.service" ];
-      before = [ "podman-watchstate.service" ];
+      before = [ "watchstate.service" ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;

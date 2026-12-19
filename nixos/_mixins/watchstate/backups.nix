@@ -31,14 +31,8 @@ in
       description = "Create a native WatchState backup archive";
       restartIfChanged = false;
       stopIfChanged = false;
-      requires = [
-        "podman-watchstate.service"
-        "podman.socket"
-      ];
-      after = [
-        "podman-watchstate.service"
-        "podman.socket"
-      ];
+      requires = [ "watchstate-export.service" ];
+      after = [ "watchstate-export.service" ];
       unitConfig.RequiresMountsFor = [ backupStagingDirectory ];
       serviceConfig = {
         Type = "oneshot";

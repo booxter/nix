@@ -21,7 +21,6 @@ pythonPackages.buildPythonApplication {
     bcrypt
     (callPackage ../../../../../pkgs/config-reconcile { })
     httpx
-    podman
     pydantic
   ];
 

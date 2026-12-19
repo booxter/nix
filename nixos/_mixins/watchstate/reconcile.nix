@@ -25,10 +25,10 @@ in
     systemd.services.watchstate-config = {
       description = "Reconcile WatchState Jellyfin backends";
       wantedBy = [ "multi-user.target" ];
-      requires = [ "podman-watchstate.service" ];
-      partOf = [ "podman-watchstate.service" ];
+      requires = [ "watchstate.service" ];
+      partOf = [ "watchstate.service" ];
       after = [
-        "podman-watchstate.service"
+        "watchstate.service"
         "jellyfin-config.service"
         "jellyfin.service"
       ];
@@ -51,11 +51,7 @@ in
         ProtectSystem = "strict";
         ProtectHome = true;
         RestrictAddressFamilies = [ "AF_INET" ];
-        # Podman translates the published loopback port before systemd filters packets.
-        IPAddressAllow = [
-          "localhost"
-          "10.88.0.0/16"
-        ];
+        IPAddressAllow = [ "localhost" ];
         IPAddressDeny = "any";
       };
     };

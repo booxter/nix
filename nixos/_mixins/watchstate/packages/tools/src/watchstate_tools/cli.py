@@ -8,7 +8,6 @@ from pathlib import Path
 
 from .auth import clear_overrides, render_authentication
 from .backup import create_backup
-from .runtime import ContainerRuntime, PodmanRuntime
 
 
 def auth_parser() -> argparse.ArgumentParser:
@@ -26,8 +25,6 @@ def backup_parser() -> argparse.ArgumentParser:
     parser.add_argument("--data-dir", required=True)
     parser.add_argument("--staging-dir", required=True)
     parser.add_argument("--keep", type=int, default=7)
-    parser.add_argument("--podman-socket", default="http+unix:///run/podman/podman.sock")
-    parser.add_argument("--container", default="watchstate")
     return parser
 
 
@@ -44,13 +41,11 @@ def run_auth(arguments: Sequence[str]) -> None:
 
 def run_backup(
     arguments: Sequence[str],
-    runtime_factory: Callable[[str, str], ContainerRuntime],
     *,
     now: Callable[[], datetime],
 ) -> Path:
     args = backup_parser().parse_args(arguments)
     result = create_backup(
-        runtime_factory(str(args.podman_socket), str(args.container)),
         data_dir=Path(str(args.data_dir)),
         staging_dir=Path(str(args.staging_dir)),
         keep=int(args.keep),
@@ -68,8 +63,4 @@ def auth_main() -> None:
 
 
 def backup_main() -> None:
-    try:
-        run_backup(sys.argv[1:], PodmanRuntime, now=lambda: datetime.now(UTC))
-    except RuntimeError as error:
-        print(error, file=sys.stderr)
-        raise SystemExit(1) from error
+    run_backup(sys.argv[1:], now=lambda: datetime.now(UTC))
