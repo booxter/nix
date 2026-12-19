@@ -166,13 +166,13 @@
       "system": "x86_64-linux"
     },
     {
-      "attr": "pinepods-yt-dlp",
+      "attr": "pinepods",
       "files": [
-        "nixos/_mixins/pinepods/yt-dlp.nix"
+        "nixos/_mixins/pinepods/server/default.nix",
+        "nixos/_mixins/pinepods/server/web.nix",
+        "nixos/_mixins/pinepods/schema.json"
       ],
-      "nixUpdateArgs": [
-        "--use-github-releases"
-      ],
+      "nixUpdateArgs": [],
       "system": "x86_64-linux"
     },
     {
