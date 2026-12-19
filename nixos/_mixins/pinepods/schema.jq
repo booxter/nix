@@ -1,6 +1,6 @@
 # Retain only models used by our clients. PinePods also ships hundreds of
 # unrelated models for playback, playlists and other user-facing features.
-if .info.version != $tag then error("PinePods OpenAPI version differs from the image") else . end |
+if .info.version != $tag then error("PinePods OpenAPI version differs from the release") else . end |
 . as $spec |
 [
   "CreateFirstAdminRequest", "CreateFirstAdminResponse", "SelfServiceStatusResponse",

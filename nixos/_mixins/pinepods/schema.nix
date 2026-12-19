@@ -1,15 +1,11 @@
 {
-  fetchurl,
+  callPackage,
   jq,
   runCommand,
 }:
 let
-  inherit (import ./image-pin.nix) tag openapi;
-  spec = fetchurl {
-    url = builtins.replaceStrings [ "{tag}" ] [ tag ] openapi.url;
-    inherit (openapi) hash;
-  };
+  server = callPackage ./server { };
 in
 runCommand "pinepods-schema.json" { } ''
-  ${jq}/bin/jq -eS --arg tag ${tag} -f ${./schema.jq} ${spec} > "$out"
+  ${jq}/bin/jq -eS --arg tag ${server.version} -f ${./schema.jq} ${server.src}/rust-api/openapi.json > "$out"
 ''

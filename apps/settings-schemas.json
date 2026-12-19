@@ -30,7 +30,7 @@
     ]
   },
   "pinepods": {
-    "description": "Refresh PinePods models from the OpenAPI document for the pinned image.",
+    "description": "Refresh PinePods models from the OpenAPI document in the pinned release.",
     "files": [
       "nixos/_mixins/pinepods/schema.json"
     ]

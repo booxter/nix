@@ -35,18 +35,6 @@ class ModuleTargets(BaseModel):
     targets: tuple[ModuleTarget, ...]
 
 
-class OpenApiSource(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    url: str = Field(pattern=r"^https://.+\{tag\}")
-    hash: str = Field(min_length=1)
-
-
-class PrefetchedFile(BaseModel):
-    store_path: str = Field(alias="storePath", min_length=1)
-    hash: str = Field(min_length=1)
-
-
 class OciPin(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -59,7 +47,6 @@ class OciPin(BaseModel):
         alias="tagRegex",
     )
     changelog: str = ""
-    openapi: OpenApiSource | None = None
 
 
 class OciPins(RootModel[dict[str, OciPin]]):

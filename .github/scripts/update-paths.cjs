@@ -26,8 +26,7 @@ function allowedPaths(app, target) {
     }
   }
   if (app === "update-oci-images" && Object.hasOwn(images, target)) {
-    const { path, schema } = images[target];
-    return schema ? [path, ...schemaFiles(schema)] : [path];
+    return [images[target].path];
   }
   if (app === "update-go-modules") {
     const mod = go.targets.find(matches);

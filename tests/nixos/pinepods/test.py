@@ -2,20 +2,25 @@
 # NixOS test-driver globals and Nix-generated constants are prepended at evaluation.
 
 import json
+import re
 import shlex
 from urllib.parse import urlsplit
 
-base = "http://127.0.0.1:8040/api/data"
+curl_args = ["curl", "--cacert", WEB_CA, "--cert", CLIENT_CERT, "--key", CLIENT_KEY]
+curl = shlex.join(curl_args)
+internal = "https://pinepods.example.invalid"
+public = "https://pod.example.invalid"
+base = f"{internal}/api/data"
 
 
 def login(credentials: str) -> dict:
-    return json.loads(machine.succeed(f"curl -sf -u {credentials} {base}/get_key"))
+    return json.loads(machine.succeed(f"{curl} -sf -u {credentials} {base}/get_key"))
 
 
 def request(
     account: dict, endpoint: str, payload: dict | None = None, *, method: str | None = None
 ):
-    args = ["curl", "-sS", "--fail-with-body", "-H", "Api-Key: " + account["retrieved_key"]]
+    args = [*curl_args, "-sS", "--fail-with-body", "-H", "Api-Key: " + account["retrieved_key"]]
     if method:
         args.extend(["-X", method])
     if payload is not None:
@@ -73,51 +78,70 @@ def enforce_subscriptions() -> None:
     assert status == 0, machine.succeed("journalctl -u pinepods-subscriptions.service --no-pager")
 
 
+def in_service_mounts(unit: str) -> str:
+    pid = machine.succeed(f"systemctl show -p MainPID --value {unit}").strip()
+    return f"nsenter -m -t {pid} -- runuser -u pinepods --"
+
+
 start_all()
 
 with subtest("Start PinePods and bootstrap the administrator"):
     ollama.wait_for_unit("nginx.service")
-    machine.wait_for_unit("podman-pinepods.service")
-    machine.succeed(f"curl -sf http://127.0.0.1:8040/api/health | {JQ} -e '.status == \"healthy\"'")
+    machine.wait_for_unit("pinepods.service")
+    machine.wait_for_unit("nginx.service")
+    machine.succeed(f"{curl} -sf {internal}:9443/api/health | {JQ} -e '.status == \"healthy\"'")
+    machine.fail(f"{curl} -sf {internal}:9443/home")
     machine.wait_for_unit("pinepods-bootstrap-admin.service")
     machine.succeed(
-        "curl -sf http://127.0.0.1:8040/api/data/self_service_status"
-        f" | {JQ} -e '.first_admin_created == true'"
+        f"{curl} -sf {base}/self_service_status | {JQ} -e '.first_admin_created == true'"
     )
 
-with subtest("Allow downloads while keeping yt-dlp read-only"):
-    machine.succeed("runuser -u pinepods -- test -w /srv/podcasts/podcasts/pinepods")
-    error = machine.fail("""podman exec --user 0 pinepods sh -c 'touch "$YTDLP_PATH.new"' 2>&1""")
-    assert "Read-only file system" in error, error
+with subtest("Serve the app and API on both HTTPS names only with a client certificate"):
+    for origin in (internal, public):
+        machine.fail(f"curl --cacert {WEB_CA} -sf {origin}/home")
+        machine.succeed(f"{curl} -sf {origin}/api/health | {JQ} -e '.status == \"healthy\"'")
+        page = machine.succeed(f"{curl} -isf {origin}/home")
+        assert "content-security-policy: script-src" in page.lower(), page
+        bundle = re.search(r"[\w-]+\.wasm", page)
+        assert bundle, page
+        machine.succeed(
+            f"{curl} -sf {origin}/{bundle.group()} -o /tmp/app.wasm"
+            " && head -c4 /tmp/app.wasm | od -An -tx1 | grep '00 61 73 6d'"
+        )
+
+with subtest("Share downloads read-only with the transcription worker"):
+    downloads = "/opt/pinepods/downloads"
+    server = in_service_mounts("pinepods")
+    worker = in_service_mounts("pinepods-ai")
+    machine.succeed(f"{server} touch {downloads}/sample")
+    machine.succeed(f"{worker} test -r {downloads}/sample")
+    machine.fail(f"{worker} test -w {downloads}/sample")
+    machine.fail(f"{server} test -w {YT_DLP}")
 
 with subtest("Sign in as the owner and wait for AI services"):
     machine.wait_for_unit("pinepods-config.service")
     owner = login("owner:test-password")
-    api = "curl -sf -H " + shlex.quote("Api-Key: " + owner["retrieved_key"])
+    api = f"{curl} -sf -H " + shlex.quote("Api-Key: " + owner["retrieved_key"])
     machine.wait_until_succeeds(
         f"{api} {base}/ai_status | {JQ} -e "
         "'.available and .transcription_ready and .ad_removal_ready'"
     )
 
 with subtest("Keep the API, AI service and Ollama tunnel private"):
-    # Check both the host's LAN address and an explicit route to the private listeners.
     ollama.succeed("getent hosts podcast-node")
     settings = request(owner, "ai_settings")["settings"]
     tunnel = urlsplit(settings["llm_url"])
-    assert tunnel.hostname and tunnel.port, tunnel
-    host_address = ollama.succeed("getent ahostsv4 podcast-node").split()[0]
-    ollama.succeed(f"ip route replace {tunnel.hostname}/32 via {host_address}")
-    for port in (8040, 8100, tunnel.port):
+    assert tunnel.hostname == "127.0.0.1" and tunnel.port, tunnel
+    for port in (8032, 8100, tunnel.port):
         ollama.fail(f"nc -z -w 2 podcast-node {port}")
-    ollama.fail(f"nc -z -w 2 {tunnel.hostname} {tunnel.port}")
 
 with subtest("Allow outbound connections for feed updates"):
     # The app also needs outbound connectivity for fetching feeds. Use the second VM
-    # so this exercises the container's external route without depending on the internet.
+    # so this exercises the server's external route without depending on the internet.
     remote_address = machine.succeed("getent ahostsv4 ollama").split()[0]
     machine.succeed(
         "nsenter --net --target "
-        + machine.succeed("podman inspect -f '{{.State.Pid}}' pinepods").strip()
+        + machine.succeed("systemctl show --value -p MainPID pinepods.service").strip()
         + f" -- timeout 5 bash -c 'true > /dev/tcp/{remote_address}/443'"
     )
 
@@ -137,7 +161,7 @@ with subtest("Discover the configured model through the Ollama tunnel"):
 
 with subtest("Keep transcription running across a tunnel restart"):
     machine.succeed("systemctl restart stunnel.service")
-    machine.succeed("systemctl is-active podman-pinepods-ai.service")
+    machine.succeed("systemctl is-active pinepods-ai.service")
 
 with subtest("Repair managed settings and preserve transcription preferences"):
     check_server_policy()
@@ -219,14 +243,14 @@ with subtest("Reconcile new and changed subscriptions only for the owner"):
     assert preferences(owner, first) == preferences(owner, later) == desired
     assert preferences(listener, other) == original
 
-with subtest("Preserve subscriptions and the API key across container recreation"):
+with subtest("Preserve subscriptions and the API key across service restarts"):
     key_digest = "sha256sum /var/lib/pinepods-reconcile/api-key"
     before_restart = machine.succeed(key_digest)
     machine.succeed("systemctl start pinepods-subscriptions.timer")
     machine.succeed("systemctl is-active pinepods-subscriptions.timer")
 
-    machine.succeed("systemctl stop podman-pinepods.service podman-pinepods-ai.service")
-    machine.succeed("systemctl start podman-pinepods.service")
+    machine.succeed("systemctl stop pinepods.service pinepods-ai.service")
+    machine.succeed("systemctl start pinepods.service")
     machine.wait_until_succeeds(f"{api} {base}/ai_status | {JQ} -e '.available'")
     assert preferences(owner, later) == desired
     enforce_subscriptions()
@@ -235,9 +259,9 @@ with subtest("Preserve subscriptions and the API key across container recreation
 
 with subtest("Restore subscriptions and playback progress from the snapshot"):
     # Restore the live snapshot without carrying over the newer database's WAL.
-    machine.succeed("systemctl stop pinepods-subscriptions.timer podman-pinepods.service")
+    machine.succeed("systemctl stop pinepods-subscriptions.timer pinepods.service")
     machine.succeed("mv /var/lib/pinepods /var/lib/pinepods-after-backup")
-    machine.succeed("install -d -m 0700 -o pinepods -g media /var/lib/pinepods")
+    machine.succeed("systemd-tmpfiles --create --prefix=/var/lib/pinepods")
     machine.succeed(
         "install -m 0600 -o pinepods -g media "
         "/var/lib/pinepods-backup/latest/pinepods.db /var/lib/pinepods/"

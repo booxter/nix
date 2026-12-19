@@ -1,7 +1,6 @@
 { inputs, pkgs, ... }:
 let
   fixtures = ./pinepods;
-  ytDlp = pkgs.callPackage ../../nixos/_mixins/pinepods/yt-dlp.nix { };
   inherit (pkgs) lib;
   localMedia = pkgs.runCommand "pinepods-test-media" { } ''
     mkdir -p "$out/_artwork"
@@ -14,6 +13,10 @@ let
     inherit pkgs;
     serverName = "ollama";
     clientName = "pinepods.podcast-node";
+  };
+  webPki = import ./lib/tls-pki.nix {
+    inherit pkgs;
+    serverName = "*.example.invalid";
   };
 in
 pkgs.testers.runNixOSTest {
@@ -35,16 +38,16 @@ pkgs.testers.runNixOSTest {
       web.services.ollama.internal.serverName = "ollama";
     };
 
-    virtualisation = {
-      memorySize = 4096;
-      # Podman unpacks both images into the VM's writable root filesystem.
-      diskSize = 8192;
-      oci-containers.containers.pinepods.volumes = [
-        "${localMedia}:/opt/pinepods/local-media:ro"
-      ];
-    };
+    virtualisation.memorySize = 4096;
+    systemd.services.pinepods.serviceConfig.BindReadOnlyPaths = [
+      "${localMedia}:/opt/pinepods/local-media"
+    ];
 
     networking.hostName = "podcast-node";
+    networking.hosts."127.0.0.1" = [
+      "pinepods.example.invalid"
+      "pod.example.invalid"
+    ];
 
     host = {
       realm = "test";
@@ -122,7 +125,10 @@ pkgs.testers.runNixOSTest {
           ];
         };
       };
-      web.services.pinepods.public.hostName = "pod.example.invalid";
+      web.services.pinepods = {
+        internal.serverName = "pinepods.example.invalid";
+        public.hostName = "pod.example.invalid";
+      };
     };
 
     sops.placeholder."pinepods/oidc/client_secret" = "oidc-secret";
@@ -137,6 +143,8 @@ pkgs.testers.runNixOSTest {
     # Install the account and subscription fixtures before running the policy.
     systemd.timers.pinepods-subscriptions.wantedBy = lib.mkForce [ ];
     testSupport.sops.sources = {
+      internal-https-pinepods-server-crt = "${webPki}/server.crt";
+      internal-https-pinepods-server-key = "${webPki}/server.key";
       internal-pki-client-pinepods-ollama-crt = "${testPki}/client.crt";
       internal-pki-client-pinepods-ollama-key = "${testPki}/client.key";
     };
@@ -172,8 +180,12 @@ pkgs.testers.runNixOSTest {
   };
 
   testScript = ''
+    WEB_CA = ${builtins.toJSON "${webPki}/ca.crt"}
+    CLIENT_CERT = ${builtins.toJSON "${testPki}/client.crt"}
+    CLIENT_KEY = ${builtins.toJSON "${testPki}/client.key"}
     JQ = ${builtins.toJSON (lib.getExe pkgs.jq)}
-    YT_DLP_VERSION = ${builtins.toJSON ytDlp.version}
+    YT_DLP = ${builtins.toJSON (lib.getExe pkgs.yt-dlp)}
+    YT_DLP_VERSION = ${builtins.toJSON pkgs.yt-dlp.version}
   ''
   + builtins.readFile (fixtures + "/test.py");
 }

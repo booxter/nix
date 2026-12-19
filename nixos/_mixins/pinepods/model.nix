@@ -13,10 +13,6 @@ let
   bootstrapOwnerName = if ssoApplication == null then null else ssoApplication.bootstrapOwner;
   bootstrapOwner =
     if bootstrapOwnerName == null then null else config.host.sso.users.${bootstrapOwnerName} or null;
-  containerImage = import ../../_lib/oci-image.nix {
-    image = import ./image-pin.nix;
-    inherit pkgs;
-  };
 in
 {
   inherit
@@ -31,10 +27,8 @@ in
   apiKeyFile = "/run/pinepods-reconcile/api-key";
   user = "pinepods";
   dataDir = "/var/lib/pinepods";
-  port = 8040;
   ollamaTunnelPort = 11436;
-  containerSubnet = "10.89.42.0/28";
-  serviceAddress = "10.89.42.16";
+  apiUrl = "http://127.0.0.1:8032";
   downloadsDir = if claim == null then null else "${claim.mountPoint}/podcasts/pinepods";
   storageGroup =
     if claim == null || claim.resolvedResource.directoryDefaults.group == "root" then
@@ -44,8 +38,7 @@ in
   service = config.host.web.services.pinepods;
   oidcClient = config.host.sso.oidc.clients.pinepods or null;
   oidcScopes = config.host.sso.oidc.baseScopes;
-  image = containerImage.ref;
-  inherit (containerImage) imageFile;
+  server = pkgs.callPackage ./server { };
   bootstrapReady =
     bootstrapOwner != null
     && bootstrapOwner.mailAddressSopsKey != null

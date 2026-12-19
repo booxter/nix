@@ -6,12 +6,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
-from package_updates.common import CommandResult, Runner, SubprocessRunner, ToolPaths, UpdateError
-from package_updates.models import OciPin, OciPins, PrefetchedFile, PrefetchedImage
+from package_updates.common import CommandResult, Runner, ToolPaths, UpdateError
+from package_updates.models import OciPin, OciPins, PrefetchedImage
 from package_updates.oci import (
     CommandOciBackend,
     NixModuleOciPinStore,
-    OpenApiGenerator,
     changelog_for,
     image_diff_url,
     latest_tag,
@@ -93,9 +92,6 @@ class OciRunner(Runner):
 
 
 class ModuleRunner(Runner):
-    def __init__(self, *, openapi: bool = False) -> None:
-        self.openapi = openapi
-
     def run(
         self,
         arguments: Sequence[str],
@@ -108,11 +104,6 @@ class ModuleRunner(Runner):
             target = make_pin().model_dump(mode="json", by_alias=True) | {
                 "path": "nixos/_mixins/romm/image-pin.nix"
             }
-            if self.openapi:
-                target["openapi"] = {
-                    "url": "https://example.invalid/{tag}.json",
-                    "hash": "sha256-old",
-                }
             return CommandResult(0, json.dumps({"romm": target}))
         assert environment is not None
         # Use JSON for the fake renderer so tests can inspect the resulting pin.
@@ -234,25 +225,13 @@ def test_command_backend_parses_registry_boundaries(tmp_path: Path) -> None:
     )
 
 
-def module_store(root: Path, *, openapi: bool = False) -> NixModuleOciPinStore:
-    def fetch(url: str) -> PrefetchedFile:
-        assert url == "https://example.invalid/4.10.0.json"
-        source = root / "release.json"
-        if not source.exists():
-            raise UpdateError("OpenAPI specification unavailable")
-        return PrefetchedFile(hash="sha256-new", storePath=str(source))
-
-    schemas = OpenApiGenerator(fetch, SubprocessRunner())
-    return NixModuleOciPinStore(root, "nix", ModuleRunner(openapi=openapi), schemas)
-
-
 def test_nix_module_store_loads_targets_and_renders_owned_pin(tmp_path: Path) -> None:
     (tmp_path / "apps" / "package-updates").mkdir(parents=True)
     (tmp_path / "apps" / "package-updates" / "oci-targets.nix").write_text("{}\n")
     (tmp_path / "nixos" / "_mixins" / "romm").mkdir(parents=True)
     pins_path = tmp_path / "nixos" / "_mixins" / "romm" / "image-pin.nix"
     pins_path.write_text("{}\n")
-    store = module_store(tmp_path)
+    store = NixModuleOciPinStore(tmp_path, "nix", ModuleRunner())
 
     pins = store.load()
     assert pins.root["romm"].tag == "4.9.1"
@@ -261,64 +240,6 @@ def test_nix_module_store_loads_targets_and_renders_owned_pin(tmp_path: Path) ->
 
     updated = json.loads(pins_path.read_text())
     assert updated["tag"] == "4.10.0"
-    assert "openapi" not in updated
-
-
-@pytest.fixture
-def schema_target(tmp_path: Path) -> Path:
-    directory = tmp_path / "nixos/_mixins/romm"
-    directory.mkdir(parents=True)
-    (directory / "image-pin.nix").write_text("previous pin")
-    (directory / "schema.json").write_text("previous schema")
-    (directory / "schema.jq").write_text(
-        'if .info.version != $tag then error("wrong version") else .info end'
-    )
-    return directory
-
-
-def test_image_upgrade_refreshes_openapi(tmp_path: Path, schema_target: Path) -> None:
-    info = {"version": "4.10.0"}
-    (tmp_path / "release.json").write_text(json.dumps({"info": info}))
-    store = module_store(tmp_path, openapi=True)
-    pins = store.load()
-    update_oci_images(
-        pins,
-        selected_pins(pins, None),
-        store,
-        tmp_path / "summary.md",
-        FakeOciBackend(),
-        io.StringIO(),
-    )
-    pin = json.loads((schema_target / "image-pin.nix").read_text())
-    assert pin["tag"] == info["version"]
-    assert pin["openapi"]["hash"] == "sha256-new"
-    assert json.loads((schema_target / "schema.json").read_text()) == info
-
-
-@pytest.mark.parametrize("missing", [True, False])
-def test_failed_refresh_preserves_both_files(
-    tmp_path: Path, schema_target: Path, missing: bool
-) -> None:
-    if not missing:
-        (tmp_path / "release.json").write_text(json.dumps({"info": {"version": "4.9.1"}}))
-    store = module_store(tmp_path, openapi=True)
-    pin = store.load().root["romm"]
-    pin.tag = "4.10.0"
-    with pytest.raises(UpdateError, match="OpenAPI"):
-        store.save("romm", pin)
-    assert (schema_target / "image-pin.nix").read_text() == "previous pin"
-    assert (schema_target / "schema.json").read_text() == "previous schema"
-
-
-def test_digest_only_update_preserves_schema(tmp_path: Path, schema_target: Path) -> None:
-    store = module_store(tmp_path, openapi=True)
-    pin = store.load().root["romm"]
-    pin.digest = "sha256:rebuild"
-    store.save("romm", pin)
-    updated = json.loads((schema_target / "image-pin.nix").read_text())
-    assert updated["digest"] == pin.digest
-    assert updated["openapi"]["hash"] == "sha256-old"
-    assert (schema_target / "schema.json").read_text() == "previous schema"
 
 
 def test_console_entrypoint_lists_module_targets(tmp_path: Path) -> None:

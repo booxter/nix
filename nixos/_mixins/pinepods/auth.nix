@@ -27,7 +27,7 @@ in
         secret = {
           sopsKey = "pinepods/oidc/client_secret";
           name = "pinepods/oidc/client_secret";
-          restartUnits = [ "podman-pinepods.service" ];
+          restartUnits = [ "pinepods.service" ];
         };
       };
     };
