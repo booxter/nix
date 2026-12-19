@@ -48,8 +48,13 @@ func (store *Store) RequestRemoval(ctx context.Context, expected Job, blocklist 
 	return store.requestAction(ctx, expected, Delete, planning.Answer{}, request, at)
 }
 
-// Automatic cleanup is authorized by the completed library item.
+// A complete library can predate a failed upgrade. Require a confirmed
+// import for this download too. requestAction rechecks the state in its transaction.
 func (store *Store) RequestCleanup(ctx context.Context, expected Job, at time.Time) error {
+	if expected.State != Imported {
+		return ErrConflict
+	}
+
 	request := removalRequest{fingerprint: new(""), automatic: true}
 	return store.requestAction(ctx, expected, Delete, planning.Answer{}, request, at)
 }

@@ -124,6 +124,27 @@ func TestRecoverAlbumIdentity(t *testing.T) {
 	}
 }
 
+func TestIncompleteHistoryCannotEstablishAlbumIdentity(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("page") == "1" {
+			_, _ = w.Write([]byte(`{"page":1,"pageSize":250,"totalRecords":2,"records":[
+				{"id":91,"albumId":3,"artistId":2,"downloadId":"download","eventType":"grabbed","date":"2026-09-22T12:00:00Z"}
+			]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"page":2,"pageSize":250,"totalRecords":2,"records":[]}`))
+	}))
+	defer server.Close()
+	client, err := New(server.URL, "key", server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := client.RecoverAlbumIdentity(t.Context(), "download"); err == nil {
+		t.Fatal("accepted a partial history as proof of album identity")
+	}
+}
+
 func TestRecoverAlbumIdentityRejectsConflict(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
@@ -144,6 +165,34 @@ func TestRecoverAlbumIdentityRejectsConflict(t *testing.T) {
 
 	if _, _, err := client.RecoverAlbumIdentity(context.Background(), "download"); err == nil {
 		t.Fatal("RecoverAlbumIdentity() accepted conflicting history")
+	}
+}
+
+func TestReadGrabSelectsLatestMatchingAlbumRelease(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"page":1,"pageSize":250,"totalRecords":4,
+			"records":[
+				{"id":94,"albumId":3,"artistId":7,"downloadId":"other","eventType":"grabbed","date":"2026-09-22T12:04:00Z","sourceTitle":"Other"},
+				{"id":93,"albumId":3,"artistId":9,"downloadId":"release","eventType":"grabbed","date":"2026-09-22T12:03:00Z","sourceTitle":"Different artist"},
+				{"id":92,"albumId":3,"artistId":7,"downloadId":"release","eventType":"grabbed","date":"2026-09-22T12:02:00Z","sourceTitle":"Album [CD]"},
+				{"id":91,"albumId":3,"artistId":7,"downloadId":"release","eventType":"grabbed","date":"2026-09-22T12:01:00Z","sourceTitle":"Old"}
+			]
+		}`))
+	}))
+	defer server.Close()
+	client, err := New(server.URL, "key", server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	album := AlbumIdentity{AlbumID: 3, ArtistID: 7}
+	grab, err := client.ReadGrab(t.Context(), album, "release")
+	if err != nil || grab == nil || grab.SourceTitle != "Album [CD]" {
+		t.Fatalf("wrong release: %+v, %v", grab, err)
+	}
+	if grab, err := client.ReadGrab(t.Context(), album, "unknown"); err != nil || grab != nil {
+		t.Fatalf("unrelated grab: %+v, %v", grab, err)
 	}
 }
 

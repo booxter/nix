@@ -27,7 +27,7 @@ func TestInspectCollectsOneEligibleCandidate(t *testing.T) {
 	result := assembly.Request
 	if !result.ObservedAt.Equal(fixture.clock.now) || result.Radarr.Movie == nil ||
 		result.Radarr.Movie.Title != fixture.radarr.movie.Title || result.Radarr.Failure.Title != fixture.record.Title ||
-		len(result.Radarr.History) != 1 || len(result.Radarr.ManualImports) != 1 ||
+		result.Grab == nil || result.Grab.SourceTitle != "Example.Movie.2024" || len(result.Radarr.ManualImports) != 1 ||
 		len(result.Files) != 2 || result.Files[0].FileID != "file:one" ||
 		result.Files[1].FileID != "file:two" || result.Files[0].Probe.Status != contracts.Ok ||
 		result.Files[1].Probe.Status != contracts.Ok {
@@ -173,7 +173,7 @@ func TestInspectRecoversMovieIDFromHistory(t *testing.T) {
 	assembly := requireCase(t, inspector.Inspect(context.Background(), fixture.record, nil))
 	radarr := assembly.Request.Radarr
 	if radarr.Movie == nil || radarr.Movie.Title != fixture.radarr.movie.Title ||
-		len(radarr.History) != 1 || len(radarr.ManualImports) != 1 {
+		assembly.Request.Grab == nil || len(radarr.ManualImports) != 1 {
 		t.Fatalf("recovered movie-specific evidence = %#v", radarr)
 	}
 	if radarr.Failure.ErrorMessage != "A download client diagnostic" ||

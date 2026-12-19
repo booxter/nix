@@ -14,7 +14,7 @@ type planningInputs struct {
 	Download           contracts.Download               `json:"download"`
 	Files              []contracts.FileElement          `json:"files"`
 	Capabilities       []contracts.Capability           `json:"capabilities"`
-	History            []contracts.HistoryElement       `json:"history"`
+	Grab               *contracts.Grab                  `json:"grab,omitempty"`
 	ManualImports      []contracts.ManualImportElement  `json:"manual_imports"`
 	ErrorMessage       string                           `json:"error_message"`
 	StatusMessages     []contracts.StatusMessageElement `json:"status_messages"`
@@ -40,7 +40,7 @@ func planningCaseInputs(repairCase contracts.RepairCaseV3) planningInputs {
 	inputs := planningInputs{
 		Movie: repairCase.Radarr.Movie, Download: repairCase.Download,
 		Files: slices.Clone(repairCase.Files), Capabilities: slices.Clone(repairCase.Capabilities),
-		History: slices.Clone(repairCase.Radarr.History), ManualImports: slices.Clone(repairCase.Radarr.ManualImports),
+		Grab: repairCase.Grab, ManualImports: slices.Clone(repairCase.Radarr.ManualImports),
 		ErrorMessage: failure.ErrorMessage, StatusMessages: failure.StatusMessages,
 		StatusMessageCount: failure.StatusMessageCount,
 	}
@@ -49,9 +49,6 @@ func planningCaseInputs(repairCase contracts.RepairCaseV3) planningInputs {
 	})
 	slices.SortFunc(inputs.Capabilities, func(left, right contracts.Capability) int {
 		return strings.Compare(left.CapabilityID, right.CapabilityID)
-	})
-	slices.SortFunc(inputs.History, func(left, right contracts.HistoryElement) int {
-		return strings.Compare(left.EvidenceID, right.EvidenceID)
 	})
 	slices.SortFunc(inputs.ManualImports, func(left, right contracts.ManualImportElement) int {
 		return strings.Compare(left.FileID, right.FileID)

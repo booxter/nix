@@ -153,6 +153,21 @@ def decision_value(**changes: object) -> dict[str, object]:
     return value
 
 
+def test_album_grab_can_only_be_cited_when_present() -> None:
+    case = case_value()
+    data = decision_value(evidence_refs=["evidence:grab"])
+    decision = decode_decision(json.dumps(data).encode())
+    violations = validate_decision_for_case(decode_case(json.dumps(case).encode()), decision)
+    assert violations[0].code == ViolationCode.UNKNOWN_EVIDENCE
+
+    case["grab"] = {
+        "evidence_id": "evidence:grab",
+        "source_title": "Artist - Album [CD]",
+        "quality": "FLAC",
+    }
+    assert validate_decision_for_case(decode_case(json.dumps(case).encode()), decision) == ()
+
+
 def repair_case() -> LidarrRepairCaseV3:
     return decode_case(json.dumps(case_value()).encode())
 

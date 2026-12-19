@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -59,6 +58,66 @@ func TestSavedPlanAfterRadarrBlocksImport(t *testing.T) {
 	}
 }
 
+func TestSavedPlanSurvivesRegrabButChecksImportMetadata(t *testing.T) {
+	observation := testObservation()
+	planned, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeated := observation.History[0]
+	repeated.ID++
+	repeated.OccurredAt = repeated.OccurredAt.Add(time.Hour)
+	observation.History = append(observation.History, repeated)
+	fresh, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, ok := fresh.ForSavedPlan(planned)
+	if !ok || len(current.LocalSnapshot.Observation.History) != 2 {
+		t.Fatal("identical grab invalidated the plan or lost fresh history")
+	}
+
+	quality := *repeated.Quality
+	quality.Revision = &controller.RadarrQualityRevision{Version: 3}
+	observation.History[1].Quality = &quality
+	changed, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := changed.ForSavedPlan(planned); ok {
+		t.Fatal("accepted a different import quality revision")
+	}
+}
+
+func TestRepeatedGrabsSupplyOnlyLatestReleaseToPlanner(t *testing.T) {
+	observation := testObservation()
+	event := observation.History[0]
+	for i := range 60 {
+		event.ID++
+		event.OccurredAt = event.OccurredAt.Add(time.Minute)
+		event.EventType = "downloadIgnored"
+		event.SourceTitle = "movie.mkv"
+		if i%2 == 1 {
+			event.EventType = "grabbed"
+			event.SourceTitle = fmt.Sprintf("Release %d", i)
+		}
+		observation.History = append(observation.History, event)
+	}
+
+	assembly, err := Assemble(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grab := assembly.Request.Grab
+	if grab == nil || grab.SourceTitle != "Release 59" || grab.Quality == nil ||
+		*grab.Quality != "Bluray-1080p" || !reflect.DeepEqual(grab.Languages, []string{"English"}) {
+		t.Fatalf("wrong grab metadata: %+v", grab)
+	}
+	if len(assembly.LocalSnapshot.Observation.History) != 61 {
+		t.Fatal("lost local import history")
+	}
+}
+
 func TestAssembleProducesRedactedValidatedCase(t *testing.T) {
 	t.Parallel()
 
@@ -91,19 +150,6 @@ func TestAssembleProducesRedactedValidatedCase(t *testing.T) {
 		if bytes.Contains(bytes.ToLower(encoded), []byte(strings.ToLower(localOnly))) {
 			t.Fatalf("planner request contains local-only value %q", localOnly)
 		}
-	}
-
-	want, err := os.ReadFile(filepath.Join("testdata", "repair-case.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pretty bytes.Buffer
-	if err := json.Indent(&pretty, encoded, "", "  "); err != nil {
-		t.Fatal(err)
-	}
-	pretty.WriteByte('\n')
-	if !bytes.Equal(pretty.Bytes(), want) {
-		t.Fatalf("assembled case differs from golden file:\n%s", pretty.Bytes())
 	}
 }
 

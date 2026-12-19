@@ -5,8 +5,10 @@ You decide whether materialized audio artifacts in a failed Lidarr album import
 can safely fill one or more tracks currently missing from one offered release."""
 
 ALBUM_RULES = """\
-In evidence_refs, use only artifact IDs and capability IDs. Do not use the
-download reference, album IDs, release IDs, track IDs, filenames, or paths.
+In evidence_refs, use only artifact IDs, capability IDs and the grab evidence ID
+when present. The grab title and quality describe the advertised release.
+Check them against the supplied audio and catalog before selecting an edition.
+Do not cite the download reference, album IDs, release IDs, track IDs, filenames, or paths.
 Keep the references concise; they do not need to repeat every mapped artifact
 when the selected capability and explanation identify the evidence.
 

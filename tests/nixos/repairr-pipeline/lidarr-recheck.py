@@ -16,11 +16,10 @@ with subtest("a completed library album is declined without an operator question
     machine.succeed("systemctl restart repairr.service")
     wait_for_json(machine, job, '.findings == ["incomplete_download", "unstable_download"]')
 
-    # Pause automatic cleanup so the declined job stays visible in activity.
     machine.succeed(
         "systemctl stop repairr.service",
         "rm /run/lidarr-fixture/downloading",
-        "touch /run/lidarr-fixture/library-complete /run/pause-lidarr-repairs",
+        "touch /run/lidarr-fixture/library-complete",
         "systemctl start repairr.service",
     )
     declined = wait_for_json(machine, job, '.reasonCode == "no_repair_needed"')

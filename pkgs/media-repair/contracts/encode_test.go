@@ -84,7 +84,7 @@ func TestCaseIdentityCanonicalizesJSONStrings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "sha256:9be41b25237363eaedf1a49e3c0ef087d778f1b0f9b5731258ac40109685ece0"
+	const want = "sha256:f75b2243c3609424f37cfd00a2bf91b1ae7b885c9650fd0a1fa9505fa0ba5638"
 	if caseID != want {
 		t.Fatalf("case ID = %q, want %q", caseID, want)
 	}

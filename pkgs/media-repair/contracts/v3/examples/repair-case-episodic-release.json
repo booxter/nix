@@ -1,6 +1,6 @@
 {
   "capabilities": [],
-  "case_id": "sha256:a484587a24b7d4f2d7c4f75d85ae62fbddec687605c0aefc6efa6a00a1bdc16e",
+  "case_id": "sha256:346846e5bf294633206ad0ae8e6ffda0daac51ca640403492bdae44acee75e71",
   "download": {
     "client": "transmission",
     "completed_at": "2026-09-07T12:00:00Z",
@@ -91,7 +91,6 @@
       "tracked_download_state": "importBlocked",
       "tracked_download_status": "warning"
     },
-    "history": [],
     "manual_imports": [],
     "movie": {
       "alternate_titles": [],

@@ -57,6 +57,9 @@ func TestAdaptersSharePlanningHistory(t *testing.T) {
 			observe("original", 3)
 			observe("target", 4)
 			observe("diagnostics", 5)
+			observe("original", 5)
+			observe("edition", 6)
+			observe("edition", 6)
 		})
 	}
 }
@@ -186,6 +189,8 @@ func radarrObservation(t *testing.T, variant string) jobs.Job {
 	}
 	repairCase.Radarr.Failure.TrackedDownloadState = "importBlocked"
 	switch variant {
+	case "edition":
+		repairCase.Grab.SourceTitle = "Another edition"
 	case "noise":
 		repairCase.ObservedAt = repairCase.ObservedAt.Add(time.Hour)
 		repairCase.Radarr.Failure.TrackedDownloadState = "importPending"
@@ -210,6 +215,45 @@ func radarrObservation(t *testing.T, variant string) jobs.Job {
 	return jobs.Job{QueueID: 1, SourceFingerprint: repairCase.CaseID, Evidence: evidence}
 }
 
+func TestFreshObservationReplacesObsoleteMovieCase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "jobs.db")
+	old, err := jobs.Open(path, func(_ jobs.Service, data json.RawMessage) (planning.Inputs, error) {
+		return planning.NewInputs(data)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := old.Observe(t.Context(), jobs.Job{
+		Service: jobs.Radarr, QueueID: 1, SourceFingerprint: "old",
+		Evidence: json.RawMessage(`{"Case":{"case_id":"old","radarr":{"history":[]}}}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved.State = jobs.Blocked
+	if err := old.FinishPlanning(t.Context(), saved); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	adapter := &repairradarr.Adapter{}
+	store, err := jobs.Open(path, func(_ jobs.Service, data json.RawMessage) (planning.Inputs, error) {
+		return adapter.PlanningInputs(data)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	fresh := radarrObservation(t, "original")
+	fresh.Service = jobs.Radarr
+	job, err := store.Observe(t.Context(), fresh)
+	if err != nil || job.ID != saved.ID || job.State != jobs.Observed || job.SourceFingerprint != fresh.SourceFingerprint {
+		t.Fatalf("could not refresh old case: %+v, %v", job, err)
+	}
+}
+
 func TestIncompleteAlbumWithNoUnusedAudioStopsWithoutInference(t *testing.T) {
 	adapter := &repairlidarr.Adapter{}
 	decision, err := adapter.Plan(t.Context(), lidarrObservation(t, "exhausted"))
@@ -222,6 +266,7 @@ func lidarrObservation(t *testing.T, variant string) jobs.Job {
 	t.Helper()
 	repairCase := lidarrcontracts.Case{
 		SchemaVersion: lidarrcontracts.SchemaVersion, ObservedAt: time.Unix(1, 0).UTC(),
+		Grab:  contracts.NewGrab("Artist - Album [CD]", nil, nil),
 		Queue: lidarrcontracts.Queue{QueueID: 1, Title: "Album", DownloadRef: "download:one", Messages: []string{}},
 		Album: lidarrcontracts.Album{AlbumID: 1, ArtistID: 2, Artist: "Artist", Title: "Album"},
 		Releases: []lidarrcontracts.Release{{
@@ -236,6 +281,8 @@ func lidarrObservation(t *testing.T, variant string) jobs.Job {
 		Assessments: []lidarrcontracts.Assessment{}, Capabilities: []lidarrcontracts.Capability{},
 	}
 	switch variant {
+	case "edition":
+		repairCase.Grab.SourceTitle = "Artist - Album [LP]"
 	case "noise":
 		repairCase.Queue.Messages = []string{"fluctuating assessment"}
 	case "source":

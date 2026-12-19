@@ -9,24 +9,27 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/booxter/nix-config/media-repair/contracts"
 	"github.com/gowebpki/jcs"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 type caseIdentity struct {
-	SchemaVersion string       `json:"schema_version"`
-	Queue         Queue        `json:"queue"`
-	Album         Album        `json:"album"`
-	Releases      []Release    `json:"releases"`
-	Tracks        []Track      `json:"tracks"`
-	Artifacts     []Artifact   `json:"artifacts"`
-	Assessments   []Assessment `json:"assessments"`
-	Capabilities  []Capability `json:"capabilities"`
+	SchemaVersion string          `json:"schema_version"`
+	Grab          *contracts.Grab `json:"grab,omitempty"`
+	Queue         Queue           `json:"queue"`
+	Album         Album           `json:"album"`
+	Releases      []Release       `json:"releases"`
+	Tracks        []Track         `json:"tracks"`
+	Artifacts     []Artifact      `json:"artifacts"`
+	Assessments   []Assessment    `json:"assessments"`
+	Capabilities  []Capability    `json:"capabilities"`
 }
 
 func CalculateCaseID(repairCase Case) (string, error) {
 	serialized, err := json.Marshal(caseIdentity{
 		SchemaVersion: repairCase.SchemaVersion,
+		Grab:          repairCase.Grab,
 		Queue:         repairCase.Queue, Album: repairCase.Album, Releases: repairCase.Releases,
 		Tracks: repairCase.Tracks, Artifacts: repairCase.Artifacts,
 		Assessments: repairCase.Assessments, Capabilities: repairCase.Capabilities,

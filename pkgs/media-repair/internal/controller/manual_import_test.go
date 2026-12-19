@@ -43,6 +43,20 @@ func TestBindRadarrManualImportFile(t *testing.T) {
 	}
 }
 
+func TestLatestGrabMatchesDownloadAndMovieAcrossTimestampTies(t *testing.T) {
+	at := time.Now()
+	events := []RadarrHistoryEvent{
+		{ID: 2, MovieID: 42, DownloadID: "ABC", EventType: "grabbed", OccurredAt: at},
+		{ID: 1, MovieID: 42, DownloadID: "ABC", EventType: "grabbed", OccurredAt: at},
+		{ID: 3, MovieID: 42, DownloadID: "ABC", EventType: "downloadIgnored", OccurredAt: at},
+		{ID: 4, MovieID: 43, DownloadID: "ABC", EventType: "grabbed", OccurredAt: at},
+		{ID: 5, MovieID: 42, DownloadID: "DEF", EventType: "grabbed", OccurredAt: at},
+	}
+	if grab := LatestMatchingGrab(events, 42, "abc"); grab == nil || grab.ID != 2 {
+		t.Fatalf("wrong release selected: %+v", grab)
+	}
+}
+
 func TestBindRadarrManualImportFileUsesLatestGrabMetadata(t *testing.T) {
 	t.Parallel()
 

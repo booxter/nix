@@ -25,26 +25,9 @@ func FinalizationCandidates(
 	if err != nil {
 		return nil, fmt.Errorf("recover Lidarr queue identities for finalization: %w", err)
 	}
-	complete := make(map[int64]bool)
-	checked := make(map[int64]bool)
-	result := make([]queuefinalize.Entry, 0)
-	for _, record := range records {
-		entry := FinalizationEntry(record)
-		if !entry.Eligible() || record.AlbumID == nil || record.ArtistID == nil {
-			continue
-		}
-		if !checked[*record.AlbumID] {
-			complete[*record.AlbumID], err = monitoredReleaseComplete(ctx, reader, *record.AlbumID)
-			if err != nil {
-				return nil, fmt.Errorf("inspect Lidarr album %d for finalization: %w", *record.AlbumID, err)
-			}
-			checked[*record.AlbumID] = true
-		}
-		if complete[*record.AlbumID] {
-			result = append(result, entry)
-		}
-	}
-	return result, nil
+	return queuefinalize.Candidates(ctx, records, FinalizationEntry, func(ctx context.Context, albumID int64) (bool, error) {
+		return monitoredReleaseComplete(ctx, reader, albumID)
+	})
 }
 
 func recoverFinalizationIdentities(

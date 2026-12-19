@@ -14,13 +14,16 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/filesystem"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
+	"github.com/booxter/nix-config/media-repair/internal/servarr"
 	"github.com/booxter/nix-config/media-repair/internal/workerclient"
 	"github.com/booxter/nix-config/media-repair/lidarrcontracts"
 	workercontracts "github.com/booxter/nix-config/media-repair/worker/contracts"
 	"github.com/booxter/nix-config/media-repair/worker/materialize"
+	"golift.io/starr"
 )
 
 type fakeLidarr struct {
+	grab              *servarr.HistoryRecord
 	imports           []lidarr.ManualImport
 	tracksErr         error
 	importsErr        error
@@ -46,6 +49,10 @@ func (fake *fakeLidarr) RecoverAlbumIdentity(
 		return lidarr.AlbumIdentity{}, false, ctx.Err()
 	}
 	return fake.recoveredIdentity, fake.recoveredFound, nil
+}
+
+func (fake *fakeLidarr) ReadGrab(context.Context, lidarr.AlbumIdentity, string) (*servarr.HistoryRecord, error) {
+	return fake.grab, nil
 }
 
 func (fake *fakeLidarr) ReadAlbum(ctx context.Context, _ int64) (lidarr.Album, error) {
@@ -204,10 +211,18 @@ func TestEvidenceCollectorMaterializesSourcesAndRefreshesEvidence(t *testing.T) 
 			queue := evidenceQueue(download)
 			root := t.TempDir()
 			client := evidenceClient(root)
+			client.grab = &servarr.HistoryRecord{
+				ID: 91, SourceTitle: "Artist - Album [CD]",
+				Quality: &starr.Quality{Quality: &starr.BaseQuality{Name: "FLAC"}},
+			}
 			collector := newTestCollector(client, &fakeWorker{root: root, directoryAudio: true}, time.Minute)
 			collector.now = func() time.Time { return time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC) }
 
 			first := requireAlbumEvidence(t, collector.Inspect(context.Background(), queue, nil))
+			grab := first.Case.Grab
+			if grab == nil || grab.SourceTitle != client.grab.SourceTitle || grab.Quality == nil || *grab.Quality != "FLAC" {
+				t.Fatalf("missing release evidence: %+v", grab)
+			}
 			if first.SourceKind != test.sourceKind || first.Case.Queue.QueueID != queue.ID ||
 				len(first.Bindings) != 1 || first.Bindings[0].DownloadID != queue.DownloadID {
 				t.Fatalf("incomplete evidence: %#v", first)
@@ -230,6 +245,12 @@ func TestEvidenceCollectorMaterializesSourcesAndRefreshesEvidence(t *testing.T) 
 				option.ReleaseID != 4 || !slices.Equal(option.TrackIDs, []int64{5}) ||
 				!slices.Equal(option.ArtifactIDs, []string{files[0].ArtifactID}) {
 				t.Fatalf("unexpected import option: %+v", option)
+			}
+
+			client.grab.ID++
+			repeated := requireAlbumEvidence(t, collector.Inspect(t.Context(), queue, nil))
+			if repeated.Case.CaseID != first.Case.CaseID {
+				t.Fatal("identical album grab changed the case identity")
 			}
 
 			queue.ErrorMessage = "New planning evidence"

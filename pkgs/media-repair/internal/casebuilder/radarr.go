@@ -40,21 +40,12 @@ func mapRadarr(
 		}
 	}
 
-	history := make([]contracts.HistoryElement, len(observation.History))
-	for index, event := range observation.History {
+	for _, event := range observation.History {
 		if failure.MovieID == nil || event.MovieID != *failure.MovieID {
 			return contracts.Radarr{}, fmt.Errorf("history event %d refers to another movie", event.ID)
 		}
 		if !strings.EqualFold(event.DownloadID, failure.DownloadID) {
 			return contracts.Radarr{}, fmt.Errorf("history event %d refers to another download", event.ID)
-		}
-		history[index] = contracts.HistoryElement{
-			EvidenceID:  opaqueID("evidence", "history", strconv.FormatInt(event.ID, 10)),
-			EventType:   string(event.EventType),
-			OccurredAt:  event.OccurredAt.UTC(),
-			SourceTitle: event.SourceTitle,
-			Quality:     qualityName(event.Quality),
-			Languages:   languageNames(event.Languages),
 		}
 	}
 
@@ -71,9 +62,24 @@ func mapRadarr(
 			StatusMessageCount:    int64(len(failure.StatusMessages)),
 		},
 		Movie:         mapMovie(observation.Movie),
-		History:       history,
 		ManualImports: mapManualImports(manualImports),
 	}, nil
+}
+
+func (observation Observation) latestGrab() *controller.RadarrHistoryEvent {
+	queue := observation.Queue
+	if queue.MovieID == nil {
+		return nil
+	}
+	return controller.LatestMatchingGrab(observation.History, *queue.MovieID, queue.DownloadID)
+}
+
+func mapGrab(observation Observation) *contracts.Grab {
+	grab := observation.latestGrab()
+	if grab == nil {
+		return nil
+	}
+	return contracts.NewGrab(grab.SourceTitle, qualityName(grab.Quality), languageNames(grab.Languages))
 }
 
 func mapMovie(movie *controller.RadarrMovie) *contracts.MovieClass {

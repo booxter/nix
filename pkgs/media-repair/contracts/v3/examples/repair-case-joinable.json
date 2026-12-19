@@ -9,7 +9,7 @@
       "capability_id": "capability_join_01"
     }
   ],
-  "case_id": "sha256:b324ce609b22426da2ff77ea2794c7ffcf89da4ce49095d22f79cbb6b1a98846",
+  "case_id": "sha256:5a05573a189f31c7f8aa0ba9e5e75a5aabadf850c7601c6df81ad25acefa113f",
   "download": {
     "client": "transmission",
     "completed_at": "2026-09-05T22:15:00Z",
@@ -200,6 +200,14 @@
       "size_bytes": 4200000000
     }
   ],
+  "grab": {
+    "evidence_id": "evidence_grab_01",
+    "languages": [
+      "English"
+    ],
+    "quality": "Bluray-1080p",
+    "source_title": "Example.Movie.2024.1080p.BluRay-GROUP"
+  },
   "observed_at": "2026-09-06T01:00:00Z",
   "radarr": {
     "failure": {
@@ -222,18 +230,6 @@
       "tracked_download_state": "importPending",
       "tracked_download_status": "warning"
     },
-    "history": [
-      {
-        "event_type": "grabbed",
-        "evidence_id": "evidence_history_01",
-        "languages": [
-          "English"
-        ],
-        "occurred_at": "2026-09-05T20:00:00Z",
-        "quality": "Bluray-1080p",
-        "source_title": "Example.Movie.2024.1080p.BluRay-GROUP"
-      }
-    ],
     "manual_imports": [
       {
         "file_id": "file_01",

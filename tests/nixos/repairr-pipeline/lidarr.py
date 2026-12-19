@@ -259,6 +259,21 @@ class Lidarr(BaseHTTPRequestHandler):
                     ]
             case "/api/v1/manualimport" if query.get("artistId") == ["7"]:
                 payload = album.manual_imports(query["folder"][0])
+            case "/api/v1/history" if query.get("eventType") == ["1"]:
+                payload = page(
+                    [
+                        {
+                            "id": 89,
+                            "eventType": "grabbed",
+                            "date": "2026-09-22T12:00:00Z",
+                            "albumId": ALBUM["id"],
+                            "artistId": ARTIST["id"],
+                            "downloadId": QUEUE_ENTRY["downloadId"],
+                            "sourceTitle": "Example Artist - Example Album [CD]",
+                            "quality": {"quality": {"name": "FLAC"}},
+                        }
+                    ]
+                )
             case "/api/v1/history" if query.get("albumId") == ["3"]:
                 payload = album.history()
             case "/api/v1/command/1":

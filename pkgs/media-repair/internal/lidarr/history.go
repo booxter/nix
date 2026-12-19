@@ -12,12 +12,7 @@ import (
 	starrLidarr "golift.io/starr/lidarr"
 )
 
-const (
-	historyPageSize        = 250
-	maximumHistoryPages    = 40
-	maximumHistoryRecords  = historyPageSize * maximumHistoryPages
-	trackFileImportedEvent = "trackFileImported"
-)
+const trackFileImportedEvent = "trackFileImported"
 
 type AlbumIdentity struct {
 	AlbumID  int64
@@ -63,72 +58,53 @@ func (client *Client) RecoverAlbumIdentity(
 		return AlbumIdentity{}, false, fmt.Errorf("Lidarr history download ID is invalid")
 	}
 
-	identities := make([]AlbumIdentity, 0)
-	seen := make(map[int64]struct{})
-	expectedTotal := -1
-	for page := 1; page <= maximumHistoryPages; page++ {
-		request := &starr.PageReq{
-			Page: page, PageSize: historyPageSize, SortKey: "date", SortDir: starr.SortDescend,
+	query := &starr.PageReq{SortKey: "date", SortDir: starr.SortDescend}
+	query.Set("downloadId", downloadID)
+	records, err := servarr.ReadHistory(ctx, client.api, "Lidarr", starrLidarr.APIver, query)
+	if err != nil {
+		return AlbumIdentity{}, false, err
+	}
+
+	var identities []AlbumIdentity
+	for _, record := range records {
+		if record.DownloadID != downloadID {
+			return AlbumIdentity{}, false, fmt.Errorf("Lidarr history download ID does not match request")
 		}
-		request.Set("downloadId", downloadID)
-		response, err := client.api.GetHistoryPageContext(ctx, request)
-		if err != nil {
-			return AlbumIdentity{}, false, servarr.NormalizeRequestError(
-				"Lidarr",
-				fmt.Sprintf("read Lidarr identity history page %d", page),
-				err,
-			)
-		}
-		if response == nil || response.Page != page || response.PageSize <= 0 ||
-			response.PageSize > historyPageSize || len(response.Records) > response.PageSize ||
-			response.TotalRecords < 0 || response.TotalRecords > maximumHistoryRecords {
-			return AlbumIdentity{}, false, fmt.Errorf("Lidarr identity history page %d is invalid", page)
-		}
-		if expectedTotal < 0 {
-			expectedTotal = response.TotalRecords
-		} else if response.TotalRecords != expectedTotal {
-			return AlbumIdentity{}, false, fmt.Errorf(
-				"Lidarr identity history total changed while reading page %d", page,
-			)
-		}
-		for index, record := range response.Records {
-			if record == nil || record.ID <= 0 || record.Date.IsZero() ||
-				record.DownloadID != downloadID || strings.TrimSpace(record.EventType) == "" {
-				return AlbumIdentity{}, false, fmt.Errorf(
-					"Lidarr identity history page %d record %d is invalid", page, index,
-				)
-			}
-			if _, duplicate := seen[record.ID]; duplicate {
-				return AlbumIdentity{}, false, fmt.Errorf(
-					"Lidarr identity history contains duplicate record ID %d", record.ID,
-				)
-			}
-			seen[record.ID] = struct{}{}
-			if record.AlbumID > 0 && record.ArtistID > 0 {
-				identities = append(identities, AlbumIdentity{
-					AlbumID: record.AlbumID, ArtistID: record.ArtistID,
-				})
-			}
-		}
-		collected := page * response.PageSize
-		if collected >= expectedTotal || len(response.Records) == 0 {
-			identity, found, selectErr := servarr.SelectHistoryIdentity(
-				identities,
-				func(identity AlbumIdentity) bool {
-					return identity.AlbumID > 0 && identity.ArtistID > 0
-				},
-			)
-			if selectErr != nil {
-				return AlbumIdentity{}, false, fmt.Errorf(
-					"select Lidarr history album identity: %w", selectErr,
-				)
-			}
-			return identity, found, nil
+		if record.AlbumID > 0 && record.ArtistID > 0 {
+			identities = append(identities, AlbumIdentity{AlbumID: record.AlbumID, ArtistID: record.ArtistID})
 		}
 	}
-	return AlbumIdentity{}, false, fmt.Errorf(
-		"Lidarr identity history exceeds %d records", maximumHistoryRecords,
-	)
+	return servarr.SelectHistoryIdentity(identities, func(identity AlbumIdentity) bool {
+		return identity.AlbumID > 0 && identity.ArtistID > 0
+	})
+}
+
+func (client *Client) ReadGrab(ctx context.Context, album AlbumIdentity, downloadID string) (*servarr.HistoryRecord, error) {
+	if album.AlbumID <= 0 || album.ArtistID <= 0 || strings.TrimSpace(downloadID) == "" {
+		return nil, fmt.Errorf("Lidarr grab requires an album, artist and download")
+	}
+	query := &starr.PageReq{SortKey: "date", SortDir: starr.SortDescend}
+	query.Set("albumId", strconv.FormatInt(album.AlbumID, 10))
+	query.Set("downloadId", downloadID)
+	query.Set("eventType", strconv.Itoa(int(starrLidarr.FilterGrabbed)))
+	records, err := servarr.ReadHistory(ctx, client.api, "Lidarr", starrLidarr.APIver, query)
+	if err != nil {
+		return nil, err
+	}
+
+	index := servarr.LatestGrabIndex(records, album.AlbumID, downloadID, func(record *servarr.HistoryRecord) servarr.HistoryKey {
+		if record.ArtistID != album.ArtistID {
+			return servarr.HistoryKey{}
+		}
+		return servarr.HistoryKey{
+			ID: record.ID, SubjectID: record.AlbumID, DownloadID: record.DownloadID,
+			EventType: record.EventType, OccurredAt: record.Date,
+		}
+	})
+	if index < 0 || strings.TrimSpace(records[index].SourceTitle) == "" {
+		return nil, nil
+	}
+	return records[index], nil
 }
 
 func (client *Client) ReadImportedTracks(
@@ -140,66 +116,34 @@ func (client *Client) ReadImportedTracks(
 		strings.ContainsRune(downloadID, '\x00') {
 		return nil, fmt.Errorf("Lidarr imported-track history query is invalid")
 	}
-	var imports []servarr.ImportedFile
-	seen := make(map[int64]struct{})
-	expectedTotal := -1
-	for page := 1; page <= maximumHistoryPages; page++ {
-		request := &starr.PageReq{
-			Page: page, PageSize: historyPageSize, SortKey: "date", SortDir: starr.SortDescend,
-		}
-		request.Set("albumId", strconv.FormatInt(albumID, 10))
-		if downloadID != "" {
-			request.Set("downloadId", downloadID)
-		}
-		request.Set("eventType", strconv.Itoa(int(starrLidarr.FilterTrackFileImported)))
-		response, err := client.api.GetHistoryPageContext(ctx, request)
-		if err != nil {
-			return nil, servarr.NormalizeRequestError(
-				"Lidarr",
-				fmt.Sprintf("read Lidarr history page %d", page),
-				err,
-			)
-		}
-		if response == nil || response.Page != page || response.PageSize <= 0 ||
-			response.PageSize > historyPageSize || len(response.Records) > response.PageSize ||
-			response.TotalRecords < 0 || response.TotalRecords > maximumHistoryRecords {
-			return nil, fmt.Errorf("Lidarr history page %d is invalid", page)
-		}
-		if expectedTotal < 0 {
-			expectedTotal = response.TotalRecords
-		} else if response.TotalRecords != expectedTotal {
-			return nil, fmt.Errorf("Lidarr history total changed while reading page %d", page)
-		}
-		for index, record := range response.Records {
-			if record == nil || record.ID <= 0 || record.Date.IsZero() {
-				return nil, fmt.Errorf("Lidarr history page %d record %d is invalid", page, index)
-			}
-			if _, duplicate := seen[record.ID]; duplicate {
-				return nil, fmt.Errorf("Lidarr history contains duplicate record ID %d", record.ID)
-			}
-			seen[record.ID] = struct{}{}
-			if record.EventType != trackFileImportedEvent || record.AlbumID != albumID ||
-				(downloadID != "" && record.DownloadID != downloadID) {
-				continue
-			}
-			if record.ArtistID <= 0 || record.TrackID <= 0 ||
-				record.Data.DroppedPath == "" || record.Data.ImportedPath == "" {
-				return nil, fmt.Errorf("Lidarr imported-track history record %d is incomplete", record.ID)
-			}
-			imports = append(imports, servarr.ImportedFile{
-				HistoryID: record.ID, AlbumID: record.AlbumID, ArtistID: record.ArtistID,
-				TrackID: record.TrackID, DownloadID: record.DownloadID,
-				DroppedPath: record.Data.DroppedPath, ImportedPath: record.Data.ImportedPath,
-				OccurredAt: record.Date.UTC(),
-			})
-		}
-		collected := page * response.PageSize
-		if collected >= expectedTotal || len(response.Records) == 0 {
-			sort.Slice(imports, func(left, right int) bool {
-				return imports[left].HistoryID < imports[right].HistoryID
-			})
-			return imports, nil
-		}
+	query := &starr.PageReq{SortKey: "date", SortDir: starr.SortDescend}
+	query.Set("albumId", strconv.FormatInt(albumID, 10))
+	if downloadID != "" {
+		query.Set("downloadId", downloadID)
 	}
-	return nil, fmt.Errorf("Lidarr history exceeds %d records", maximumHistoryRecords)
+	query.Set("eventType", strconv.Itoa(int(starrLidarr.FilterTrackFileImported)))
+	records, err := servarr.ReadHistory(ctx, client.api, "Lidarr", starrLidarr.APIver, query)
+	if err != nil {
+		return nil, err
+	}
+
+	var imports []servarr.ImportedFile
+	for _, record := range records {
+		if record.EventType != trackFileImportedEvent || record.AlbumID != albumID ||
+			(downloadID != "" && record.DownloadID != downloadID) {
+			continue
+		}
+		if record.ArtistID <= 0 || record.TrackID <= 0 ||
+			record.Data.DroppedPath == "" || record.Data.ImportedPath == "" {
+			return nil, fmt.Errorf("Lidarr imported-track history record %d is incomplete", record.ID)
+		}
+		imports = append(imports, servarr.ImportedFile{
+			HistoryID: record.ID, AlbumID: record.AlbumID, ArtistID: record.ArtistID,
+			TrackID: record.TrackID, DownloadID: record.DownloadID,
+			DroppedPath: record.Data.DroppedPath, ImportedPath: record.Data.ImportedPath,
+			OccurredAt: record.Date.UTC(),
+		})
+	}
+	sort.Slice(imports, func(i, j int) bool { return imports[i].HistoryID < imports[j].HistoryID })
+	return imports, nil
 }

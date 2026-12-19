@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/booxter/nix-config/media-repair/contracts"
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/lidarrrepair"
 	"github.com/booxter/nix-config/media-repair/internal/planning"
@@ -14,6 +15,7 @@ import (
 )
 
 type planningInputs struct {
+	Grab      *contracts.Grab            `json:"grab,omitempty"`
 	Album     lidarrcontracts.Album      `json:"album"`
 	Releases  []lidarrcontracts.Release  `json:"releases"`
 	Tracks    []lidarrcontracts.Track    `json:"tracks"`
@@ -22,6 +24,7 @@ type planningInputs struct {
 
 func planningCaseInputs(repairCase lidarrcontracts.Case) planningInputs {
 	inputs := planningInputs{
+		Grab:  repairCase.Grab,
 		Album: repairCase.Album, Releases: slices.Clone(repairCase.Releases),
 		Tracks: slices.Clone(repairCase.Tracks), Artifacts: slices.Clone(repairCase.Artifacts),
 	}

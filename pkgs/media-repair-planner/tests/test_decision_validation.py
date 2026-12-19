@@ -29,6 +29,19 @@ def repair_decision(name: str = "repair-decision-join.json") -> RepairDecisionV3
     return decode_decision((FIXTURES / name).read_bytes())
 
 
+def test_only_a_supplied_grab_can_be_cited() -> None:
+    case = repair_case()
+    decision = repair_decision()
+    assert case.grab is not None
+    decision.root.evidence_refs.root[0].root = case.grab.evidence_id.root
+    assert validate_decision_for_case(case, decision) == ()
+
+    data = case.model_dump(mode="json", by_alias=True, exclude_unset=True)
+    del data["grab"]
+    violations = validate_decision_for_case(decode_case(json.dumps(data).encode()), decision)
+    assert violations[0].code == ViolationCode.UNKNOWN_EVIDENCE
+
+
 def test_matching_decision_has_no_violations() -> None:
     assert validate_decision_for_case(repair_case(), repair_decision()) == ()
     assert (
@@ -61,7 +74,7 @@ def test_reports_all_case_bound_violations_in_stable_order() -> None:
             rejected_values=("download_01",),
             allowed_values=(
                 "capability_join_01",
-                "evidence_history_01",
+                "evidence_grab_01",
                 "evidence_import_01",
                 "evidence_import_02",
                 "evidence_queue_01",

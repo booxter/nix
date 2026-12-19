@@ -78,7 +78,7 @@ def album_plan(request):
         "album_id": offer["album_id"],
         "release_id": offer["release_id"],
         "mappings": mappings,
-        "evidence_refs": offer["artifact_ids"],
+        "evidence_refs": [case["grab"]["evidence_id"], *offer["artifact_ids"]],
         "explanation": "Import each file as the missing track identified by Lidarr.",
     }
 

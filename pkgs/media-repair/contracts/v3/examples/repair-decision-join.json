@@ -1,7 +1,7 @@
 {
   "action": "join_parts_v1",
   "capability_id": "capability_join_01",
-  "case_id": "sha256:b324ce609b22426da2ff77ea2794c7ffcf89da4ce49095d22f79cbb6b1a98846",
+  "case_id": "sha256:5a05573a189f31c7f8aa0ba9e5e75a5aabadf850c7601c6df81ad25acefa113f",
   "evidence_refs": [
     "file_01",
     "file_02",

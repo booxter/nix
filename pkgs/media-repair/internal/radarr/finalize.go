@@ -20,29 +20,10 @@ func FinalizationCandidates(
 	if reader == nil {
 		return nil, fmt.Errorf("Radarr finalization reader is required")
 	}
-	complete := make(map[int64]bool)
-	checked := make(map[int64]bool)
-	result := make([]queuefinalize.Entry, 0)
-	for _, record := range records {
-		entry := FinalizationEntry(record)
-		if !entry.Eligible() || record.MovieID == nil {
-			continue
-		}
-		if !checked[*record.MovieID] {
-			movie, readErr := reader.ReadMovie(ctx, *record.MovieID)
-			if readErr != nil {
-				return nil, fmt.Errorf(
-					"inspect Radarr movie %d for finalization: %w", *record.MovieID, readErr,
-				)
-			}
-			complete[*record.MovieID] = movie.HasFile
-			checked[*record.MovieID] = true
-		}
-		if complete[*record.MovieID] {
-			result = append(result, entry)
-		}
-	}
-	return result, nil
+	return queuefinalize.Candidates(ctx, records, FinalizationEntry, func(ctx context.Context, movieID int64) (bool, error) {
+		movie, err := reader.ReadMovie(ctx, movieID)
+		return movie.HasFile, err
+	})
 }
 
 func FinalizationEntry(record controller.RadarrQueueRecord) queuefinalize.Entry {

@@ -113,30 +113,54 @@ func TestRemovalFollowsChangedQueueID(t *testing.T) {
 	}
 }
 
-func TestAutomaticCleanupKeepsReleaseAvailable(t *testing.T) {
-	engine, _, job := readyJobFixture(t, jobs.Lidarr)
-	if err := engine.Store.RequestCleanup(t.Context(), job, engine.Now()); err != nil {
+func confirmImport(t *testing.T, engine *Engine, adapter *fakeAdapter, job jobs.Job) jobs.Job {
+	t.Helper()
+	if err := engine.Run(t.Context(), job.ID); err != nil {
 		t.Fatal(err)
 	}
-	request, err := engine.Store.StartRemoval(t.Context(), job.ID, engine.Now())
+	adapter.imported = []servarr.ImportedFile{importReceipt(engine.Now())}
+	if err := engine.Run(t.Context(), job.ID); err != nil {
+		t.Fatal(err)
+	}
+	confirmed, err := engine.Store.Get(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	queue := &removalQueue{entries: []queuefinalize.Entry{{
-		QueueID: job.QueueID, DownloadID: job.DownloadID, SubjectID: 1,
-		Status: "completed", TrackedDownloadStatus: "warning",
-	}}}
-	if err := RemoveTracking(t.Context(), queue, request); err != nil {
-		t.Fatal(err)
-	}
-	if queue.blocklisted || len(queue.entries) != 0 {
-		t.Fatalf("unexpected cleanup: %+v", queue)
+	return confirmed
+}
+
+func TestCompleteLibraryKeepsUpgradeUntilImportConfirmed(t *testing.T) {
+	for _, service := range []jobs.Service{jobs.Radarr, jobs.Lidarr} {
+		t.Run(string(service), func(t *testing.T) {
+			engine, adapter, job := readyJobFixture(t, service)
+			scheduler, queue := removalScheduler(engine, job)
+			cleanup := func() {
+				t.Helper()
+				if err := scheduler.requestCompletedRemovals(t.Context(), []jobs.QueueKey{job.QueueKey()}); err != nil {
+					t.Fatal(err)
+				}
+				if err := scheduler.removeRequested(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			cleanup()
+			if len(queue.entries) != 1 {
+				t.Fatal("removed an upgrade before it could be repaired")
+			}
+
+			confirmImport(t, engine, adapter, job)
+			cleanup()
+			if queue.blocklisted || len(queue.entries) != 0 {
+				t.Fatalf("unexpected cleanup after import: %+v", queue)
+			}
+		})
 	}
 }
 
-func TestAbsentUninspectedDownloadCompletesOnlyAutomaticCleanup(t *testing.T) {
+func TestAbsentDownloadCompletesOnlyAutomaticCleanup(t *testing.T) {
 	ctx := t.Context()
-	engine, _, _ := readyJobFixture(t, jobs.Radarr)
+	engine, adapter, ready := readyJobFixture(t, jobs.Radarr)
 	queue := &removalQueue{}
 	scheduler := &Scheduler{
 		Store: engine.Store, Name: jobs.Radarr, Now: engine.Now,
@@ -151,10 +175,7 @@ func TestAbsentUninspectedDownloadCompletesOnlyAutomaticCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cleanup, err := engine.Store.Observe(ctx, jobs.Job{Service: jobs.Radarr, QueueID: 8, DownloadID: "gone"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	cleanup := confirmImport(t, engine, adapter, ready)
 	if err := engine.Store.RequestCleanup(ctx, cleanup, engine.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -267,17 +288,23 @@ func (service *removalService) Remove(ctx context.Context, job jobs.Job) error {
 func removalFixture(t *testing.T, app jobs.Service) (*Scheduler, *removalQueue, jobs.Job) {
 	t.Helper()
 	engine, _, job := readyJobFixture(t, app)
+	if err := engine.Store.RequestRemoval(t.Context(), job, false, engine.Now()); err != nil {
+		t.Fatal(err)
+	}
+	scheduler, queue := removalScheduler(engine, job)
+	return scheduler, queue, job
+}
+
+func removalScheduler(engine *Engine, job jobs.Job) (*Scheduler, *removalQueue) {
 	queue := &removalQueue{fingerprint: job.SourceFingerprint, entries: []queuefinalize.Entry{{
 		QueueID: job.QueueID, DownloadID: job.DownloadID, SubjectID: 1,
 		Status: "completed", TrackedDownloadStatus: "warning",
 	}}}
-	if err := engine.Store.RequestRemoval(t.Context(), job, false, engine.Now()); err != nil {
-		t.Fatal(err)
-	}
 	return &Scheduler{
-		Store: engine.Store, Name: app, Now: engine.Now,
-		Service: &removalService{queue: queue},
-	}, queue, job
+		Store: engine.Store, Name: job.Service, Now: engine.Now,
+		Service:  &removalService{queue: queue},
+		Disabled: func() (bool, error) { return false, nil },
+	}, queue
 }
 
 func readRemovalJob(t *testing.T, scheduler *Scheduler, id int64) jobs.Job {
