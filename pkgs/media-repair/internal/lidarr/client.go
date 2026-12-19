@@ -64,7 +64,7 @@ func New(baseURL, apiKey string, httpClient *http.Client) (*Client, error) {
 }
 
 func (client *Client) ReadQueue(ctx context.Context) ([]QueueRecord, error) {
-	observed, err := servarr.ReadQueue(ctx, "Lidarr", client.readQueuePage)
+	observed, err := servarr.ReadPages(ctx, "Lidarr queue", client.readQueuePage)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (client *Client) readQueuePage(
 	ctx context.Context,
 	page int,
 	pageSize int,
-) (servarr.QueuePage[queueRecord], error) {
+) (servarr.Page[queueRecord], error) {
 	request := &starr.PageReq{
 		Page: page, PageSize: pageSize, SortKey: "added", SortDir: starr.SortAscend,
 	}
@@ -123,7 +123,7 @@ func (client *Client) readQueuePage(
 	}
 	pageRequest := starr.Request{URI: starrLidarr.APIver + "/queue", Query: request.Params()}
 	if err := client.api.GetInto(ctx, pageRequest, &response); err != nil {
-		return servarr.QueuePage[queueRecord]{}, servarr.NormalizeRequestError(
+		return servarr.Page[queueRecord]{}, servarr.NormalizeRequestError(
 			"Lidarr",
 			fmt.Sprintf("read Lidarr queue page %d", page),
 			err,
@@ -133,7 +133,7 @@ func (client *Client) readQueuePage(
 	for index, record := range response.Records {
 		records[index] = queueRecord{page: page, index: index, record: record}
 	}
-	return servarr.QueuePage[queueRecord]{
+	return servarr.Page[queueRecord]{
 		Number:       response.Page,
 		Size:         response.PageSize,
 		TotalRecords: response.TotalRecords,

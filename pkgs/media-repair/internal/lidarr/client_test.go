@@ -26,7 +26,7 @@ func TestReadQueueUsesSharedBoundedPagination(t *testing.T) {
 			return
 		}
 		query := request.URL.Query()
-		if query.Get("pageSize") != strconv.Itoa(servarr.QueuePageSize) ||
+		if query.Get("pageSize") != strconv.Itoa(servarr.PageSize) ||
 			query.Get("sortKey") != "added" ||
 			query.Get("sortDirection") != "ascending" ||
 			query.Get("includeUnknownArtistItems") != "true" ||
@@ -52,7 +52,7 @@ func TestReadQueueUsesSharedBoundedPagination(t *testing.T) {
 		}
 		writer.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(writer).Encode(map[string]any{
-			"page": page, "pageSize": servarr.QueuePageSize,
+			"page": page, "pageSize": servarr.PageSize,
 			"totalRecords": 2, "records": []any{record},
 		})
 	}))

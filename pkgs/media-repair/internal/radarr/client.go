@@ -14,9 +14,8 @@ import (
 )
 
 const (
-	queuePageSize              = servarr.QueuePageSize
-	maximumQueuePages          = servarr.MaximumQueuePages
-	maximumQueueRecords        = servarr.MaximumQueueRecords
+	queuePageSize              = servarr.PageSize
+	maximumQueueRecords        = servarr.MaximumRecords
 	maximumRadarrResponseBytes = servarr.MaximumResponseBytes
 )
 
@@ -39,7 +38,7 @@ func New(baseURL, apiKey string, httpClient *http.Client) (*Client, error) {
 var _ controller.RadarrQueueReader = (*Client)(nil)
 
 func (client *Client) ReadQueue(ctx context.Context) ([]controller.RadarrQueueRecord, error) {
-	observed, err := servarr.ReadQueue(ctx, "Radarr", client.readQueuePage)
+	observed, err := servarr.ReadPages(ctx, "Radarr queue", client.readQueuePage)
 	if err != nil {
 		return nil, err
 	}
@@ -78,19 +77,19 @@ func (client *Client) readQueuePage(
 	ctx context.Context,
 	page int,
 	pageSize int,
-) (servarr.QueuePage[queueRecord], error) {
+) (servarr.Page[queueRecord], error) {
 	response, err := client.api.GetQueuePageContext(ctx, queuePageRequest(page, pageSize))
 	if err != nil {
-		return servarr.QueuePage[queueRecord]{}, normalizePageError(page, err)
+		return servarr.Page[queueRecord]{}, normalizePageError(page, err)
 	}
 	if response == nil {
-		return servarr.QueuePage[queueRecord]{}, fmt.Errorf("Radarr queue page %d is nil", page)
+		return servarr.Page[queueRecord]{}, fmt.Errorf("Radarr queue page %d is nil", page)
 	}
 	records := make([]queueRecord, len(response.Records))
 	for index, record := range response.Records {
 		records[index] = queueRecord{page: page, index: index, record: record}
 	}
-	return servarr.QueuePage[queueRecord]{
+	return servarr.Page[queueRecord]{
 		Number:       response.Page,
 		Size:         response.PageSize,
 		TotalRecords: response.TotalRecords,

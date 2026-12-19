@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
-	starrRadarr "golift.io/starr/radarr"
 )
 
 const importedHistoryEvent = "downloadFolderImported"
@@ -36,7 +35,7 @@ func (client *Client) ReadImportedFiles(
 	return imports, nil
 }
 
-func mapImportedFile(record *starrRadarr.HistoryRecord) (servarr.ImportedFile, error) {
+func mapImportedFile(record *servarr.HistoryRecord) (servarr.ImportedFile, error) {
 	movieFileID, err := strconv.ParseInt(record.Data.FileID, 10, 64)
 	if err != nil || movieFileID <= 0 {
 		return servarr.ImportedFile{}, fmt.Errorf(
