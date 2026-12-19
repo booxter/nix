@@ -22,7 +22,6 @@ pythonPackages.buildPythonApplication {
   build-system = [ pythonPackages.setuptools ];
   dependencies = with pythonPackages; [
     atomicFileWrites
-    natsort
     pydantic
     semantic-version
   ];
@@ -64,9 +63,6 @@ pythonPackages.buildPythonApplication {
     "PACKAGE_UPDATES_NIX_STORE"
     (pkgs.lib.getExe' pkgs.nix "nix-store")
     "--set"
-    "PACKAGE_UPDATES_NIX_PREFETCH_DOCKER"
-    (pkgs.lib.getExe pkgs.nix-prefetch-docker)
-    "--set"
     "PACKAGE_UPDATES_NIX_UPDATE"
     (pkgs.lib.getExe pkgs.nix-update)
     "--set"
@@ -78,9 +74,6 @@ pythonPackages.buildPythonApplication {
     "--set"
     "PACKAGE_UPDATES_RUSTC"
     (pkgs.lib.getExe pkgs.rustc)
-    "--set"
-    "PACKAGE_UPDATES_SKOPEO"
-    (pkgs.lib.getExe pkgs.skopeo)
   ];
 
   preCheck = ''
@@ -90,7 +83,7 @@ pythonPackages.buildPythonApplication {
   pythonImportsCheck = [ "package_updates" ];
 
   meta = {
-    description = "Typed package and OCI update automation";
+    description = "Typed package update automation";
     license = pkgs.lib.licenses.mit;
     mainProgram = "update-packages";
     platforms = pkgs.lib.platforms.unix;

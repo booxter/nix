@@ -1,1 +1,1 @@
-"""Package and OCI update automation."""
+"""Package update automation."""

@@ -15,7 +15,6 @@ function schemaFiles(service) {
   );
 }
 const schemaPaths = Object.keys(schemas).flatMap(schemaFiles);
-const images = require("../../apps/package-updates/oci-targets.json");
 
 function allowedPaths(app, target) {
   const matches = (entry) => entry.attr === target;
@@ -24,9 +23,6 @@ function allowedPaths(app, target) {
     if (pkg?.files?.length) {
       return pkg.files;
     }
-  }
-  if (app === "update-oci-images" && Object.hasOwn(images, target)) {
-    return [images[target].path];
   }
   if (app === "update-go-modules") {
     const mod = go.targets.find(matches);

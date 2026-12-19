@@ -11,9 +11,9 @@ from package_updates.models import (
     PackageTarget,
     PackageTargets,
 )
-from package_updates.plan import Images, UpdateJob, plan_updates, run_cli
+from package_updates.plan import UpdateJob, plan_updates, run_cli
 
-Inventories = tuple[PackageTargets, ModuleTargets, ModuleTargets, Images]
+Inventories = tuple[PackageTargets, ModuleTargets, ModuleTargets]
 
 
 @pytest.fixture
@@ -31,7 +31,6 @@ def inventories() -> Inventories:
         ModuleTargets(
             targets=(ModuleTarget(attr="rust-tool", system="x86_64-linux", directory="crate"),)
         ),
-        Images.model_validate({"registry/image": {"path": "images/example.nix"}}),
     )
 
 
@@ -64,12 +63,6 @@ def test_plans_all_targets_with_existing_pr_metadata(
             runner="nix-ci",
             title="rust-tool: update Rust dependencies",
         ),
-        UpdateJob(
-            target="registry/image",
-            app="update-oci-images",
-            runner="nix-ci",
-            title="registry/image: update container image",
-        ),
     )
 
 
@@ -79,15 +72,13 @@ def test_plans_all_targets_with_existing_pr_metadata(
         ({"target": "mac.app"}, ["mac.app"]),
         ({"go_target": "go-tool"}, ["go-tool"]),
         ({"rust_target": "rust-tool"}, ["rust-tool"]),
-        ({"oci_target": "registry/image"}, ["registry/image"]),
         (
             {
                 "target": "mac.app",
                 "go_target": "go-tool",
                 "rust_target": "rust-tool",
-                "oci_target": "registry/image",
             },
-            ["mac.app", "go-tool", "rust-tool", "registry/image"],
+            ["mac.app", "go-tool", "rust-tool"],
         ),
     ],
 )
@@ -105,7 +96,6 @@ def test_selects_requested_kinds(
         ({"target": "missing"}, "No update-packages targets matched: missing"),
         ({"go_target": "missing"}, "No update-go-modules targets matched: missing"),
         ({"rust_target": "missing"}, "No update-rust-crates targets matched: missing"),
-        ({"oci_target": "missing"}, "No update-oci-images targets matched: missing"),
     ],
 )
 def test_unknown_target_fails(
@@ -126,7 +116,6 @@ def repo(tmp_path: Path, inventories: Inventories) -> Path:
     (inventory / "targets.json").write_text(inventories[0].model_dump_json())
     (inventory / "go-targets.json").write_text(inventories[1].model_dump_json())
     (inventory / "rust-targets.json").write_text(inventories[2].model_dump_json())
-    (inventory / "oci-targets.json").write_text(inventories[3].model_dump_json())
     return tmp_path
 
 
@@ -138,7 +127,6 @@ def test_cli_emits_matrix_for_all_targets(repo: Path, capsys: pytest.CaptureFixt
         "mac.app",
         "go-tool",
         "rust-tool",
-        "registry/image",
     ]
 
 
@@ -164,6 +152,6 @@ def test_cli_reports_failures(repo: Path, capsys: pytest.CaptureFixture[str]) ->
     assert not output.out
     assert "No update-packages targets matched: missing" in output.err
 
-    (repo / "apps/package-updates/oci-targets.json").write_text("not JSON")
+    (repo / "apps/package-updates/targets.json").write_text("not JSON")
     assert run_cli([], repo) == 1
     assert capsys.readouterr().err

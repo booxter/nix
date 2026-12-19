@@ -10,9 +10,6 @@ const root = path.resolve(__dirname, "../../..");
 
 test("each scheduled target has its own existing update files", () => {
   const seen = new Set();
-  const images = Object.keys(
-    require("../../../apps/package-updates/oci-targets.json"),
-  );
   const inventories = [
     ["update-packages", "targets"],
     ["update-go-modules", "go-targets"],
@@ -24,10 +21,7 @@ test("each scheduled target has its own existing update files", () => {
     );
     return targets.map(({ attr }) => [app, attr]);
   });
-  for (const [app, target] of [
-    ...jobs,
-    ...images.map((image) => ["update-oci-images", image]),
-  ]) {
+  for (const [app, target] of jobs) {
     for (const file of allowedPaths(app, target)) {
       assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
       assert.ok(!seen.has(file), file);

@@ -86,13 +86,13 @@ test("matrix failures share one owner-assigned issue until the schedule recovers
   const repo = new Repository();
   await repo.finish(run(1, "failure"), [
     failedJob("Package source (nico)", "Update package sources"),
-    failedJob("OCI image tag (seerr)", "Update OCI image tags", 2),
+    failedJob("Go module (example)", "Update Go dependencies", 2),
   ]);
   const [issue] = repo.issues;
   assert.deepEqual(issue.assignees, ["example"]);
   assert.match(issue.title, /Package updates/);
   assert.match(issue.body, /Package source \(nico\)/);
-  assert.match(issue.body, /Update OCI image tags/);
+  assert.match(issue.body, /Update Go dependencies/);
 
   await repo.finish(run(2, "failure"), [
     failedJob("Plan update targets", "Plan targets"),

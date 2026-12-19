@@ -64,8 +64,6 @@ class ToolPaths:
     nix: str
     nix_store: str
     nix_update: str
-    nix_prefetch_docker: str
-    skopeo: str
     select_nodejs: str
 
     @classmethod
@@ -74,10 +72,6 @@ class ToolPaths:
             nix=os.environ.get("PACKAGE_UPDATES_NIX", "nix"),
             nix_store=os.environ.get("PACKAGE_UPDATES_NIX_STORE", "nix-store"),
             nix_update=os.environ.get("PACKAGE_UPDATES_NIX_UPDATE", "nix-update"),
-            nix_prefetch_docker=os.environ.get(
-                "PACKAGE_UPDATES_NIX_PREFETCH_DOCKER", "nix-prefetch-docker"
-            ),
-            skopeo=os.environ.get("PACKAGE_UPDATES_SKOPEO", "skopeo"),
             select_nodejs=os.environ.get(
                 "PACKAGE_UPDATES_SELECT_NODEJS",
                 str(Path(sys.argv[0]).resolve().with_name("select-nodejs")),
