@@ -339,28 +339,6 @@
         '';
       });
 
-      vikunja = prev.vikunja.overrideAttrs (
-        old:
-        let
-          frontend = prev.vikunja.frontend.overrideAttrs (frontendOld: {
-            patches = (frontendOld.patches or [ ]) ++ [
-              # TODO: send upstream.
-              # Confirm label creation from the multiselect input.
-              ../patches/vikunja-confirm-label-creation.patch
-            ];
-          });
-        in
-        {
-          inherit frontend;
-          prePatch = ''
-            cp -r ${frontend} frontend/dist
-          '';
-          passthru = old.passthru // {
-            inherit frontend;
-          };
-        }
-      );
-
       shelfmark = prev.shelfmark.overrideAttrs (old: {
         postPatch = (old.postPatch or "") + ''
           PYTHONPYCACHEPREFIX="$TMPDIR/shelfmark-pycache" \
