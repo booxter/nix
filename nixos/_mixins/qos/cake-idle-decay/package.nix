@@ -3,7 +3,7 @@ pkgs.stdenv.mkDerivation {
   pname = "cake-idle-decay-module";
   inherit (kernel) version;
 
-  src = kernel.src;
+  inherit (kernel) src;
   unpackPhase = ''
     tar -xf "$src" --strip-components=3 --wildcards '*/net/sched/sch_cake.c'
   '';

@@ -56,7 +56,7 @@ let
     Host *
   '';
   signingKey = pkgs.callPackage ./pkgs/git-hardware-signing-key {
-    openssh = sshBackend.openssh;
+    inherit (sshBackend) openssh;
     approvedKeysFile = pkgs.writeText "hardware-signing-keys" (
       lib.concatMapStrings (key: key + "\n") sshKeys.hardware
     );

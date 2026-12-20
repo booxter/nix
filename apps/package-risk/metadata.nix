@@ -6,7 +6,7 @@ let
     if request.kind == "nixos" then flake.nixosConfigurations else flake.darwinConfigurations;
   pkgs = configurations.${request.config}.pkgs;
 
-  isAttrs = builtins.isAttrs;
+  inherit (builtins) isAttrs;
   isDerivation = value: isAttrs value && (value.type or null) == "derivation";
 
   safeAttr =

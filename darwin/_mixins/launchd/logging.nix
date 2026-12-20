@@ -46,7 +46,7 @@ let
         lib.concatMap (
           job:
           let
-            serviceConfig = job.serviceConfig;
+            inherit (job) serviceConfig;
           in
           builtins.filter (path: path != null) [
             serviceConfig.StandardOutPath

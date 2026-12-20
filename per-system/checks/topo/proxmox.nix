@@ -53,39 +53,39 @@ let
     clusterName: builtins.length (lib.unique (map upsServerFor (membersForCluster clusterName))) != 1
   ) clusterNames;
 in
-lib.optional (duplicateNodes != [ ]) (
-  "Proxmox nodes belong to multiple clusters: ${lib.concatStringsSep ", " duplicateNodes}"
-)
-++ lib.optional (invalidNodes != [ ]) (
-  "Proxmox nodes must name managed NixOS hosts: ${lib.concatStringsSep ", " invalidNodes}"
-)
-++ lib.optional (invalidGuests != [ ]) (
-  "Proxmox guests must name managed NixOS hosts: ${lib.concatStringsSep ", " invalidGuests}"
-)
-++ lib.optional (unknownGuestClusters != [ ]) (
-  "Proxmox guests reference unknown clusters: ${lib.concatStringsSep ", " unknownGuestClusters}"
-)
-++ lib.optional (unknownNodeClusters != [ ]) (
-  "Proxmox nodes reference unknown clusters: ${lib.concatStringsSep ", " unknownNodeClusters}"
-)
-++ lib.optional (missingNodeMappings != [ ]) (
-  "Proxmox cluster nodes need direct mappings: ${lib.concatStringsSep ", " missingNodeMappings}"
-)
-++ lib.optional (invalidNodeMappings != [ ]) (
-  "Proxmox node mappings must agree with cluster membership: ${lib.concatStringsSep ", " invalidNodeMappings}"
-)
-++ lib.optional (nodeGuests != [ ]) (
-  "hosts cannot be both Proxmox nodes and guests: ${lib.concatStringsSep ", " nodeGuests}"
-)
-++ lib.optional (emptyClusters != [ ]) (
-  "Proxmox clusters must contain nodes: ${lib.concatStringsSep ", " emptyClusters}"
-)
-++ lib.optional (invalidControllers != [ ]) (
-  "Proxmox cluster controllers must be cluster nodes: ${lib.concatStringsSep ", " invalidControllers}"
-)
-++ lib.optional (realmMismatches != [ ]) (
-  "Proxmox cluster members must share a realm: ${lib.concatStringsSep ", " realmMismatches}"
-)
-++ lib.optional (upsMismatches != [ ]) (
-  "Proxmox cluster members must use one UPS server: ${lib.concatStringsSep ", " upsMismatches}"
-)
+lib.optional (
+  duplicateNodes != [ ]
+) "Proxmox nodes belong to multiple clusters: ${lib.concatStringsSep ", " duplicateNodes}"
+++ lib.optional (
+  invalidNodes != [ ]
+) "Proxmox nodes must name managed NixOS hosts: ${lib.concatStringsSep ", " invalidNodes}"
+++ lib.optional (
+  invalidGuests != [ ]
+) "Proxmox guests must name managed NixOS hosts: ${lib.concatStringsSep ", " invalidGuests}"
+++ lib.optional (
+  unknownGuestClusters != [ ]
+) "Proxmox guests reference unknown clusters: ${lib.concatStringsSep ", " unknownGuestClusters}"
+++ lib.optional (
+  unknownNodeClusters != [ ]
+) "Proxmox nodes reference unknown clusters: ${lib.concatStringsSep ", " unknownNodeClusters}"
+++ lib.optional (
+  missingNodeMappings != [ ]
+) "Proxmox cluster nodes need direct mappings: ${lib.concatStringsSep ", " missingNodeMappings}"
+++
+  lib.optional (invalidNodeMappings != [ ])
+    "Proxmox node mappings must agree with cluster membership: ${lib.concatStringsSep ", " invalidNodeMappings}"
+++ lib.optional (
+  nodeGuests != [ ]
+) "hosts cannot be both Proxmox nodes and guests: ${lib.concatStringsSep ", " nodeGuests}"
+++ lib.optional (
+  emptyClusters != [ ]
+) "Proxmox clusters must contain nodes: ${lib.concatStringsSep ", " emptyClusters}"
+++
+  lib.optional (invalidControllers != [ ])
+    "Proxmox cluster controllers must be cluster nodes: ${lib.concatStringsSep ", " invalidControllers}"
+++ lib.optional (
+  realmMismatches != [ ]
+) "Proxmox cluster members must share a realm: ${lib.concatStringsSep ", " realmMismatches}"
+++ lib.optional (
+  upsMismatches != [ ]
+) "Proxmox cluster members must use one UPS server: ${lib.concatStringsSep ", " upsMismatches}"

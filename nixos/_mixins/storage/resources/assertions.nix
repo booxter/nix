@@ -54,7 +54,7 @@ in
     lib.mapAttrsToList (path: _: {
       assertion = safeRelativePath path || path == ".";
       message = "storage resource ${resource.providerName}.${resource.resourceName} has unsafe directory path '${path}'";
-    }) (resource.directories)
+    }) resource.directories
   ) (builtins.attrValues model.localResources)
   ++ lib.concatMap (
     claim:
@@ -67,7 +67,7 @@ in
     ++ lib.mapAttrsToList (path: _: {
       assertion = safeRelativePath path || path == ".";
       message = "host.storage.claims.${claim.claimName} has unsafe directory path '${path}'";
-    }) (claim.directories)
+    }) claim.directories
   ) (builtins.attrValues model.localClaims)
   ++ lib.mapAttrsToList (path: definitions: {
     assertion = directoryDefinitionsAgree definitions;

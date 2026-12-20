@@ -43,7 +43,7 @@ in
     };
 
     users.users.${model.user} = {
-      group = model.group;
+      inherit (model) group;
       home = lib.mkForce "/var/empty";
       isSystemUser = true;
     };

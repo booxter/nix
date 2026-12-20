@@ -12,7 +12,7 @@ let
   siteNetwork = import ../../../../common/_lib/site-network.nix { inherit config; };
   webDnsRecords = import ../../../_lib/fleet-web-dns-records.nix {
     fleetServices = fleetWebServices;
-    addressFor = siteNetwork.addressFor;
+    inherit (siteNetwork) addressFor;
     lanDomain = config.host.network.lanDomain;
   };
   wireguardStaticRoutes = lib.mapAttrsToList (name: network: {
@@ -23,12 +23,12 @@ let
   }) config.host.wireguard.networks;
   environment = import ./environment.nix {
     inherit webDnsRecords;
-    addressFor = siteNetwork.addressFor;
+    inherit (siteNetwork) addressFor;
     baseUrl = controller.endpoint;
     lan = config.host.site.lan;
     lanDomain = config.host.network.lanDomain;
     reservations = config.host.site.lan.reservations;
-    site = controller.site;
+    inherit (controller) site;
     staticRoutes = wireguardStaticRoutes;
   };
   payloadHash = builtins.hashString "sha256" (builtins.toJSON environment);
@@ -98,7 +98,7 @@ in
         "network-online.target"
         "sops-install-secrets.service"
       ];
-      environment = environment;
+      inherit environment;
       serviceConfig = {
         Type = "oneshot";
         User = serviceAccount;

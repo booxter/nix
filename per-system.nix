@@ -6,7 +6,7 @@
 }:
 let
   nixpkgsInput = inputs.nixpkgs;
-  lib = nixpkgsInput.lib;
+  inherit (nixpkgsInput) lib;
   plainPkgs = nixpkgsInput.legacyPackages.${system};
   pkgs = import nixpkgsInput {
     inherit system;

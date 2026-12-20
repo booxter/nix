@@ -21,18 +21,18 @@ let
     && hosts.${name}.realm != hosts.${ups.clients.${name}}.realm
   ) clientNames;
 in
-lib.optional (invalidServerHosts != [ ]) (
-  "UPS servers must name managed NixOS hosts: ${lib.concatStringsSep ", " invalidServerHosts}"
-)
-++ lib.optional (invalidClientHosts != [ ]) (
-  "UPS clients must name managed hosts: ${lib.concatStringsSep ", " invalidClientHosts}"
-)
-++ lib.optional (unknownClientServers != [ ]) (
-  "UPS clients reference unknown servers: ${lib.concatStringsSep ", " unknownClientServers}"
-)
-++ lib.optional (serverClients != [ ]) (
-  "hosts cannot be both UPS servers and clients: ${lib.concatStringsSep ", " serverClients}"
-)
-++ lib.optional (realmMismatches != [ ]) (
-  "UPS clients and servers must share a realm: ${lib.concatStringsSep ", " realmMismatches}"
-)
+lib.optional (
+  invalidServerHosts != [ ]
+) "UPS servers must name managed NixOS hosts: ${lib.concatStringsSep ", " invalidServerHosts}"
+++ lib.optional (
+  invalidClientHosts != [ ]
+) "UPS clients must name managed hosts: ${lib.concatStringsSep ", " invalidClientHosts}"
+++ lib.optional (
+  unknownClientServers != [ ]
+) "UPS clients reference unknown servers: ${lib.concatStringsSep ", " unknownClientServers}"
+++ lib.optional (
+  serverClients != [ ]
+) "hosts cannot be both UPS servers and clients: ${lib.concatStringsSep ", " serverClients}"
+++ lib.optional (
+  realmMismatches != [ ]
+) "UPS clients and servers must share a realm: ${lib.concatStringsSep ", " realmMismatches}"

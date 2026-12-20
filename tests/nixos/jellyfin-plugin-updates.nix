@@ -4,7 +4,7 @@ let
     localRevision:
     import ./jellyfin-plugin-updates/package.nix {
       inherit pkgs localRevision;
-      jellyfin = pkgs.jellyfin;
+      inherit (pkgs) jellyfin;
     };
   original = fixture 1;
   updated = fixture 2;

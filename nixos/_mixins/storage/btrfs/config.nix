@@ -13,7 +13,7 @@ let
   btrfs = lib.getExe pkgs.btrfs-progs;
   btrfsMounts = helpers.btrfsMounts config.fileSystems;
   scrubMountPoints = map (mount: mount.mountPoint) btrfsMounts;
-  snapshots = cfg.snapshots;
+  inherit (cfg) snapshots;
   command =
     arguments:
     utils.escapeSystemdExecArgs (

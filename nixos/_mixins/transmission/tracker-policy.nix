@@ -63,7 +63,7 @@ in
 
     sops.templates."transmission-tracker-aliases.json" = {
       owner = model.user;
-      group = model.group;
+      inherit (model) group;
       mode = "0400";
       content = builtins.toJSON (
         lib.mapAttrs (

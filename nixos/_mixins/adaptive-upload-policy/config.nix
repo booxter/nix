@@ -91,7 +91,7 @@ let
         {
           executable = lib.getExe qosModel.package;
           config_file = qosModel.configFiles.${qosOutput.profile};
-          limit = qosOutput.limit;
+          inherit (qosOutput) limit;
         };
   };
   command =
@@ -139,7 +139,7 @@ in
           limits = {
             ${qosDestination.limit} = {
               rateMbit = lib.mkDefault cfg.fallbackRateMbit;
-              queue = qosDestination.queue;
+              inherit (qosDestination) queue;
               match = {
                 inherit (qosDestination.match) protocol;
                 destinationPort = qosDestination.match.remotePort;
@@ -257,7 +257,7 @@ in
         host.observability.lanWan.wanEgressOverride =
           lib.mkIf (qosDestination != null && qosDestination.accountingName != null)
             {
-              interface = qosDestination.interface;
+              inherit (qosDestination) interface;
               name = qosDestination.accountingName;
               udpDestinationPort = qosDestination.match.remotePort;
               tcClass = qosModel.classIds.${qosProfileName}.${qosDestination.limit};

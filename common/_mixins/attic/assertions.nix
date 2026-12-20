@@ -11,9 +11,9 @@ in
     {
       assertion = builtins.all (
         serverName:
-        builtins.all (cacheName: !(servers.${serverName}.caches.${cacheName}.public or false)) (
-          publishCaches.${serverName}
-        )
+        builtins.all (
+          cacheName: !(servers.${serverName}.caches.${cacheName}.public or false)
+        ) publishCaches.${serverName}
       ) knownPublishServerNames;
       message = "Daemon build hooks may publish only to internal caches; public uploads belong to CI jobs.";
     }
@@ -45,9 +45,9 @@ in
     {
       assertion = builtins.all (
         serverName:
-        builtins.all (cacheName: builtins.hasAttr cacheName servers.${serverName}.caches) (
-          publishCaches.${serverName}
-        )
+        builtins.all (
+          cacheName: builtins.hasAttr cacheName servers.${serverName}.caches
+        ) publishCaches.${serverName}
       ) knownPublishServerNames;
       message = "Attic publish targets must reference caches on their selected server";
     }

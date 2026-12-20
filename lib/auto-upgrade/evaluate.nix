@@ -18,7 +18,7 @@ let
     import ./plan.nix {
       hostNames = hostNamesForRealm realm;
       inherit claimsByHost lib;
-      policy = inventory.policy;
+      inherit (inventory) policy;
     }
   );
   calculatedPlans = lib.foldl' (
@@ -68,12 +68,12 @@ in
     ;
   errors =
     realmErrors
-    ++ lib.optional (missingHosts != [ ]) (
-      "auto-upgrade schedule inventory is missing hosts: ${lib.concatStringsSep ", " missingHosts}"
-    )
-    ++ lib.optional (extraHosts != [ ]) (
-      "auto-upgrade schedule inventory has unknown hosts: ${lib.concatStringsSep ", " extraHosts}"
-    )
+    ++ lib.optional (
+      missingHosts != [ ]
+    ) "auto-upgrade schedule inventory is missing hosts: ${lib.concatStringsSep ", " missingHosts}"
+    ++ lib.optional (
+      extraHosts != [ ]
+    ) "auto-upgrade schedule inventory has unknown hosts: ${lib.concatStringsSep ", " extraHosts}"
     ++ map (
       hostName:
       "auto-upgrade schedule for '${hostName}' is ${

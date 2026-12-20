@@ -50,7 +50,7 @@ in
       ups.${cfg.name} = {
         driver = "usbhid-ups";
         port = "auto";
-        description = cfg.description;
+        inherit (cfg) description;
       };
 
       upsd.listen = [

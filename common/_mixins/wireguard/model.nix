@@ -11,7 +11,7 @@ let
   topologyFor =
     networkName: candidate:
     let
-      server = candidate.server;
+      inherit (candidate) server;
       managedPeers = builtins.listToAttrs (
         map
           ({ hostName, client }: {
@@ -39,7 +39,7 @@ let
     in
     {
       inherit duplicatePeerNames;
-      cidr = server.cidr;
+      inherit (server) cidr;
       clientPolicy = server.clientPolicy // {
         persistentKeepalive = server.clientPolicy.persistentKeepalive or 25;
       };

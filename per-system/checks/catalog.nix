@@ -66,21 +66,25 @@ let
             touch "$out"
           '';
       agent-mcp = import ./agent-mcp.nix { inherit lib pkgs; };
-      auth-request = pkgs.auth-request;
+      inherit (pkgs)
+        auth-request
+        codex-launcher
+        gpclient
+        letterboxd-sync
+        media-repair-contracts
+        pass-idle
+        proxmox-bootstrap
+        ssh-device
+        ssh-ticket
+        ssh-ticket-yubikey
+        ;
       check-commit-message = pkgs.callPackage ../../hm/_mixins/dev/scm/pkgs/check-commit-message { };
       hardware-signing = import ./hardware-signing.nix { inherit pkgs; };
       claude-statusline = pkgs.callPackage ../../hm/_mixins/dev/agents/claude/statusline { };
       claude-worktree = pkgs.callPackage ../../hm/_mixins/dev/agents/claude/worktree { };
-      codex-launcher = pkgs.codex-launcher;
       darwin-etc = import ./darwin-etc.nix { inherit inputs lib pkgs; };
       darwin-tmpfiles = import ./darwin-tmpfiles.nix { inherit lib pkgs; };
-      media-repair-contracts = pkgs.media-repair-contracts;
-      letterboxd-sync = pkgs.letterboxd-sync;
-      pass-idle = pkgs.pass-idle;
-      ssh-device = pkgs.ssh-device;
       ssh-agent-pin = import ./ssh-agent-pin { inherit pkgs; };
-      ssh-ticket = pkgs.ssh-ticket;
-      ssh-ticket-yubikey = pkgs.ssh-ticket-yubikey;
       shelfmark-config-package = pkgs.callPackage ../../nixos/_mixins/shelfmark/applier { };
       jellyfin-config-package = pkgs.callPackage ../../nixos/_mixins/jellyfin/applier { };
       servarr-config-package = pkgs.callPackage ../../nixos/_mixins/servarr/applier { };
@@ -88,8 +92,6 @@ let
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };
       settings-schema = pkgs.callPackage ./settings-schema.nix { };
       pass-indicator = import ./pass-indicator.nix { inherit pkgs; };
-      proxmox-bootstrap = pkgs.proxmox-bootstrap;
-      gpclient = pkgs.gpclient;
       nr = pkgs.callPackage ../../hm/_mixins/dev/nix/pkgs/nr { };
       nixpkgs-runners = pkgs.callPackage ../../hm/_mixins/remote-control/pkgs { };
     }
@@ -101,15 +103,13 @@ let
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
       pinepods-config-package = pkgs.callPackage ../../nixos/_mixins/pinepods/package { };
       aurral-config-package = pkgs.callPackage ../../nixos/_mixins/aurral/package { };
-      oomd = pkgs.oomd;
-      memory-reclaim-metrics = pkgs.memory-reclaim-metrics;
+      inherit (pkgs) media-repair-planner memory-reclaim-metrics oomd;
       repairr-package = pkgs.repairr;
       nv-gpconnect = pkgs.callPackage ../../nixos/nv/pkgs/gpconnect {
         interface = "lo";
         portalFile = "/run/secrets/gpclient/portal";
         port = 38080;
       };
-      media-repair-planner = pkgs.media-repair-planner;
     };
   collisions = lib.intersectLists (builtins.attrNames batchChecks) (builtins.attrNames nixosTests);
 in

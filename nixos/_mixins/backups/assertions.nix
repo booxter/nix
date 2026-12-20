@@ -32,7 +32,7 @@ in
         }
       ]) sources
     )
-    ++ lib.optionals (server != null) ([
+    ++ lib.optionals (server != null) [
       {
         assertion = server.repositories != { };
         message = "host.backups.server.repositories must not be empty";
@@ -42,7 +42,7 @@ in
           server.offsite == null || server.offsite.backend != "s3" || server.offsite.endpoint != null;
         message = "host.backups.server.offsite.endpoint is required for S3 replication";
       }
-    ])
+    ]
     ++ lib.optional (server != null && server.offsite != null && server.offsite.qos) {
       assertion = config.host.network.primaryInterface != null;
       message = "backup cloud-offload policy requires host.network.primaryInterface";

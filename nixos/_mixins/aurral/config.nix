@@ -47,7 +47,7 @@ in
 
     host.storage.claims.${cfg.storageClaim} = {
       directories.${model.flowRelativePath} = {
-        group = model.group;
+        inherit (model) group;
         mode = "2775";
       };
       attachments.aurral = { };
@@ -103,8 +103,7 @@ in
       enable = true;
       plugins = [ pkgs.aurralPlugins.lidarr ];
       dataDir = cfg.stateDir;
-      port = model.port;
-      user = model.user;
+      inherit (model) port user;
       group = model.user;
       directories = [ model.flowDir ];
       environment = {

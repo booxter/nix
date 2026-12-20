@@ -94,7 +94,7 @@ in
     };
 
     users.users.${model.user} = {
-      group = model.group;
+      inherit (model) group;
       home = "/var/empty";
       isSystemUser = true;
     };
@@ -161,7 +161,7 @@ in
 
     sops.secrets."shelfmark/api_key" = {
       owner = model.user;
-      group = model.group;
+      inherit (model) group;
       restartUnits = [
         "shelfmark.service"
         "shelfmark-config.service"
@@ -169,7 +169,7 @@ in
     };
     sops.templates."shelfmark.env" = {
       owner = model.user;
-      group = model.group;
+      inherit (model) group;
       mode = "0400";
       content = ''
         OIDC_CLIENT_SECRET=${model.oidcClient.secret.placeholder}

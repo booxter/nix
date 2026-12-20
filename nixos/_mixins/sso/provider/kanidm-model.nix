@@ -35,7 +35,7 @@ rec {
   kanidmProvisionGroups = lib.genAttrs sso.groups (_: { });
   kanidmProvisionPersons = lib.mapAttrs (name: person: {
     displayName = name;
-    groups = person.groups;
+    inherit (person) groups;
   }) sso.users;
   kanidmProvisionClients =
     secretPathFor:

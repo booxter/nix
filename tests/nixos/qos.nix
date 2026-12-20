@@ -119,9 +119,9 @@ pkgs.testers.runNixOSTest {
         };
 
         environment = {
-          etc."qos-test/classes.json".source = (pkgs.formats.json { }).generate "qos-test-classes.json" (
-            qosModel.classIds.adaptive_upload
-          );
+          etc."qos-test/classes.json".source =
+            (pkgs.formats.json { }).generate "qos-test-classes.json"
+              qosModel.classIds.adaptive_upload;
           etc."qos-test/config.json".source = qosModel.configFiles.adaptive_upload;
           systemPackages = [
             pkgs.iperf3

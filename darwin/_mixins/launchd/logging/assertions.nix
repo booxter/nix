@@ -24,7 +24,7 @@ let
       loggingAssertions = lib.mapAttrsToList (
         name: job:
         let
-          serviceConfig = job.serviceConfig;
+          inherit (job) serviceConfig;
           stdout = serviceConfig.StandardOutPath;
           stderr = serviceConfig.StandardErrorPath;
         in

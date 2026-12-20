@@ -175,12 +175,12 @@ in
       virtualHosts = lib.mapAttrs' (
         endpointName: endpoint:
         lib.nameValuePair "prometheus-mtls-${endpointName}" {
-          serverName = endpoint.serverName;
+          inherit (endpoint) serverName;
           onlySSL = true;
           listen = [
             {
               addr = endpoint.listenAddress;
-              port = endpoint.port;
+              inherit (endpoint) port;
               ssl = true;
             }
           ];

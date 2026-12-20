@@ -40,7 +40,7 @@ let
         else
           {
             inherit ingressHost;
-            hostName = publicDeclaration.hostName;
+            inherit (publicDeclaration) hostName;
             splitDnsHost = publicDeclaration.splitDnsHost or ingressHost;
             url = "https://${publicDeclaration.hostName}";
             locationExtraConfig = publicDeclaration.locationExtraConfig or "";
@@ -73,7 +73,7 @@ let
         {
           endpointName = metric.endpointName or defaultName;
           jobName = metric.jobName or defaultName;
-          port = metric.port;
+          inherit (metric) port;
           path = metric.path or "/metrics";
           discover = metric.discover or true;
           interval = metric.scrapeInterval or null;
@@ -108,7 +108,7 @@ let
             {
               id = dashboardDeclaration.id or id;
               icon = dashboardDeclaration.icon or "sh:${id}";
-              section = dashboardDeclaration.section;
+              inherit (dashboardDeclaration) section;
             };
       };
     };

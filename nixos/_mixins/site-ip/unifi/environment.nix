@@ -9,7 +9,7 @@
   webDnsRecords,
 }:
 let
-  netboot = lan.netboot;
+  inherit (lan) netboot;
 
   reservationInventoryJson = builtins.toJSON (
     map (

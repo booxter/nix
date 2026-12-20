@@ -4,29 +4,29 @@ let
     authorization = "<authorization>";
     clientId = "<client-id>";
   };
-  config =
-    (lib.evalModules {
-      specialArgs = { inherit osConfig pkgs; };
-      modules = [
-        ../../hm/_mixins/dev/agents/mcp-options.nix
-        {
-          host.hm.dev.agents.mcp.httpServers = {
-            authenticated = {
-              url = "https://example.test/mcp";
-              headers = {
-                Authorization.secret = "authorization";
-                X-Client = "coding-agent";
-              };
-            };
-            public.url = "https://public.example.test/mcp";
-            oauth = {
-              url = "https://oauth.example.test/mcp";
-              oauth.clientIds.codex.secret = "clientId";
+  evaluated = lib.evalModules {
+    specialArgs = { inherit osConfig pkgs; };
+    modules = [
+      ../../hm/_mixins/dev/agents/mcp-options.nix
+      {
+        host.hm.dev.agents.mcp.httpServers = {
+          authenticated = {
+            url = "https://example.test/mcp";
+            headers = {
+              Authorization.secret = "authorization";
+              X-Client = "coding-agent";
             };
           };
-        }
-      ];
-    }).config;
+          public.url = "https://public.example.test/mcp";
+          oauth = {
+            url = "https://oauth.example.test/mcp";
+            oauth.clientIds.codex.secret = "clientId";
+          };
+        };
+      }
+    ];
+  };
+  inherit (evaluated) config;
   mcps = import ../../hm/_mixins/dev/agents/mcp.nix { inherit config lib osConfig; };
   codex = import ../../hm/_mixins/dev/agents/codex/mcp.nix { inherit config lib osConfig; };
   claude = import ../../hm/_mixins/dev/agents/claude/mcp.nix { inherit lib mcps; };

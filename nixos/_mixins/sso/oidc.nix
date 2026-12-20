@@ -113,7 +113,7 @@ let
         assert issuerBaseUrl != null;
         issuerBaseUrl;
       openidBaseUrl = "${providerUrl}/oauth2/openid/${clientId}";
-      secret = registration.secret;
+      inherit (registration) secret;
     in
     registration
     // {
@@ -169,7 +169,7 @@ in
   config = {
     host.sso.oidc = {
       inherit baseScopes;
-      clients = clients;
+      inherit clients;
     };
 
     sops.secrets = lib.mapAttrs' (

@@ -17,7 +17,7 @@ let
     {
       "restic-${clientJob.name}" = {
         service = "restic-backups-${clientJob.name}";
-        title = clientJob.title;
+        inherit (clientJob) title;
         phase = "local";
       };
     }
@@ -50,7 +50,7 @@ let
     jobs = lib.mapAttrsToList (backupJob: job: {
       backup_job = backupJob;
       backup_title = job.title;
-      phase = job.phase;
+      inherit (job) phase;
       unit = "${job.service}.service";
     }) jobs;
   };
