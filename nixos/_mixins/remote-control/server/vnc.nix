@@ -60,7 +60,7 @@ let
     vendor = "LNX";
     product = displayResolution;
     serial = "Linux #0";
-    refreshRate = displayMode.refreshRate;
+    inherit (displayMode) refreshRate;
   };
 
   reframeConfigPath = instance: "/run/secrets-rendered/reframe-${instance}.conf";

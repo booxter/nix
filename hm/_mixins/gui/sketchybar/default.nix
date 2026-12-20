@@ -13,7 +13,7 @@ let
   pkiRootCa = pkgs.writeText "internal-pki-root-ca.crt" (builtins.readFile pkiRootCaPath);
   theme = import ./theme.nix {
     inherit config pkgs;
-    height = cfg.height;
+    inherit (cfg) height;
   };
 
   positionRank = {

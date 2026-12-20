@@ -5,7 +5,7 @@ let
   normalize =
     serviceName: service:
     let
-      internal = service.internal;
+      inherit (service) internal;
       localAliases = internal.localAliases ++ map (alias: "${alias}.local") internal.localAliases;
       serverAliases = localAliases ++ internal.aliases;
       publicAliases =

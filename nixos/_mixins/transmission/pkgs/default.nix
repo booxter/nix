@@ -7,8 +7,7 @@ let
 in
 {
   inherit common;
-  collector = trackerPrioritizer.collector;
-  prioritizer = trackerPrioritizer.prioritizer;
+  inherit (trackerPrioritizer) collector prioritizer;
   torrentCleaner = pkgs.callPackage ./torrent-cleaner {
     transmissionCommon = common;
   };

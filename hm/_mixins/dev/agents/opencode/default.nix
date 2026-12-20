@@ -21,7 +21,7 @@ in
       {
         enable = true;
         context = ../context.md;
-        skills = shared.skills;
+        inherit (shared) skills;
 
         settings = {
           update = "disable";

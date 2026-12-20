@@ -11,10 +11,10 @@ in
   config = lib.mkIf (model.cfg != null && model.ready) {
     services.romm = {
       enable = true;
-      user = model.user;
+      inherit (model) user;
       group = model.storageGroup;
       dataDir = model.basePath;
-      port = model.port;
+      inherit (model) port;
       nginx.enable = false;
       database = {
         createLocally = false;

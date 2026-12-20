@@ -14,7 +14,7 @@ in
       ${model.user} = {
         isSystemUser = true;
         group = storageGroup;
-        uid = model.uid;
+        inherit (model) uid;
       };
       ${config.services.nginx.user}.extraGroups = [ storageGroup ];
     };

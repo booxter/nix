@@ -4,7 +4,7 @@
   pythonRuffCheckHook,
 }:
 let
-  python = paperless-ngx.python;
+  inherit (paperless-ngx) python;
   pythonPackages = python.pkgs;
 in
 pythonPackages.buildPythonPackage {

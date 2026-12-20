@@ -71,10 +71,10 @@ let
   bootstrapConfig = (pkgs.formats.json { }).generate "step-ca-bootstrap.json" {
     stateDirectory = stateDir;
     name = authority.displayName;
-    url = authority.url;
+    inherit (authority) url;
     inherit dnsNames;
     address = ":${toString caPort}";
-    provisioner = authority.provisioner;
+    inherit (authority) provisioner;
     inherit (authority) certificateLifetime;
   };
   bootstrapCommand = utils.escapeSystemdExecArgs [

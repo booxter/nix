@@ -12,10 +12,10 @@ let
   logPath = "${config.home.homeDirectory}/Library/Logs/nix-darwin/podman-machine.log";
   machineConfig = (pkgs.formats.toml { }).generate "podman-machine.conf" {
     machine = {
-      cpus = cfg.cpus;
+      inherit (cfg) cpus;
       disk_size = cfg.diskSizeGiB;
       memory = cfg.memoryMiB;
-      provider = cfg.provider;
+      inherit (cfg) provider;
     };
   };
   podmanMachineEnsure = pkgs.callPackage ./pkgs/podman-machine-ensure {

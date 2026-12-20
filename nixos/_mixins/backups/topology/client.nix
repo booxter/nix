@@ -5,7 +5,7 @@
   lib,
 }:
 let
-  destination = backups.destination;
+  inherit (backups) destination;
 
   serverFor =
     destination:

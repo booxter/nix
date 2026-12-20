@@ -28,7 +28,7 @@ in
     services.prometheus.alertmanager = {
       enable = true;
       listenAddress = "127.0.0.1";
-      port = cfg.port;
+      inherit (cfg) port;
       checkConfig = false;
       configText = builtins.readFile ../policy/alertmanager/alertmanager.yml;
       environmentFile = config.sops.templates."alertmanager.env".path;

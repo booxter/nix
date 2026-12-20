@@ -40,7 +40,7 @@ let
   mkEntry =
     source:
     let
-      database = source.database;
+      inherit (source) database;
       databaseName = if database.type == "sqlite" then source.name else database.name;
       service = "${databaseName}-backup";
       artifactConfig = (pkgs.formats.json { }).generate "${service}.json" (

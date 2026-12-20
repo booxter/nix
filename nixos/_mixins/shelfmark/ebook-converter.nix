@@ -15,7 +15,7 @@ in
     host.observability.nodeExporter.textfile.directories.ebook-converter = converter.metricsDir;
 
     users.users.${converter.user} = {
-      group = converter.group;
+      inherit (converter) group;
       home = "/var/empty";
       isSystemUser = true;
     };

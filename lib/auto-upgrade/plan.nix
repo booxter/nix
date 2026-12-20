@@ -76,9 +76,9 @@ let
     builtins.concatMap
       (
         operation:
-        lib.optional (builtins.length policies.${hostName}.${operation}.weekdays > 1) (
-          "${hostName}.${operation} requests incompatible weekly maintenance days"
-        )
+        lib.optional (
+          builtins.length policies.${hostName}.${operation}.weekdays > 1
+        ) "${hostName}.${operation} requests incompatible weekly maintenance days"
       )
       [
         "switch"
@@ -241,9 +241,9 @@ let
               )
               (
                 failures
-                ++ lib.optional (candidate == null) (
-                  "${hostName}.${operation} has no non-overlapping slot in the allowed maintenance window"
-                )
+                ++ lib.optional (
+                  candidate == null
+                ) "${hostName}.${operation} has no non-overlapping slot in the allowed maintenance window"
               );
     in
     allocate remainingHosts initialAssignments [ ];
@@ -278,7 +278,7 @@ let
           "scheduled";
     in
     {
-      switch = raw.switch;
+      inherit (raw) switch;
       reboot = raw.reboot // {
         mode = rebootMode;
         scheduledCalendar = if rebootMode == "scheduled" then raw.reboot.calendar else null;

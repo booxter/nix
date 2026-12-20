@@ -1,0 +1,5 @@
+# Keep dotted module options and explicit module argument patterns.
+disabled = ["repeated_keys", "empty_pattern"]
+
+# Tack manages its resolver.
+ignore = [".tack/default.nix"]

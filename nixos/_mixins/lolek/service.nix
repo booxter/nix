@@ -41,7 +41,7 @@ in
 
     services.lolek = {
       enable = true;
-      package = cfg.package;
+      inherit (cfg) package;
       botTokenFile = config.sops.secrets."lolek/botToken".path;
       # Allow larger uploads while keeping the original compression budgets.
       maxFileSizeToSendToTelegram = 100000000;
@@ -74,7 +74,7 @@ in
     };
 
     host.observability.prometheusEndpoints.lolek = {
-      port = metricsEndpoint.port;
+      inherit (metricsEndpoint) port;
       upstream = "http://127.0.0.1:${toString cfg.metrics.internalPort}/metrics";
       scrape = {
         inherit (metricsEndpoint)

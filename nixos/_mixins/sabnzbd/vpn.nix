@@ -18,7 +18,7 @@ in
       listen = lib.mkForce [
         {
           addr = "127.0.0.1";
-          port = model.port;
+          inherit (model) port;
         }
       ];
       locations."/" = {

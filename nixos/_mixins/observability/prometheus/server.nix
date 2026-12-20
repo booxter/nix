@@ -81,11 +81,11 @@ in
   };
 
   config = lib.mkIf serverEnabled {
-    assertions = blackboxScrapes.assertions;
+    inherit (blackboxScrapes) assertions;
 
     host.observability.blackbox = {
       enable = true;
-      modules = blackboxScrapes.modules;
+      inherit (blackboxScrapes) modules;
       port = 9115;
     };
 
@@ -134,7 +134,7 @@ in
       globalConfig.scrape_interval = "1m";
       checkConfig = "syntax-only";
       listenAddress = "127.0.0.1";
-      port = cfg.port;
+      inherit (cfg) port;
       retentionTime = "365d";
       alertmanagers = [
         {

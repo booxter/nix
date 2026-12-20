@@ -23,7 +23,7 @@ lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
   ebook-converter-cli = plainPkgs.callPackage ../nixos/_mixins/shelfmark/ebook-converter/cli {
     inherit (pkgs) nix-update-script;
   };
-  houndarr = pkgs.houndarr;
+  inherit (pkgs) houndarr repairr;
   grafana-dashboards =
     plainPkgs.callPackage ../nixos/_mixins/observability/grafana/dashboard-generator/package.nix
       { };
@@ -31,11 +31,10 @@ lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
     plainPkgs.callPackage ../nixos/_mixins/lan-wan-accounting/pkgs/lan-wan-exporter
       { };
   qosctl = plainPkgs.callPackage ../nixos/_mixins/qos/pkgs/qosctl { };
-  repairr = pkgs.repairr;
   seerr-tools = (plainPkgs.callPackage ../nixos/_mixins/seerr/tools { }).package;
   ts-json-schema-generator = plainPkgs.callPackage ../nixos/_mixins/seerr/schema/generator.nix { };
   vpn-namespace-bridge-access = plainPkgs.callPackage ../nixos/_mixins/vpn/pkgs/bridge-access { };
-  nico-cli = (import ../hm/_mixins/dev/nvidia/pkgs { pkgs = plainPkgs; }).nico-cli;
+  inherit (import ../hm/_mixins/dev/nvidia/pkgs { pkgs = plainPkgs; }) nico-cli;
   paperless-llm-ocr =
     plainPkgs.paperless-ngx.python.pkgs.callPackage ../nixos/_mixins/paperless/pkgs/paperless-llm-ocr
       { };

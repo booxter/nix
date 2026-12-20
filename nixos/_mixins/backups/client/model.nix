@@ -68,7 +68,7 @@ rec {
       }
     else if source.database != null then
       let
-        database = source.database;
+        inherit (source) database;
         serviceName = "${if database.type == "sqlite" then source.name else database.name}-backup";
       in
       {

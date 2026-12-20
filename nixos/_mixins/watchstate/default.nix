@@ -34,7 +34,7 @@ in
           description = "Jellyfin URL reachable from WatchState.";
         };
         options.settings = lib.mkOption {
-          type = (pkgs.formats.json { }).type;
+          inherit (pkgs.formats.json { }) type;
           description = "Shared backend policy validated against WatchState's backend specification.";
         };
         options.backupStagingDirectory = lib.mkOption {

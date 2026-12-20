@@ -30,7 +30,7 @@ let
           enabled = config.homebrew.enable;
           brews = map entryName config.homebrew.brews;
           casks = map entryName config.homebrew.casks;
-          taps = builtins.mapAttrs (_: path: toString path) config.nix-homebrew.taps;
+          taps = builtins.mapAttrs (_: toString) config.nix-homebrew.taps;
         }
       else
         null;

@@ -29,7 +29,7 @@ let
   offsiteRepository =
     storageName:
     let
-      offsite = cfg.offsite;
+      inherit (cfg) offsite;
       path = joinPath [
         offsite.prefix
         storageName

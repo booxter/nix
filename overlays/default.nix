@@ -15,7 +15,7 @@
       releaseTransmissionVersion = lib.getVersion releaseTransmission;
       # Track the release branch now that trackers allow 4.1.x, but fail
       # evaluation before accepting an unvetted 4.2.x+ daemon.
-      guardedTransmission = (
+      guardedTransmission =
         assert lib.asserts.assertMsg (
           lib.versionAtLeast releaseTransmissionVersion "4.1.0"
           && lib.versionOlder releaseTransmissionVersion "4.2.0"
@@ -23,8 +23,7 @@
         releaseTransmission.overrideAttrs (old: {
           # Keep 128 torrent files open across bursts of NFS I/O on srvarr.
           patches = (old.patches or [ ]) ++ [ ../patches/transmission-open-file-limit.patch ];
-        })
-      );
+        });
     in
     {
       # Keep the interactive clients, including Codex, on the latest packaged releases.
@@ -133,7 +132,7 @@
         patches = (old.patches or [ ]) ++ [ ../patches/gpclient-3-browser-listen.patch ];
       });
 
-      gpclient = (prev.gpclient.override { gpauth = final.gpauth; }).overrideAttrs (old: {
+      gpclient = (prev.gpclient.override { inherit (final) gpauth; }).overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [ ../patches/gpclient-3-browser-listen.patch ];
       });
 

@@ -14,7 +14,7 @@ in
     services.transmission = {
       enable = true;
       package = pkgs.transmission_4;
-      group = model.group;
+      inherit (model) group;
       home = cfg.stateDir;
       openPeerPorts = true;
       settings = {
@@ -50,7 +50,7 @@ in
         speed-limit-up = cfg.uploadLimit.initialKBytesPerSecond;
         speed-limit-up-enabled = true;
       };
-      user = model.user;
+      inherit (model) user;
     };
 
     systemd.services.transmission.serviceConfig = {

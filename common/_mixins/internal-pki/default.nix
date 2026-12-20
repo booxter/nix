@@ -68,7 +68,7 @@ let
       inherit key;
     }
     // lib.optionalAttrs config.nixpkgs.hostPlatform.isLinux {
-      restartUnits = materialization.restartUnits;
+      inherit (materialization) restartUnits;
     };
 in
 {

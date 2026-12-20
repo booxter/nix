@@ -63,7 +63,7 @@ in
     };
 
     host.observability.prometheusEndpoints.smartctl = lib.mkIf observabilityEnabled {
-      port = metricsEndpoint.port;
+      inherit (metricsEndpoint) port;
       upstream = "http://127.0.0.1:${toString exporterInternalPort}/metrics";
       scrape = {
         inherit (metricsEndpoint) component jobName profile;

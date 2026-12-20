@@ -8,7 +8,7 @@ in
     users.users.${cfg.user} = {
       description = "Houndarr service user";
       isSystemUser = true;
-      group = cfg.group;
+      inherit (cfg) group;
       home = "/var/empty";
     };
 

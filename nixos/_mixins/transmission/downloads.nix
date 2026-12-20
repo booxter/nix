@@ -15,7 +15,7 @@ in
       endpoint = transmissionModel.rpcUrl;
       storageDefaults = {
         owner = transmissionModel.user;
-        group = transmissionModel.group;
+        inherit (transmissionModel) group;
         mode = "0755";
       };
     };

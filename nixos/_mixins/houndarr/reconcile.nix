@@ -19,8 +19,8 @@ let
     in
     {
       key = instance.name;
-      displayName = instance.displayName;
-      interface = api.interface;
+      inherit (instance) displayName;
+      inherit (api) interface;
       enabled = instance.enable;
       inherit (api) url;
       credential.name = credentialName instance;

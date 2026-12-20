@@ -77,9 +77,9 @@ let
     }
   ) fleetWebServices.backendProbes;
   serviceHttpProbeCatalog = frontendProbeCatalog ++ backendProbeCatalog;
-  usesHttpMtls = builtins.any (service: (service.blackboxModule or null) == "http_service_mtls") (
-    serviceHttpProbeCatalog
-  );
+  usesHttpMtls = builtins.any (
+    service: (service.blackboxModule or null) == "http_service_mtls"
+  ) serviceHttpProbeCatalog;
   manualTlsServiceCatalog = [
     {
       id = "unifi";
@@ -223,7 +223,7 @@ let
       probe_role = if service.scope == "backend" then "backend" else "frontdoor";
       probe_title = if service.scope == "backend" then "Backend" else "Front door";
       scrape_profile = "probe";
-      scope = service.scope;
+      inherit (service) scope;
       service = service.id;
       service_title = service.title;
     }
@@ -368,8 +368,7 @@ in
           probe_protocol = "dns";
           probe_role = "resolver";
           scrape_profile = "probe";
-          resolver = resolver.resolver;
-          resolver_title = resolver.resolver_title;
+          inherit (resolver) resolver resolver_title;
         };
         targets = [ resolver.target ];
       }) dnsProbeTargets;

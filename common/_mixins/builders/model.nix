@@ -16,7 +16,7 @@ let
       ;
     protocol = "ssh-ng";
     sshKey = client.sshIdentityFile;
-    sshUser = client.sshUser;
+    inherit (client) sshUser;
     systems = [ builder.system ] ++ lib.optional (builder.system == "x86_64-linux") "i686-linux";
   };
   candidates = lib.mapAttrs toBuilder (
@@ -31,9 +31,9 @@ let
     builtins.attrNames externalBuilders
   );
   builderPool =
-    assert lib.assertMsg (collisions == [ ]) (
-      "external Nix builders collide with fleet builders: ${lib.concatStringsSep ", " collisions}"
-    );
+    assert lib.assertMsg (
+      collisions == [ ]
+    ) "external Nix builders collide with fleet builders: ${lib.concatStringsSep ", " collisions}";
     fleetBuilders // externalBuilders;
 in
 {
