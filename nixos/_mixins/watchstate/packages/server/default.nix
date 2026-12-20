@@ -21,14 +21,14 @@ let
 in
 cli.buildComposerProject2 (finalAttrs: {
   pname = "watchstate";
-  version = "1.11.1";
+  version = "1.11.3";
   src = fetchFromGitHub {
     owner = "arabcoders";
     repo = "watchstate";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-rI5J/i9/aY3MVK2qk3YzTUWIS7yr8X5fa9BMAX8LAtk=";
+    hash = "sha256-dd04Ykjq6LmGdGZ4wfiNSgw1eFk3Sbw/rOxAKIpQ1NQ=";
   };
-  vendorHash = "sha256-d1m/Vyd4F9zaKcHq2IQtyo1Vxw9CJy8RkR7OHzIFzuU=";
+  vendorHash = "sha256-sOgN6/Cn5d/UTVnRqEn/pYL3imBKjrc4JEiK7e5jrpA=";
   nativeBuildInputs = [ makeWrapper ];
 
   # The repository updater refreshes both Composer and Bun hashes.
@@ -47,7 +47,7 @@ cli.buildComposerProject2 (finalAttrs: {
     '';
     dontFixup = true;
     outputHashMode = "recursive";
-    outputHash = "sha256-c3zQ+UKnj6XJHWRvTiCxY36q5VQdhOEVW140puHm9F0=";
+    outputHash = "sha256-etkwWtTBGD/NqLTSmpkIXZYI8qH/+E7dzCZfYlBlwVU=";
   };
 
   passthru.web = stdenvNoCC.mkDerivation {
