@@ -63,6 +63,12 @@ with subtest("Device grants wait for missing accounts across retries"):
     assert device["availabilityOption"] == "specificUsers"
     assert device["users"] == [reader_id]
 
+    # The API exposes the grant before the retry exits. A new start would join it.
+    machine.wait_until_succeeds(
+        "systemctl show -P ActiveState audiobookshelf-reconcile.service | grep -Fx inactive",
+        timeout=30,
+    )
+
 with subtest("Reapplying preserves the library and does not restart the server"):
     pid = "systemctl show -p MainPID --value audiobookshelf.service"
     before = machine.succeed(pid)
