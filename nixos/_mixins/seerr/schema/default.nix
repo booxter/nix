@@ -3,10 +3,27 @@
   python3,
   runCommand,
   seerr,
+  writeText,
 }:
 
 let
   generator = callPackage ./generator.nix { };
+
+  # TypeScript 7 removed baseUrl, so resolve Seerr's aliases from the source tree.
+  tsconfig = writeText "tsconfig.json" (
+    builtins.toJSON {
+      extends = "${seerr.src}/tsconfig.json";
+      compilerOptions = {
+        baseUrl = null;
+        downlevelIteration = null;
+        paths = {
+          "@server/*" = [ "${seerr.src}/server/*" ];
+          "@app/*" = [ "${seerr.src}/src/*" ];
+        };
+      };
+    }
+  );
+
   generated =
     runCommand "seerr-settings-schema-${seerr.version}"
       {
@@ -46,7 +63,7 @@ let
       ''
         ts-json-schema-generator \
           --path ${seerr.src}/server/lib/settings/index.ts \
-          --tsconfig ${seerr.src}/tsconfig.json \
+          --tsconfig ${tsconfig} \
           --type AllSettings \
           --no-type-check \
           --no-ref-encode \
