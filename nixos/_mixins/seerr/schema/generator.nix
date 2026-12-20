@@ -6,17 +6,17 @@
 
 buildNpmPackage rec {
   pname = "ts-json-schema-generator";
-  version = "2.10.0";
+  version = "3.0.0";
 
   src = fetchFromGitHub {
     owner = "vega";
     repo = "ts-json-schema-generator";
     tag = "v${version}";
-    hash = "sha256-AQs9J9V7my49RMpnuwdTvCX9GWs9+MCRrs9yKMdMMRM=";
+    hash = "sha256-PL959Pb7gEh2rVzjP222raptPKA/fjGyf2b33N2aT9Q=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-+4w+QfnhAu4065ddcRfW7kJL10EAVYXjyWg18+GFqxg=";
+  npmDepsHash = "sha256-HbVFJzO+77PUGSX3LhMqe/jCHiXO6rvJz0XSlGS5Zs4=";
   npmFlags = [ "--ignore-scripts" ];
 
   meta = {
