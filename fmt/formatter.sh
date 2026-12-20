@@ -9,6 +9,7 @@ cd -- "$(git rev-parse --show-toplevel)"
 deadnix --edit .
 treefmt --tree-root "$PWD" .
 deadnix --fail .
+statix check .
 
 mbake format --config ./fmt/bake.toml Makefile
 

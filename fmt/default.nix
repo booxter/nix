@@ -4,6 +4,7 @@ pkgs.writeShellApplication {
   runtimeInputs = with pkgs; [
     coreutils
     deadnix
+    statix
     nixfmt-tree
     shellcheck
     ruff
