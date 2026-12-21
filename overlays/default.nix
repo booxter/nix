@@ -63,6 +63,11 @@
         ];
       });
 
+      # Drop once https://github.com/zhaofengli/attic/pull/385 ships in nixpkgs.
+      attic-server-indexed = prev.attic-server.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ../patches/attic-object-nar-index.patch ];
+      });
+
       codex = pkgsNixpkgsUnstable.codex.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
           # https://github.com/openai/codex/issues/47390

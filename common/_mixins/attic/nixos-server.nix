@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   storageModel,
   ...
 }:
@@ -45,6 +46,7 @@ in
     services = {
       atticd = {
         enable = true;
+        package = pkgs.attic-server-indexed;
         environmentFile = config.sops.templates."atticd.env".path;
         settings = {
           allowed-hosts = [
