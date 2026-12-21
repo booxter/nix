@@ -9,18 +9,18 @@
 }:
 let
   inherit (pkgs) lib;
-  checkedInputs = {
-    inherit (inputs)
-      lolek
-      motion-captcha-bot
-      ;
-  };
-  inputNixosTests = lib.concatMapAttrs (
-    inputName: input:
-    lib.mapAttrs' (checkName: check: lib.nameValuePair "${inputName}-${checkName}" check) (
-      lib.filterAttrs (checkName: _: lib.hasPrefix "nixos-" checkName) (input.checks.${system} or { })
-    )
-  ) checkedInputs;
+  inputNixosTests =
+    lib.concatMapAttrs
+      (inputName: tests: lib.mapAttrs' (name: test: lib.nameValuePair "${inputName}-${name}" test) tests)
+      {
+        lolek = inputs.lolek.lib.nixosTests {
+          inherit system;
+          package = pkgs.lolek;
+        };
+        motion-captcha-bot = lib.filterAttrs (name: _: lib.hasPrefix "nixos-" name) (
+          inputs.motion-captcha-bot.checks.${system} or { }
+        );
+      };
   topologyChecks = import ./topo {
     inherit
       autoUpgradeEvaluation

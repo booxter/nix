@@ -247,10 +247,7 @@
           yt-dlp = lolekYtDlp;
         }).overrideAttrs
           (old: {
-            patches = (old.patches or [ ]) ++ [
-              ../patches/lolek-geo-blocked.patch
-              ../patches/lolek-upload-request-limit.patch
-            ];
+            patches = (old.patches or [ ]) ++ [ ../patches/lolek-geo-blocked.patch ];
           });
 
       reframe = prev.reframe.overrideAttrs (old: {
