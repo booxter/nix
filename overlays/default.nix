@@ -63,9 +63,13 @@
         ];
       });
 
-      # Drop once https://github.com/zhaofengli/attic/pull/385 ships in nixpkgs.
-      attic-server-indexed = prev.attic-server.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ../patches/attic-object-nar-index.patch ];
+      attic-server-gc = prev.attic-server.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [
+          # Drop once https://github.com/zhaofengli/attic/pull/385 ships in nixpkgs.
+          ../patches/attic-object-nar-index.patch
+          # Limit bursts of Btrfs metadata work when deleting local chunks.
+          ../patches/attic-bound-chunk-deletions.patch
+        ];
       });
 
       codex = pkgsNixpkgsUnstable.codex.overrideAttrs (old: {

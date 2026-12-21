@@ -46,7 +46,7 @@ in
     services = {
       atticd = {
         enable = true;
-        package = pkgs.attic-server-indexed;
+        package = pkgs.attic-server-gc;
         environmentFile = config.sops.templates."atticd.env".path;
         settings = {
           allowed-hosts = [
@@ -67,7 +67,8 @@ in
           };
 
           garbage-collection = {
-            interval = "12 hours";
+            # Each pass removes at most 5,000 files. Spread cleanup across the day.
+            interval = "1 hour";
             default-retention-period = "1 month";
           };
 

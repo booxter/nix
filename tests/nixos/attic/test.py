@@ -11,6 +11,11 @@ def sql(statement):
     return machine.succeed(f"{psql} -c {shlex.quote(statement)}").strip()
 
 
+def wait_for_chunks(count):
+    query = shlex.quote("SELECT count(*) FROM chunk")
+    machine.wait_until_succeeds(f"{psql} -c {query} | grep -qx {count}", timeout=30)
+
+
 def check_index():
     # Match the indexed column, so a differently named upstream duplicate fails.
     indexes = sql("""
@@ -58,6 +63,26 @@ with subtest("upgrade a cache that already has the local index"):
     machine.succeed("systemctl start atticd")
     check_cache()
 
-with subtest("restart preserves the remaining entry"):
+with subtest("one pass leaves excess orphan files for the next run"):
+    machine.succeed("systemctl stop atticd")
+    directory = f"{storage}/g/gc"
+    machine.succeed(f"install -d -o atticd -g atticd {directory}")
+    machine.succeed(f"cd {directory} && seq -f 'gc%.0f' 1 5001 | xargs touch")
+    sql("""
+        INSERT INTO chunk (state, chunk_hash, chunk_size, file_size, compression,
+                           remote_file, remote_file_id, created_at)
+        SELECT 'V', md5(name), 0, 0, 'none',
+               json_build_object('Local', json_build_object('name', name))::text,
+               'local:' || name, now()
+        FROM (SELECT 'gc' || i AS name FROM generate_series(1, 5001) AS i) AS files
+    """)
+    machine.succeed("systemctl start atticd")
+    # One live chunk and one orphan should remain after the batch commits.
+    wait_for_chunks(2)
+    assert machine.succeed(f"find {directory} -type f | wc -l").strip() == "1"
+
+with subtest("restart drains the backlog and preserves the live entry"):
     machine.succeed("systemctl restart atticd")
+    wait_for_chunks(1)
+    assert not machine.succeed(f"find {directory} -type f")
     check_cache()

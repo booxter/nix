@@ -32,7 +32,7 @@ pkgs.testers.runNixOSTest {
 
       services.atticd = {
         enable = true;
-        package = pkgs.attic-server-indexed;
+        package = pkgs.attic-server-gc;
         environmentFile = pkgs.writeText "atticd-test.env" ''
           ATTIC_SERVER_TOKEN_HS256_SECRET_BASE64=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
         '';
@@ -40,7 +40,7 @@ pkgs.testers.runNixOSTest {
           database.url = "postgresql://atticd@localhost/atticd?host=/run/postgresql";
           listen = "127.0.0.1:8082";
           garbage-collection = {
-            interval = "12 hours";
+            interval = "1 hour";
             default-retention-period = "1 month";
           };
         };
