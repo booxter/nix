@@ -3,6 +3,9 @@
   # Torrent writes can occupy several NFS workers waiting on the same inode.
   services.nfs.server.nproc = 16;
 
+  # Leave bandwidth for NFS while scrubbing roughly 200 TiB each month.
+  host.storage.btrfs.scrubLimitMiBPerSec."/volume2" = 128;
+
   host.storage.btrfs.snapshots."/volume2".retention = {
     daily = 4;
     weekly = 3;

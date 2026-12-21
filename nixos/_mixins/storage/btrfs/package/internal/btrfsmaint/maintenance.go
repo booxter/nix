@@ -98,6 +98,7 @@ type CLI struct {
 	Executable string
 	Stdout     io.Writer
 	Stderr     io.Writer
+	ScrubLimit string
 }
 
 func (client CLI) run(ctx context.Context, arguments ...string) (string, error) {
@@ -144,16 +145,24 @@ func (client CLI) Chmod(path string, mode os.FileMode) error {
 	return os.Chmod(path, mode)
 }
 
-func (client CLI) ResumeScrub(ctx context.Context, mount string) error {
-	output, err := client.run(ctx, "scrub", "resume", "-B", mount)
+func (client CLI) runScrub(ctx context.Context, action, mount string) error {
+	// Both start and resume override the kernel's limit for the duration of the scrub.
+	args := []string{"scrub", action, "-B"}
+	if client.ScrubLimit != "" {
+		args = append(args, "--limit", client.ScrubLimit)
+	}
+
+	output, err := client.run(ctx, append(args, mount)...)
 	client.writeOutput(output)
 	return err
 }
 
+func (client CLI) ResumeScrub(ctx context.Context, mount string) error {
+	return client.runScrub(ctx, "resume", mount)
+}
+
 func (client CLI) StartScrub(ctx context.Context, mount string) error {
-	output, err := client.run(ctx, "scrub", "start", "-B", mount)
-	client.writeOutput(output)
-	return err
+	return client.runScrub(ctx, "start", mount)
 }
 
 func (client CLI) ScrubStatus(ctx context.Context, mount string) (string, error) {

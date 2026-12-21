@@ -7,13 +7,9 @@ pkgs.testers.runNixOSTest {
     {
       imports = [ ../../nixos/_mixins/storage/btrfs ];
 
-      virtualisation.emptyDiskImages = [
-        {
-          size = 512;
-          # Limit reads to 8 MiB/s so the scrub stays active long enough to cancel.
-          driveConfig.driveExtraOpts."throttling.bps-read" = "8388608";
-        }
-      ];
+      # Keep the scrub active long enough to cancel.
+      host.storage.btrfs.scrubLimitMiBPerSec."/bulk" = 8;
+      virtualisation.emptyDiskImages = [ 512 ];
       virtualisation.fileSystems."/bulk" = {
         device = "/dev/vdb";
         fsType = "btrfs";
@@ -35,20 +31,27 @@ pkgs.testers.runNixOSTest {
         machine.start()
         machine.wait_for_unit("bulk.mount")
         machine.wait_for_unit("btrfs-scrub@bulk.timer")
+
+    def wait_for_resume_service():
         machine.wait_until_succeeds(
             "test $(systemctl show btrfs-scrub-resume-bulk.service "
             "-p ExecMainExitTimestampMonotonic --value) -gt 0",
             timeout=60,
         )
 
+    def wait_for_limited_scrub():
+        machine.wait_until_succeeds(
+            "btrfs scrub status /bulk | grep -E '^Status: +running'", timeout=30
+        )
+        limit = machine.succeed("cat /sys/fs/btrfs/*/devinfo/*/scrub_speed_max")
+        assert int(limit) == 8 * 1024 * 1024, limit
+
     def next_month():
         deadline = machine.succeed(
             "systemctl show btrfs-scrub@bulk.timer -p NextElapseUSecRealtime --value"
         ).strip()
         machine.succeed(f"date --set='{deadline}'")
-        machine.wait_until_succeeds(
-            "btrfs scrub status /bulk | grep -E '^Status: +running'", timeout=30
-        )
+        wait_for_limited_scrub()
 
     def cancel():
         machine.succeed("systemctl stop btrfs-scrub@bulk.service")
@@ -56,6 +59,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("monthly timer starts the first scrub"):
         boot()
+        wait_for_resume_service()
         machine.succeed("dd if=/dev/zero of=/bulk/data bs=1M count=128 conv=fsync")
         next_month()
         cancel()
@@ -68,6 +72,8 @@ pkgs.testers.runNixOSTest {
     with subtest("boot resumes the canceled scrub to completion"):
         machine.shutdown()
         boot()
+        wait_for_limited_scrub()
+        wait_for_resume_service()
         finished = machine.succeed("btrfs scrub status /bulk")
         assert "Scrub resumed:" in finished, finished
         assert "finished" in finished, finished
@@ -75,6 +81,7 @@ pkgs.testers.runNixOSTest {
     with subtest("boot leaves a completed scrub alone"):
         machine.shutdown()
         boot()
+        wait_for_resume_service()
         assert machine.succeed("btrfs scrub status /bulk") == finished
   '';
 }
