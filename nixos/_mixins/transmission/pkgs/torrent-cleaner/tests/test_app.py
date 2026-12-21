@@ -20,6 +20,7 @@ from transmission_torrent_cleaner.history import Sample, TorrentHistory, UploadH
 
 NOW = 2_000_000_000.0
 DAY = 86_400
+GIB = 1024**3
 ALIASES = {"tracker1": "preferred.example", "tracker2": "second.example"}
 
 
@@ -30,6 +31,7 @@ def torrent(name: str = "public", **overrides: object) -> app.Torrent:
         "added_date": int(NOW) - 400 * DAY,
         "done_date": int(NOW) - 90 * DAY,
         "left_until_done": 0,
+        "size_when_done": GIB,
         "tracker_stats": [{"host": "public.example"}],
         "upload_ratio": 3.0,
         "uploaded_ever": 1000,
@@ -133,13 +135,9 @@ def test_oldest_low_upload_special_torrents_removed_down_to_floor() -> None:
     ]
 
 
-def test_no_batch_limit_and_incomplete_torrents_do_not_count_towards_floor() -> None:
-    items = [special(str(index)) for index in range(20)] + [
-        special("downloading", left_until_done=1)
-    ]
-    selected = candidates(items, {item.hash_string: 0.0 for item in items})
-    assert len(selected) == 19
-    assert "downloading" not in selected
+def test_incomplete_torrents_do_not_count_towards_floor() -> None:
+    items = [special("complete"), special("downloading", left_until_done=1)]
+    assert candidates(items, {"complete": 0.0, "downloading": 0.0}) == []
 
 
 @pytest.mark.parametrize(
@@ -260,6 +258,44 @@ def test_dry_run_observes_without_removing(tmp_path: Path) -> None:
     assert app.run_cleanup(settings(tmp_path, delete=False), client, FrozenClock(), store) == 0
     assert client.removed == []
     assert "public" in store.history.torrents
+
+
+def test_cleanup_defers_surplus_until_the_next_scan(tmp_path: Path) -> None:
+    items = [torrent(str(i), done_date=int(NOW) - (90 + i) * DAY) for i in range(10)]
+    store = MemoryHistory()
+    client = FakeClient(items)
+    assert app.run_cleanup(settings(tmp_path), client, FrozenClock(), store) == 0
+    assert client.removed == ["9", "8", "7", "6", "5", "4", "3", "2"]
+    assert "0" in store.history.torrents
+
+    remaining = FakeClient(items[:2])
+    assert app.run_cleanup(settings(tmp_path), remaining, FrozenClock(NOW + 900), store) == 0
+    assert remaining.removed == ["1", "0"]
+
+
+@pytest.mark.parametrize(
+    ("sizes", "expected"),
+    [
+        ([40 * GIB, 24 * GIB, 1], ["0", "1"]),
+        ([40 * GIB, 24 * GIB + 1, 1], ["0"]),
+        ([65 * GIB, 1], ["0"]),
+    ],
+)
+def test_cleanup_bounds_oldest_first_batch_by_size(
+    tmp_path: Path, sizes: list[int], expected: list[str]
+) -> None:
+    client = FakeClient([torrent(str(i), size_when_done=size) for i, size in enumerate(sizes)])
+    assert app.run_cleanup(settings(tmp_path), client, FrozenClock(), MemoryHistory()) == 0
+    assert client.removed == expected
+
+
+def test_cleanup_rechecks_sizes_before_deletion(tmp_path: Path) -> None:
+    client = FakeClient(
+        [torrent("a"), torrent("b")],
+        refreshed=[torrent("a"), torrent("b", size_when_done=64 * GIB)],
+    )
+    assert app.run_cleanup(settings(tmp_path), client, FrozenClock(), MemoryHistory()) == 0
+    assert client.removed == ["a"]
 
 
 def test_cleanup_applies_special_floor_with_mature_history(tmp_path: Path) -> None:
@@ -386,9 +422,11 @@ def test_rpc_adapter_rejects_invalid_listing() -> None:
         app.TransmissionClient(FakeRpc({"torrents": "invalid"})).list_torrents()
 
 
-def test_missing_tracker_information_rejects_listing() -> None:
+@pytest.mark.parametrize("missing", ["tracker_stats", "size_when_done"])
+def test_missing_cleanup_information_rejects_listing(missing: str) -> None:
+    item = torrent().model_dump(exclude={missing})
     with pytest.raises(app.TransmissionRpcError, match="invalid torrent list"):
-        app.TransmissionClient(FakeRpc({"torrents": [{"hash_string": "unknown"}]})).list_torrents()
+        app.TransmissionClient(FakeRpc({"torrents": [item]})).list_torrents()
 
 
 def test_unidentified_tracker_rejects_listing() -> None:

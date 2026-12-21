@@ -46,7 +46,13 @@ func runScrubCommand(ctx context.Context, name string, arguments []string, stder
 		flags.Usage()
 		return fmt.Errorf("expected --btrfs, --mount, and no positional arguments")
 	}
-	client := btrfsmaint.CLI{Executable: *btrfsExecutable, Stdout: os.Stdout, Stderr: os.Stderr}
+	client := btrfsmaint.CLI{
+		Executable: *btrfsExecutable,
+		Stdout:     os.Stdout,
+		Stderr:     os.Stderr,
+		ScrubLimit: os.Getenv("BTRFS_SCRUB_LIMIT"),
+	}
+
 	switch name {
 	case "scrub-start-or-resume":
 		return btrfsmaint.StartOrResumeScrub(ctx, client, *mount)

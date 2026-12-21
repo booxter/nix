@@ -1,0 +1,19 @@
+diff --git a/server/src/lib.rs b/server/src/lib.rs
+--- a/server/src/lib.rs
++++ b/server/src/lib.rs
+@@ -282,6 +282,15 @@ pub async fn run_migrations(config: Config) -> Result<()> {
+     let state = StateInner::new(config).await;
+     let db = state.database().await?;
+     Migrator::up(db, None).await?;
+
++    // Use the upstream index name, but keep local changes out of SeaORM's
++    // migration history so an unpatched server can still open this database.
++    if db.get_database_backend() == sea_orm::DatabaseBackend::Postgres {
++        db.execute_unprepared(
++            r#"CREATE INDEX IF NOT EXISTS "idx-object-nar-id" ON "object" ("nar_id")"#,
++        )
++        .await?;
++    }
++
+     Ok(())
+ }

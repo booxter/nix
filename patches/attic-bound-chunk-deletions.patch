@@ -1,0 +1,21 @@
+diff --git a/server/src/gc.rs b/server/src/gc.rs
+--- a/server/src/gc.rs
++++ b/server/src/gc.rs
+@@ -221,7 +221,7 @@ async fn run_reap_orphan_chunks(state: &State) -> Result<()> {
+
+     let orphan_chunks: Vec<chunk::Model> = Chunk::find()
+         .filter(chunk::Column::State.eq(ChunkState::Deleted))
+-        .limit(orphan_chunk_limit)
++        .limit(std::cmp::min(orphan_chunk_limit, 5_000))
+         .all(db)
+         .await?;
+
+@@ -230,7 +230,7 @@ async fn run_reap_orphan_chunks(state: &State) -> Result<()> {
+     }
+
+     // Delete the chunks from remote storage
+-    let delete_limit = Arc::new(Semaphore::new(20)); // TODO: Make this configurable
++    let delete_limit = Arc::new(Semaphore::new(4));
+     let futures: Vec<_> = orphan_chunks
+         .into_iter()
+         .map(|chunk| {

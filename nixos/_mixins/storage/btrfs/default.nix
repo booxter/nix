@@ -14,6 +14,12 @@ in
   ];
 
   options.host.storage.btrfs = {
+    scrubLimitMiBPerSec = lib.mkOption {
+      type = lib.types.attrsOf lib.types.ints.positive;
+      default = { };
+      description = "Per-device scrub bandwidth in MiB/s, keyed by the scrub mount point.";
+    };
+
     snapshots = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule {

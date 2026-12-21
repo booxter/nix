@@ -29,6 +29,29 @@ let
 in
 {
   config = lib.mkMerge [
+    {
+      assertions = lib.mapAttrsToList (mountPoint: _: {
+        assertion = builtins.elem mountPoint scrubMountPoints;
+        message = "Btrfs scrub limit requires a scheduled scrub at '${mountPoint}'";
+      }) cfg.scrubLimitMiBPerSec;
+
+      systemd.services = lib.mkMerge (
+        lib.mapAttrsToList (
+          mountPoint: limit:
+          let
+            environment.BTRFS_SCRUB_LIMIT = "${toString limit}M";
+          in
+          {
+            "btrfs-scrub@${utils.escapeSystemdPath mountPoint}" = {
+              inherit environment;
+              overrideStrategy = "asDropin";
+            };
+            ${helpers.resumeUnit mountPoint} = { inherit environment; };
+          }
+        ) cfg.scrubLimitMiBPerSec
+      );
+    }
+
     (lib.mkIf (scrubMountPoints != [ ]) {
       services.btrfs.autoScrub = {
         enable = true;
