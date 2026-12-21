@@ -84,12 +84,12 @@
     "type": "github",
     "owner": "homebrew",
     "repo": "homebrew-cask",
-    "rev": "40d1c3efe420f2dafcba536c6910760ec06f571e",
-    "narHash": "sha256-Sf9vL1odk8ExX1KFe2ceZWx/Z15qxz1Yy62DzFCcUj4=",
-    "lastModified": 1797760752,
+    "rev": "d2b48916517a0bc704d97adf24559ebffc551922",
+    "narHash": "sha256-K4QTZkOY+g21PKyvgNer7idVYNQD5M832G96JCzMkyw=",
+    "lastModified": 1797848862,
     "archive": {
-      "hash": "sha256-S1lOtci+liO1rDDhCLAHVf6pEYik6kXcIMPfJNE5A00=",
-      "outHash": "sha256-ThlGzVAG8UjzwDZTCVxyOlU6TL/1j0HzsOQv5h5Db/0="
+      "hash": "sha256-10+Ld0U6ExyfFO010YFQ547pwo3PBHxpb9Dmm3WQTQY=",
+      "outHash": "sha256-ag8fseSL3ZeD29LETnGtvnMthK/Y8hoTrjykKbQGaJ8="
     },
     "public": true
   },
@@ -97,12 +97,12 @@
     "type": "github",
     "owner": "homebrew",
     "repo": "homebrew-core",
-    "rev": "5207da47a03b07959b6acd2e3667e69ba2b9429e",
-    "narHash": "sha256-Vyqbss3Sf6tYb5FMKaZW6FxMuTy1HoYBThSREEwKR1M=",
-    "lastModified": 1797763228,
+    "rev": "249d5b64619dc357cbc344a5f0c89793b2928113",
+    "narHash": "sha256-6oGSq5GefmvkmmeFxvuwdeSyaQpYxVmCaduRlGzPR0s=",
+    "lastModified": 1797850318,
     "archive": {
-      "hash": "sha256-xaHVOqSSoiaHMMG0+p2FTGC88QX+2eL/ZCmKWf/j+XM=",
-      "outHash": "sha256-jCt3jm6Hq45GQSSnfJM4GtqoHBnm7Iu2tOsO5UWrGK0="
+      "hash": "sha256-LyetreOllAOeOR+KJ0LhwqOVW822QWFgXPDXIMuaVYM=",
+      "outHash": "sha256-zfHzOsSCpVOjHVbfeKJ4F3E9SRZ8+RGgLUeml998/UY="
     },
     "public": true
   },
@@ -141,9 +141,9 @@
     "type": "github",
     "owner": "nix-darwin",
     "repo": "nix-darwin",
-    "rev": "4748a9b01d0df23ea74e42fe300c51a1900a5c20",
-    "narHash": "sha256-Kk6j555cr76dbVRIRdRYcKkTnH5orhqD5E0QyCmSTmA=",
-    "lastModified": 1797297802,
+    "rev": "3b80bdb26e9ddd3fdf7490a9f5c6df329ab326b0",
+    "narHash": "sha256-xLYTpGx/iC9bLz49FZn+mcreiFevgASLvqthXMpLkuE=",
+    "lastModified": 1797825989,
     "public": true
   },
   "nix-darwin-launchd": {
@@ -158,9 +158,9 @@
     "type": "github",
     "owner": "booxter",
     "repo": "nix-darwin-vm",
-    "rev": "105fbb69017b9a03783835a5ed919e85492c9051",
-    "narHash": "sha256-0vVTyBlcDiR4bIoZT5CgId3tQ4G7W73Wid6i+xGHVY8=",
-    "lastModified": 1797210879,
+    "rev": "3766c9b5a8a3d14317645a5dafbfe546d6f9b253",
+    "narHash": "sha256-XAnFoFO0tgasjDpBjVFsrHgx5Vbg6j72QXegK5nDrPk=",
+    "lastModified": 1797817401,
     "public": true
   },
   "nix-homebrew": {
@@ -191,10 +191,10 @@
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixpkgs/26.11/nixpkgs-26.11pre1132686.f151429ca73d/nixexprs.tar.zst?lastModified=1797722677&rev=f151429ca73dfc086c6272215abe2599278baae2",
-    "rev": "f151429ca73dfc086c6272215abe2599278baae2",
-    "narHash": "sha256-QqgroM99k5uLlOfrgDGyokk4nOqQReCk9wtxDXmq+3w=",
-    "lastModified": 1797722677
+    "url": "https://releases.nixos.org/nixpkgs/26.11/nixpkgs-26.11pre1132759.1fbe61b5b277/nixexprs.tar.zst?lastModified=1797808816&rev=1fbe61b5b2777efca71359c92e61e1a638760997",
+    "rev": "1fbe61b5b2777efca71359c92e61e1a638760997",
+    "narHash": "sha256-+1shwoPBQov+zundCouofYsQcWLpXOdQhDBrH5HmjIw=",
+    "lastModified": 1797808816
   },
   "nixpkgs-unstable": {
     "type": "tarball",
@@ -216,18 +216,18 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "NUR",
-    "rev": "12c58b4bafd6eb7da18587e1fd8b3be21bd91bfe",
-    "narHash": "sha256-wmBNMlSBYAMXdxVG1QjM2qRdD+Prztbb3rG8C1ur4oI=",
-    "lastModified": 1797764392,
+    "rev": "901c429decae50e4d91cd80582b80d48a59de753",
+    "narHash": "sha256-p6FkaB7S8UgbN5+wDUvqS9sMwKBghyb1UYt3+B7ugAc=",
+    "lastModified": 1797849823,
     "public": true
   },
   "proxmox-nixos": {
     "type": "github",
     "owner": "SaumonNet",
     "repo": "proxmox-nixos",
-    "rev": "e3b9fdd1fb56298fbd7a97852f37798efe61d88e",
-    "narHash": "sha256-owWE5teujE008YA9l6zr8ucMSO1BdMUL+yzEFRNpKls=",
-    "lastModified": 1797258427,
+    "rev": "23147f3b60011b9f086a8a2904c63df8c6c7fe6f",
+    "narHash": "sha256-iz9A5yuDFQgfN0zWUwJilS1OHC108IZd4d7hX/pRiw8=",
+    "lastModified": 1797826352,
     "public": true
   },
   "sops-nix": {
