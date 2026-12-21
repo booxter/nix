@@ -32,6 +32,8 @@ in
   ];
   nix.settings.sandbox = "relaxed";
 
+  # TODO: Contribute the FSEvents fix to the Nix installers, starting with
+  # https://github.com/NixOS/nix-installer/pull/183
   system.activationScripts.postActivation.text = lib.mkAfter ''
     if [ -d /nix/store ]; then
       echo "Hiding the Nix store from macOS metadata services."
@@ -41,10 +43,14 @@ in
         /usr/bin/install -m 0644 -o root -g wheel /dev/null /nix/.metadata_never_index
       fi
 
+      # Once Finder sees a store symlink, live events trigger full store scans.
+      # At mount time, no_log takes precedence over ignore and leaves live events enabled.
+      # https://sandydoo.me/writing/2026-12-finder-on-macos-is-slowing-down-your-nix-builds/
       /usr/bin/install -d -m 0700 -o root -g wheel /nix/.fseventsd
-      if [ ! -e /nix/.fseventsd/no_log ]; then
-        /usr/bin/install -m 0600 -o root -g wheel /dev/null /nix/.fseventsd/no_log
+      if [ ! -e /nix/.fseventsd/ignore ]; then
+        /usr/bin/install -m 0600 -o root -g wheel /dev/null /nix/.fseventsd/ignore
       fi
+      /bin/rm -f /nix/.fseventsd/no_log
     fi
   '';
 }

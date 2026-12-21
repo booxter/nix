@@ -22,7 +22,8 @@ in
   system.build.ciVm = ciVmBuild.vm;
   system.build.ciVmIpsw = ciVmBuild.ipsw;
 
-  # TODO: Revisit on macOS 27+. Tahoe repeatedly cached identical app icons on mair.
+  # TODO: Remove this job once we verify that /nix/.fseventsd/ignore
+  # prevents runaway icon cache growth during builds and GC.
   # Other reports of the shared icon store filling the disk:
   # https://github.com/manaflow-ai/cmux/issues/22627
   # https://github.com/block/buzz/issues/8266

@@ -19,7 +19,7 @@
     finder = {
       AppleShowAllExtensions = true;
       CreateDesktop = false; # don't show files on desktop
-      FXPreferredViewStyle = "clmv"; # column view
+      FXPreferredViewStyle = "Nlsv"; # list view
       QuitMenuItem = true; # allow to exit
       _FXShowPosixPathInTitle = false;
       ShowPathbar = true;
