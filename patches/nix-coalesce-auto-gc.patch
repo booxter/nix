@@ -1,6 +1,39 @@
 --- a/src/libstore/gc.cc
 +++ b/src/libstore/gc.cc
-@@ -986,15 +986,22 @@ void LocalStore::autoGC(bool sync)
+@@ -939,6 +939,11 @@ void LocalStore::autoGC(bool sync)
+         return (uint64_t) st.f_bavail * st.f_frsize;
+     };
+
++    auto shouldCollect = [&gcSettings](uint64_t avail, uint64_t last) {
++        return avail < gcSettings.minFree && avail < gcSettings.maxFree
++            && avail <= last * 0.97;
++    };
++
+     std::shared_future<void> future;
+
+     {
+@@ -959,10 +964,7 @@ void LocalStore::autoGC(bool sync)
+
+         state->lastGCCheck = now;
+
+-        if (avail >= gcSettings.minFree || avail >= gcSettings.maxFree)
+-            return;
+-
+-        if (avail > state->availAfterGC * 0.97)
++        if (!shouldCollect(avail, state->availAfterGC))
+             return;
+
+         /* Note: since gcRunning is false here, any previous GC thread has exited / is exiting so the join() should be
+@@ -975,7 +977,7 @@ void LocalStore::autoGC(bool sync)
+         std::promise<void> promise;
+         future = state->gcFuture = promise.get_future().share();
+
+-        state->gcThread = std::thread([promise{std::move(promise)}, this, avail, getAvail, &gcSettings]() mutable {
++        state->gcThread = std::thread([promise{std::move(promise)}, this, shouldCollect, getAvail, &gcSettings]() mutable {
+             try {
+
+                 /* Wake up any threads waiting for the auto-GC to finish. */
+@@ -986,15 +988,34 @@ void LocalStore::autoGC(bool sync)
                      promise.set_value();
                  });
 
@@ -8,9 +41,20 @@
 -                options.maxFreed = gcSettings.maxFree - avail;
 +                // Only auto-GC takes this lock. collectGarbage still takes the
 +                // global GC lock, which also protects operations that free no space.
-+                auto fd = openLockFile(config->stateDir.get() / "auto-gc.lock", true);
++                auto path = config->stateDir.get() / "auto-gc.lock";
++                auto fd = openLockFile(path, true);
 +                FdLock collector(fd.get(), ltWrite, false, "");
 +                if (collector.acquired) {
++                    // Fresh build helpers have no process-local GC history.
++                    // Only a completed collection may move the shared baseline.
++                    auto last = string2Int<uint64_t>(readFile(fd.get()));
++                    auto avail = getAvail();
++                    if (!shouldCollect(avail, last.value_or(UINT64_MAX))) {
++                        if (last)
++                            _state->lock()->availAfterGC = *last;
++                        return;
++                    }
++
 +                    GCOptions options;
 +                    options.maxFreed = gcSettings.maxFree - avail;
 +                    printInfo("running auto-GC to free %d bytes", options.maxFreed);
@@ -22,6 +66,7 @@
 -                collectGarbage(options, results);
 +                    GCResults results;
 +                    collectGarbage(options, results);
++                    writeFile(path, std::to_string(getAvail()));
 +                } else {
 +                    // Let all waiters resume together without another traversal.
 +                    FdLock wait(fd.get(), ltRead, true, "waiting for another auto-GC to finish...");
@@ -30,3 +75,22 @@
                  _state->lock()->availAfterGC = getAvail();
 
              } catch (...) {
+--- a/tests/functional/gc-auto.sh
++++ b/tests/functional/gc-auto.sh
+@@ -39,7 +39,9 @@
+     # Wait for the GC to run
+     for i in {1..20}; do
+         echo ''\${i}...
+-        if [[ \$(ls \$NIX_STORE/*-garbage? | wc -l) = 1 ]]; then
++        # One file exceeds the deletion target. Both builds share that
++        # collection even though the simulated free space stays low.
++        if [[ \$(ls \$NIX_STORE/*-garbage? | wc -l) = 2 ]]; then
+             exit 0
+         fi
+         sleep 1
+@@ -85,3 +87,5 @@
+
+ [[ foo = $(cat "$TEST_ROOT"/result-A/bar) ]]
+ [[ foo = $(cat "$TEST_ROOT"/result-B/bar) ]]
++remaining=("$NIX_STORE_DIR"/*-garbage?)
++[[ ${#remaining[@]} = 2 ]]
