@@ -31,7 +31,7 @@ let
       EnableRealtimeMonitor = true;
     }
     // lib.optionalAttrs (kind == "music") {
-      SaveLyricsWithMedia = true;
+      SaveLyricsWithMedia = false;
       UseCustomTagDelimiters = true;
       CustomTagDelimiters = [ ";" ];
       DelimiterWhitelist = [ ];
