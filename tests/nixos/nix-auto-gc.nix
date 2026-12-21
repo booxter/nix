@@ -56,5 +56,19 @@ pkgs.testers.runNixOSTest {
     logs = machine.succeed("cat /run/first.log /run/second.log")
     scans = logs.count(scan)
     assert scans == 1, f"Expected one GC root scan, got {scans}\n{logs}"
+
+    # Each import gets a fresh daemon worker. A skipped collection must
+    # leave the baseline at 100 so the cumulative drop to 97 triggers GC.
+    def import_at(free: int) -> str:
+        return machine.succeed(
+            f"echo {free} > /run/free-space; echo {free} > /run/input-{free}; "
+            f"nix-store --store daemon --add /run/input-{free}"
+        ).strip()
+
+    path = import_at(100)
+    import_at(98)
+    machine.succeed(f"test -e {path}")
+    import_at(97)
+    machine.fail(f"test -e {path}")
   '';
 }
