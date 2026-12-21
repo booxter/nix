@@ -66,7 +66,7 @@ in
 
           garbage-collection = {
             interval = "12 hours";
-            default-retention-period = "3 months";
+            default-retention-period = "1 month";
           };
 
           # Changing these values prevents existing chunks from being reused for
