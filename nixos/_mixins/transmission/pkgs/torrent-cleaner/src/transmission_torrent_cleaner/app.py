@@ -28,6 +28,8 @@ from .history import FileHistoryStore, HistoryError, HistoryStore, UploadHistory
 
 LOG = logging.getLogger("transmission-torrent-cleaner")
 DAY_SECONDS = 86_400.0
+MAX_BATCH_TORRENTS = 8
+MAX_BATCH_BYTES = 64 * 1024**3
 TORRENT_FIELDS = [
     "id",
     "name",
@@ -53,7 +55,7 @@ class Torrent(BaseModel):
     done_date: int = 0
     left_until_done: int | None = None
     percent_done: int | float | None = None
-    size_when_done: int = Field(default=0, ge=0)
+    size_when_done: int = Field(ge=0)
     tracker_stats: list[Tracker]
     upload_ratio: int | float | None = None
     uploaded_ever: int | None = Field(default=None, ge=0)
@@ -246,6 +248,18 @@ def select_candidates(
     return selected
 
 
+def cleanup_batch(candidates: Sequence[Candidate]) -> list[Candidate]:
+    # Keep oldest-first order across runs. An oversized torrent gets a run to itself.
+    batch: list[Candidate] = []
+    total = 0
+    for candidate in candidates[:MAX_BATCH_TORRENTS]:
+        if batch and total + candidate.size_bytes > MAX_BATCH_BYTES:
+            break
+        batch.append(candidate)
+        total += candidate.size_bytes
+    return batch
+
+
 def format_size_gib(size_bytes: int) -> str:
     return f"{size_bytes / (1024.0**3):.2f} GiB"
 
@@ -291,14 +305,15 @@ def run_cleanup(
     history, rates = collect_upload_history(torrents, history_store.load(), settings.policy, now)
     # Save observations in dry-run mode too, and never delete after a failed save.
     history_store.save(history)
-    candidates = select_candidates(torrents, tracker_aliases, settings.policy, now, rates)
+    eligible = select_candidates(torrents, tracker_aliases, settings.policy, now, rates)
+    candidates = cleanup_batch(eligible)
     mode = "delete" if settings.delete else "dry-run"
 
     LOG.info(
         "scan complete: torrents=%s tracker_aliases=%s eligible=%s mode=%s history_ready=%s",
         len(torrents),
         len(tracker_aliases),
-        len(candidates),
+        len(eligible),
         mode,
         len(rates),
     )
@@ -339,7 +354,8 @@ def run_cleanup(
             fresh_torrents, tracker_aliases, settings.policy, fresh_now, fresh_rates
         )
         planned = {candidate.hash for candidate in candidates}
-        hashes = [candidate.hash for candidate in fresh_candidates if candidate.hash in planned]
+        confirmed = [candidate for candidate in fresh_candidates if candidate.hash in planned]
+        hashes = [candidate.hash for candidate in cleanup_batch(confirmed)]
         client.remove_torrents(hashes, delete_local_data=True)
         LOG.warning(
             "deleted %s torrent(s) with local data after matching cleanup policy",
