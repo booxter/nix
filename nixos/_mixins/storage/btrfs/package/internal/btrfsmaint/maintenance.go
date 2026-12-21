@@ -31,7 +31,6 @@ type Operations interface {
 	Chmod(string, os.FileMode) error
 	ResumeScrub(context.Context, string) error
 	StartScrub(context.Context, string) error
-	ScrubStatus(context.Context, string) (string, error)
 }
 
 func EnsureSubvolume(ctx context.Context, operations Operations, path string, mode os.FileMode) error {
@@ -65,19 +64,7 @@ func StartOrResumeScrub(ctx context.Context, operations Operations, mount string
 	return nil
 }
 
-func ResumeInterruptedScrub(ctx context.Context, operations Operations, mount string) error {
-	status, err := operations.ScrubStatus(ctx, mount)
-	if err != nil {
-		return err
-	}
-	if !isInterrupted(status) {
-		return nil
-	}
-	if err := operations.ResumeScrub(ctx, mount); err != nil {
-		return fmt.Errorf("resume interrupted scrub: %w", err)
-	}
-	return nil
-}
+var ErrNotInterrupted = errors.New("no interrupted scrub")
 
 func isInterrupted(output string) bool {
 	for line := range strings.Lines(output) {
@@ -165,14 +152,13 @@ func (client CLI) StartScrub(ctx context.Context, mount string) error {
 	return client.runScrub(ctx, "start", mount)
 }
 
-func (client CLI) ScrubStatus(ctx context.Context, mount string) (string, error) {
+func (client CLI) CheckInterruptedScrub(ctx context.Context, mount string) error {
 	output, err := client.run(ctx, "scrub", "status", mount)
-	var exitStatus ExitStatusError
-	if errors.As(err, &exitStatus) {
-		return output, nil
-	}
 	if err != nil {
-		return "", fmt.Errorf("read scrub status: %w", err)
+		return fmt.Errorf("read scrub status: %w", err)
 	}
-	return output, nil
+	if !isInterrupted(output) {
+		return ErrNotInterrupted
+	}
+	return nil
 }

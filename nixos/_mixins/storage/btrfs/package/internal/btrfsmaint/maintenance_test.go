@@ -16,10 +16,7 @@ type fakeOperations struct {
 	chmodError      error
 	resumeError     error
 	startError      error
-	status          string
-	statusError     error
 	created         bool
-	resumed         bool
 	started         bool
 	chmodMode       os.FileMode
 }
@@ -39,17 +36,12 @@ func (operations *fakeOperations) Chmod(_ string, mode os.FileMode) error {
 }
 
 func (operations *fakeOperations) ResumeScrub(context.Context, string) error {
-	operations.resumed = true
 	return operations.resumeError
 }
 
 func (operations *fakeOperations) StartScrub(context.Context, string) error {
 	operations.started = true
 	return operations.startError
-}
-
-func (operations *fakeOperations) ScrubStatus(context.Context, string) (string, error) {
-	return operations.status, operations.statusError
 }
 
 func TestEnsureSubvolumeCreatesOnlyWhenMissingAndAlwaysSetsMode(t *testing.T) {
@@ -92,7 +84,7 @@ func TestStartOrResumeScrubStartsOnlyWhenNothingCanResume(t *testing.T) {
 	}
 }
 
-func TestResumeInterruptedScrubUsesStructuredStatus(t *testing.T) {
+func TestIsInterrupted(t *testing.T) {
 	for _, test := range []struct {
 		name       string
 		status     string
@@ -105,12 +97,8 @@ func TestResumeInterruptedScrubUsesStructuredStatus(t *testing.T) {
 		{name: "unrelated word", status: "Note: scrub was interrupted before\nStatus: finished\n"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			operations := &fakeOperations{status: test.status}
-			if err := ResumeInterruptedScrub(context.Background(), operations, "/volume"); err != nil {
-				t.Fatal(err)
-			}
-			if operations.resumed != test.wantResume {
-				t.Errorf("resumed=%v, want %v", operations.resumed, test.wantResume)
+			if got := isInterrupted(test.status); got != test.wantResume {
+				t.Errorf("interrupted=%v, want %v", got, test.wantResume)
 			}
 		})
 	}
@@ -120,8 +108,5 @@ func TestMaintenanceErrorsRemainVisible(t *testing.T) {
 	want := errors.New("failed")
 	if err := EnsureSubvolume(context.Background(), &fakeOperations{inspectError: want}, "/volume/.snapshots", 0o750); !errors.Is(err, want) {
 		t.Errorf("inspect error = %v", err)
-	}
-	if err := ResumeInterruptedScrub(context.Background(), &fakeOperations{statusError: want}, "/volume"); !errors.Is(err, want) {
-		t.Errorf("status error = %v", err)
 	}
 }

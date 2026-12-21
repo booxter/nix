@@ -11,8 +11,8 @@ let
   maintenancePackage = pkgs.callPackage ./package { };
   maintenance = lib.getExe maintenancePackage;
   btrfs = lib.getExe pkgs.btrfs-progs;
-  btrfsMounts = helpers.btrfsMounts config.fileSystems;
-  scrubMountPoints = map (mount: mount.mountPoint) btrfsMounts;
+  hasBtrfs = lib.any (fs: fs.fsType == "btrfs") (lib.attrValues config.fileSystems);
+  scrubMountPoints = lib.optionals hasBtrfs config.services.btrfs.autoScrub.fileSystems;
   inherit (cfg) snapshots;
   command =
     arguments:
@@ -35,69 +35,42 @@ in
         message = "Btrfs scrub limit requires a scheduled scrub at '${mountPoint}'";
       }) cfg.scrubLimitMiBPerSec;
 
-      systemd.services = lib.mkMerge (
-        lib.mapAttrsToList (
-          mountPoint: limit:
-          let
-            environment.BTRFS_SCRUB_LIMIT = "${toString limit}M";
-          in
-          {
-            "btrfs-scrub@${utils.escapeSystemdPath mountPoint}" = {
-              inherit environment;
-              overrideStrategy = "asDropin";
-            };
-            ${helpers.resumeUnit mountPoint} = { inherit environment; };
-          }
-        ) cfg.scrubLimitMiBPerSec
-      );
+      systemd.services = lib.mapAttrs' (
+        mountPoint: limit:
+        lib.nameValuePair "btrfs-scrub@${utils.escapeSystemdPath mountPoint}" {
+          overrideStrategy = "asDropin";
+          environment.BTRFS_SCRUB_LIMIT = "${toString limit}M";
+        }
+      ) cfg.scrubLimitMiBPerSec;
     }
 
-    (lib.mkIf (scrubMountPoints != [ ]) {
+    (lib.mkIf hasBtrfs {
       services.btrfs.autoScrub = {
         enable = true;
-        fileSystems = scrubMountPoints;
         interval = "monthly";
       };
 
-      systemd.services = {
+      systemd.services."btrfs-scrub@" = {
+        unitConfig.RequiresMountsFor = "%f";
         # Keep %f outside the escaped arguments so systemd expands the mount path.
-        "btrfs-scrub@".serviceConfig.ExecStart = lib.mkForce (
-          command [ "scrub-start-or-resume" ] + " --mount %f"
-        );
-      }
-      // lib.listToAttrs (
-        map (
-          mountPoint:
-          lib.nameValuePair (helpers.resumeUnit mountPoint) {
-            description = "Resume interrupted Btrfs scrub on ${mountPoint}";
-            after = [ (helpers.mountUnit mountPoint) ];
-            requires = [ (helpers.mountUnit mountPoint) ];
-            serviceConfig = {
-              Type = "simple";
-              ExecStart = command [
-                "scrub-resume-if-interrupted"
-                "--mount"
-                mountPoint
-              ];
-              IOSchedulingClass = "idle";
-              Nice = 19;
-            };
-          }
-        ) scrubMountPoints
-      );
+        serviceConfig.ExecStart = lib.mkForce (command [ "scrub-start-or-resume" ] + " --mount %f");
+      };
 
-      systemd.timers = lib.listToAttrs (
-        map (
-          mountPoint:
-          lib.nameValuePair (helpers.resumeUnit mountPoint) {
-            wantedBy = [ "timers.target" ];
-            timerConfig = {
-              OnBootSec = "5min";
-              Unit = "${helpers.resumeUnit mountPoint}.service";
-            };
-          }
-        ) scrubMountPoints
-      );
+      # The NixOS unit owns every scrub, including cancellation on stop.
+      systemd.services."btrfs-scrub-resume@" = {
+        description = "Resume interrupted Btrfs scrub on %f";
+        unitConfig.RequiresMountsFor = "%f";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecCondition = command [ "scrub-is-interrupted" ] + " --mount %f";
+          ExecStart = "${config.systemd.package}/bin/systemctl start btrfs-scrub@%i.service";
+        };
+      };
+
+      systemd.timers."btrfs-scrub-resume@".timerConfig.OnBootSec = "5min";
+      systemd.targets.timers.wants = map (
+        mountPoint: "btrfs-scrub-resume@${utils.escapeSystemdPath mountPoint}.timer"
+      ) scrubMountPoints;
     })
 
     (lib.mkIf (snapshots != { }) {
