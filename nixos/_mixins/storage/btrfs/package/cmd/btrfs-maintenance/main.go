@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -56,8 +57,8 @@ func runScrubCommand(ctx context.Context, name string, arguments []string, stder
 	switch name {
 	case "scrub-start-or-resume":
 		return btrfsmaint.StartOrResumeScrub(ctx, client, *mount)
-	case "scrub-resume-if-interrupted":
-		return btrfsmaint.ResumeInterruptedScrub(ctx, client, *mount)
+	case "scrub-is-interrupted":
+		return client.CheckInterruptedScrub(ctx, *mount)
 	default:
 		return fmt.Errorf("unknown scrub command %q", name)
 	}
@@ -70,7 +71,7 @@ func run(ctx context.Context, arguments []string, stderr io.Writer) error {
 	switch arguments[0] {
 	case "ensure-subvolume":
 		return runEnsureSubvolume(ctx, arguments[1:], stderr)
-	case "scrub-start-or-resume", "scrub-resume-if-interrupted":
+	case "scrub-start-or-resume", "scrub-is-interrupted":
 		return runScrubCommand(ctx, arguments[0], arguments[1:], stderr)
 	default:
 		return fmt.Errorf("unknown maintenance command %q", arguments[0])
@@ -79,7 +80,14 @@ func run(ctx context.Context, arguments []string, stderr io.Writer) error {
 
 func main() {
 	if err := run(context.Background(), os.Args[1:], os.Stderr); err != nil {
+		// ExecCondition skips the service on exit 1 and fails it on 255.
+		if errors.Is(err, btrfsmaint.ErrNotInterrupted) {
+			os.Exit(1)
+		}
 		_, _ = fmt.Fprintln(os.Stderr, err)
+		if len(os.Args) > 1 && os.Args[1] == "scrub-is-interrupted" {
+			os.Exit(255)
+		}
 		os.Exit(1)
 	}
 }
