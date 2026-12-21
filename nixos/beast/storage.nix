@@ -6,6 +6,7 @@
   # Leave bandwidth for NFS while scrubbing roughly 200 TiB each month.
   host.storage.btrfs.scrubLimitMiBPerSec."/volume2" = 128;
 
+  services.snapper.snapshotInterval = "daily";
   host.storage.btrfs.snapshots."/volume2".retention = {
     daily = 4;
     weekly = 3;
