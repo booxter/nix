@@ -123,9 +123,9 @@
     "type": "github",
     "owner": "dziaineka",
     "repo": "lolek",
-    "rev": "76165895456348dc1baf62c9ec037e0c2d62dab1",
-    "narHash": "sha256-dkOhwxBaY9LFMY3QdhX6tRgTg20Zuk3173BV3hBEgQw=",
-    "lastModified": 1797760038,
+    "rev": "14edcd16d13b154c639850507e206a9c5810cc4f",
+    "narHash": "sha256-2P3sXeogZ3ABuRON+RdUy1rsT341zKiAxP/SutxkaEE=",
+    "lastModified": 1797865061,
     "public": true
   },
   "motion-captcha-bot": {
