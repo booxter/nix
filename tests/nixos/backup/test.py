@@ -117,3 +117,19 @@ with subtest("failed preparation blocks a new snapshot"):
 
 with subtest("SFTP account cannot execute commands"):
     client.fail("ssh -n restic-client@restic-backup-server true")
+
+with subtest("The local Restic user can back up a root-staged PostgreSQL dump"):
+    server.wait_for_unit("postgresql.target")
+    server.succeed(
+        "runuser -u postgres -- psql -d attic -c 'CREATE TABLE sample AS SELECT 42 AS value'",
+        "systemctl start restic-backups-server.service",
+    )
+    dump = "/var/lib/attic-backup/latest/attic.dump"
+    server.fail(f"runuser -u restic-cloud -- test -w {dump}")
+    server.fail(f"runuser -u restic-client-offload -- test -r {dump}")
+    server.succeed(
+        "restic-server restore latest --target /tmp/restore",
+        f"runuser -u postgres -- pg_restore -d postgres < /tmp/restore{dump}",
+    )
+    value = server.succeed("runuser -u postgres -- psql -At -c 'SELECT value FROM sample'")
+    assert value.strip() == "42", value
