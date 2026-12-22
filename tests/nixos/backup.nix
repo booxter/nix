@@ -39,6 +39,10 @@ pkgs.testers.runNixOSTest {
       };
 
       services = {
+        postgresql = {
+          enable = true;
+          ensureDatabases = [ "attic" ];
+        };
         garage = {
           enable = true;
           package = pkgs.garage_2;
@@ -64,6 +68,11 @@ pkgs.testers.runNixOSTest {
         };
       };
 
+      host.backups.destination.server = "server";
+      host.backups.sources.attic.database = {
+        type = "postgresql";
+        stagingDir = "/var/lib/attic-backup/latest";
+      };
       host.backups.server = {
         repositoryRoot = "/srv/restic";
         offsite = {
@@ -76,6 +85,8 @@ pkgs.testers.runNixOSTest {
       testSupport.sops.values = {
         "backup/restic/client/cloud/localPassword" = password;
         "backup/restic/client/cloud/password" = password;
+        "backup/restic/server/cloud/localPassword" = password;
+        "backup/restic/server/cloud/password" = password;
         "backup/restic/cloud/b2/applicationKeyId" = s3AccessKey;
         "backup/restic/cloud/b2/applicationKey" = s3SecretKey;
       };

@@ -10,6 +10,31 @@ let
   model = import ./client/model.nix { inherit backupTopology config lib; };
   package = pkgs.callPackage ./pkgs/backup-artifact-tools { };
   databaseSources = builtins.filter (source: source.database != null) model.sourceEntries;
+  reader = model.destination.user or "root";
+
+  # The offload accounts share a group. Grant only the local Restic user
+  # access to the published files, which are replaced on every capture.
+  grantReadAccess =
+    directory:
+    let
+      setfacl = lib.getExe' pkgs.acl "setfacl";
+    in
+    lib.optionals (reader != "root") [
+      (utils.escapeSystemdExecArgs [
+        setfacl
+        "-m"
+        "u:${reader}:x"
+        (builtins.dirOf directory)
+      ])
+      (utils.escapeSystemdExecArgs [
+        setfacl
+        "-R"
+        "-P"
+        "-m"
+        "u:${reader}:rX"
+        directory
+      ])
+    ];
 
   artifactCommand =
     artifactConfig:
@@ -34,6 +59,7 @@ let
       User = "root";
       Group = "root";
       ExecStart = artifactCommand artifactConfig;
+      ExecStartPost = grantReadAccess source.database.stagingDir;
     };
   };
 
