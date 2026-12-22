@@ -1,5 +1,13 @@
 include "openapi";
 
+# TODO: Declare task times for upgrade planning when Servarr supports writing
+# schedules. All four apps expose only GET on system/task and system/task/{id}.
+# Sonarr and Radarr declined configurable run times:
+# https://github.com/Sonarr/Sonarr/issues/2916
+# https://github.com/Radarr/Radarr/issues/7429
+# Lidarr discussed custom refresh intervals in https://github.com/Lidarr/Lidarr/issues/532
+# Prowlarr API: https://github.com/Prowlarr/Prowlarr/blob/v3.1.0.5799/src/Prowlarr.Api.V1/openapi.json#L3838-L3881
+
 # Scope management to policy and integrations. Host settings belong to
 # NixOS and the three library managers receive indexers from Prowlarr.
 def managed:
