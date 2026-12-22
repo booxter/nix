@@ -2,6 +2,7 @@
 import json
 import shlex
 from datetime import timedelta
+from pathlib import PurePosixPath
 
 
 def api(path, method="GET", data=None):
@@ -89,3 +90,9 @@ with subtest("Reapplying preserves the library and does not restart the server")
     journal = machine.succeed("journalctl -u audiobookshelf-reconcile -o cat")
     assert "OIDC=unchanged, settings=unchanged, libraries=0 updated" in journal
     assert "mail settings unchanged" in journal
+
+with subtest("The declared backup paths cover the archive containing the database"):
+    (backup,) = api("api/backups", "POST")["backups"]
+    archive = PurePosixPath(backup["fullPath"])
+    assert any(archive.is_relative_to(path) for path in BACKUP_PATHS), (archive, BACKUP_PATHS)
+    machine.succeed(f"unzip -t {shlex.quote(str(archive))} absdatabase.sqlite")
