@@ -63,10 +63,35 @@ def test_invalid_declarations(changes: dict[str, object], error: str) -> None:
 
 
 def test_invalid_schedules() -> None:
+    with pytest.raises(ValueError, match="unknown hosts"):
+        validate(pair(), {"b": {}})
     with pytest.raises(ValueError, match="does not match"):
         validate(pair(), {"a": {"one": "23:00"}})
     with pytest.raises(ValueError, match="invalid schedule"):
         validate(pair(), {"a": {"one": "Mon 23:00", "two": "23:20"}})
+
+
+@pytest.mark.parametrize("end", ["23:00", "24:15", "12:60"])
+def test_invalid_window(end: str) -> None:
+    with pytest.raises(ValueError):
+        Fleet.model_validate({"windows": {"night": {"start": "23:00", "end": end}}, "hosts": {}})
+
+
+def test_daily_job_cannot_require_a_weekly_predecessor() -> None:
+    job = {"window": "night", "durationMinutes": 5}
+    fleet = Fleet.model_validate(
+        {
+            "windows": {"night": {"start": "01:00", "end": "02:00"}},
+            "hosts": {
+                "a": {
+                    "dump": job | {"cadence": "weekly"},
+                    "copy": job | {"after": ["dump"]},
+                }
+            },
+        }
+    )
+    with pytest.raises(ValueError, match="requires weekly"):
+        fleet.tasks()
 
 
 @pytest.mark.parametrize("days", [[], ["Foo"], ["Sat"]])

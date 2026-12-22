@@ -123,6 +123,9 @@ def solve(fleet: Fleet) -> Schedule:
     solver.parameters.max_deterministic_time = 1
     # Spend that budget on discrete placements instead of LP relaxations.
     solver.parameters.linearization_level = 0
+    # Rephasing produced different placements on Darwin and Linux even
+    # with one worker and the same deterministic work budget.
+    solver.parameters.polarity_rephase_increment = 0
     status = solver.solve(model)
     if status == cp.INFEASIBLE:
         causes = solver.sufficient_assumptions_for_infeasibility()

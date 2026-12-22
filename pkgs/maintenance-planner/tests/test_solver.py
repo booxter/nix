@@ -3,6 +3,38 @@ from maintenance_planner.models import Fleet
 from maintenance_planner.solver import Infeasible, solve
 
 
+def test_earliest_start_of_most_constrained_job_blocks_both_others() -> None:
+    exclusive = {"hosts": {"a": "exclusive"}}
+    fleet = Fleet.model_validate(
+        {
+            "windows": {
+                "middle": {"start": "00:01", "end": "00:03"},
+                "full": {"start": "00:00", "end": "00:04"},
+                "late": {"start": "00:01", "end": "00:04"},
+            },
+            "hosts": {
+                "a": {
+                    "one": {"window": "middle", "durationMinutes": 1, "resources": exclusive},
+                    "two": {"window": "full", "durationMinutes": 2, "resources": exclusive},
+                    "three": {"window": "late", "durationMinutes": 1, "resources": exclusive},
+                }
+            },
+        }
+    )
+    assert solve(fleet)["a"] == {"one": "00:02", "two": "00:00", "three": "00:03"}
+
+
+def test_weekly_dependency_belongs_to_the_day_the_window_opens() -> None:
+    job = {"window": "night", "cadence": "weekly", "durationMinutes": 15}
+    fleet = Fleet.model_validate(
+        {
+            "windows": {"night": {"start": "23:45", "end": "00:15", "weekdays": ["Sun"]}},
+            "hosts": {"a": {"dump": job, "copy": job | {"after": ["dump"]}}},
+        }
+    )
+    assert solve(fleet)["a"] == {"dump": "Sun 23:45", "copy": "Mon 00:00"}
+
+
 def test_allocate_constrained_job_before_flexible_job() -> None:
     fleet = Fleet.model_validate(
         {
