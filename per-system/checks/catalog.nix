@@ -37,6 +37,7 @@ let
     // (import ../../apps/settings-schemas.nix { inherit pkgs; }).checks
     // {
       python-quality = pythonQualityCheck;
+      maintenance-input = import ./maintenance-input.nix { inherit lib pkgs; };
       tack-update =
         let
           source = lib.fileset.toSource {

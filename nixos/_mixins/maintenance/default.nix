@@ -3,7 +3,10 @@ let
   guards = config.host.maintenance.guards;
 in
 {
-  imports = [ ./vacations.nix ];
+  imports = [
+    ./jobs.nix
+    ./vacations.nix
+  ];
 
   options.host.maintenance.holds = lib.mkOption {
     type =
