@@ -61,7 +61,7 @@ in
     host.backups.sources.audiobookshelf = {
       title = "Audiobookshelf";
       paths = [
-        "${cfg.stateDir}/backups"
+        "${cfg.stateDir}/metadata/backups"
         "/var/lib/audiobookshelf-reconcile"
       ];
     };
