@@ -21,6 +21,7 @@ let
     kanidmProvisionPersons
     unknownOidcGroups
     ;
+  tlsSecretPrefix = config.host.web.services.id.internal.secretPrefix;
 in
 {
   config = lib.mkIf enabled {
@@ -53,14 +54,14 @@ in
         restartUnits = [ "kanidm.service" ];
       };
       kanidmServerCrt = {
-        key = "kanidm/tls/server_crt_unencrypted";
+        key = "${tlsSecretPrefix}/server_crt_unencrypted";
         owner = "kanidm";
         group = "kanidm";
         mode = "0400";
         restartUnits = [ "kanidm.service" ];
       };
       kanidmServerKey = {
-        key = "kanidm/tls/server_key";
+        key = "${tlsSecretPrefix}/server_key";
         owner = "kanidm";
         group = "kanidm";
         mode = "0400";
