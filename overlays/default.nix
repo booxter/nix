@@ -296,8 +296,11 @@
           })
           (prev.fetchpatch {
             url = "https://github.com/booxter/audiobookshelf/commit/5f6d2919d1c747f4125f6a05a9b665e27ea905d4.patch";
-            hash = "sha256-4oaEM7HvFFlcxRXRIbIzOJpQNb7/rY2XWkI2+zwH3OA=";
+            # Apply the CoverManager change against 3.0's image validation below.
+            excludes = [ "server/managers/CoverManager.js" ];
+            hash = "sha256-DD2sBiabH5vYjlNcVozzEOdz0zksTKRd29CmyE6shBw=";
           })
+          ../patches/audiobookshelf-pdf-cover-extension.patch
         ];
         postFixup = (old.postFixup or "") + ''
           wrapProgram "$out/bin/audiobookshelf" \

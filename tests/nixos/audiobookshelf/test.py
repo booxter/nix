@@ -46,6 +46,15 @@ with subtest("Apply authentication, server settings and library configuration"):
     assert library["name"] == "Books"
     assert library["folders"][0]["fullPath"] == "/srv/books"
 
+with subtest("Extract a JPEG cover from the first page of a PDF"):
+    library_url = f"api/libraries/{library['id']}"
+    api(f"{library_url}/scan", "POST")
+    retry(lambda _: bool(api(f"{library_url}/items")["results"]), timeout=timedelta(seconds=30))
+    (book,) = api(f"{library_url}/items")["results"]
+    cover = book["media"]["coverPath"]
+    assert cover.endswith(".jpg")
+    machine.succeed(f"test -s {shlex.quote(cover)}")
+
 with subtest("Device grants wait for missing accounts across retries"):
     assert not api("api/emails/settings")["settings"]["ereaderDevices"]
     # Simulate the account appearing after its first SSO login.

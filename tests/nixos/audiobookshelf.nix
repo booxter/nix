@@ -10,6 +10,9 @@ pkgs.testers.runNixOSTest {
     }:
     let
       cfg = config.host.audiobookshelf;
+      ebook = pkgs.runCommand "book.pdf" { nativeBuildInputs = [ pkgs.groff.perl ]; } ''
+        echo 'Test cover' | ${pkgs.groff}/bin/groff -Tpdf > "$out"
+      '';
     in
     {
       imports = [ ../../nixos/_mixins/audiobookshelf/options.nix ];
@@ -32,7 +35,10 @@ pkgs.testers.runNixOSTest {
         port = 9292;
       };
       environment.systemPackages = [ pkgs.curl ];
-      systemd.tmpfiles.rules = [ "d /srv/books 0755 audiobookshelf audiobookshelf -" ];
+      systemd.tmpfiles.rules = [
+        "d /srv/books 0755 audiobookshelf audiobookshelf -"
+        "C /srv/books/book.pdf 0644 audiobookshelf audiobookshelf - ${ebook}"
+      ];
       systemd.services.audiobookshelf-reconcile =
         lib.recursiveUpdate
           (import ../../nixos/_mixins/audiobookshelf/reconcile-service.nix {
