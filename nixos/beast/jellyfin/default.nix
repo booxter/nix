@@ -5,6 +5,7 @@
     ./libraries.nix
     ./localization.nix
     ./plugins.nix
+    ./scheduled-tasks.nix
     ./server.nix
     ./users.nix
   ];

@@ -1,10 +1,11 @@
-{ pkgs, ... }:
+{ inputs, pkgs }:
 let
   inherit (pkgs) lib;
   plugins = builtins.attrValues (import ../../nixos/beast/pkgs/jellyfin-plugins { inherit pkgs; });
 in
 pkgs.testers.runNixOSTest {
   name = "jellyfin-plugin-set";
+  node.specialArgs = { inherit inputs; };
   containers.machine = {
     services.jellyfin = {
       enable = true;
@@ -21,7 +22,12 @@ pkgs.testers.runNixOSTest {
       MEILI_URL = "http://127.0.0.1:7700";
       MEILI_MASTER_KEY = "catalogue-test-key";
     };
-    imports = [ ./lib/jellyfin-config.nix ];
+    imports = [
+      ./lib/jellyfin-config.nix
+      ../../nixos/beast/jellyfin/scheduled-tasks.nix
+    ];
+    systemd.services.apinix-jellyfin.wantedBy = lib.mkForce [ ];
+    systemd.timers.apinix-jellyfin.wantedBy = lib.mkForce [ ];
     services.jellyfin.declarative.plugins = map (plugin: {
       name = plugin.pluginName;
       id = plugin.pluginId;

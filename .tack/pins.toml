@@ -35,6 +35,10 @@ url = "gh:nix-community/nix-index-database"
 [inputs.sops-nix]
 url = "gh:Mic92/sops-nix"
 
+# TODO: Extend Apinix to other services with bespoke API reconcilers.
+[inputs.apinix]
+url = "gh:booxter/apinix/v0.1.2"
+
 [inputs.nix-homebrew]
 url = "gh:zhaofengli/nix-homebrew"
 follows = { brew-src = "brew-src" }

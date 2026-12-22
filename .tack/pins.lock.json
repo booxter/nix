@@ -1,5 +1,6 @@
 {
   "$declared": {
+    "apinix": "github:booxter/apinix/v0.1.2",
     "brew-src": "github:Homebrew/brew/7.0.15",
     "cldr": "github:unicode-org/cldr/release-48",
     "cocoa-way-homebrew-tap": "github:J-x-Z/homebrew-tap",
@@ -25,6 +26,15 @@
     "spicetify-nix": "github:Gerg-L/spicetify-nix",
     "stylix": "github:nix-community/stylix/master",
     "vpnconfinement": "github:Maroka-chan/VPN-Confinement"
+  },
+  "apinix": {
+    "type": "github",
+    "owner": "booxter",
+    "repo": "apinix",
+    "rev": "8c4701c6da98e4d2884c4607873ddbc188f2498a",
+    "narHash": "sha256-pKT4yYox279WlDT0zHNfQjkw8bttQGjMkMQfpJ2ySM8=",
+    "lastModified": 1797837564,
+    "public": true
   },
   "brew-src": {
     "type": "github",

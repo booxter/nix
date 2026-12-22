@@ -11,6 +11,10 @@ def assert_plugins_active():
         assert plugin["Status"] == "Active", plugin
 
 
+def schedules():
+    return {task["Key"]: task["Triggers"] for task in api("ScheduledTasks")}
+
+
 machine.start()
 machine.wait_for_unit("jellyfin.service")
 machine.wait_for_unit("nginx.service")
@@ -51,3 +55,12 @@ with subtest("all rebuilt plugins load together and remain active after reconcil
     assert_plugins_active()
     machine.succeed("systemctl start jellyfin-config.service")
     assert_plugins_active()
+
+with subtest("Apinix changes only the incremental language tags schedule"):
+    expected = schedules()
+    expected["LanguageTagsSetsRefreshLibraryTask"] = [
+        {"Type": "DailyTrigger", "TimeOfDayTicks": 72_000_000_000}
+    ]
+    machine.succeed("systemctl start apinix-jellyfin.service")
+    machine.succeed("systemctl start jellyfin-config.service")
+    assert schedules() == expected
