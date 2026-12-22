@@ -1,0 +1,80 @@
+import os
+from pathlib import Path
+
+import pytest
+from maintenance_planner.models import Fleet
+from maintenance_planner.validation import validate
+
+
+def test_nix_input() -> None:
+    fleet = Fleet.model_validate_json(Path(os.environ["MAINTENANCE_INPUT"]).read_bytes())
+    validate(fleet, {"source": {"backup": "06:45"}})
+    with pytest.raises(ValueError, match="outside window"):
+        validate(fleet, {"source": {"backup": "06:46"}})
+
+
+def pair(**changes: object) -> Fleet:
+    first = {"window": "night", "durationMinutes": 30}
+    return Fleet.model_validate(
+        {
+            "windows": {"night": {"start": "23:00", "end": "01:00"}},
+            "hosts": {"a": {"one": first, "two": first | changes}},
+        }
+    )
+
+
+def test_shared_jobs_and_exact_boundaries() -> None:
+    validate(pair(), {"a": {"one": "23:00", "two": "23:00"}})
+    exclusive = pair(resources={"hosts": {"a": "exclusive"}})
+    validate(exclusive, {"a": {"one": "23:45", "two": "00:15"}})
+    with pytest.raises(ValueError, match="host:a"):
+        validate(exclusive, {"a": {"one": "23:45", "two": "00:14"}})
+
+
+def test_week_boundary_and_cross_host_dependency() -> None:
+    job = {"window": "night", "durationMinutes": 30, "cadence": "weekly"}
+    fleet = Fleet.model_validate(
+        {
+            "windows": {"night": {"start": "23:00", "end": "01:00", "weekdays": ["Sun"]}},
+            "hosts": {"a": {"one": job}, "b": {"two": job | {"after": ["a.one"]}}},
+        }
+    )
+    validate(fleet, {"a": {"one": "Sun 23:45"}, "b": {"two": "Mon 00:15"}})
+    with pytest.raises(ValueError, match=r"after a\.one"):
+        validate(fleet, {"a": {"one": "Sun 23:45"}, "b": {"two": "Mon 00:10"}})
+    with pytest.raises(ValueError, match="outside window"):
+        validate(fleet, {"a": {"one": "Sat 23:45"}, "b": {"two": "Mon 00:15"}})
+
+
+@pytest.mark.parametrize(
+    ("changes", "error"),
+    [
+        ({"window": "missing"}, "unknown window"),
+        ({"durationMinutes": 121}, "exceeds"),
+        ({"durationMinutes": 0}, "greater than"),
+        ({"resources": {"hosts": {"b": "shared"}}}, "unknown hosts"),
+        ({"after": ["missing"]}, "unknown job"),
+        ({"after": ["two"]}, "cycle"),
+    ],
+)
+def test_invalid_declarations(changes: dict[str, object], error: str) -> None:
+    with pytest.raises(ValueError, match=error):
+        pair(**changes).tasks()
+
+
+def test_invalid_schedules() -> None:
+    with pytest.raises(ValueError, match="does not match"):
+        validate(pair(), {"a": {"one": "23:00"}})
+    with pytest.raises(ValueError, match="invalid schedule"):
+        validate(pair(), {"a": {"one": "Mon 23:00", "two": "23:20"}})
+
+
+@pytest.mark.parametrize("days", [[], ["Foo"], ["Sat"]])
+def test_daily_requires_all_weekdays(days: list[str]) -> None:
+    with pytest.raises(ValueError, match="weekdays"):
+        Fleet.model_validate(
+            {
+                "windows": {"night": {"start": "01:00", "end": "02:00", "weekdays": days}},
+                "hosts": {"a": {"one": {"window": "night", "durationMinutes": 30}}},
+            }
+        ).tasks()
