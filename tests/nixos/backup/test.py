@@ -92,6 +92,18 @@ with subtest("snapshot restores the prepared content"):
     restored = client.succeed("cat /tmp/restore/var/lib/backup-test/staged/source.txt")
     assert restored.strip() == "first version", restored
 
+with subtest("a missing source fails the job even when prepared data is available"):
+    client.succeed("rmdir /var/lib/backup-test/archives")
+    client.fail("systemctl start restic-backups-server.service")
+    assert snapshot_count() == 1
+    assert_metric(
+        client,
+        "restic-server",
+        "host_observability_backup_last_success",
+        "0.0",
+    )
+    client.succeed("mkdir /var/lib/backup-test/archives")
+
 with subtest("failed preparation blocks a new snapshot"):
     client.succeed("touch /run/fail-backup-preparation")
     client.fail("systemctl start restic-backups-server.service")

@@ -19,10 +19,7 @@ in
     environment.systemPackages = [ pkgs.restic ];
 
     services.restic.backups.${job.name} = {
-      inherit (job) exclude;
-      paths = lib.unique (
-        job.paths ++ lib.concatMap (preparation: preparation.paths) (builtins.attrValues job.preparations)
-      );
+      inherit (job) exclude paths;
       initialize = true;
       passwordFile = job.destination.passwordFile;
       repository =
@@ -59,8 +56,12 @@ in
       wants = job.destination.dependencyUnits;
       after = job.destination.dependencyUnits ++ preparationUnits;
       requires = preparationUnits;
+      # Restic skips unmatched --files-from entries even when the snapshot succeeds.
+      preStart = lib.mkBefore ''
+        ${pkgs.coreutils}/bin/stat -L -- ${lib.escapeShellArgs job.requiredPaths} > /dev/null
+      '';
       unitConfig.RequiresMountsFor =
-        config.services.restic.backups.${job.name}.paths
+        job.requiredPaths
         ++ lib.optional (job.destination.transport == "local") job.destination.repositoryPath;
     };
   };

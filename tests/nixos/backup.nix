@@ -117,6 +117,7 @@ pkgs.testers.runNixOSTest {
 
         systemd.tmpfiles.rules = [
           "d /var/lib/backup-test 0750 root root -"
+          "d /var/lib/backup-test/archives 0750 root root -"
         ];
 
         host.backups = {
@@ -126,6 +127,7 @@ pkgs.testers.runNixOSTest {
           };
           sources.test = {
             title = "Backup Test";
+            paths = [ "/var/lib/backup-test/archives" ];
             preparation = {
               service = "prepare-backup-test";
               paths = [ "/var/lib/backup-test/staged" ];

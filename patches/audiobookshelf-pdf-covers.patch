@@ -1,0 +1,186 @@
+--- a/server/managers/CoverManager.js
++++ b/server/managers/CoverManager.js
+@@ -260,9 +260,9 @@
+    * @returns {Promise<string>} returns cover path
+    */
+   async saveEbookCoverArt(ebookFileScanData, libraryItemId, libraryItemPath) {
+-    if (!ebookFileScanData?.ebookCoverPath) return null
++    if (!parseEbookMetadata.hasCover(ebookFileScanData)) return null
+ 
+-    let extname = Path.extname(ebookFileScanData.ebookCoverPath).toLowerCase() || '.jpg'
++    let extname = ebookFileScanData.ebookCoverExtension || Path.extname(ebookFileScanData.ebookCoverPath).toLowerCase() || '.jpg'
+     if (extname === '.jpeg') extname = '.jpg'
+     if (!globals.SupportedImageTypes.includes(extname.slice(1))) {
+       Logger.warn(`[CoverManager] Ebook cover "${ebookFileScanData.ebookCoverPath}" is not a supported image type`)
+--- a/server/scanner/BookScanner.js
++++ b/server/scanner/BookScanner.js
+@@ -395,7 +395,7 @@
+         libraryScan.addLog(LogLevel.DEBUG, `Updating book "${bookMetadata.title}" extracted embedded cover art from audio file to path "${extractedCoverPath}"`)
+         media.coverPath = extractedCoverPath
+         hasMediaChanges = true
+-      } else if (ebookFileScanData?.ebookCoverPath) {
++      } else if (parseEbookMetadata.hasCover(ebookFileScanData)) {
+         extractedCoverPath = await CoverManager.saveEbookCoverArt(ebookFileScanData, existingLibraryItem.id, libraryItemDir)
+         if (extractedCoverPath) {
+           libraryScan.addLog(LogLevel.DEBUG, `Updating book "${bookMetadata.title}" extracted embedded cover art from ebook file to path "${extractedCoverPath}"`)
+@@ -599,7 +599,7 @@
+       if (extractedCoverPath) {
+         libraryScan.addLog(LogLevel.DEBUG, `Extracted embedded cover from audio file at "${extractedCoverPath}" for book "${bookObject.title}"`)
+         bookObject.coverPath = extractedCoverPath
+-      } else if (ebookFileScanData?.ebookCoverPath) {
++      } else if (parseEbookMetadata.hasCover(ebookFileScanData)) {
+         extractedCoverPath = await CoverManager.saveEbookCoverArt(ebookFileScanData, libraryItemObj.id, libraryItemDir)
+         if (extractedCoverPath) {
+           libraryScan.addLog(LogLevel.DEBUG, `Extracted embedded cover from ebook file at "${extractedCoverPath}" for book "${bookObject.title}"`)
+--- a/server/utils/parsers/parseEbookMetadata.js
++++ b/server/utils/parsers/parseEbookMetadata.js
+@@ -1,11 +1,13 @@
+ const parseEpubMetadata = require('./parseEpubMetadata')
+ const parseComicMetadata = require('./parseComicMetadata')
++const parsePdfMetadata = require('./parsePdfMetadata')
+ 
+ /**
+  * @typedef EBookFileScanData
+  * @property {string} path
+  * @property {string} ebookFormat
+- * @property {string} ebookCoverPath internal image path
++ * @property {string} [ebookCoverPath] internal image path
++ * @property {string} [ebookCoverExtension] generated cover image extension
+  * @property {import('../../scanner/BookScanner').BookMetadataObject} metadata
+  */
+ 
+@@ -20,6 +22,8 @@
+ 
+   if (ebookFile.ebookFormat === 'epub') {
+     return parseEpubMetadata.parse(ebookFile)
++  } else if (ebookFile.ebookFormat === 'pdf') {
++    return parsePdfMetadata.parse(ebookFile)
+   } else if (['cbz', 'cbr'].includes(ebookFile.ebookFormat)) {
+     return parseComicMetadata.parse(ebookFile)
+   }
+@@ -28,6 +32,17 @@
+ module.exports.parse = parse
+ 
+ /**
++ * Check whether ebook scan data contains an extractable cover.
++ *
++ * @param {EBookFileScanData} ebookFileScanData
++ * @returns {boolean}
++ */
++function hasCover(ebookFileScanData) {
++  return Boolean(ebookFileScanData?.ebookCoverPath || ebookFileScanData?.ebookCoverExtension)
++}
++module.exports.hasCover = hasCover
++
++/**
+  * Extract cover from ebook file
+  * 
+  * @param {EBookFileScanData} ebookFileScanData 
+@@ -35,13 +50,15 @@
+  * @returns {Promise<boolean>}
+  */
+ async function extractCoverImage(ebookFileScanData, outputCoverPath) {
+-  if (!ebookFileScanData?.ebookCoverPath) return false
++  if (!hasCover(ebookFileScanData)) return false
+ 
+   if (ebookFileScanData.ebookFormat === 'epub') {
+     return parseEpubMetadata.extractCoverImage(ebookFileScanData.path, ebookFileScanData.ebookCoverPath, outputCoverPath)
++  } else if (ebookFileScanData.ebookFormat === 'pdf') {
++    return parsePdfMetadata.extractCoverImage(ebookFileScanData.path, outputCoverPath)
+   } else if (['cbz', 'cbr'].includes(ebookFileScanData.ebookFormat)) {
+     return parseComicMetadata.extractCoverImage(ebookFileScanData.path, ebookFileScanData.ebookCoverPath, outputCoverPath)
+   }
+   return false
+ }
+-module.exports.extractCoverImage = extractCoverImage
+\ No newline at end of file
++module.exports.extractCoverImage = extractCoverImage
+--- /dev/null
++++ b/server/utils/parsers/parsePdfMetadata.js
+@@ -0,0 +1,33 @@
++const Logger = require('../../Logger')
++const { renderPdfCover } = require('../pdfHelpers')
++
++/**
++ * Parse scan data from a PDF ebook.
++ *
++ * @param {import('../../models/Book').EBookFileObject} ebookFile
++ * @returns {Promise<import('./parseEbookMetadata').EBookFileScanData>}
++ */
++async function parse(ebookFile) {
++  const pdfPath = ebookFile.metadata.path
++  Logger.debug(`[parsePdfMetadata] Parsing PDF at "${pdfPath}"`)
++  return {
++    path: pdfPath,
++    ebookFormat: 'pdf',
++    ebookCoverExtension: '.jpg',
++    metadata: null
++  }
++}
++module.exports.parse = parse
++
++/**
++ * Render the first page of a PDF as its cover image.
++ *
++ * @param {string} pdfPath
++ * @param {string} outputCoverPath
++ * @param {typeof renderPdfCover} [renderer]
++ * @returns {Promise<boolean>}
++ */
++async function extractCoverImage(pdfPath, outputCoverPath, renderer = renderPdfCover) {
++  return renderer(pdfPath, outputCoverPath)
++}
++module.exports.extractCoverImage = extractCoverImage
+--- /dev/null
++++ b/server/utils/pdfHelpers.js
+@@ -0,0 +1,50 @@
++const childProcess = require('child_process')
++const Path = require('path')
++const fs = require('../libs/fsExtra')
++const Logger = require('../Logger')
++
++const coverSize = 1600
++const renderTimeoutMs = 30000
++
++/**
++ * Render the first page of a PDF as a JPEG cover.
++ *
++ * @param {string} pdfPath
++ * @param {string} outputPath
++ * @param {typeof childProcess.execFile} [execFile]
++ * @returns {Promise<boolean>}
++ */
++async function renderPdfCover(pdfPath, outputPath, execFile = childProcess.execFile) {
++  const outputExtension = Path.extname(outputPath).toLowerCase()
++  if (!['.jpg', '.jpeg'].includes(outputExtension)) {
++    Logger.error(`[pdfHelpers] PDF cover output path must use a JPEG extension: "${outputPath}"`)
++    return false
++  }
++
++  await fs.ensureDir(Path.dirname(outputPath))
++  const outputPrefix = outputPath.slice(0, -outputExtension.length)
++  const temporaryOutputPrefix = `${outputPrefix}.rendering`
++  const temporaryOutputPath = `${temporaryOutputPrefix}.jpg`
++  const executable = process.env.PDFTOPPM_PATH || 'pdftoppm'
++  const args = ['-f', '1', '-l', '1', '-singlefile', '-scale-to', String(coverSize), '-jpeg', pdfPath, temporaryOutputPrefix]
++
++  const success = await new Promise((resolve) => {
++    execFile(executable, args, { timeout: renderTimeoutMs, windowsHide: true }, (error, _stdout, stderr) => {
++      if (error) {
++        Logger.error(`[pdfHelpers] Failed to render PDF cover from "${pdfPath}"`, error, stderr)
++        resolve(false)
++        return
++      }
++      resolve(true)
++    })
++  })
++
++  if (!success || !(await fs.pathExists(temporaryOutputPath))) {
++    await fs.remove(temporaryOutputPath).catch(() => {})
++    return false
++  }
++  await fs.move(temporaryOutputPath, outputPath, { overwrite: true })
++  return true
++}
++
++module.exports.renderPdfCover = renderPdfCover

@@ -41,19 +41,19 @@ rec {
       "backup/restic/local/password";
   sshKeySecret = "backup/restic/local/ssh/privateKey";
 
-  directPathsFor =
-    source: source.paths ++ lib.optionals (source.preparation != null) source.preparation.paths;
+  pathsFor =
+    source:
+    source.paths
+    ++ lib.optionals (source.preparation != null) source.preparation.paths
+    ++ lib.optional (source.database != null) source.database.stagingDir;
+  requiredPaths = lib.unique (lib.concatMap pathsFor sourceEntries);
+
+  # Restic only needs the roots, but a missing nested source must still fail the job.
   pathCovers = root: path: path == root || lib.hasPrefix "${lib.removeSuffix "/" root}/" path;
-  livePathsFor = selectedSources: lib.concatMap directPathsFor selectedSources;
-  minimalPathsFor =
-    selectedSources:
-    let
-      paths = lib.unique (livePathsFor selectedSources);
-    in
-    builtins.filter (path: !builtins.any (root: root != path && pathCovers root path) paths) paths;
+  rootPaths = builtins.filter (
+    path: !builtins.any (root: root != path && pathCovers root path) requiredPaths
+  ) requiredPaths;
   excludesFor = selectedSources: lib.unique (lib.concatMap (source: source.exclude) selectedSources);
-  outputCoveredByJob =
-    _: output: builtins.any (root: pathCovers root output) (livePathsFor sourceEntries);
 
   preparationFor =
     source:
@@ -63,7 +63,6 @@ rec {
         value = {
           service = source.preparation.service;
           title = "${source.title} Capture";
-          paths = [ ];
         };
       }
     else if source.database != null then
@@ -83,7 +82,6 @@ rec {
             }
             .${database.type}
           } backup artifact";
-          paths = lib.optional (!outputCoveredByJob source database.stagingDir) database.stagingDir;
         };
       }
     else
@@ -103,8 +101,8 @@ rec {
             "${lib.strings.toSentenceCase hostName} Local Restic"
           else
             "Restic To ${lib.strings.toSentenceCase destination.server}";
-        paths = minimalPathsFor sourceEntries;
+        paths = rootPaths;
         exclude = excludesFor sourceEntries;
-        inherit destination preparations;
+        inherit destination preparations requiredPaths;
       };
 }

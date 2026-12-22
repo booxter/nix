@@ -2,6 +2,7 @@
 import json
 import shlex
 from datetime import timedelta
+from pathlib import PurePosixPath
 
 
 def api(path, method="GET", data=None):
@@ -46,6 +47,15 @@ with subtest("Apply authentication, server settings and library configuration"):
     assert library["name"] == "Books"
     assert library["folders"][0]["fullPath"] == "/srv/books"
 
+with subtest("Extract a JPEG cover from the first page of a PDF"):
+    library_url = f"api/libraries/{library['id']}"
+    api(f"{library_url}/scan", "POST")
+    retry(lambda _: bool(api(f"{library_url}/items")["results"]), timeout=timedelta(seconds=30))
+    (book,) = api(f"{library_url}/items")["results"]
+    cover = book["media"]["coverPath"]
+    assert cover.endswith(".jpg")
+    machine.succeed(f"test -s {shlex.quote(cover)}")
+
 with subtest("Device grants wait for missing accounts across retries"):
     assert not api("api/emails/settings")["settings"]["ereaderDevices"]
     # Simulate the account appearing after its first SSO login.
@@ -80,3 +90,9 @@ with subtest("Reapplying preserves the library and does not restart the server")
     journal = machine.succeed("journalctl -u audiobookshelf-reconcile -o cat")
     assert "OIDC=unchanged, settings=unchanged, libraries=0 updated" in journal
     assert "mail settings unchanged" in journal
+
+with subtest("The declared backup paths cover the archive containing the database"):
+    (backup,) = api("api/backups", "POST")["backups"]
+    archive = PurePosixPath(backup["fullPath"])
+    assert any(archive.is_relative_to(path) for path in BACKUP_PATHS), (archive, BACKUP_PATHS)
+    machine.succeed(f"unzip -t {shlex.quote(str(archive))} absdatabase.sqlite")

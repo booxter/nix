@@ -58,14 +58,6 @@ in
       }) claims
     );
 
-    host.backups.sources.audiobookshelf = {
-      title = "Audiobookshelf";
-      paths = [
-        "${cfg.stateDir}/backups"
-        "/var/lib/audiobookshelf-reconcile"
-      ];
-    };
-
     services.nginx.commonHttpConfig = ''
       map $http_x_forwarded_host $audiobookshelf_proxy_host {
           default $http_x_forwarded_host;
