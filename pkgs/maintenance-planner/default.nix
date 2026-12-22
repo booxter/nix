@@ -9,7 +9,10 @@ python3Packages.buildPythonPackage {
   pyproject = true;
   src = ./.;
   build-system = [ python3Packages.setuptools ];
-  dependencies = [ python3Packages.pydantic ];
+  dependencies = with python3Packages; [
+    ortools
+    pydantic
+  ];
 
   nativeCheckInputs = with python3Packages; [
     mypy
