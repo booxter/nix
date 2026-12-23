@@ -10,6 +10,13 @@ pkgs.testers.runNixOSTest {
       ../../nixos/_mixins/auto-upgrade/options.nix
       ../../nixos/_mixins/auto-upgrade/config.nix
       ../../nixos/_mixins/maintenance
+      {
+        systemd = import ../../nixos/_mixins/maintenance/timer.nix pkgs "cycle-test" {
+          start = "Mon 00:30";
+          every.weeks = 2;
+          week = 0;
+        };
+      }
       ../../nixos/beast/jellyfin/language-tags-refresh.nix
     ];
 
@@ -79,6 +86,14 @@ pkgs.testers.runNixOSTest {
           "${pkgs.python3}/bin/python"
           "${./auto-upgrade/guard.py}"
         ];
+      };
+      systemd.timers.cycle-test-Mon-0030.wantedBy = lib.mkForce [ ];
+      systemd.services.cycle-test = {
+        environment.TZ = "${pkgs.tzdata}/share/zoneinfo/America/New_York";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.coreutils}/bin/touch /run/cycle-ran";
+        };
       };
       services.timesyncd.enable = false;
       nix.package = pkgs.nixVersions.stable;
