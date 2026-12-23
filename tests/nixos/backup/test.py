@@ -100,6 +100,13 @@ client.wait_for_unit("multi-user.target")
 client.wait_for_unit("backup-metrics-configured.service")
 client.succeed("printf 'first version\\n' > /var/lib/backup-test/source.txt")
 
+with subtest("Kanidm writes an online backup at the planned 01:02 start"):
+    client.succeed("date --set 'yesterday 01:01:30'", "systemctl start kanidm")
+    backups = "/var/lib/kanidm/backups"
+    client.wait_until_succeeds(f"gzip -t {backups}/backup-*.json.gz", timeout=60)
+    (archive,) = client.succeed(f"ls {backups}/backup-*.json.gz").split()
+    assert client.succeed(f"date -r {archive} +%H:%M").strip() == "01:02"
+
 with subtest("only scheduled pipeline stages have timers, without catch-up or jitter"):
     assert_timer(client, "restic-backups-server", "*-*-* 01:12:00")
     assert_timer(server, "restic-client-cloud-offload", "*-*-* 01:37:00")
@@ -161,6 +168,7 @@ with subtest("snapshot restores the prepared content"):
     client.succeed("restic-server restore latest --target /tmp/restore")
     restored = client.succeed("cat /tmp/restore/var/lib/backup-test/staged/source.txt")
     assert restored.strip() == "first version", restored
+    client.succeed(f"cmp {archive} /tmp/restore{archive}")
 
 with subtest("a missing source fails the job even when prepared data is available"):
     client.succeed("rmdir /var/lib/backup-test/archives")

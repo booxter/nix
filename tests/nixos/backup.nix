@@ -63,6 +63,10 @@ pkgs.testers.runNixOSTest {
             ;
           start =
             {
+              kanidm-backup = {
+                hour = 1;
+                minute = 2;
+              };
               backup = {
                 hour = 1;
                 minute = 12;
@@ -161,6 +165,7 @@ pkgs.testers.runNixOSTest {
     client =
       { lib, ... }:
       let
+        certs = import (pkgs.path + "/nixos/tests/common/acme/server/snakeoil-certs.nix");
         preparation = pkgs.writeShellApplication {
           name = "prepare-backup-test";
           runtimeInputs = [ pkgs.coreutils ];
@@ -180,6 +185,23 @@ pkgs.testers.runNixOSTest {
         };
       in
       {
+        imports = [ ../../nixos/_mixins/sso/provider/kanidm-server.nix ];
+        _module.args.kanidmModel = {
+          enabled = true;
+          idPublicHost = certs.domain;
+          kanidmPort = 18085;
+        };
+
+        environment.etc."kanidm-test.crt".source = certs.${certs.domain}.cert;
+        environment.etc."kanidm-test.key".source = certs.${certs.domain}.key;
+        services.kanidm.server.settings = {
+          tls_chain = "/etc/kanidm-test.crt";
+          tls_key = "/etc/kanidm-test.key";
+        };
+        # Start Kanidm after setting the VM clock so its first scheduled wait is short.
+        services.timesyncd.enable = false;
+        systemd.services.kanidm.wantedBy = lib.mkForce [ ];
+
         programs.ssh.knownHosts.server = {
           hostNames = [ "server" ];
           publicKeyFile = fixtures + "/server-key.pub";
