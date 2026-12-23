@@ -33,6 +33,8 @@
       };
     };
 
+    maintenance.jobs.backup.durationMinutes = 10;
+
     backups = {
       destination.server = "beast";
       server = {

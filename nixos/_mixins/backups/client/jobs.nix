@@ -18,6 +18,13 @@ in
   config = lib.mkIf (job != null) {
     environment.systemPackages = [ pkgs.restic ];
 
+    host.maintenance.jobs.backup = {
+      window = "overnight";
+      # Reserve the whole chain, from the first preparation through local pruning.
+      durationMinutes = lib.mkDefault 5;
+      resources.hosts.${job.destination.server} = "shared";
+    };
+
     services.restic.backups.${job.name} = {
       inherit (job) exclude paths;
       initialize = true;
