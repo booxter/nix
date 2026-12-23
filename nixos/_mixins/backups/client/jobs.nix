@@ -21,7 +21,7 @@ in
     host.maintenance.jobs.backup = {
       window = "overnight";
       # Reserve the whole chain, from the first preparation through local pruning.
-      durationMinutes = lib.mkDefault 5;
+      durationMinutes = lib.mkDefault 10;
       resources.hosts.${job.destination.server} = "shared";
     };
 

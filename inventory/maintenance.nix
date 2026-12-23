@@ -19,6 +19,10 @@ in
       start = "00:00";
       end = "07:00";
     };
+    audiobookshelf = {
+      start = "04:15";
+      end = "04:45";
+    };
     inherit maintenance;
     weekend = {
       start = "01:00";

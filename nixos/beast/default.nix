@@ -34,9 +34,9 @@
     };
 
     maintenance.jobs = {
-      backup.durationMinutes = 10;
-      offload-beast.durationMinutes = 20;
-      offload-srvarr.durationMinutes = 65;
+      backup.durationMinutes = 20;
+      offload-beast.durationMinutes = 30;
+      offload-srvarr.durationMinutes = 90;
     };
 
     backups = {

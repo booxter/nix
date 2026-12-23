@@ -96,13 +96,13 @@ in
     host.maintenance.jobs = lib.concatMapAttrs (name: _: {
       "offload-${name}" = {
         window = "overnight";
-        durationMinutes = lib.mkDefault 5;
+        durationMinutes = lib.mkDefault 10;
         after = [ "${name}.backup" ];
       };
       "prune-${name}" = {
         window = "sunday";
         cadence = "weekly";
-        durationMinutes = 10;
+        durationMinutes = 20;
         after = [ "offload-${name}" ];
       };
     }) enabledOffloads;

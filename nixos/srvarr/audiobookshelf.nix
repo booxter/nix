@@ -1,5 +1,17 @@
-{ config, ... }:
+{ config, lib, ... }:
+let
+  start = config.host.maintenance.schedules.audiobookshelf-backup.start;
+  clock = map lib.toIntBase10 (lib.splitString ":" start);
+in
 {
+  host.maintenance.jobs = {
+    audiobookshelf-backup = {
+      window = "audiobookshelf";
+      durationMinutes = 30;
+    };
+    backup.after = [ "audiobookshelf-backup" ];
+  };
+
   host.media.libraries = {
     books = {
       contentType = "ebooks";
@@ -21,7 +33,7 @@
     stateDir = "/data/.state/nixarr/audiobookshelf";
     publicHostName = "au.${config.host.network.publicDomain}";
     settings = {
-      backupSchedule = "15 4 * * *";
+      backupSchedule = "${toString (lib.last clock)} ${toString (builtins.head clock)} * * *";
       backupsToKeep = 2;
       maxBackupSize = 1;
     };
