@@ -64,15 +64,11 @@ let
       metric = if metricsEnabled then "${textfileDir}/nixos-upgrade.prom" else null;
     }
   );
-  rebootIfNeeded =
-    job:
-    toolCommand [
-      "reboot-if-needed"
-      "--config"
-      (json.generate "maintenance-window.json" (windowConfig job))
-      "--shutdown-executable"
-      "${config.systemd.package}/bin/shutdown"
-    ];
+  rebootIfNeeded = toolCommand [
+    "reboot-if-needed"
+    "--config"
+    (json.generate "maintenance-window.json" (windowConfig "reboot"))
+  ];
 
   writeRebootMetric = toolCommand [
     "write-reboot-metric"
@@ -120,9 +116,7 @@ in
           prepareSource
           config.nix.package.out
           config.system.build.nixos-rebuild
-          config.systemd.package
           config.programs.ssh.package
-          coreutils
           gnutar
           xz.bin
           gzip
@@ -140,32 +134,20 @@ in
           ];
         };
       };
-
-      systemd.timers.nixos-upgrade.timerConfig.Persistent = false;
     })
 
     (lib.mkIf (operationPolicy.jobs ? reboot) {
       systemd.services.nixos-reboot-if-needed = {
         description = "Reboot on schedule if the current NixOS profile needs it";
+        startAt = schedules.reboot;
+
         # A timer-started job may still be waiting for playback during deployment.
         # Leave that invocation alone; the next timer run uses the new definition.
         restartIfChanged = false;
-        stopIfChanged = false;
         serviceConfig = {
           Type = "oneshot";
           ExecCondition = rebootConditions;
-          ExecStart = rebootIfNeeded "reboot";
-          # The helper bounds each guard to this invocation's maintenance window.
-          TimeoutStartSec = lib.mkIf (maintenanceGuards != [ ]) "infinity";
-        };
-      };
-
-      systemd.timers.nixos-reboot-if-needed = {
-        wantedBy = [ "timers.target" ];
-        timerConfig = {
-          OnCalendar = schedules.reboot;
-          Persistent = false;
-          Unit = "nixos-reboot-if-needed.service";
+          ExecStart = rebootIfNeeded;
         };
       };
     })
@@ -189,7 +171,6 @@ in
         timerConfig = {
           OnBootSec = "1min";
           OnUnitActiveSec = "5min";
-          Unit = "nixos-reboot-metrics.service";
         };
       };
 

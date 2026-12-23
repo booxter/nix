@@ -6,7 +6,6 @@ import os
 import subprocess
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -57,12 +56,9 @@ class CommandGuardRunner:
         return True
 
 
-@dataclass(frozen=True)
 class ShutdownCommand:
-    executable: Path
-
     def schedule(self, message: str) -> None:
-        subprocess.run([self.executable, "-r", "now", message], check=True)
+        subprocess.run(["shutdown", "-r", "now", message], check=True)
 
 
 def window_remaining(

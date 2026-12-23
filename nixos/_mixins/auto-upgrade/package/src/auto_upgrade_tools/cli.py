@@ -48,7 +48,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     reboot = commands.add_parser("reboot-if-needed", help="schedule a reboot for a changed system")
     reboot.add_argument("--config", required=True, type=Path)
-    reboot.add_argument("--shutdown-executable", required=True, type=Path)
     return parser
 
 
@@ -68,7 +67,7 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
             UpgradePlan.load(args.config),
             NixUpgrade(Path(os.environ["RUNTIME_DIRECTORY"])),
             CommandGuardRunner(),
-            ShutdownCommand(Path("shutdown")),
+            ShutdownCommand(),
         )
         print(result)
         return 0
@@ -88,7 +87,7 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
     if args.command == "reboot-if-needed":
         window = MaintenanceWindow.load(args.config)
         result = schedule_reboot_if_needed(
-            ShutdownCommand(args.shutdown_executable),
+            ShutdownCommand(),
             window,
             CommandGuardRunner(),
             remaining=window_remaining(window),

@@ -101,7 +101,6 @@ in
           OnCalendar = "hourly";
           Persistent = true;
           RandomizedDelaySec = "1min";
-          Unit = "nixos-upgrade-hold-metrics.service";
         };
       };
     })
