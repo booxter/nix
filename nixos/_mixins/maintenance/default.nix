@@ -1,21 +1,12 @@
 {
   config,
   lib,
-  pkgs,
   fleetInventory,
   ...
 }:
-let
-  guards = config.host.maintenance.guards;
-  tools = pkgs.callPackage ../auto-upgrade/package {
-    atomicFileWrites = pkgs.atomic-file-writes;
-  };
-  guardConfig = (pkgs.formats.json { }).generate "maintenance-guards.json" {
-    guards = builtins.attrValues guards;
-  };
-in
 {
   imports = [
+    ./guards.nix
     ./jobs.nix
     ./vacations.nix
   ];
@@ -54,20 +45,4 @@ in
   config.host.maintenance.schedules =
     fleetInventory.maintenanceSchedules.${config.networking.hostName} or { };
 
-  options.host.maintenance.guards = lib.mkOption {
-    type = with lib.types; attrsOf (nonEmptyListOf nonEmptyStr);
-    default = { };
-    internal = true;
-    description = "Single checks returning 0 when ready, 75 while busy, or another status on failure.";
-  };
-
-  # A manual deployment can run while the upgrade service is building.
-  # Only the service's own activation inherits its deadline and guard list.
-  config.system.preSwitchChecks.maintenance = ''
-    if [[ $(</proc/self/cgroup) == */nixos-upgrade.service ]]; then
-      ${lib.getExe tools} check-window --config /run/credentials/nixos-upgrade.service/window
-    elif [[ $2 == switch ]]; then
-      ${lib.getExe tools} wait-for-guards --config ${guardConfig}
-    fi
-  '';
 }

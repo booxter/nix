@@ -35,12 +35,17 @@ controller.succeed(
     )
 )
 
-with subtest("deploy switches the remote target and leaves the controller unchanged"):
-    # Keep the real terminal and its output after deploy exits, including on failure.
-    tmux("new-session -d -s deploy")
-    tmux("set-window-option -t deploy remain-on-exit on")
-    command = "cd ~/source && deploy --local --no-merge target"
+# Keep the real terminal and its output after deploy exits, including on failure.
+tmux("new-session -d -s deploy")
+tmux("set-window-option -t deploy remain-on-exit on")
+
+
+def start_deploy(options=""):
+    command = f"cd ~/source && deploy --local --no-merge {options} target"
     tmux(f"respawn-pane -k -t deploy {shlex.quote(command)}")
+
+
+def finish_deploy():
     try:
         controller.wait_until_succeeds(
             as_deployer(
@@ -52,6 +57,14 @@ with subtest("deploy switches the remote target and leaves the controller unchan
         print(tmux("capture-pane -p -S - -t deploy"))
     assert tmux("display-message -p -t deploy '#{pane_dead_status}'") == "0"
 
+
+with subtest("deploy waits for the candidate's guards before changing the target"):
+    start_deploy()
+    target.wait_until_succeeds("test -s /run/guard-starts", timeout=120)
+    assert target.succeed("readlink -f /run/current-system").strip() == target_system
+    target.fail(f"test /nix/var/nix/profiles/system -ef {deployed_system}")
+    target.succeed("touch /run/playback-idle")
+    finish_deploy()
     assert target.succeed("cat /etc/deploy-smoke").strip() == "after"
     assert target.succeed("readlink -f /run/current-system").strip() == deployed_system
     assert target.succeed("readlink -f /nix/var/nix/profiles/system").strip() == deployed_system
@@ -59,3 +72,11 @@ with subtest("deploy switches the remote target and leaves the controller unchan
     assert controller.succeed("readlink -f /run/current-system").strip() == controller_system
     assert controller.succeed("cat /etc/deploy-smoke").strip() == "before"
     controller.succeed(as_deployer("ssh -n target true"))
+
+with subtest("an explicit override bypasses both the wait and the final veto"):
+    target.succeed(f"{target_system}/bin/switch-to-configuration test")
+    target.succeed("rm /run/playback-idle /run/guard-starts")
+    start_deploy("--no-inhibit")
+    finish_deploy()
+    target.fail("test -e /run/guard-starts")
+    assert target.succeed("readlink -f /run/current-system").strip() == deployed_system

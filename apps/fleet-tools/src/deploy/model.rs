@@ -48,7 +48,7 @@ pub struct DeployArgs {
     #[arg(long)]
     pub no_merge: bool,
 
-    /// Bypass NixOS pre-switch checks and switch inhibitors.
+    /// Bypass maintenance waits, NixOS pre-switch checks and switch inhibitors.
     #[arg(long)]
     pub no_inhibit: bool,
 

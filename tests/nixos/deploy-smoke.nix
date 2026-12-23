@@ -132,7 +132,14 @@ pkgs.testers.runNixOSTest {
         ];
         settings.PasswordAuthentication = false;
       };
-      specialisation.deployed.configuration.environment.etc."deploy-smoke".text = lib.mkForce "after\n";
+      specialisation.deployed.configuration = {
+        imports = [ ../../nixos/_mixins/maintenance/guards.nix ];
+        environment.etc."deploy-smoke".text = lib.mkForce "after\n";
+        host.maintenance.guards.playback = [
+          "${pkgs.python3}/bin/python"
+          "${./auto-upgrade/guard.py}"
+        ];
+      };
     };
   };
 

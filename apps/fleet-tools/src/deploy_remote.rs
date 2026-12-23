@@ -86,6 +86,7 @@ impl CommandSpec {
 pub trait Backend {
     fn available_bytes(&mut self, path: &Path) -> Result<u64>;
     fn current_exe(&self) -> Result<PathBuf>;
+    fn exists(&self, path: &Path) -> Result<bool>;
     fn hostname(&self) -> Result<String>;
     fn read_link(&self, path: &Path) -> Result<PathBuf>;
     fn run(&mut self, command: CommandSpec) -> Result<()>;
@@ -107,6 +108,11 @@ impl Backend for SystemBackend {
 
     fn current_exe(&self) -> Result<PathBuf> {
         env::current_exe().context("failed to locate the deploy helper executable")
+    }
+
+    fn exists(&self, path: &Path) -> Result<bool> {
+        path.try_exists()
+            .with_context(|| format!("failed to inspect {}", path.display()))
     }
 
     fn hostname(&self) -> Result<String> {
@@ -160,9 +166,16 @@ pub fn deploy(backend: &mut impl Backend, request: &DeployRequest) -> Result<()>
     let _gc_roots = protect_deployment_paths(backend, &request.source)?;
     ensure_free_space(backend, request.min_free_gib, request.gc_headroom_gib)?;
 
+    if request.action == DeployAction::DryActivate {
+        return dry_activate(backend, request);
+    }
+
+    // Keep the selected closure rooted throughout the wait and activation.
+    let temporary = tempfile::tempdir().context("failed to create system build directory")?;
+    let system = build_system(backend, request, &temporary.path().join("system"))?;
     match backend.target_os() {
-        TargetOs::Darwin => deploy_darwin(backend, request),
-        TargetOs::Linux => deploy_linux(backend, request),
+        TargetOs::Darwin => deploy_darwin(backend, &system),
+        TargetOs::Linux => deploy_linux(backend, request, &system),
     }
 }
 
@@ -327,50 +340,30 @@ fn ensure_free_space(
     Ok(())
 }
 
-fn deploy_linux(backend: &mut impl Backend, request: &DeployRequest) -> Result<()> {
+fn dry_activate(backend: &mut impl Backend, request: &DeployRequest) -> Result<()> {
     let flake = format!("path:.#{}", request.config_name);
-    match request.action {
-        DeployAction::DryActivate => {
-            let mut command = CommandSpec::new(NIXOS_REBUILD)
-                .args(["dry-activate", "--flake", &flake, "-L", "--show-trace"])
-                .cwd(&request.source);
-            if request.no_inhibit {
-                command = command.env("NIXOS_NO_CHECK", "1");
-            }
-            run_sudo(backend, command)
-        }
-        DeployAction::Switch | DeployAction::Boot => {
-            let action = match request.action {
-                DeployAction::Switch => "switch",
-                DeployAction::Boot => "boot",
-                DeployAction::DryActivate => unreachable!(),
-            };
-            let mut command = CommandSpec::new(DEPLOY_NH)
-                .args([
-                    "os",
-                    action,
-                    "--hostname",
-                    &request.config_name,
-                    "--print-build-logs",
-                    "--show-trace",
-                    "path:.#",
-                ])
-                .cwd(&request.source);
-            if request.no_inhibit {
-                command = command.env("NIXOS_NO_CHECK", "1");
-            }
-            backend.run(command)
-        }
+    let mut command = CommandSpec::new(NIXOS_REBUILD)
+        .args(["dry-activate", "--flake", &flake, "-L", "--show-trace"])
+        .cwd(&request.source);
+    if request.no_inhibit {
+        command = command.env("NIXOS_NO_CHECK", "1");
     }
+    run_sudo(backend, command)
 }
 
-fn deploy_darwin(backend: &mut impl Backend, request: &DeployRequest) -> Result<()> {
-    let temporary = tempfile::tempdir().context("failed to create Darwin build directory")?;
-    let out_link = temporary.path().join("system");
+fn build_system(
+    backend: &mut impl Backend,
+    request: &DeployRequest,
+    out_link: &Path,
+) -> Result<PathBuf> {
+    let platform = match backend.target_os() {
+        TargetOs::Darwin => "darwin",
+        TargetOs::Linux => "os",
+    };
     backend.run(
         CommandSpec::new(DEPLOY_NH)
             .args([
-                "darwin".to_owned(),
+                platform.to_owned(),
                 "build".to_owned(),
                 "--hostname".to_owned(),
                 request.config_name.clone(),
@@ -384,7 +377,36 @@ fn deploy_darwin(backend: &mut impl Backend, request: &DeployRequest) -> Result<
             ])
             .cwd(&request.source),
     )?;
-    let system_config = backend.read_link(&out_link)?;
+    backend.read_link(out_link)
+}
+
+fn deploy_linux(backend: &mut impl Backend, request: &DeployRequest, system: &Path) -> Result<()> {
+    let action = match request.action {
+        DeployAction::Switch => "switch",
+        DeployAction::Boot => "boot",
+        DeployAction::DryActivate => unreachable!(),
+    };
+    let wait = system.join("wait-for-maintenance");
+    if request.action == DeployAction::Switch && !request.no_inhibit && backend.exists(&wait)? {
+        run_sudo(backend, CommandSpec::new(wait))?;
+    }
+
+    let mut command = CommandSpec::new(DEPLOY_NH)
+        .args([
+            "os",
+            action,
+            "--diff",
+            "never",
+            &system.display().to_string(),
+        ])
+        .cwd(&request.source);
+    if request.no_inhibit {
+        command = command.env("NIXOS_NO_CHECK", "1");
+    }
+    backend.run(command)
+}
+
+fn deploy_darwin(backend: &mut impl Backend, system_config: &Path) -> Result<()> {
     run_sudo(
         backend,
         CommandSpec::new(backend.current_exe()?).args([
@@ -471,6 +493,10 @@ mod tests {
             Ok(self.current_exe.clone())
         }
 
+        fn exists(&self, _path: &Path) -> Result<bool> {
+            Ok(false)
+        }
+
         fn hostname(&self) -> Result<String> {
             Ok(self.hostname.clone())
         }
@@ -521,22 +547,6 @@ mod tests {
 
         assert!(error.to_string().contains("SSH landed on other"));
         assert!(backend.commands.is_empty());
-    }
-
-    #[test]
-    fn runs_nixos_switch_with_pinned_nh_and_inhibitor_override() {
-        let source = source();
-        let mut backend = FakeBackend::new(TargetOs::Linux);
-        let mut request = request(source.path());
-        request.no_inhibit = true;
-
-        deploy(&mut backend, &request).expect("deployment should succeed");
-
-        assert_eq!(backend.commands.len(), 2);
-        assert_eq!(backend.commands[1].program, Path::new(DEPLOY_NH));
-        assert_eq!(backend.commands[1].args[0..2], ["os", "switch"]);
-        assert_eq!(backend.commands[1].env["NIXOS_NO_CHECK"], "1");
-        assert_eq!(backend.commands[1].cwd.as_deref(), Some(source.path()));
     }
 
     #[test]
