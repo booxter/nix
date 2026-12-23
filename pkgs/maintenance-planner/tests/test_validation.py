@@ -65,6 +65,7 @@ def test_week_boundary_and_cross_host_dependency() -> None:
         ({"window": "missing"}, "unknown window"),
         ({"durationMinutes": 121}, "exceeds"),
         ({"durationMinutes": 0}, "greater than"),
+        ({"recoveryMinutes": -1}, "greater than or equal"),
         ({"actions": []}, "at least 1"),
         ({"resources": {"hosts": {"b": "shared"}}}, "unknown hosts"),
         ({"after": ["missing"]}, "unknown job"),

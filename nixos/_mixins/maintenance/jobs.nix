@@ -33,7 +33,12 @@ let
         };
         durationMinutes = mkOption {
           type = types.ints.positive;
-          description = "Minutes reserved for the entire job, including recovery.";
+          description = "Minutes available to execute the job.";
+        };
+        recoveryMinutes = mkOption {
+          type = types.ints.unsigned;
+          default = 0;
+          description = "Additional minutes to keep resources reserved after execution.";
         };
         resources.hosts = resources "Required hosts. Local access defaults to shared.";
         resources.groups = resources "Named resources shared within the realm.";

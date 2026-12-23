@@ -61,6 +61,7 @@ class Job(Declaration):
     window: Name
     actions: Actions | None = None
     duration_minutes: int = Field(gt=0)
+    recovery_minutes: int = Field(default=0, ge=0)
     cadence: Literal["daily", "weekly"] = "daily"
     resources: Resources = Field(default_factory=Resources)
     after: list[str] = Field(default_factory=list)
