@@ -1,0 +1,288 @@
+{
+  "beast": {
+    "backup": {
+      "actions": [
+        "backup"
+      ],
+      "durationMinutes": 20,
+      "recoveryMinutes": 0,
+      "start": "00:20"
+    },
+    "offload-beast": {
+      "actions": [
+        "offload-beast"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 0,
+      "start": "00:40"
+    },
+    "offload-org": {
+      "actions": [
+        "offload-org"
+      ],
+      "durationMinutes": 10,
+      "recoveryMinutes": 0,
+      "start": "01:31"
+    },
+    "offload-pki": {
+      "actions": [
+        "offload-pki"
+      ],
+      "durationMinutes": 10,
+      "recoveryMinutes": 0,
+      "start": "01:41"
+    },
+    "offload-srvarr": {
+      "actions": [
+        "offload-srvarr"
+      ],
+      "durationMinutes": 90,
+      "recoveryMinutes": 0,
+      "start": "05:30"
+    },
+    "prune-beast": {
+      "actions": [
+        "prune-beast"
+      ],
+      "durationMinutes": 20,
+      "recoveryMinutes": 0,
+      "start": "Sun 01:11"
+    },
+    "prune-org": {
+      "actions": [
+        "prune-org"
+      ],
+      "durationMinutes": 20,
+      "recoveryMinutes": 0,
+      "start": "Sun 07:20"
+    },
+    "prune-pki": {
+      "actions": [
+        "prune-pki"
+      ],
+      "durationMinutes": 20,
+      "recoveryMinutes": 0,
+      "start": "Sun 07:40"
+    },
+    "prune-srvarr": {
+      "actions": [
+        "prune-srvarr"
+      ],
+      "durationMinutes": 20,
+      "recoveryMinutes": 0,
+      "start": "Sun 07:00"
+    },
+    "reboot": {
+      "actions": [
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 10,
+      "start": "Sat 04:40"
+    },
+    "upgrade": {
+      "actions": [
+        "upgrade"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 0,
+      "start": "04:06"
+    }
+  },
+  "builder1": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "Wed 04:45"
+    }
+  },
+  "builder2": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "Sun 04:36"
+    }
+  },
+  "builder3": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "Mon 04:39"
+    }
+  },
+  "ci": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "03:31"
+    }
+  },
+  "fana": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "05:20"
+    }
+  },
+  "frame": {
+    "upgrade": {
+      "actions": [
+        "upgrade"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 0,
+      "start": "Tue 04:42"
+    }
+  },
+  "gw": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "03:31"
+    }
+  },
+  "nv": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "03:30"
+    }
+  },
+  "nvws": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "Mon 05:55"
+    }
+  },
+  "org": {
+    "backup": {
+      "actions": [
+        "backup"
+      ],
+      "durationMinutes": 10,
+      "recoveryMinutes": 0,
+      "start": "00:10"
+    },
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "03:30"
+    }
+  },
+  "pki": {
+    "backup": {
+      "actions": [
+        "backup"
+      ],
+      "durationMinutes": 10,
+      "recoveryMinutes": 0,
+      "start": "00:00"
+    },
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "05:55"
+    }
+  },
+  "prx1-lab": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "Thu 04:36"
+    }
+  },
+  "prx2-lab": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "Fri 04:45"
+    }
+  },
+  "prx3-lab": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "Tue 04:40"
+    }
+  },
+  "srvarr": {
+    "audiobookshelf-backup": {
+      "actions": [
+        "audiobookshelf-backup"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 0,
+      "start": "04:15"
+    },
+    "backup": {
+      "actions": [
+        "backup"
+      ],
+      "durationMinutes": 10,
+      "recoveryMinutes": 0,
+      "start": "05:20"
+    },
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "recoveryMinutes": 5,
+      "start": "05:55"
+    }
+  }
+}

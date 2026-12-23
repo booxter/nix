@@ -12,7 +12,7 @@ runs:
   steps:
     - name: Materialize patched inputs
       shell: bash
-      run: nix-build .tack -A _patched -o .tack/patched
+      run: nix run .#prepare-source
     - name: Build targets
       shell: bash
       env:

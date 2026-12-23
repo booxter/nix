@@ -22,6 +22,10 @@ in
   config = lib.mkIf (server != null) {
     environment.systemPackages = [ pkgs.restic ];
 
+    # The user manager spans the short gaps between Restic's SFTP sessions.
+    # Remote preparation is invisible here until the client first connects.
+    host.maintenance.guardedUsers = map ingestUser (builtins.attrNames sshRepositories);
+
     systemd.tmpfiles.rules = lib.mapAttrsToList (
       name: _:
       let

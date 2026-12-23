@@ -14,7 +14,7 @@ from typing import cast
 from urllib.parse import urlsplit
 
 import pytest
-from jellyfin_tools.cli import run_backup, run_wait
+from jellyfin_tools.cli import run_backup, run_check
 from jellyfin_tools.service import JellyfinServiceError, create_backup_artifact
 from jellyfin_tools.systemd import active_state
 
@@ -83,12 +83,12 @@ def api_server(state: ApiState) -> Iterator[str]:
 
 
 @dataclass
-class SequenceUnitState:
-    states: list[bool]
+class JellyfinUnit:
+    active: bool
 
     def is_active(self, unit_name: str) -> bool:
         assert unit_name == "jellyfin.service"
-        return self.states.pop(0) if len(self.states) > 1 else self.states[0]
+        return self.active
 
 
 def api_key(tmp_path: Path) -> Path:
@@ -97,79 +97,52 @@ def api_key(tmp_path: Path) -> Path:
     return path
 
 
-def wait_arguments(base_url: str, key: Path) -> list[str]:
-    return ["--url", base_url, "--api-key-file", str(key)]
+def check(base_url: str, key: Path, stderr: io.StringIO, *, active: bool = True) -> bool:
+    return run_check(
+        ["--url", base_url, "--api-key-file", str(key)],
+        JellyfinUnit(active),
+        now=CHECKED_AT,
+        stderr=stderr,
+    )
 
 
 def test_inactive_jellyfin_does_not_require_api_credentials(tmp_path: Path) -> None:
-    run_wait(
-        wait_arguments("http://127.0.0.1:1", tmp_path / "missing"),
-        SequenceUnitState([False]),
-        now=lambda: CHECKED_AT,
-        sleep=lambda _: None,
-        stderr=io.StringIO(),
-    )
+    assert check("http://127.0.0.1:1", tmp_path / "missing", io.StringIO(), active=False)
 
 
-def test_wait_reports_playback_then_allows_idle_maintenance(tmp_path: Path) -> None:
-    state = ApiState(
-        sessions=[
-            (
-                200,
-                [
-                    {
-                        "UserName": "Alice",
-                        "NowPlayingItem": {"Name": "A Film"},
-                        "PlayState": {"IsPaused": False},
-                    },
-                    {
-                        "UserName": "Bob",
-                        "NowPlayingItem": {"Name": "An Episode"},
-                        "PlayState": {"IsPaused": True},
-                    },
-                    {"UserName": "Idle"},
-                ],
-            ),
-            (200, []),
-        ]
-    )
-    sleeps: list[float] = []
+def test_playback_blocks_only_the_current_check(tmp_path: Path) -> None:
+    sessions = [
+        {"UserName": "Alice", "NowPlayingItem": {"Name": "A Film"}},
+        {
+            "UserName": "Bob",
+            "NowPlayingItem": {"Name": "An Episode"},
+            "PlayState": {"IsPaused": True},
+        },
+        {"UserName": "Idle"},
+    ]
+    state = ApiState(sessions=[(200, sessions), (200, [])])
     stderr = io.StringIO()
     with api_server(state) as base_url:
-        run_wait(
-            wait_arguments(base_url, api_key(tmp_path)),
-            SequenceUnitState([True, True]),
-            now=lambda: CHECKED_AT,
-            sleep=sleeps.append,
-            stderr=stderr,
-        )
+        key = api_key(tmp_path)
+        assert not check(base_url, key, stderr)
+        assert check(base_url, key, stderr)
 
     output = stderr.getvalue()
     assert "2 active Jellyfin playback session(s)" in output
     assert "Alice: A Film (playing)" in output
     assert "Bob: An Episode (paused)" in output
-    assert sleeps == [30.0]
     assert all(
         authorization is not None and 'Token="jellyfin-key"' in authorization
         for authorization in state.authorizations
     )
 
 
-def test_invalid_sessions_are_retried(tmp_path: Path) -> None:
-    state = ApiState(sessions=[(200, {"not": "a list"}), (200, [])])
-    sleeps: list[float] = []
+def test_invalid_sessions_block_maintenance(tmp_path: Path) -> None:
+    state = ApiState(sessions=[(200, {"not": "a list"})])
     stderr = io.StringIO()
     with api_server(state) as base_url:
-        run_wait(
-            wait_arguments(base_url, api_key(tmp_path)),
-            SequenceUnitState([True, True]),
-            now=lambda: CHECKED_AT,
-            sleep=sleeps.append,
-            stderr=stderr,
-        )
-
-    assert "Unable to query active Jellyfin sessions" in stderr.getvalue()
-    assert sleeps == [30.0]
+        assert not check(base_url, api_key(tmp_path), stderr)
+    assert "invalid sessions" in stderr.getvalue()
 
 
 @pytest.mark.parametrize(
@@ -206,53 +179,8 @@ def test_maintenance_hold_expires_only_for_long_pauses(
             (200, []),
         ]
     )
-    sleeps: list[float] = []
     with api_server(state) as base_url:
-        run_wait(
-            wait_arguments(base_url, api_key(tmp_path)),
-            SequenceUnitState([True]),
-            now=lambda: CHECKED_AT,
-            sleep=sleeps.append,
-            stderr=io.StringIO(),
-        )
-
-    assert sleeps == ([30.0] if holds_maintenance else [])
-
-
-def test_maintenance_hold_expires_while_waiting(tmp_path: Path) -> None:
-    paused_at = CHECKED_AT - timedelta(minutes=59, seconds=30)
-    state = ApiState(
-        sessions=[
-            (
-                200,
-                [
-                    {
-                        "NowPlayingItem": {"Name": "A Film"},
-                        "PlayState": {"IsPaused": True},
-                        "LastPausedDate": paused_at.isoformat(),
-                    }
-                ],
-            )
-        ]
-    )
-    checked_at = CHECKED_AT
-    sleeps: list[float] = []
-
-    def advance_clock(seconds: float) -> None:
-        nonlocal checked_at
-        sleeps.append(seconds)
-        checked_at += timedelta(seconds=seconds)
-
-    with api_server(state) as base_url:
-        run_wait(
-            wait_arguments(base_url, api_key(tmp_path)),
-            SequenceUnitState([True, True, False]),
-            now=lambda: checked_at,
-            sleep=advance_clock,
-            stderr=io.StringIO(),
-        )
-
-    assert sleeps == [30.0]
+        assert check(base_url, api_key(tmp_path), io.StringIO()) is not holds_maintenance
 
 
 def create_archive(directory: Path, name: str, timestamp: int) -> Path:

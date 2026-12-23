@@ -1,7 +1,6 @@
 { pkgs, ... }:
 let
   inherit (pkgs) lib;
-  schedule = import ../../inventory/auto-upgrade.nix;
 in
 pkgs.testers.runNixOSTest {
   name = "auto-upgrade";
@@ -11,6 +10,7 @@ pkgs.testers.runNixOSTest {
       ../../nixos/_mixins/auto-upgrade/options.nix
       ../../nixos/_mixins/auto-upgrade/config.nix
       ../../nixos/_mixins/maintenance
+      ../../nixos/beast/jellyfin/language-tags-refresh.nix
     ];
 
     options.host.observability.enable = lib.mkOption {
@@ -21,13 +21,56 @@ pkgs.testers.runNixOSTest {
       type = lib.types.attrsOf lib.types.str;
       default = { };
     };
+    options.sops.secrets."jellyfin/apiKey".path = lib.mkOption {
+      type = lib.types.str;
+      default = "${pkgs.writeText "jellyfin-test-key" "fixture"}";
+    };
 
     config = {
-      _module.args.fleetInventory.autoUpgrade = schedule // {
-        schedules.machine = schedule.schedules.beast;
+      host.autoUpgrade.claims.storage.reboot = {
+        cadence = "weekly";
+        weekday = "Sat";
+      };
+      _module.args.fleetInventory.maintenanceSchedules.machine = {
+        upgrade = {
+          start = "05:15";
+          durationMinutes = 30;
+          recoveryMinutes = 0;
+          actions = [ "upgrade" ];
+        };
+        reboot = {
+          start = "Sat 05:45";
+          durationMinutes = 40;
+          recoveryMinutes = 5;
+          actions = [ "reboot" ];
+        };
       };
       host.maintenance = {
-        vacations = lib.mkForce [ ];
+        jobs.reboot.durationMinutes = 40;
+        vacations = lib.mkForce [
+          {
+            startDate = "2026-11-27";
+            stopDate = "2026-11-27";
+          }
+        ];
+        holds.reboot = {
+          scope = "reboot";
+          condition = [
+            "${pkgs.coreutils}/bin/test"
+            "!"
+            "-e"
+            "/run/reboot-hold"
+          ];
+        };
+        holds.test = {
+          scope = "full";
+          condition = [
+            "${pkgs.coreutils}/bin/test"
+            "!"
+            "-e"
+            "/run/hold"
+          ];
+        };
         guards.playback = [
           "${pkgs.python3}/bin/python"
           "${./auto-upgrade/guard.py}"
@@ -35,6 +78,69 @@ pkgs.testers.runNixOSTest {
       };
       services.timesyncd.enable = false;
       nix.package = pkgs.nixVersions.stable;
+      # QEMU boots the kernel directly. The test disk has no GRUB embedding area.
+      boot.loader.grub.device = lib.mkOverride 5 "nodev";
+
+      host.autoUpgrade.source = "path:/run/source";
+      host.observability.enable = true;
+      virtualisation.writableStore = true;
+      nix.settings = {
+        experimental-features = [
+          "flakes"
+          "nix-command"
+        ];
+        substituters = lib.mkForce [ ];
+        extra-sandbox-paths = [ "/run/build-gate" ];
+      };
+      # Expose the VM's specialisation as a local installable without fetching nixpkgs.
+      environment.etc."upgrade-flake.nix".text = ''
+        {
+          outputs = { self }:
+            let
+              path = builtins.head (builtins.split "\n" (builtins.readFile ./candidate));
+            in {
+              nixosConfigurations.machine.config.system.build.toplevel =
+                builtins.appendContext path { "''${path}" = { path = true; }; };
+            };
+        }
+      '';
+      # A distinct derivation per scenario lets the driver pause an actual build.
+      environment.etc."upgrade-tack.nix".text = ''
+        {
+          _patched = builtins.derivation {
+            name = "patched-" + builtins.readFile ./scenario;
+            system = "${pkgs.stdenv.hostPlatform.system}";
+            builder = (builtins.storePath "${pkgs.bash}") + "/bin/bash";
+            args = [ "-ec" "
+              echo ready > /run/build-gate/ready
+              read result < /run/build-gate/release
+              test \"$result\" = ok
+              echo patched > \"$out\"
+            " ];
+          };
+        }
+      '';
+      # Keep the real refresh guard and hold the oneshot open without a Jellyfin server.
+      systemd.timers.jellyfin-language-tags-refresh.wantedBy = lib.mkForce [ ];
+      systemd.services.jellyfin-language-tags-refresh = {
+        requires = lib.mkForce [ ];
+        serviceConfig = {
+          ExecCondition = lib.mkForce [ ];
+          ExecStart = lib.mkForce "${pkgs.coreutils}/bin/sleep infinity";
+        };
+      };
+
+      # Change conditions inside activation, before the maintenance check.
+      system.preSwitchChecks.admissionRace = ''
+        if [[ $2 == switch ]]; then
+          if test -e /run/resume-playback; then
+            ${pkgs.coreutils}/bin/rm /run/playback-idle
+          fi
+          if test -e /run/delay-activation; then
+            ${pkgs.coreutils}/bin/date --set '2026-11-28 05:46:00'
+          fi
+        fi
+      '';
 
       systemd.services.nixos-reboot-if-needed = {
         environment.GUARD_VERSION = "initial";
@@ -44,6 +150,24 @@ pkgs.testers.runNixOSTest {
 
       specialisation.updated.configuration.systemd.services.nixos-reboot-if-needed.environment.GUARD_VERSION =
         lib.mkForce "updated";
+      specialisation.combined.configuration = {
+        host.maintenance.jobs.upgrade.recoveryMinutes = 10;
+        _module.args.fleetInventory = lib.mkForce {
+          maintenanceSchedules.machine.upgrade = {
+            start = "05:15";
+            durationMinutes = 30;
+            recoveryMinutes = 10;
+            actions = [
+              "upgrade"
+              "reboot"
+            ];
+          };
+        };
+        host.autoUpgrade.claims.storage.reboot = lib.mkForce { };
+        host.maintenance.holds.reboot.scope = lib.mkForce "full";
+        systemd.services.nixos-reboot-if-needed.enable = false;
+        systemd.timers.nixos-reboot-if-needed.enable = false;
+      };
     };
   };
 

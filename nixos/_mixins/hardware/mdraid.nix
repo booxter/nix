@@ -31,7 +31,7 @@ in
     # until the reshape finishes.
     host.maintenance.holds.mdraid = {
       scope = "reboot";
-      condition = lib.getExe' pkgs.storage-observability "storage-md-maintenance";
+      condition = [ (lib.getExe' pkgs.storage-observability "storage-md-maintenance") ];
     };
 
     # node_exporter cannot parse transient raid_disks values such as

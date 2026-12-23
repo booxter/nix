@@ -9,8 +9,8 @@ in
       host.autoUpgrade.claims.builder = {
         switch.cadence = "weekly";
         reboot.cadence = "weekly";
-        availabilityGroup = "builders:${config.host.realm}";
       };
+      host.autoUpgrade.availabilityGroups = [ "builders" ];
       nix.settings = {
         auto-allocate-uids = true;
         use-cgroups = true;

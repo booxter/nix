@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maintenance-planner"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = ["atomic-file-writes", "ortools", "pydantic", "tabulate"]
+
+[project.scripts]
+maint-show = "maintenance_planner.cli:show"
+maint-update = "maintenance_planner.cli:update"
+
+[tool.pytest.ini_options]
+addopts = "-q --cov=maintenance_planner --cov-report=term-missing --cov-fail-under=90"
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]

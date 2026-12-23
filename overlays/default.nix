@@ -120,6 +120,17 @@
           '';
         });
 
+      nut = prev.nut.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [
+          # Fork before libusb starts its event thread so USB drivers can exit cleanly.
+          # Drop once both nixpkgs pins include https://github.com/NixOS/nixpkgs/pull/590050.
+          (prev.fetchpatch {
+            url = "https://github.com/networkupstools/nut/commit/f8962ee331074f959b699b08a118e012e1c8cc43.patch";
+            hash = "sha256-3lstbdS0z0+jUO5Iz3Dkf4geZ53tieOXzx/2LdcjEKc=";
+          })
+        ];
+      });
+
       openssh-yubikey = prev.openssh.overrideAttrs (old: {
         pname = "openssh-yubikey";
         patches = (old.patches or [ ]) ++ [

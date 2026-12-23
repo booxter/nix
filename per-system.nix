@@ -16,16 +16,13 @@ let
       outputs.overlays.modifications
     ];
   };
-  autoUpgradeEvaluation = import ./lib/auto-upgrade/evaluate.nix {
-    inherit
-      fleetInventory
-      lib
-      outputs
-      ;
+  maintenancePlanner = pkgs.callPackage ./pkgs/maintenance-planner {
+    atomicFileWrites = pkgs.atomic-file-writes;
+    maintenanceInput = import ./per-system/checks/maintenance-input.nix { inherit lib pkgs; };
   };
   appSet = import ./apps {
     inherit
-      autoUpgradeEvaluation
+      maintenancePlanner
       fleetInventory
       inputs
       outputs
@@ -35,8 +32,8 @@ let
   };
   commonArgs = {
     inherit
+      maintenancePlanner
       appSet
-      autoUpgradeEvaluation
       fleetInventory
       inputs
       lib

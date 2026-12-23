@@ -1,11 +1,10 @@
-"""Hold maintenance until the test releases playback."""
+"""Report the playback state controlled by the test."""
 
 import os
-import time
 from pathlib import Path
 
 with Path("/run/guard-starts").open("a", encoding="utf-8") as starts:
-    starts.write(os.environ["GUARD_VERSION"] + "\n")
+    starts.write(os.environ.get("GUARD_VERSION", "activation") + "\n")
 
-while not Path("/run/playback-idle").exists():
-    time.sleep(0.1)
+if not Path("/run/playback-idle").exists():
+    raise SystemExit(os.EX_TEMPFAIL)

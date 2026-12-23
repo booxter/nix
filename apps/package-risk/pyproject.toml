@@ -7,7 +7,7 @@ name = "package-risk"
 version = "0.1.0"
 description = "Report maintainer and vulnerability risks in Nix configuration closures"
 requires-python = ">=3.13"
-dependencies = ["httpx", "pydantic", "pygithub", "requests", "univers"]
+dependencies = ["httpx", "pydantic", "pygithub", "requests", "tabulate", "univers"]
 
 [project.scripts]
 risk = "package_risk.cli:main"

@@ -355,6 +355,22 @@ def test_write_ticket_alias_copies_cert_material(tmp_path):
     assert alias_paths.metadata.read_text(encoding="utf-8") == '{"target":"org"}\n'
 
 
+def test_targets_table_preserves_numeric_names_and_principals(tmp_path, capsys):
+    targets_file = tmp_path / "targets.json"
+    write_targets_file(targets_file, [target("001", principal="007")])
+
+    result = ssh_ticket.main(["targets", "--targets-file", str(targets_file)], runtime())
+
+    assert result == 0
+    assert capsys.readouterr().out.splitlines()[-1].split() == [
+        "001",
+        "007",
+        "001,001.local",
+        "30m",
+        "2h",
+    ]
+
+
 def test_targets_command_emits_targets(tmp_path, capsys):
     targets_file = tmp_path / "targets.json"
     write_targets_file(targets_file, [target("beast"), target()])

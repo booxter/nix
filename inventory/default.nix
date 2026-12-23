@@ -17,7 +17,8 @@ let
 in
 {
   atticServers = import ./attic.nix { inherit lib; };
-  autoUpgrade = import ./auto-upgrade.nix;
+  maintenance = import ./maintenance.nix;
+  maintenanceSchedules = builtins.fromJSON (builtins.readFile ./maintenance-schedules.json);
   builders = import ./builders.nix { inherit lib; };
   builderSigningKeys = import ./builders/signing-keys { inherit lib; };
   dashboard = import ./dashboard.nix;

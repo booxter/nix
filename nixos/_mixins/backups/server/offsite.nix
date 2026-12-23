@@ -65,6 +65,11 @@ let
       }
     );
 
+  cloudTimer = job: {
+    wantedBy = [ "timers.target" ];
+    timerConfig.OnCalendar = config.host.maintenance.schedules.${job}.start;
+  };
+
   cloudService =
     name: description: executable:
     let
@@ -93,6 +98,25 @@ let
 in
 {
   config = lib.mkIf (server != null) {
+    host.maintenance.guardedUnits = lib.concatMap (name: [
+      "${offloadService name}.service"
+      "${pruneService name}.service"
+    ]) (builtins.attrNames enabledOffloads);
+
+    host.maintenance.jobs = lib.concatMapAttrs (name: _: {
+      "offload-${name}" = {
+        window = "overnight";
+        durationMinutes = lib.mkDefault 10;
+        after = [ "${name}.backup" ];
+      };
+      "prune-${name}" = {
+        window = "sunday";
+        cadence = "weekly";
+        durationMinutes = 20;
+        after = [ "offload-${name}" ];
+      };
+    }) enabledOffloads;
+
     systemd.services =
       lib.mapAttrs' (
         name: _:
@@ -127,28 +151,9 @@ in
         )
       ) enabledOffloads;
 
-    systemd.timers =
-      lib.mapAttrs' (
-        name: _:
-        lib.nameValuePair (offloadService name) {
-          wantedBy = [ "timers.target" ];
-          timerConfig = {
-            OnCalendar = "06:00";
-            RandomizedDelaySec = "5m";
-            Persistent = true;
-          };
-        }
-      ) enabledOffloads
-      // lib.mapAttrs' (
-        name: _:
-        lib.nameValuePair (pruneService name) {
-          wantedBy = [ "timers.target" ];
-          timerConfig = {
-            OnCalendar = "Sun *-*-* 07:00:00";
-            RandomizedDelaySec = "5m";
-            Persistent = true;
-          };
-        }
-      ) enabledOffloads;
+    systemd.timers = lib.concatMapAttrs (name: _: {
+      ${offloadService name} = cloudTimer "offload-${name}";
+      ${pruneService name} = cloudTimer "prune-${name}";
+    }) enabledOffloads;
   };
 }

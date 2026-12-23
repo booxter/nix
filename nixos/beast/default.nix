@@ -33,6 +33,12 @@
       };
     };
 
+    maintenance.jobs = {
+      backup.durationMinutes = 20;
+      offload-beast.durationMinutes = 30;
+      offload-srvarr.durationMinutes = 90;
+    };
+
     backups = {
       destination.server = "beast";
       server = {

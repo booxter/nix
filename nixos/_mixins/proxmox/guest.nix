@@ -18,11 +18,7 @@ in
     (lib.mkIf (guest != null) {
       host.power.shutdown.leadSeconds.proxmox-guest = 150;
 
-      host.autoUpgrade.claims.proxmox-guest.exclusions = [
-        {
-          hosts = proxmoxTopology.nodeNames;
-        }
-      ];
+      host.autoUpgrade.requiredHosts = proxmoxTopology.nodeNames;
 
       virtualisation.proxmox = {
         inherit (guest) cores;

@@ -7,16 +7,30 @@ let
   );
   s3AccessKey = "GKaaaaaaaaaaaaaaaaaaaaaaaa";
   s3SecretKey = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  pauseJob = ''
+    while test -e /run/pause-backup; do
+      sleep 0.1
+    done
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "backup";
 
   defaults =
-    { lib, nodes, ... }:
+    {
+      config,
+      lib,
+      nodes,
+      ...
+    }:
     {
       imports = [
         inputs.sops-nix.nixosModules.sops
         ../../nixos/_mixins/backups/composition.nix
+        ../../nixos/_mixins/maintenance
+        {
+          options.host.observability.enable = lib.mkEnableOption "observability";
+        }
         ../../common/_mixins/observability/textfiles.nix
         ./lib/sops.nix
       ];
@@ -24,11 +38,41 @@ pkgs.testers.runNixOSTest {
       _module.args.backupConfigurations = lib.mapAttrs (
         _: node: builtins.removeAttrs node [ "config" ]
       ) nodes;
+
+      environment.etc."check-backups".source = pkgs.writeShellScript "check-backups" ''
+        exec ${lib.escapeShellArgs config.host.maintenance.guards.systemd}
+      '';
+
+      environment.systemPackages = [ pkgs.curl ];
+      services.prometheus.exporters.node = {
+        enable = true;
+        listenAddress = "127.0.0.1";
+        enabledCollectors = [ "textfile" ];
+        extraFlags = map (dir: "--collector.textfile.directory=${dir}") (
+          builtins.attrValues config.host.observability.nodeExporter.textfile.directories
+        );
+      };
+
+      _module.args.fleetInventory.maintenanceSchedules.${config.networking.hostName} = lib.mapAttrs (
+        name: job: {
+          inherit (job) actions durationMinutes recoveryMinutes;
+          start =
+            {
+              backup = "01:12";
+              offload-client = "01:37";
+              offload-server = "02:14";
+              prune-client = "Sun 03:23";
+              prune-server = "Sun 03:52";
+            }
+            .${name};
+        }) config.host.maintenance.jobs;
     };
 
   nodes = {
     server = {
       virtualisation.diskSize = 2 * 1024;
+      systemd.services.restic-client-cloud-offload.preStart = pauseJob;
+      systemd.services.restic-client-cloud-prune.preStart = pauseJob;
 
       environment.etc = {
         "ssh/ssh_host_ed25519_key" = {
@@ -99,6 +143,7 @@ pkgs.testers.runNixOSTest {
           name = "prepare-backup-test";
           runtimeInputs = [ pkgs.coreutils ];
           text = ''
+            ${pauseJob}
             if test -e /run/fail-backup-preparation; then
               exit 1
             fi

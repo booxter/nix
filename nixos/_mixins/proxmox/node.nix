@@ -40,8 +40,8 @@ in
     host.autoUpgrade.claims.proxmox-node = {
       switch.cadence = "weekly";
       reboot.cadence = "weekly";
-      availabilityGroup = "proxmox:${config.host.realm}:${proxmoxTopology.clusterName}";
     };
+    host.autoUpgrade.availabilityGroups = [ "proxmox:${proxmoxTopology.clusterName}" ];
 
     nixpkgs.overlays = [
       inputs.proxmox-nixos.overlays.${system}

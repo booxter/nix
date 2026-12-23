@@ -8,6 +8,7 @@ from backup_metrics.metrics import backup_registry
 from backup_metrics.models import BackupJob, BackupState, JobsConfig, Outcome
 from backup_metrics.state import read_state, updated_state, write_state
 from backup_metrics.systemd import duration_from_timestamps
+from backup_metrics.timing import Timing
 from prometheus_client import CollectorRegistry
 from prometheus_client.parser import text_string_to_metric_families
 
@@ -19,6 +20,31 @@ class FixedDuration:
     def duration_seconds(self, unit_name: str) -> float:
         del unit_name
         return self.duration
+
+
+def test_pipeline_publishes_wall_start_and_monotonic_elapsed_time(tmp_path: Path) -> None:
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    state = tmp_path / "state"
+    timing = Timing("backup", runtime, state)
+    timing.start(timestamp=12345, monotonic=20)
+
+    def check(directory: Path, metric: str, value: float) -> None:
+        data = (directory / "timing.prom").read_text(encoding="utf-8")
+        samples = {
+            sample.name: sample
+            for family in text_string_to_metric_families(data)
+            for sample in family.samples
+        }
+        sample = samples[f"nixos_maintenance_{metric}"]
+        assert sample.labels == {"maintenance_job": "backup"}
+        assert sample.value == value
+
+    check(runtime, "running_start_timestamp_seconds", 12345)
+    timing.finish(timestamp=12500, monotonic=31.5)
+    assert not (runtime / "timing.prom").exists()
+    check(state, "last_duration_seconds", 11.5)
+    check(state, "last_finish_timestamp_seconds", 12500)
 
 
 def job() -> BackupJob:

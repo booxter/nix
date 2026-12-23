@@ -32,7 +32,7 @@ jobs:
           ref: ${{ github.sha }}
 
       - name: Materialize patched inputs
-        run: nix-build .tack -A _patched -o .tack/patched
+        run: nix run .#prepare-source
 
       - name: Save current input lock
         run: cp .tack/pins.lock.json "$RUNNER_TEMP/pins.lock.before.json"

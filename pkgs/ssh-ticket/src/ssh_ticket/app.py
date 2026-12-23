@@ -12,6 +12,7 @@ from typing import NoReturn, cast
 
 from atomic_file_writes import write_text_atomic
 from pydantic import ValidationError
+from tabulate import tabulate
 
 from .durations import (
     DurationError,
@@ -352,13 +353,7 @@ def cmd_targets(args: argparse.Namespace, _runtime: Runtime) -> int:
         for target in targets
     ]
     headers = ("target", "principal", "aliases", "default", "max")
-    widths = [len(header) for header in headers]
-    for row in rows:
-        widths = [max(width, len(value)) for width, value in zip(widths, row, strict=True)]
-    print("  ".join(header.ljust(width) for header, width in zip(headers, widths, strict=True)))
-    print("  ".join("-" * width for width in widths))
-    for row in rows:
-        print("  ".join(value.ljust(width) for value, width in zip(row, widths, strict=True)))
+    print(tabulate(rows, headers=headers, disable_numparse=True))
     return 0
 
 

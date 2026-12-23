@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
@@ -12,18 +11,17 @@ from .api import JellyfinApi, JellyfinApiError
 from .service import (
     JellyfinServiceError,
     create_backup_artifact,
+    playback_idle,
     read_secret,
-    wait_for_idle,
 )
 from .systemd import PystemdUnitState, UnitState
 
 
-def wait_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Wait for Jellyfin playback to become idle")
+def check_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Check whether Jellyfin playback is idle")
     parser.add_argument("--url", required=True)
     parser.add_argument("--api-key-file", required=True)
     parser.add_argument("--unit", default="jellyfin.service")
-    parser.add_argument("--interval", type=float, default=30.0)
     return parser
 
 
@@ -38,35 +36,26 @@ def backup_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def api(base_url: str, api_key_file: Path) -> JellyfinApi:
-    return JellyfinApi(base_url, read_secret(api_key_file))
-
-
-def run_wait(
+def run_check(
     arguments: Sequence[str],
     unit_state: UnitState,
     *,
-    now: Callable[[], datetime],
-    sleep: Callable[[float], None],
+    now: datetime,
     stderr: TextIO,
-) -> None:
-    args = wait_parser().parse_args(arguments)
-    base_url = str(args.url)
-    api_key_file = Path(str(args.api_key_file))
-    wait_for_idle(
+) -> bool:
+    args = check_parser().parse_args(arguments)
+    return playback_idle(
         unit_state,
-        lambda: api(base_url, api_key_file).sessions(),
+        lambda: JellyfinApi(args.url, read_secret(Path(args.api_key_file)), timeout=5).sessions(),
         unit_name=str(args.unit),
-        interval=float(args.interval),
         now=now,
-        sleep=sleep,
         stderr=stderr,
     )
 
 
 def run_backup(arguments: Sequence[str]) -> Path:
     args = backup_parser().parse_args(arguments)
-    client = api(str(args.url), Path(str(args.api_key_file)))
+    client = JellyfinApi(args.url, read_secret(Path(args.api_key_file)))
     result = create_backup_artifact(
         lambda: client.create_backup().path,
         source_dir=Path(str(args.source_dir)),
@@ -77,18 +66,9 @@ def run_backup(arguments: Sequence[str]) -> Path:
     return result.destination
 
 
-def wait_main() -> None:
-    try:
-        run_wait(
-            sys.argv[1:],
-            PystemdUnitState(),
-            now=lambda: datetime.now(UTC),
-            sleep=time.sleep,
-            stderr=sys.stderr,
-        )
-    except (JellyfinApiError, JellyfinServiceError) as error:
-        print(error, file=sys.stderr)
-        raise SystemExit(1) from error
+def check_main() -> None:
+    if not run_check(sys.argv[1:], PystemdUnitState(), now=datetime.now(UTC), stderr=sys.stderr):
+        raise SystemExit(75)
 
 
 def backup_main() -> None:

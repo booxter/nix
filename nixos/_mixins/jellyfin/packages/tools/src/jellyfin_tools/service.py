@@ -38,50 +38,33 @@ def blocks_maintenance(session: Session, now: datetime) -> bool:
     return now - session.last_paused_date < timedelta(minutes=60)
 
 
-def wait_for_idle(
+def playback_idle(
     unit_state: UnitState,
     load_sessions: Callable[[], tuple[Session, ...]],
     *,
     unit_name: str,
-    interval: float,
-    now: Callable[[], datetime],
-    sleep: Callable[[float], None],
+    now: datetime,
     stderr: TextIO,
-) -> None:
-    while unit_state.is_active(unit_name):
-        try:
-            checked_at = now()
-            sessions = tuple(
-                session for session in load_sessions() if blocks_maintenance(session, checked_at)
-            )
-        except JellyfinApiError:
-            print(
-                f"Unable to query active Jellyfin sessions; retrying in {interval:g}s.",
-                file=stderr,
-            )
-            sleep(interval)
-            continue
+) -> bool:
+    if not unit_state.is_active(unit_name):
+        return True
+    try:
+        sessions = [session for session in load_sessions() if blocks_maintenance(session, now)]
+    except JellyfinApiError as error:
+        print(error, file=stderr)
+        return False
 
-        if not sessions:
-            print("No Jellyfin playback requires a maintenance hold.")
-            return
-
-        print(
-            f"Holding maintenance for {len(sessions)} active Jellyfin playback session(s):",
-            file=stderr,
-        )
-        for session in sessions:
-            item = session.now_playing_item
-            assert item is not None
-            state = "paused" if session.play_state.is_paused else "playing"
-            print(f"  - {session.user_name}: {item.name} ({state})", file=stderr)
-        print(
-            f"Retrying in {interval:g}s. Use deploy --no-inhibit to override a manual deployment.",
-            file=stderr,
-        )
-        sleep(interval)
-
-    print("Jellyfin is not active; maintenance may proceed.")
+    if not sessions:
+        return True
+    print(
+        f"Holding maintenance for {len(sessions)} active Jellyfin playback session(s):", file=stderr
+    )
+    for session in sessions:
+        item = session.now_playing_item
+        assert item is not None
+        state = "paused" if session.play_state.is_paused else "playing"
+        print(f"  - {session.user_name}: {item.name} ({state})", file=stderr)
+    return False
 
 
 def archives(directory: Path) -> tuple[Path, ...]:

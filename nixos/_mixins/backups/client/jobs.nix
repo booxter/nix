@@ -18,6 +18,15 @@ in
   config = lib.mkIf (job != null) {
     environment.systemPackages = [ pkgs.restic ];
 
+    host.maintenance.guardedUnits = [ "${resticServiceName}.service" ] ++ preparationUnits;
+
+    host.maintenance.jobs.backup = {
+      window = "overnight";
+      # Reserve the whole chain, from the first preparation through local pruning.
+      durationMinutes = lib.mkDefault 10;
+      resources.hosts.${job.destination.server} = "shared";
+    };
+
     services.restic.backups.${job.name} = {
       inherit (job) exclude paths;
       initialize = true;
@@ -33,11 +42,8 @@ in
         "--keep-monthly 6"
       ];
       runCheck = false;
-      timerConfig = {
-        OnCalendar = "04:45";
-        RandomizedDelaySec = "5m";
-        Persistent = true;
-      };
+      # Missed runs wait for the next reservation instead of catching up during maintenance.
+      timerConfig.OnCalendar = config.host.maintenance.schedules.backup.start;
       user = job.destination.user;
     };
 

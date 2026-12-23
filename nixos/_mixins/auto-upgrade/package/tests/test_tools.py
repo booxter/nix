@@ -188,7 +188,6 @@ def test_cli_guard_and_metric_workflow(tmp_path: Path) -> None:
     today = datetime.now(UTC).astimezone().date().isoformat()
     config = tmp_path / "config.json"
     output = tmp_path / "hold.prom"
-    success = tmp_path / "success.prom"
     config.write_text(
         json.dumps(
             {
@@ -202,7 +201,5 @@ def test_cli_guard_and_metric_workflow(tmp_path: Path) -> None:
 
     assert run(["guard", "--config", str(config)], stderr) == 1
     assert run(["write-hold-metrics", "--config", str(config), "--output", str(output)]) == 0
-    assert run(["write-success-metric", "--output", str(success)]) == 0
     assert "within hold" in stderr.getvalue()
     assert metric_values(output)["node_nixos_upgrade_hold_active"] == 1
-    assert metric_values(success)["node_nixos_upgrade_last_success_time_seconds"] > 0

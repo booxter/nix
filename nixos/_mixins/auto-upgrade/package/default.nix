@@ -19,6 +19,7 @@ pythonPackages.buildPythonApplication {
     atomicFileWrites
     pythonPackages.prometheus-client
     pythonPackages.pydantic
+    pythonPackages.pystemd
   ];
 
   nativeCheckInputs = [

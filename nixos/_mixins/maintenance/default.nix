@@ -1,9 +1,16 @@
-{ config, lib, ... }:
-let
-  guards = config.host.maintenance.guards;
-in
 {
-  imports = [ ./vacations.nix ];
+  config,
+  lib,
+  fleetInventory,
+  ...
+}:
+{
+  imports = [
+    ./guards.nix
+    ./jobs.nix
+    ./metrics.nix
+    ./vacations.nix
+  ];
 
   options.host.maintenance.holds = lib.mkOption {
     type =
@@ -18,7 +25,7 @@ in
             description = "Hold upgrades and reboots (full), or only reboots (reboot).";
           };
           condition = lib.mkOption {
-            type = nonEmptyStr;
+            type = nonEmptyListOf nonEmptyStr;
             description = ''
               Command checked before maintenance. Exit zero to proceed or 1–254
               to skip this run, following systemd ExecCondition semantics.
@@ -31,16 +38,35 @@ in
     description = "Named holds on unattended maintenance.";
   };
 
-  options.host.maintenance.guards = lib.mkOption {
-    type = with lib.types; attrsOf (listOf nonEmptyStr);
-    default = { };
-    internal = true;
-    description = "Conditions that must be satisfied before disruptive maintenance.";
+  options.host.maintenance.schedules = lib.mkOption {
+    readOnly = true;
+    type =
+      with lib.types;
+      attrsOf (submodule {
+        options = {
+          start = lib.mkOption { type = nonEmptyStr; };
+          durationMinutes = lib.mkOption { type = ints.positive; };
+          recoveryMinutes = lib.mkOption { type = ints.unsigned; };
+          actions = lib.mkOption { type = nonEmptyListOf nonEmptyStr; };
+        };
+      });
+    description = "Committed local reservations, checked against fleet constraints in CI.";
   };
+  config.host.maintenance.schedules =
+    fleetInventory.maintenanceSchedules.${config.networking.hostName} or { };
 
-  config.system.preSwitchChecks = lib.mapAttrs (_name: command: ''
-    if [ "''${2-}" = switch ]; then
-      ${lib.escapeShellArgs command}
-    fi
-  '') guards;
+  config.assertions = lib.mapAttrsToList (
+    name: reservation:
+    let
+      job = config.host.maintenance.jobs.${name} or null;
+    in
+    {
+      assertion =
+        job != null
+        && job.actions == reservation.actions
+        && job.durationMinutes == reservation.durationMinutes
+        && job.recoveryMinutes == reservation.recoveryMinutes;
+      message = "Stale maintenance reservation for ${config.networking.hostName}.${name}. Run nix run .#maint-update.";
+    }
+  ) config.host.maintenance.schedules;
 }

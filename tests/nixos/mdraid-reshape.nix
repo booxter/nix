@@ -1,7 +1,6 @@
 { pkgs, ... }:
 let
   inherit (pkgs) lib;
-  schedule = import ../../inventory/auto-upgrade.nix;
 in
 pkgs.testers.runNixOSTest {
   name = "mdraid-reshape";
@@ -29,8 +28,23 @@ pkgs.testers.runNixOSTest {
     };
 
     config = {
-      _module.args.fleetInventory.autoUpgrade = schedule // {
-        schedules.machine = schedule.schedules.beast;
+      host.autoUpgrade.claims.storage.reboot = {
+        cadence = "weekly";
+        weekday = "Sat";
+      };
+      _module.args.fleetInventory.maintenanceSchedules.machine = {
+        upgrade = {
+          start = "03:30";
+          durationMinutes = 30;
+          recoveryMinutes = 0;
+          actions = [ "upgrade" ];
+        };
+        reboot = {
+          start = "Sat 04:00";
+          durationMinutes = 30;
+          recoveryMinutes = 5;
+          actions = [ "reboot" ];
+        };
       };
       host.hardware.storage.mdraid.enable = true;
       host.maintenance.vacations = lib.mkForce [
@@ -75,12 +89,7 @@ pkgs.testers.runNixOSTest {
         };
       };
 
-      # Exercise the real service conditions without downloading an upgrade or
-      # rebooting the VM while the test is checking the guarded operation.
-      systemd.services.nixos-upgrade.serviceConfig = {
-        ExecStart = lib.mkForce "${pkgs.coreutils}/bin/touch /run/upgrade-ran";
-        ExecStartPost = lib.mkForce [ ];
-      };
+      # Observe when the reboot is allowed without restarting the VM.
       systemd.services.nixos-reboot-if-needed.serviceConfig.ExecStart =
         lib.mkForce "${pkgs.coreutils}/bin/touch /run/reboot-ran";
       systemd.timers.nixos-upgrade.wantedBy = lib.mkForce [ ];

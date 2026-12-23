@@ -1,6 +1,5 @@
 {
   config,
-  fleetInventory,
   lib,
   pkgs,
   utils,
@@ -10,46 +9,68 @@ let
   autoUpgradeTools = pkgs.callPackage ./package {
     atomicFileWrites = pkgs.atomic-file-writes;
   };
+  prepareSource = pkgs.callPackage ../../../apps/prepare-source { nix = config.nix.package; };
   hostname = config.networking.hostName;
-  policy = fleetInventory.autoUpgrade.policy;
-  # Keep host evaluation local; fleet constraints are checked against this
-  # committed schedule by the auto-upgrade CI evaluation.
-  schedule =
-    fleetInventory.autoUpgrade.schedules.${hostname}
-      or (throw "host '${hostname}' has no auto-upgrade schedule in fleet inventory");
-  formatClock =
-    clock:
-    let
-      pad = part: if part < 10 then "0${toString part}" else toString part;
-    in
-    "${pad clock.hour}:${pad clock.minute}";
-  randomizedDelay = "${toString policy.randomizedDelayMinutes}min";
-  upgradeDirectory = "/run/nixos-upgrade";
-  rebootWindow = {
-    lower = formatClock policy.allowedWindow.start;
-    upper = formatClock policy.allowedWindow.end;
+  upgradeJobs = import ./policy.nix {
+    inherit lib hostname;
+    inherit (config.host.autoUpgrade) claims requiredHosts availabilityGroups;
   };
+  inherit (config.host.maintenance) jobs schedules;
+  withUpgrade = builtins.elem "reboot" (jobs.upgrade.actions or [ ]);
+  clock =
+    calendar: offset:
+    let
+      parts = lib.splitString ":" (lib.last (lib.splitString " " calendar));
+      minute = lib.toIntBase10 (builtins.head parts) * 60 + lib.toIntBase10 (lib.last parts) + offset;
+      pad = n: lib.fixedWidthNumber 2 n;
+    in
+    "${pad (builtins.div minute 60)}:${pad (lib.mod minute 60)}";
+  json = pkgs.formats.json { };
   metricsEnabled = config.host.observability.enable;
   textfileDir = "/var/lib/prometheus-node-exporter-textfile/auto-upgrade";
   toolCommand =
     arguments: utils.escapeSystemdExecArgs ([ (lib.getExe autoUpgradeTools) ] ++ arguments);
-  rebootConfig = (pkgs.formats.json { }).generate "reboot-window.json" {
-    start = rebootWindow.lower;
-    end = rebootWindow.upper;
-    guards = maintenanceGuards;
-  };
+  windowConfig =
+    name:
+    let
+      reservation = schedules.${name};
+      calendar = reservation.start;
+    in
+    {
+      start = clock calendar 0;
+      end = clock calendar reservation.durationMinutes;
+      weekday =
+        if lib.hasInfix " " calendar then
+          {
+            Mon = 0;
+            Tue = 1;
+            Wed = 2;
+            Thu = 3;
+            Fri = 4;
+            Sat = 5;
+            Sun = 6;
+          }
+          .${builtins.substring 0 3 calendar}
+        else
+          null;
+      guards = maintenanceGuards;
+    };
+  upgradePlan = json.generate "upgrade-plan.json" (
+    (windowConfig "upgrade")
+    // {
+      inherit hostname;
+      inherit (config.host.autoUpgrade) source;
+      reboot = withUpgrade;
+      holds = map (hold: hold.condition) (lib.filter (hold: hold.scope == "full") holds);
+      metric = if metricsEnabled then "${textfileDir}/nixos-upgrade.prom" else null;
+    }
+  );
   rebootIfNeeded = toolCommand [
     "reboot-if-needed"
     "--config"
-    rebootConfig
-    "--shutdown-executable"
-    "${config.systemd.package}/bin/shutdown"
+    (json.generate "maintenance-window.json" (windowConfig "reboot"))
   ];
-  writeSuccessMetric = toolCommand [
-    "write-success-metric"
-    "--output"
-    "${textfileDir}/nixos-upgrade.prom"
-  ];
+
   writeRebootMetric = toolCommand [
     "write-reboot-metric"
     "--output"
@@ -59,92 +80,77 @@ let
   ];
   maintenanceGuards = builtins.attrValues config.host.maintenance.guards;
   holds = builtins.attrValues config.host.maintenance.holds;
-  upgradeConditions = map (hold: hold.condition) (lib.filter (hold: hold.scope == "full") holds);
-  rebootConditions = map (hold: hold.condition) holds;
-  rebootWithUpgrade = schedule.reboot.mode == "with-upgrade";
+  rebootConditions = map (hold: utils.escapeSystemdExecArgs hold.condition) holds;
 in
 {
   config = lib.mkMerge [
     {
       assertions = [
         {
-          assertion = !rebootWithUpgrade || lib.all (hold: hold.scope == "full") holds;
+          assertion = !withUpgrade || lib.all (hold: hold.scope == "full") holds;
           message = "${hostname}: reboot-only maintenance holds require a separate reboot schedule.";
         }
       ];
 
-      host.autoUpgrade = {
-        claims.baseline = {
-          switch.cadence = "daily";
-          reboot.cadence = "daily";
-        };
-      };
-
-      system.autoUpgrade = {
-        enable = true;
-        # The prepended service script selects the revision for both rebuilds.
-        flake = "$upgrade_source#${hostname}";
-        flags = [
-          "-L"
-          "--show-trace"
-        ];
-        dates = schedule.switch;
-        randomizedDelaySec = randomizedDelay;
-        persistent = false;
-        allowReboot = rebootWithUpgrade;
-        rebootWindow = if rebootWithUpgrade then rebootWindow else null;
-      };
-
+      host.maintenance.jobs = upgradeJobs;
+    }
+    (lib.mkIf (upgradeJobs ? upgrade) {
       systemd.services.nixos-upgrade = {
+        description = "Upgrade NixOS within the scheduled maintenance window";
+        startAt = schedules.upgrade.start;
+        after = [ "network-online.target" ];
+        wants = [ "network-online.target" ];
+
+        # Activation can change or remove this unit while the upgrade is running.
+        restartIfChanged = false;
+        unitConfig.X-StopOnRemoval = false;
+
+        environment =
+          config.nix.envVars
+          // {
+            inherit (config.environment.sessionVariables) NIX_PATH;
+            HOME = "/root";
+          }
+          // config.networking.proxy.envVars;
+
+        path = with pkgs; [
+          prepareSource
+          config.nix.package.out
+          config.system.build.nixos-rebuild
+          config.programs.ssh.package
+          gnutar
+          xz.bin
+          gzip
+          gitMinimal
+        ];
+
         serviceConfig = {
+          Type = "oneshot";
           RuntimeDirectory = "nixos-upgrade";
           TimeoutStartSec = "12h";
+          ExecStart = toolCommand [
+            "upgrade"
+            "--config"
+            upgradePlan
+          ];
         };
-        path = [ pkgs.jq ];
-        script = lib.mkBefore ''
-          upgrade_source=$(nix flake archive --json --refresh github:booxter/nix | jq -er .path)
-
-          # Root one revision and its patched inputs through both rebuilds and activation GC.
-          nix-store --realise "$upgrade_source" --add-root ${upgradeDirectory}/source
-          nix-build "$upgrade_source/.tack" -A _patched -o ${upgradeDirectory}/patched
-        '';
       };
-    }
-
-    (lib.mkIf (maintenanceGuards != [ ]) {
-      systemd.services.nixos-upgrade.serviceConfig.ExecStartPre =
-        map utils.escapeSystemdExecArgs maintenanceGuards;
     })
 
-    (lib.mkIf (schedule.reboot.mode == "scheduled") {
+    (lib.mkIf (upgradeJobs ? reboot) {
       systemd.services.nixos-reboot-if-needed = {
         description = "Reboot on schedule if the current NixOS profile needs it";
+        startAt = schedules.reboot.start;
+
         # A timer-started job may still be waiting for playback during deployment.
         # Leave that invocation alone; the next timer run uses the new definition.
         restartIfChanged = false;
-        stopIfChanged = false;
         serviceConfig = {
           Type = "oneshot";
           ExecCondition = rebootConditions;
           ExecStart = rebootIfNeeded;
-          # The helper bounds each guard to this invocation's maintenance window.
-          TimeoutStartSec = lib.mkIf (maintenanceGuards != [ ]) "infinity";
         };
       };
-
-      systemd.timers.nixos-reboot-if-needed = {
-        wantedBy = [ "timers.target" ];
-        timerConfig = {
-          OnCalendar = schedule.reboot.calendar;
-          RandomizedDelaySec = randomizedDelay;
-          Persistent = false;
-          Unit = "nixos-reboot-if-needed.service";
-        };
-      };
-    })
-
-    (lib.mkIf (upgradeConditions != [ ]) {
-      systemd.services.nixos-upgrade.serviceConfig.ExecCondition = upgradeConditions;
     })
 
     (lib.mkIf metricsEnabled {
@@ -159,7 +165,6 @@ in
             ExecStart = writeRebootMetric;
           };
         };
-        nixos-upgrade.serviceConfig.ExecStartPost = "${writeSuccessMetric}";
       };
 
       systemd.timers.nixos-reboot-metrics = {
@@ -167,7 +172,6 @@ in
         timerConfig = {
           OnBootSec = "1min";
           OnUnitActiveSec = "5min";
-          Unit = "nixos-reboot-metrics.service";
         };
       };
 

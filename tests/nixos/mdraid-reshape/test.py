@@ -9,9 +9,8 @@ def md_value(field):
 
 
 def check_reboot_held_during_reshape():
-    machine.succeed("rm -f /run/upgrade-ran /run/reboot-ran")
-    machine.succeed("systemctl start nixos-upgrade nixos-reboot-if-needed")
-    machine.succeed("test -e /run/upgrade-ran")
+    machine.succeed("rm -f /run/reboot-ran")
+    machine.succeed("systemctl start nixos-reboot-if-needed")
     machine.fail("test -e /run/reboot-ran")
 
 
@@ -37,7 +36,7 @@ with subtest("create RAID6 and data before expansion"):
     machine.succeed("sha256sum /bulk/payload > /root/payload.sha256; sync")
     check_payload()
 
-with subtest("active and paused reshapes hold reboots while upgrades run"):
+with subtest("active and paused reshapes hold reboots"):
     machine.succeed("echo 1000 > /sys/block/md127/md/sync_speed_min")
     machine.succeed("echo 1000 > /sys/block/md127/md/sync_speed_max")
     machine.succeed("mdadm --manage /dev/md127 --add /dev/vdf")
@@ -53,8 +52,7 @@ with subtest("active and paused reshapes hold reboots while upgrades run"):
     assert md_value("reshape_position") != "none"
     check_reboot_held_during_reshape()
     machine.succeed("umount /bulk")
-    machine.succeed("systemctl reboot", timeout=10)
-    machine.wait_for_shutdown()
+    machine.shutdown()
     machine.start()
 
 with subtest("unfinished reshape does not prevent SSH after reboot"):
@@ -83,23 +81,21 @@ with subtest("operator recovery resumes reshape and preserves data"):
     machine.succeed("test -e /bulk/consumer-started")
     assert md_value("degraded") == "0"
     assert md_value("raid_disks") == "5"
-    machine.succeed("systemctl start nixos-upgrade nixos-reboot-if-needed")
-    machine.succeed("test -e /run/upgrade-ran; test -e /run/reboot-ran")
+    machine.succeed("systemctl start nixos-reboot-if-needed")
+    machine.succeed("test -e /run/reboot-ran")
 
 with subtest("vacations independently hold maintenance after reshape completes"):
     current_time = machine.succeed("date +%s").strip()
-    machine.succeed("date --set '2020-01-02 12:00:00'")
-    machine.succeed("rm /run/upgrade-ran /run/reboot-ran")
-    machine.succeed("systemctl start nixos-upgrade nixos-reboot-if-needed")
-    machine.fail("test -e /run/upgrade-ran")
+    machine.succeed("date --set '2020-01-02 05:20:00'")
+    machine.succeed("rm /run/reboot-ran")
+    machine.succeed("systemctl start nixos-reboot-if-needed")
     machine.fail("test -e /run/reboot-ran")
     machine.succeed(f"date --set @{current_time}")
-    machine.succeed("systemctl start nixos-upgrade nixos-reboot-if-needed")
-    machine.succeed("test -e /run/upgrade-ran; test -e /run/reboot-ran")
+    machine.succeed("systemctl start nixos-reboot-if-needed")
+    machine.succeed("test -e /run/reboot-ran")
 
 with subtest("completed array assembles automatically on subsequent boots"):
-    machine.succeed("systemctl reboot", timeout=10)
-    machine.wait_for_shutdown()
+    machine.shutdown()
     machine.start()
     machine.wait_for_unit("bulk-consumer.service")
     machine.wait_for_open_port(22)

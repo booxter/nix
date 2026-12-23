@@ -1,0 +1,60 @@
+rule_files:
+  - ../rules/maintenance.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: A running overrun stays visible after completion and then expires
+    interval: 1m
+    input_series:
+      - series: 'nixos_maintenance_planned_duration_seconds{scrape_profile="node",instance="org",maintenance_job="backup"}'
+        values: "600x72"
+      - series: 'nixos_maintenance_running_start_timestamp_seconds{scrape_profile="node",instance="org",maintenance_job="backup"}'
+        values: "_ 30x10 stale"
+      - series: 'nixos_maintenance_last_duration_seconds{scrape_profile="node",instance="org",maintenance_job="backup"}'
+        values: "_x12 650x60"
+      - series: 'nixos_maintenance_last_finish_timestamp_seconds{scrape_profile="node",instance="org",maintenance_job="backup"}'
+        values: "_x12 680x60"
+    alert_rule_test:
+      - eval_time: 10m30s
+        alertname: MaintenanceJobOverrun
+      - eval_time: 11m
+        alertname: MaintenanceJobOverrun
+        exp_alerts:
+          - exp_labels: &labels
+              instance: org
+              scrape_profile: node
+              maintenance_job: backup
+              severity: warning
+              category: maintenance
+            exp_annotations:
+              summary: "backup exceeded its reservation on org"
+              description: "The job exceeded its planned duration by 30s. Check the job logs before adjusting the reservation."
+      - eval_time: 12m
+        alertname: MaintenanceJobOverrun
+        exp_alerts:
+          - exp_labels: *labels
+            exp_annotations:
+              summary: "backup exceeded its reservation on org"
+              description: "The job exceeded its planned duration by 50s. Check the job logs before adjusting the reservation."
+      - eval_time: 71m30s
+        alertname: MaintenanceJobOverrun
+
+  - name: Exact fits, time between scrapes and retired jobs do not page
+    interval: 1m
+    input_series:
+      - series: 'nixos_maintenance_planned_duration_seconds{scrape_profile="node",instance="beast",maintenance_job="prune-org"}'
+        values: "1200x22"
+      - series: 'nixos_maintenance_running_start_timestamp_seconds{scrape_profile="node",instance="beast",maintenance_job="prune-org"}'
+        values: "0x20 stale"
+      - series: 'nixos_maintenance_last_duration_seconds{scrape_profile="node",instance="beast",maintenance_job="prune-org"}'
+        values: "_x21 1200"
+      - series: 'nixos_maintenance_last_finish_timestamp_seconds{scrape_profile="node",instance="beast",maintenance_job="prune-org"}'
+        values: "_x21 1200"
+      - series: 'nixos_maintenance_running_start_timestamp_seconds{scrape_profile="node",instance="other",maintenance_job="prune-org"}'
+        values: "0x22"
+    alert_rule_test:
+      - eval_time: 20m30s
+        alertname: MaintenanceJobOverrun
+      - eval_time: 21m
+        alertname: MaintenanceJobOverrun
