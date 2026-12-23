@@ -1,7 +1,9 @@
 from dataclasses import dataclass, field
 
 import pytest
-from storage_observability.smart import Report, run_tests
+from prometheus_client.parser import text_string_to_metric_families
+from storage_observability.smart import Report, Result, run_tests
+from storage_observability.smart_metrics import export, save_results
 
 
 def ata(status=0, hours=1, operation=0, serial="disk"):
@@ -112,3 +114,29 @@ def test_outcomes(before, after, outcome):
     (result,) = run_tests(disks, disks)
     assert result.outcome == outcome
     assert result.seconds <= 8 * 60
+
+
+def test_history_follows_the_serial_across_renames_and_failures(tmp_path):
+    state = tmp_path / "results.json"
+    metrics = tmp_path / "test.prom"
+    export(Disks({"/dev/sda": [ata()]}), state, metrics, 100)
+    save_results(state, [Result("/dev/sda", "disk", "passed", 120)], 300)
+    save_results(state, [Result("/dev/sdb", "disk", "failed", 15)], 600)
+    drives = Disks({"/dev/sdb": [ata()], "/dev/sda": [ata(serial="new")]})
+    export(drives, state, metrics, 700)
+    samples = {
+        (
+            sample.labels["device"],
+            sample.name.removeprefix("host_observability_smart_test_"),
+        ): sample
+        for family in text_string_to_metric_families(metrics.read_text())
+        for sample in family.samples
+    }
+    assert samples["sdb", "result"].labels["outcome"] == "failed"
+    assert samples["sdb", "last_success_timestamp_seconds"].value == 300
+    assert samples["sdb", "duration_seconds"].value == 15
+    assert samples["sdb", "monitored_since_timestamp_seconds"].value == 100
+    assert samples["sda", "last_success_timestamp_seconds"].value == 0
+    assert samples["sda", "result"].labels["outcome"] == "never"
+    assert samples["sda", "monitored_since_timestamp_seconds"].value == 700
+    assert not drives.running

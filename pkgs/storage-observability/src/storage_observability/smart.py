@@ -2,7 +2,6 @@
 
 import subprocess
 import sys
-import time
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -164,14 +163,3 @@ def run_tests(drives: Drives, clock: Clock) -> list[Result]:
             results.append(Result(path, before.serial_number, outcome or "timeout", now - started))
             del pending[path]
     return results
-
-
-def main() -> int:
-    try:
-        results = run_tests(Smartctl(), time)
-    except ERRORS as error:
-        print(error, file=sys.stderr)
-        return 1
-    for result in results:
-        print(f"{result.path}: {result.outcome} after {result.seconds:.0f}s")
-    return int(not results or any(result.outcome != "passed" for result in results))
