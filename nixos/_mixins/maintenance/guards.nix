@@ -29,12 +29,10 @@ in
     ln -s ${waitForGuards} "$out/wait-for-maintenance"
   '';
 
-  config.system.preSwitchChecks.maintenance = ''
-    if [[ $(</proc/self/cgroup) == */nixos-upgrade.service ]]; then
-      ${lib.getExe tools} check-window --config /run/credentials/nixos-upgrade.service/window
-    elif [[ $2 == switch ]]; then
+  # Callers have already waited. Veto a switch if work resumed in the meantime.
+  config.system.preSwitchChecks.maintenance = lib.mkIf (guards != { }) ''
+    if [[ $2 == switch ]]; then
       ${lib.concatMapStringsSep "\n" lib.escapeShellArgs (builtins.attrValues guards)}
-      :
     fi
   '';
 }

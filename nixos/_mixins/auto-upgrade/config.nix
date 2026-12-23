@@ -56,7 +56,7 @@ let
   checkWindow = toolCommand [
     "check-window"
     "--config"
-    "/run/credentials/nixos-upgrade.service/window"
+    (windowConfig schedules.upgrade)
   ];
   rebootIfNeeded = toolCommand [
     "reboot-if-needed"
@@ -125,16 +125,12 @@ in
         };
       };
 
-      systemd.services.nixos-upgrade = {
-        # Keep activation in the invoking unit so its pre-switch check can
-        # identify an automatic switch and use the original slot after a build.
-        environment.NIXOS_REBUILD_NO_SYSTEMD_RUN = "1";
-        serviceConfig = {
-          RuntimeDirectory = "nixos-upgrade";
-          TimeoutStartSec = "12h";
-          LoadCredential = [ "window:${windowConfig schedules.upgrade}" ];
-          ExecCondition = upgradeConditions ++ [ "${buildCondition}" ] ++ upgradeConditions;
-        };
+      systemd.services.nixos-upgrade.serviceConfig = {
+        RuntimeDirectory = "nixos-upgrade";
+        TimeoutStartSec = "12h";
+        # The slot limits when activation can start. An admitted switch may
+        # finish after it closes, while reboots retain their own deadline.
+        ExecCondition = upgradeConditions ++ [ "${buildCondition}" ] ++ upgradeConditions;
       };
     })
 

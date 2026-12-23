@@ -68,23 +68,14 @@ with subtest("a late build skips activation without changing the profile"):
     check_skipped()
 
 # Reuse the completed build to exercise activation without pausing Nix again.
-with subtest("activation still rejects a slot that expires after the final condition"):
-    machine.succeed("touch /run/delay-activation")
+with subtest("an admitted switch can finish after the slot closes under a reboot-only hold"):
+    machine.succeed("touch /run/delay-activation /run/reboot-hold")
     machine.succeed("date --set '2026-11-28 05:20:00'")
-    machine.fail("systemctl start nixos-upgrade")
-    machine.succeed(
-        "journalctl -u nixos-upgrade --invocation=0 | grep 'Outside the allocated upgrade window'"
-    )
-    machine.fail("test -e /run/upgrade-success")
-    machine.succeed("systemctl reset-failed nixos-upgrade")
-    machine.succeed("rm /run/delay-activation")
-
-with subtest("a reboot-only hold allows the upgrade to activate"):
-    machine.succeed("date --set '2026-11-28 05:20:00'; touch /run/reboot-hold")
     machine.succeed("systemctl start nixos-upgrade")
     machine.succeed("test -e /run/upgrade-success")
+    assert machine.succeed("date +%H:%M").strip() >= "05:46"
     assert machine.succeed("readlink -f /run/current-system").strip() == candidate
-    machine.succeed("rm /run/reboot-hold")
+    machine.succeed("rm /run/delay-activation /run/reboot-hold")
 
 with subtest("a manual switch outside the slot still checks playback"):
     machine.succeed("rm /run/guard-starts")
