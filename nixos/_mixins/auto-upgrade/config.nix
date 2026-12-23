@@ -11,6 +11,10 @@ let
     atomicFileWrites = pkgs.atomic-file-writes;
   };
   hostname = config.networking.hostName;
+  operationPolicy = import ./policy.nix {
+    inherit lib hostname;
+    inherit (config.host.autoUpgrade) claims;
+  };
   policy = fleetInventory.autoUpgrade.policy;
   # Keep host evaluation local; fleet constraints are checked against this
   # committed schedule by the auto-upgrade CI evaluation.
@@ -73,6 +77,7 @@ in
         }
       ];
 
+      host.maintenance.jobs = operationPolicy.jobs;
       host.autoUpgrade = {
         claims.baseline = {
           switch.cadence = "daily";

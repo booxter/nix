@@ -1,13 +1,25 @@
+let
+  maintenance = {
+    start = "03:30";
+    end = "06:30";
+  };
+  weekdays = [
+    "Mon"
+    "Tue"
+    "Wed"
+    "Thu"
+    "Fri"
+    "Sat"
+    "Sun"
+  ];
+in
 {
   windows = {
     overnight = {
       start = "00:00";
       end = "07:00";
     };
-    maintenance = {
-      start = "03:30";
-      end = "06:30";
-    };
+    inherit maintenance;
     weekend = {
       start = "01:00";
       end = "08:00";
@@ -16,5 +28,13 @@
         "Sun"
       ];
     };
-  };
+  }
+  // builtins.listToAttrs (
+    map (day: {
+      name = "maintenance-${day}";
+      value = maintenance // {
+        weekdays = [ day ];
+      };
+    }) weekdays
+  );
 }

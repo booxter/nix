@@ -1,0 +1,45 @@
+{
+  lib,
+  claims,
+  hostname,
+}:
+let
+  roles = builtins.attrValues claims;
+  operation =
+    name:
+    let
+      restrictions = map (role: role.${name}) roles;
+      cadences = map (rule: rule.cadence) restrictions;
+      days = lib.unique (lib.filter (day: day != null) (map (rule: rule.weekday) restrictions));
+      weekly = builtins.elem "weekly" cadences;
+    in
+    if builtins.elem "never" cadences then
+      null
+    else if weekly && builtins.length days > 1 then
+      throw "${hostname}.${name} requires incompatible weekdays: ${lib.concatStringsSep ", " days}"
+    else
+      {
+        cadence = if weekly then "weekly" else "daily";
+        window = if weekly && days != [ ] then "maintenance-${builtins.head days}" else "maintenance";
+      };
+  upgrade = operation "switch";
+  reboot = operation "reboot";
+  withUpgrade = reboot != null && reboot == upgrade;
+
+  # Leave five minutes after disruptive work for storage and cache clients
+  # to reconnect, regardless of which side of the relationship runs first.
+  runMinutes = 30;
+  job =
+    timing:
+    timing
+    // {
+      durationMinutes = runMinutes + 5;
+      resources.hosts.${hostname} = "exclusive";
+    };
+in
+{
+  inherit withUpgrade runMinutes;
+  jobs =
+    lib.optionalAttrs (upgrade != null) { upgrade = job upgrade; }
+    // lib.optionalAttrs (reboot != null && !withUpgrade) { reboot = job reboot; };
+}
