@@ -24,8 +24,19 @@ pkgs.testers.runNixOSTest {
     };
     imports = [
       ./lib/jellyfin-config.nix
+      ../../nixos/_mixins/maintenance
+      ../../common/_mixins/observability/textfiles.nix
+      { options.host.observability.enable = lib.mkEnableOption "observability"; }
       ../../nixos/beast/jellyfin/scheduled-tasks.nix
     ];
+    _module.args.fleetInventory.maintenanceSchedules.machine.jellyfin-language-tags-incremental = {
+      start = "02:00";
+      every.days = 1;
+      week = 0;
+      durationMinutes = 60;
+      recoveryMinutes = 0;
+      actions = [ "jellyfin-language-tags-incremental" ];
+    };
     systemd.services.apinix-jellyfin.wantedBy = lib.mkForce [ ];
     systemd.timers.apinix-jellyfin.wantedBy = lib.mkForce [ ];
     services.jellyfin.declarative.plugins = map (plugin: {

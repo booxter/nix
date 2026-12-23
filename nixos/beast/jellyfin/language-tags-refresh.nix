@@ -16,6 +16,7 @@ in
   host.maintenance.jobs.${name} = {
     window = "overnight";
     every.weeks = 2;
+    resources.groups.jellyfin-language-tags = "exclusive";
     # Full scans took 90–101 minutes in November and December 2026.
     durationMinutes = 150;
   };
