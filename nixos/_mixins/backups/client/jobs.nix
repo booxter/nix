@@ -18,6 +18,8 @@ in
   config = lib.mkIf (job != null) {
     environment.systemPackages = [ pkgs.restic ];
 
+    host.maintenance.guardedUnits = [ "${resticServiceName}.service" ] ++ preparationUnits;
+
     host.maintenance.jobs.backup = {
       window = "overnight";
       # Reserve the whole chain, from the first preparation through local pruning.

@@ -98,6 +98,11 @@ let
 in
 {
   config = lib.mkIf (server != null) {
+    host.maintenance.guardedUnits = lib.concatMap (name: [
+      "${offloadService name}.service"
+      "${pruneService name}.service"
+    ]) (builtins.attrNames enabledOffloads);
+
     host.maintenance.jobs = lib.concatMapAttrs (name: _: {
       "offload-${name}" = {
         window = "overnight";
