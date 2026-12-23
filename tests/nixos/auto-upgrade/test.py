@@ -68,6 +68,25 @@ with subtest("a late build skips activation without changing the profile"):
     check_skipped()
 
 # Reuse the completed build to exercise activation without pausing Nix again.
+with subtest("playback resuming after admission vetoes the switch without waiting"):
+    machine.succeed("date --set '2026-11-28 05:20:00'; touch /run/resume-playback")
+    machine.fail("systemctl start nixos-upgrade", timeout=20)
+    machine.fail("test -e /run/playback-idle")
+    machine.fail("test -e /run/upgrade-success")
+    assert machine.succeed("readlink -f /run/current-system").strip() == original
+    machine.succeed("systemctl reset-failed nixos-upgrade")
+    machine.succeed("rm /run/resume-playback; touch /run/playback-idle")
+
+with subtest("a running language tag refresh vetoes a direct switch without waiting"):
+    refresh = "jellyfin-language-tags-refresh.service"
+    machine.succeed(f"systemctl start --no-block {refresh}")
+    machine.wait_until_succeeds(
+        f"systemctl show {refresh} -p ActiveState --value | grep -x activating"
+    )
+    machine.fail(f"{candidate}/bin/switch-to-configuration switch", timeout=10)
+    assert machine.succeed("readlink -f /run/current-system").strip() == original
+    machine.succeed(f"systemctl stop {refresh}")
+
 with subtest("an admitted switch can finish after the slot closes under a reboot-only hold"):
     machine.succeed("touch /run/delay-activation /run/reboot-hold")
     machine.succeed("date --set '2026-11-28 05:20:00'")

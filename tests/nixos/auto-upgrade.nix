@@ -10,6 +10,7 @@ pkgs.testers.runNixOSTest {
       ../../nixos/_mixins/auto-upgrade/options.nix
       ../../nixos/_mixins/auto-upgrade/config.nix
       ../../nixos/_mixins/maintenance
+      ../../nixos/beast/jellyfin/language-tags-refresh.nix
     ];
 
     options.host.observability.enable = lib.mkOption {
@@ -19,6 +20,10 @@ pkgs.testers.runNixOSTest {
     options.host.observability.nodeExporter.textfile.directories = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };
+    };
+    options.sops.secrets."jellyfin/apiKey".path = lib.mkOption {
+      type = lib.types.str;
+      default = "${pkgs.writeText "jellyfin-test-key" "fixture"}";
     };
 
     config = {
@@ -93,9 +98,22 @@ pkgs.testers.runNixOSTest {
           };
         }
       '';
+      # Keep the real refresh guard and hold the oneshot open without a Jellyfin server.
+      systemd.timers.jellyfin-language-tags-refresh.wantedBy = lib.mkForce [ ];
+      systemd.services.jellyfin-language-tags-refresh = {
+        requires = lib.mkForce [ ];
+        serviceConfig = {
+          ExecCondition = lib.mkForce [ ];
+          ExecStart = lib.mkForce "${pkgs.coreutils}/bin/sleep infinity";
+        };
+      };
+
       systemd.services.nixos-upgrade = {
-        # Advance the clock after the final condition, just before nixos-rebuild.
+        # Change conditions after admission, just before nixos-rebuild.
         preStart = ''
+          if test -e /run/resume-playback; then
+            rm /run/playback-idle
+          fi
           if test -e /run/delay-activation; then
             date --set '2026-11-28 05:46:00'
           fi
