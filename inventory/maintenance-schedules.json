@@ -9,7 +9,19 @@
         "days": 1
       },
       "recoveryMinutes": 0,
-      "start": "00:20",
+      "start": "00:30",
+      "week": 0
+    },
+    "jellyfin-language-tags-refresh": {
+      "actions": [
+        "jellyfin-language-tags-refresh"
+      ],
+      "durationMinutes": 150,
+      "every": {
+        "weeks": 2
+      },
+      "recoveryMinutes": 0,
+      "start": "Mon 00:50",
       "week": 0
     },
     "offload-beast": {
@@ -21,7 +33,7 @@
         "days": 1
       },
       "recoveryMinutes": 0,
-      "start": "00:40",
+      "start": "00:50",
       "week": 0
     },
     "offload-org": {
@@ -33,7 +45,7 @@
         "days": 1
       },
       "recoveryMinutes": 0,
-      "start": "01:31",
+      "start": "00:20",
       "week": 0
     },
     "offload-pki": {
@@ -45,7 +57,7 @@
         "days": 1
       },
       "recoveryMinutes": 0,
-      "start": "01:41",
+      "start": "03:20",
       "week": 0
     },
     "offload-srvarr": {
@@ -57,7 +69,7 @@
         "days": 1
       },
       "recoveryMinutes": 0,
-      "start": "05:30",
+      "start": "05:21",
       "week": 0
     },
     "prune-beast": {
@@ -69,7 +81,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 0,
-      "start": "Sun 01:11",
+      "start": "Sun 01:20",
       "week": 0
     },
     "prune-org": {
@@ -81,7 +93,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 0,
-      "start": "Sun 07:20",
+      "start": "Sun 07:11",
       "week": 0
     },
     "prune-pki": {
@@ -93,7 +105,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 0,
-      "start": "Sun 07:40",
+      "start": "Sun 07:31",
       "week": 0
     },
     "prune-srvarr": {
@@ -105,7 +117,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 0,
-      "start": "Sun 07:00",
+      "start": "Sun 06:51",
       "week": 0
     },
     "reboot": {
@@ -117,7 +129,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 10,
-      "start": "Sat 04:40",
+      "start": "Sat 04:00",
       "week": 0
     },
     "upgrade": {
@@ -129,7 +141,7 @@
         "days": 1
       },
       "recoveryMinutes": 0,
-      "start": "04:06",
+      "start": "03:30",
       "week": 0
     }
   },
@@ -144,7 +156,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 5,
-      "start": "Wed 04:45",
+      "start": "Mon 04:06",
       "week": 0
     }
   },
@@ -159,7 +171,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 5,
-      "start": "Sun 04:36",
+      "start": "Wed 04:00",
       "week": 0
     }
   },
@@ -174,7 +186,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 5,
-      "start": "Mon 04:39",
+      "start": "Thu 04:07",
       "week": 0
     }
   },
@@ -189,7 +201,7 @@
         "days": 1
       },
       "recoveryMinutes": 5,
-      "start": "03:31",
+      "start": "04:45",
       "week": 0
     }
   },
@@ -218,7 +230,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 0,
-      "start": "Tue 04:42",
+      "start": "Fri 04:13",
       "week": 0
     }
   },
@@ -233,7 +245,7 @@
         "days": 1
       },
       "recoveryMinutes": 5,
-      "start": "03:31",
+      "start": "04:44",
       "week": 0
     }
   },
@@ -290,7 +302,7 @@
         "days": 1
       },
       "recoveryMinutes": 5,
-      "start": "03:30",
+      "start": "04:43",
       "week": 0
     }
   },
@@ -317,7 +329,7 @@
         "days": 1
       },
       "recoveryMinutes": 5,
-      "start": "05:55",
+      "start": "05:20",
       "week": 0
     }
   },
@@ -332,7 +344,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 5,
-      "start": "Thu 04:36",
+      "start": "Tue 04:08",
       "week": 0
     }
   },
@@ -347,7 +359,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 5,
-      "start": "Fri 04:45",
+      "start": "Thu 05:55",
       "week": 0
     }
   },
@@ -362,7 +374,7 @@
         "weeks": 1
       },
       "recoveryMinutes": 5,
-      "start": "Tue 04:40",
+      "start": "Sun 04:00",
       "week": 0
     }
   },
@@ -388,7 +400,7 @@
         "days": 1
       },
       "recoveryMinutes": 0,
-      "start": "05:20",
+      "start": "04:47",
       "week": 0
     },
     "upgrade": {
@@ -401,7 +413,7 @@
         "days": 1
       },
       "recoveryMinutes": 5,
-      "start": "05:55",
+      "start": "05:20",
       "week": 0
     }
   }

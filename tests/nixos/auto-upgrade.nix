@@ -1,6 +1,14 @@
 { pkgs, ... }:
 let
   inherit (pkgs) lib;
+  refresh = {
+    start = "Sat 00:30";
+    every.weeks = 2;
+    week = 0;
+    durationMinutes = 150;
+    recoveryMinutes = 0;
+    actions = [ "jellyfin-language-tags-refresh" ];
+  };
 in
 pkgs.testers.runNixOSTest {
   name = "auto-upgrade";
@@ -39,6 +47,7 @@ pkgs.testers.runNixOSTest {
         weekday = "Sat";
       };
       _module.args.fleetInventory.maintenanceSchedules.machine = {
+        jellyfin-language-tags-refresh = refresh;
         upgrade = {
           week = 0;
           every.days = 1;
@@ -140,11 +149,10 @@ pkgs.testers.runNixOSTest {
         }
       '';
       # Keep the real refresh guard and hold the oneshot open without a Jellyfin server.
-      systemd.timers.jellyfin-language-tags-refresh.wantedBy = lib.mkForce [ ];
+      systemd.timers.jellyfin-language-tags-refresh-Sat-0030.wantedBy = lib.mkForce [ ];
       systemd.services.jellyfin-language-tags-refresh = {
         requires = lib.mkForce [ ];
         serviceConfig = {
-          ExecCondition = lib.mkForce [ ];
           ExecStart = lib.mkForce "${pkgs.coreutils}/bin/sleep infinity";
         };
       };
@@ -172,6 +180,7 @@ pkgs.testers.runNixOSTest {
       specialisation.combined.configuration = {
         host.maintenance.jobs.upgrade.recoveryMinutes = 10;
         _module.args.fleetInventory = lib.mkForce {
+          maintenanceSchedules.machine.jellyfin-language-tags-refresh = refresh;
           maintenanceSchedules.machine.upgrade = {
             week = 0;
             every.days = 1;
