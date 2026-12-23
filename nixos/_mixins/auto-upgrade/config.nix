@@ -11,12 +11,12 @@ let
   };
   prepareSource = pkgs.callPackage ../../../apps/prepare-source { nix = config.nix.package; };
   hostname = config.networking.hostName;
-  operationPolicy = import ./policy.nix {
+  upgradeJobs = import ./policy.nix {
     inherit lib hostname;
     inherit (config.host.autoUpgrade) claims requiredHosts availabilityGroups;
   };
   inherit (config.host.maintenance) jobs schedules;
-  inherit (operationPolicy) withUpgrade;
+  withUpgrade = builtins.elem "reboot" (jobs.upgrade.actions or [ ]);
   clock =
     calendar: offset:
     let
@@ -91,9 +91,9 @@ in
         }
       ];
 
-      host.maintenance.jobs = operationPolicy.jobs;
+      host.maintenance.jobs = upgradeJobs;
     }
-    (lib.mkIf (operationPolicy.jobs ? upgrade) {
+    (lib.mkIf (upgradeJobs ? upgrade) {
       systemd.services.nixos-upgrade = {
         description = "Upgrade NixOS within the scheduled maintenance window";
         startAt = schedules.upgrade;
@@ -136,7 +136,7 @@ in
       };
     })
 
-    (lib.mkIf (operationPolicy.jobs ? reboot) {
+    (lib.mkIf (upgradeJobs ? reboot) {
       systemd.services.nixos-reboot-if-needed = {
         description = "Reboot on schedule if the current NixOS profile needs it";
         startAt = schedules.reboot;
