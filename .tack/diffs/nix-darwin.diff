@@ -128,9 +128,9 @@ new file mode 100644
 +    chmod u-w "${target}"
 +  '';
 +
-+  # Create the state directory before starting NUT.
++  # upsmon and upssched write state after dropping to the monitor user.
 +  runtimeDirectories = ''
-+    install -d -m0700 -o root -g wheel /var/lib/nut
++    install -d -m0700 -o ${lib.escapeShellArg cfg.upsmon.user} -g ${lib.escapeShellArg cfg.upsmon.group} /var/lib/nut
 +  '';
 +
 +  upsmonConf = nutFormat.generate "upsmon.conf" cfg.upsmon.settings;

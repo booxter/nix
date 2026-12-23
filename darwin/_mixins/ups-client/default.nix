@@ -36,7 +36,6 @@ in
       enable = true;
       mode = "netclient";
       upsmon = {
-        user = "root";
         monitor.${monitorName} = {
           system = "${server.deviceName}@${siteNetwork.addressFor serverName}";
           user = "upsslave";

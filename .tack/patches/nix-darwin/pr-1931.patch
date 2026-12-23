@@ -31,7 +31,7 @@ index 796d3f386..c436f70aa 100644
    ./services/autossh.nix
 diff --git a/modules/power/ups.nix b/modules/power/ups.nix
 new file mode 100644
-index 000000000..400c89414
+index 000000000..d259f8a02
 --- /dev/null
 +++ b/modules/power/ups.nix
 @@ -0,0 +1,672 @@
@@ -130,9 +130,9 @@ index 000000000..400c89414
 +    chmod u-w "${target}"
 +  '';
 +
-+  # Create the state directory before starting NUT.
++  # upsmon and upssched write state after dropping to the monitor user.
 +  runtimeDirectories = ''
-+    install -d -m0700 -o root -g wheel /var/lib/nut
++    install -d -m0700 -o ${lib.escapeShellArg cfg.upsmon.user} -g ${lib.escapeShellArg cfg.upsmon.group} /var/lib/nut
 +  '';
 +
 +  upsmonConf = nutFormat.generate "upsmon.conf" cfg.upsmon.settings;
