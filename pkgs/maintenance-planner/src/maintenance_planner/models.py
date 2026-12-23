@@ -12,6 +12,7 @@ DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 type Name = Annotated[str, Field(pattern=r"^[^.\s]+$")]
 type Clock = Annotated[str, Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")]
 type Mode = Literal["shared", "exclusive"]
+type Actions = Annotated[list[Name], Field(min_length=1)]
 type Schedule = dict[str, dict[str, str]]
 
 
@@ -49,6 +50,7 @@ class Resources(Declaration):
 
 class Job(Declaration):
     window: Name
+    actions: Actions | None = None
     duration_minutes: int = Field(gt=0)
     cadence: Literal["daily", "weekly"] = "daily"
     resources: Resources = Field(default_factory=Resources)
