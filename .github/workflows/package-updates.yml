@@ -38,6 +38,9 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
 
+      - name: Materialize patched inputs
+        run: nix-build .tack -A _patched -o .tack/patched
+
       - name: Plan targets
         id: plan
         shell: bash
