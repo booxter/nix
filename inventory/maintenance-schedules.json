@@ -11,7 +11,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 0
+        "minute": 10
       }
     },
     "jellyfin-language-tags-incremental": {
@@ -39,7 +39,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 20,
+        "minute": 30,
         "week": 0,
         "weekday": "Mon"
       }
@@ -54,8 +54,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 3,
-        "minute": 0
+        "hour": 0,
+        "minute": 32
       }
     },
     "offload-org": {
@@ -68,8 +68,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 5,
-        "minute": 19
+        "hour": 3,
+        "minute": 10
       }
     },
     "offload-pki": {
@@ -82,8 +82,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 10
+        "hour": 3,
+        "minute": 20
       }
     },
     "offload-srvarr": {
@@ -110,8 +110,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 7,
-        "minute": 20,
+        "hour": 1,
+        "minute": 2,
         "weekday": "Sun"
       }
     },
@@ -126,7 +126,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 7,
-        "minute": 40,
+        "minute": 0,
         "weekday": "Sun"
       }
     },
@@ -140,8 +140,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 1,
-        "minute": 1,
+        "hour": 7,
+        "minute": 40,
         "weekday": "Sun"
       }
     },
@@ -156,7 +156,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 7,
-        "minute": 0,
+        "minute": 20,
         "weekday": "Sun"
       }
     },
@@ -221,7 +221,7 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 40,
+        "minute": 39,
         "weekday": "Tue"
       }
     }
@@ -257,7 +257,7 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 0
+        "minute": 3
       }
     }
   },
@@ -274,7 +274,7 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 1
+        "minute": 2
       }
     }
   },
@@ -308,7 +308,7 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 4
+        "minute": 1
       }
     }
   },
@@ -358,8 +358,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 2,
-        "minute": 50
+        "hour": 0,
+        "minute": 0
       }
     },
     "upgrade": {
@@ -374,7 +374,7 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 3
+        "minute": 4
       }
     }
   },
@@ -382,6 +382,20 @@
     "backup": {
       "actions": [
         "backup"
+      ],
+      "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 3,
+        "minute": 0
+      }
+    },
+    "kanidm-backup": {
+      "actions": [
+        "kanidm-backup"
       ],
       "durationMinutes": 10,
       "every": {
@@ -405,11 +419,29 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 2
+        "minute": 0
       }
     }
   },
   "prx1-lab": {
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
+      "recoveryMinutes": 5,
+      "start": {
+        "hour": 4,
+        "minute": 44,
+        "weekday": "Fri"
+      }
+    }
+  },
+  "prx2-lab": {
     "upgrade": {
       "actions": [
         "upgrade",
@@ -427,24 +459,6 @@
       }
     }
   },
-  "prx2-lab": {
-    "upgrade": {
-      "actions": [
-        "upgrade",
-        "reboot"
-      ],
-      "durationMinutes": 30,
-      "every": {
-        "weeks": 1
-      },
-      "recoveryMinutes": 5,
-      "start": {
-        "hour": 4,
-        "minute": 40,
-        "weekday": "Mon"
-      }
-    }
-  },
   "prx3-lab": {
     "upgrade": {
       "actions": [
@@ -458,8 +472,8 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 44,
-        "weekday": "Fri"
+        "minute": 39,
+        "weekday": "Mon"
       }
     }
   },
