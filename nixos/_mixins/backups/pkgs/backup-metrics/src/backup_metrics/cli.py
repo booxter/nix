@@ -11,6 +11,21 @@ from .models import JobsConfig, Outcome
 from .service import configure, record
 from .storage import FileMetricsStore
 from .systemd import DurationSource, SystemdDurationSource
+from .timing import Timing
+
+
+def timing_main() -> None:
+    parser = argparse.ArgumentParser(description="Time a complete scheduled backup job")
+    parser.add_argument("phase", choices=("start", "finish"))
+    parser.add_argument("job")
+    parser.add_argument("runtime", type=Path)
+    parser.add_argument("state", type=Path)
+    args = parser.parse_args()
+    timing = Timing(args.job, args.runtime, args.state)
+    if args.phase == "start":
+        timing.start(time.time(), time.monotonic())
+    else:
+        timing.finish(time.time(), time.monotonic())
 
 
 def configure_parser() -> argparse.ArgumentParser:

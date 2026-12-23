@@ -12,6 +12,7 @@ dependencies = ["atomic-file-writes", "prometheus-client", "pydantic", "pystemd"
 [project.scripts]
 backup-metrics-configure = "backup_metrics.cli:configure_main"
 backup-metrics-record = "backup_metrics.cli:record_main"
+backup-metrics-time = "backup_metrics.cli:timing_main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

@@ -36,7 +36,17 @@ def assert_busy(machine, *units):
         assert unit in message, message
 
 
-def run_guarded(machine, service, preparation=None):
+def timing_value(machine, job, metric):
+    data = machine.succeed("curl -gfsS 'localhost:9100/metrics?collect[]=textfile'")
+    assert "node_textfile_scrape_error 0" in data, data
+    assert f'nixos_maintenance_planned_duration_seconds{{maintenance_job="{job}"}}' in data
+    prefix = f'nixos_maintenance_{metric}{{maintenance_job="{job}"}} '
+    return float(
+        next(line.removeprefix(prefix) for line in data.splitlines() if line.startswith(prefix))
+    )
+
+
+def run_guarded(machine, job, service, preparation=None):
     machine.succeed("touch /run/pause-backup", f"systemctl start --no-block {service}")
     running = preparation or service
     machine.wait_until_succeeds(
@@ -47,9 +57,17 @@ def run_guarded(machine, service, preparation=None):
         assert_busy(machine, preparation, service)
     else:
         assert_busy(machine, service)
+    started = timing_value(machine, job, "running_start_timestamp_seconds")
+    assert started > 0
+    if preparation:
+        # Hold preparation long enough to distinguish pipeline time from Restic alone.
+        machine.succeed("sleep 2")
     machine.succeed("rm /run/pause-backup")
     machine.wait_until_succeeds("/etc/check-backups", timeout=60)
     machine.succeed(f"systemctl show {service} -p ActiveState --value | grep -x inactive")
+    machine.wait_until_fails(f"test -e /run/backup-timing-{job}/timing.prom", timeout=10)
+    duration = timing_value(machine, job, "last_duration_seconds")
+    assert duration > (2 if preparation else 0), duration
 
 
 def assert_metric(machine, job_name, metric, value):
@@ -106,7 +124,7 @@ with subtest("incoming transfers hold maintenance across SFTP reconnects"):
     server.wait_until_succeeds("/etc/check-backups", timeout=30)
 
 with subtest("running preparation and queued snapshot both hold maintenance"):
-    run_guarded(client, "restic-backups-server.service", "prepare-backup-test.service")
+    run_guarded(client, "backup", "restic-backups-server.service", "prepare-backup-test.service")
     assert client.succeed("cat /var/lib/backup-test/preparation-count").strip() == "1"
     assert snapshot_count() == 1
     assert_metric(
@@ -124,7 +142,7 @@ with subtest("running preparation and queued snapshot both hold maintenance"):
 
 with subtest("server offloads the repository"):
     server.wait_until_succeeds("/etc/check-backups", timeout=30)
-    run_guarded(server, "restic-client-cloud-offload.service")
+    run_guarded(server, "offload-client", "restic-client-cloud-offload.service")
     assert cloud_snapshot_count() == 1
     metrics = assert_metric(
         server,
@@ -135,7 +153,7 @@ with subtest("server offloads the repository"):
     assert 'backup_job="restic-client-cloud-offload"' in metrics
 
 with subtest("server prunes the cloud repository separately"):
-    run_guarded(server, "restic-client-cloud-prune.service")
+    run_guarded(server, "prune-client", "restic-client-cloud-prune.service")
 
 with subtest("snapshot restores the prepared content"):
     client.succeed("rm -rf /tmp/restore")
@@ -160,6 +178,7 @@ with subtest("failed preparation blocks a new snapshot"):
     client.succeed("touch /run/fail-backup-preparation")
     client.fail("systemctl start restic-backups-server.service")
     client.succeed("/etc/check-backups")
+    client.wait_until_fails("test -e /run/backup-timing-backup/timing.prom", timeout=10)
     assert snapshot_count() == 1
     assert_metric(
         client,

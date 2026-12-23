@@ -43,6 +43,16 @@ pkgs.testers.runNixOSTest {
         exec ${lib.escapeShellArgs config.host.maintenance.guards.systemd}
       '';
 
+      environment.systemPackages = [ pkgs.curl ];
+      services.prometheus.exporters.node = {
+        enable = true;
+        listenAddress = "127.0.0.1";
+        enabledCollectors = [ "textfile" ];
+        extraFlags = map (dir: "--collector.textfile.directory=${dir}") (
+          builtins.attrValues config.host.observability.nodeExporter.textfile.directories
+        );
+      };
+
       _module.args.fleetInventory.maintenanceSchedules.${config.networking.hostName} = lib.mapAttrs (
         name: job: {
           inherit (job) actions durationMinutes recoveryMinutes;
