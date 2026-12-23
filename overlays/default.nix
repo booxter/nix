@@ -128,6 +128,15 @@
             url = "https://github.com/networkupstools/nut/commit/f8962ee331074f959b699b08a118e012e1c8cc43.patch";
             hash = "sha256-3lstbdS0z0+jUO5Iz3Dkf4geZ53tieOXzx/2LdcjEKc=";
           })
+
+          # Drop these credential fixes with NUT 2.8.6.
+          # Accept literal hashes in quoted values (NUT #3633).
+          (prev.fetchpatch {
+            url = "https://github.com/networkupstools/nut/commit/0ac9ac4422a789c0a81e3278c39027530c836b42.patch";
+            includes = [ "common/parseconf.c" ];
+            hash = "sha256-hyfVRZoumH2hlYBlacN7E/1S9xcJdYW657ScxFfxM+I=";
+          })
+          ../patches/nut-encode-credentials.patch
         ];
       });
 
