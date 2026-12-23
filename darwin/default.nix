@@ -24,6 +24,7 @@ in
     inputs.home-manager.darwinModules.home-manager
   ]
   ++ [
+    ./_mixins/audiomxd
     ./_mixins/defaults
     ./_mixins/docker-desktop
     ./_mixins/etc

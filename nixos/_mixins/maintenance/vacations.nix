@@ -52,6 +52,10 @@ in
           startDate = "2026-06-08";
           stopDate = "2026-06-28";
         }
+        {
+          startDate = "2026-12-23";
+          stopDate = "2027-01-02";
+        }
       ];
 
       assertions = lib.concatMap (vacation: [
