@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Annotated, Self
+from typing import Annotated
 
 from pydantic import (
     AnyHttpUrl,
@@ -12,7 +12,6 @@ from pydantic import (
     RootModel,
     SecretStr,
     field_validator,
-    model_validator,
 )
 
 
@@ -27,11 +26,6 @@ class DeclarationModel(BaseModel):
 class BotSpec(DeclarationModel):
     username: str = Field(pattern=r"^bot-[a-zA-Z0-9_.-]+$")
     name: str
-
-
-class ProjectSpec(DeclarationModel):
-    title: str = Field(min_length=1)
-    permission: int = Field(ge=0, le=2)
 
 
 class TokenSpec(DeclarationModel):
@@ -60,7 +54,6 @@ class SopsState(SopsTarget):
 class Declaration(DeclarationModel):
     server: AnyHttpUrl
     bot: BotSpec
-    projects: list[ProjectSpec]
     token: TokenSpec
     state: SopsState
     seats: dict[Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")], SopsTarget] = Field(
@@ -77,13 +70,6 @@ class Declaration(DeclarationModel):
             raise ValueError("HTTP is allowed only on loopback; use HTTPS")
 
         return value
-
-    @model_validator(mode="after")
-    def require_unique_projects(self) -> Self:
-        if len({project.title for project in self.projects}) != len(self.projects):
-            raise ValueError("project titles must be unique")
-
-        return self
 
     @property
     def server_url(self) -> str:
@@ -104,6 +90,7 @@ class Declarations(RootModel[dict[str, dict[str, Declaration]]]):
 class Project(BaseModel):
     id: PositiveInt
     title: str
+    parent_project_id: int
 
 
 class Bot(BaseModel):

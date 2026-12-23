@@ -25,17 +25,17 @@ def test_plan_does_not_change_remote_or_local_state(declaration: Declaration) ->
 
 
 @pytest.mark.parametrize("ambiguous", [False, True])
-def test_project_names_must_resolve_uniquely_before_any_changes(
+def test_requires_one_top_level_default_before_any_changes(
     declaration: Declaration, ambiguous: bool
 ) -> None:
     api = MemoryVikunja()
     store = MemoryCredentials()
     if ambiguous:
-        api.project_records.append(Project(id=20, title="Homelab"))
+        api.project_records.append(Project(id=20, title="Default", parent_project_id=0))
     else:
-        api.project_records = [Project(id=9, title="homelab")]
+        api.project_records[1].parent_project_id = 9
 
-    with pytest.raises(ProvisionError, match=r"not found|ambiguous"):
+    with pytest.raises(ProvisionError, match="exactly one top-level"):
         prepare(declaration, api, store)
 
     assert api.bots() == []
@@ -56,6 +56,7 @@ def test_apply_creates_access_and_token_then_repeats_without_changes(
 
     assert prepare(declaration, api, store).changes == []
     assert len(api.bots()) == 1
+    assert api.shares(9) == []
     assert api.shares(10) == [Share(username="bot-agents", permission=1)]
     assert len(api.tokens(1)) == 1
     assert store.load() == original

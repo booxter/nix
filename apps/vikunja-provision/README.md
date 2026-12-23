@@ -5,17 +5,13 @@ a scoped MCP token against Vikunja's v2 API. Use Vikunja 2.7.1 or newer for the
 corrected API-token permission checks.
 
 Declarations live in the service host's Nix configuration under
-`host.vikunja.bots`. The [`org/agents`](../../nixos/org/default.nix) bot has
-read/write grants for selected top-level projects and their descendants.
-Keep `Work` outside those trees. Any future access to it requires a separate
-bot with work-realm seats only.
+`host.vikunja.bots`. The provisioner grants each bot read/write access to the
+single top-level project named `Default`. Create new projects under `Default`
+to share them automatically. Keep `Work` outside that tree.
 
-Each bot declares its display name, project grants, and token permissions and
+Each bot declares its display name, token permissions and
 expiry. The username defaults to `bot-<declaration name>` and the token title to
-the declaration name. Project grants are keyed by exact title, with permission
-`read`, `read-write`, or `admin`. Titles must identify exactly one accessible
-project, including archived projects. Missing or ambiguous names fail before
-any provisioning writes.
+the declaration name.
 Token permission names come from the instance's `/api/v2/routes` endpoint.
 
 The bot's `seats` list controls both token distribution and agent configuration.
@@ -45,10 +41,9 @@ API token cannot manage bots or mint credentials.
 The command reads Vikunja and checks SOPS access for every seat before
 provisioning writes begin; allow the usual age or Secure Enclave approval
 prompts. It creates the bot if absent, sets its display name and active status,
-and reconciles the declared direct project shares, then prints a JSON list of
-changes without secrets. Undeclared shares, other bots, and unrelated tokens are
-preserved. Removing a project from the declaration does not revoke an earlier
-share.
+and reconciles the direct share on `Default`, then prints a JSON list of
+changes without secrets. Other shares, bots, and unrelated tokens are preserved.
+Moving a project out of `Default` leaves any direct shares on it intact.
 
 The server, bot ID, token ID, raw token, and pending rotation state are stored
 together as encrypted JSON at `agents/vikunja/org/agents/credentials` in `org`'s

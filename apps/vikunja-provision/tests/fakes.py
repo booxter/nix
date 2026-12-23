@@ -25,7 +25,10 @@ from vikunja_provision.workflow import Plan, apply, plan
 class MemoryVikunja:
     bot_records: list[Bot] = field(default_factory=list)
     project_records: list[Project] = field(
-        default_factory=lambda: [Project(id=9, title="Other"), Project(id=10, title="Homelab")]
+        default_factory=lambda: [
+            Project(id=9, title="Work", parent_project_id=0),
+            Project(id=10, title="Default", parent_project_id=0),
+        ]
     )
     project_shares: dict[int, list[Share]] = field(default_factory=dict)
     token_records: list[Token] = field(default_factory=list)

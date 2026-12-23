@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from vikunja_provision.models import BotSpec, Declaration, ProjectSpec, SopsState, TokenSpec
+from vikunja_provision.models import BotSpec, Declaration, SopsState, TokenSpec
 
 
 @pytest.fixture
@@ -9,7 +9,6 @@ def declaration() -> Declaration:
     return Declaration(
         server="https://vi.example.test",
         bot=BotSpec(username="bot-agents", name="Coding agents"),
-        projects=[ProjectSpec(title="Homelab", permission=1)],
         state=SopsState(host="org", realm="home", key="agents/vikunja/org/agents/credentials"),
         token=TokenSpec(
             title="agents",

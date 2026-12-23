@@ -34,17 +34,6 @@ in
 
   host.vikunja.bots.agents = {
     displayName = "Coding agents";
-    # Shares include descendants. Keep Work separate for any future work-realm bot.
-    projects = lib.genAttrs [
-      "Augment"
-      "Code"
-      "Home"
-      "Homelab"
-      "Inbox"
-      "Learn"
-      "Routines"
-      "Upstream"
-    ] (_: "read-write");
     seats = [
       "mair"
       "frame"
