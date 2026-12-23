@@ -6,7 +6,39 @@
       ],
       "durationMinutes": 10,
       "recoveryMinutes": 0,
+      "start": "00:20"
+    },
+    "offload-beast": {
+      "actions": [
+        "offload-beast"
+      ],
+      "durationMinutes": 20,
+      "recoveryMinutes": 0,
+      "start": "00:30"
+    },
+    "offload-org": {
+      "actions": [
+        "offload-org"
+      ],
+      "durationMinutes": 5,
+      "recoveryMinutes": 0,
       "start": "00:15"
+    },
+    "offload-pki": {
+      "actions": [
+        "offload-pki"
+      ],
+      "durationMinutes": 5,
+      "recoveryMinutes": 0,
+      "start": "00:50"
+    },
+    "offload-srvarr": {
+      "actions": [
+        "offload-srvarr"
+      ],
+      "durationMinutes": 65,
+      "recoveryMinutes": 0,
+      "start": "00:55"
     },
     "reboot": {
       "actions": [
@@ -33,7 +65,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "Sun 05:20"
+      "start": "Sun 05:10"
     }
   },
   "builder2": {
@@ -66,7 +98,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "04:35"
+      "start": "04:00"
     }
   },
   "fana": {
@@ -98,7 +130,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "04:00"
+      "start": "04:35"
     }
   },
   "nv": {
@@ -130,7 +162,7 @@
       ],
       "durationMinutes": 5,
       "recoveryMinutes": 0,
-      "start": "00:00"
+      "start": "00:05"
     },
     "upgrade": {
       "actions": [
@@ -149,7 +181,7 @@
       ],
       "durationMinutes": 5,
       "recoveryMinutes": 0,
-      "start": "00:05"
+      "start": "00:00"
     },
     "upgrade": {
       "actions": [
@@ -169,7 +201,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "Wed 05:15"
+      "start": "Fri 05:20"
     }
   },
   "prx2-lab": {
@@ -191,7 +223,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "Fri 05:20"
+      "start": "Wed 05:15"
     }
   },
   "srvarr": {
