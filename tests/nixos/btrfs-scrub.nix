@@ -5,7 +5,13 @@ pkgs.testers.runNixOSTest {
   nodes.machine =
     { lib, ... }:
     {
-      imports = [ ../../nixos/_mixins/storage/btrfs ];
+      imports = [
+        ../../nixos/_mixins/storage/btrfs
+        ../../common/_mixins/observability/textfiles.nix
+        ../../nixos/_mixins/observability/textfile-producers.nix
+        { options.host.observability.enable = lib.mkEnableOption "observability"; }
+      ];
+      host.observability.enable = true;
 
       # Keep the scrub active long enough to cancel.
       host.storage.btrfs.scrubLimitMiBPerSec."/bulk" = 8;

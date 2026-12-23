@@ -13,6 +13,7 @@ let
   btrfs = lib.getExe pkgs.btrfs-progs;
   hasBtrfs = lib.any (fs: fs.fsType == "btrfs") (lib.attrValues config.fileSystems);
   scrubMountPoints = lib.optionals hasBtrfs config.services.btrfs.autoScrub.fileSystems;
+  textfiles = config.host.observability.nodeExporter.textfile;
   inherit (cfg) snapshots;
   command =
     arguments:
@@ -43,6 +44,21 @@ in
         }
       ) cfg.scrubLimitMiBPerSec;
     }
+
+    (lib.mkIf (scrubMountPoints != [ ] && config.host.observability.enable) {
+      host.observability.nodeExporter.textfile.periodicProducers.btrfs-scrub-metrics = {
+        description = "Export Btrfs scrub progress and completion history";
+        after = [ "local-fs.target" ];
+        onBootSec = "1min";
+        interval = "5min";
+        command = [
+          (lib.getExe' pkgs.storage-observability "storage-btrfs-metrics")
+          "--output-file"
+          "${textfiles.periodicProducers.btrfs-scrub-metrics.directory}/scrub.prom"
+        ]
+        ++ scrubMountPoints;
+      };
+    })
 
     (lib.mkIf hasBtrfs {
       services.btrfs.autoScrub = {
