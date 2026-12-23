@@ -32,6 +32,9 @@ def build_parser() -> argparse.ArgumentParser:
     guard = commands.add_parser("guard", help="reject maintenance during an active hold")
     guard.add_argument("--config", required=True, type=Path)
 
+    window = commands.add_parser("check-window", help="skip timer starts outside the reservation")
+    window.add_argument("--config", required=True, type=Path)
+
     units = commands.add_parser("check-units", help="defer maintenance while units are busy")
     units.add_argument("--unit", action="append", default=[])
     units.add_argument("--user", action="append", default=[])
@@ -78,6 +81,12 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
         return 0
     if args.command == "guard":
         return guard(UpgradeConfig.load(args.config), today, stderr)
+    if args.command == "check-window":
+        remaining = window_remaining(MaintenanceWindow.load(args.config))
+        if remaining() <= 0:
+            print("Skipping scheduled start outside the maintenance window.", file=stderr)
+            return 1
+        return 0
     if args.command == "check-units":
         return check_units(Systemd(), args.unit, args.user, stderr)
     if args.command == "write-hold-metrics":

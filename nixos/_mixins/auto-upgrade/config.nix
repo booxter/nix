@@ -17,12 +17,6 @@ let
   };
   inherit (config.host.maintenance) jobs schedules;
   withUpgrade = builtins.elem "reboot" (jobs.upgrade.actions or [ ]);
-  clock =
-    minute:
-    let
-      pad = n: lib.fixedWidthNumber 2 n;
-    in
-    "${pad (builtins.div minute 60)}:${pad (lib.mod minute 60)}";
   json = pkgs.formats.json { };
   metricsEnabled = config.host.observability.enable;
   textfileDir = "/var/lib/prometheus-node-exporter-textfile/auto-upgrade";
@@ -30,28 +24,8 @@ let
     arguments: utils.escapeSystemdExecArgs ([ (lib.getExe autoUpgradeTools) ] ++ arguments);
   windowConfig =
     name:
-    let
-      reservation = schedules.${name};
-      minute = builtins.div reservation.start.seconds 60;
-      inherit (reservation.start) weekday;
-    in
-    {
-      start = clock minute;
-      end = clock (minute + reservation.durationMinutes);
-      weekday =
-        if weekday != null then
-          {
-            Mon = 0;
-            Tue = 1;
-            Wed = 2;
-            Thu = 3;
-            Fri = 4;
-            Sat = 5;
-            Sun = 6;
-          }
-          .${weekday}
-        else
-          null;
+    import ../maintenance/window.nix lib schedules.${name}
+    // {
       guards = maintenanceGuards;
     };
   upgradePlan = json.generate "upgrade-plan.json" (
