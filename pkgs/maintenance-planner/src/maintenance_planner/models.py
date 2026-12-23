@@ -71,7 +71,7 @@ class Job(Declaration):
 class Task:
     name: str
     window: Window
-    duration: int
+    reserved_minutes: int
     daily: bool
     resources: dict[str, Mode]
     after: tuple[str, ...]
@@ -104,7 +104,8 @@ class Fleet(Declaration):
         if job.window not in self.windows:
             raise ValueError(f"{key} has unknown window {job.window}")
         window = self.windows[job.window]
-        if job.duration_minutes > window.finish - minutes(window.start):
+        reserved = job.duration_minutes + job.recovery_minutes
+        if reserved > window.finish - minutes(window.start):
             raise ValueError(f"{key} exceeds window {job.window}")
         daily = job.cadence == "daily"
         if daily and set(window.weekdays) != set(DAYS):
@@ -116,4 +117,4 @@ class Fleet(Declaration):
         resources.update({f"host:{h}": mode for h, mode in job.resources.hosts.items()})
         resources.update({f"group:{g}": mode for g, mode in job.resources.groups.items()})
         after = tuple(sorted(dep if "." in dep else f"{host}.{dep}" for dep in job.after))
-        return Task(key, window, job.duration_minutes, daily, resources, after)
+        return Task(key, window, reserved, daily, resources, after)

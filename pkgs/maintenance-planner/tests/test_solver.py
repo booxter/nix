@@ -35,7 +35,8 @@ def test_weekly_dependency_belongs_to_the_day_the_window_opens() -> None:
     assert solve(fleet)["a"] == {"dump": "Sun 23:45", "copy": "Mon 00:00"}
 
 
-def test_allocate_constrained_job_before_flexible_job() -> None:
+@pytest.mark.parametrize("recovery", [0, 5])
+def test_allocate_constrained_job_before_flexible_job(recovery: int) -> None:
     fleet = Fleet.model_validate(
         {
             "windows": {
@@ -53,7 +54,8 @@ def test_allocate_constrained_job_before_flexible_job() -> None:
                 "b": {
                     "reboot": {
                         "window": "early",
-                        "durationMinutes": 30,
+                        "durationMinutes": 30 - recovery,
+                        "recoveryMinutes": recovery,
                         "resources": {"hosts": {"b": "exclusive"}},
                     }
                 },
@@ -81,11 +83,13 @@ def test_chain_with_multiple_predecessors() -> None:
 
 
 def test_impossible_dependency() -> None:
-    job = {"window": "night", "durationMinutes": 11}
+    job = {"window": "night", "durationMinutes": 10}
     fleet = Fleet.model_validate(
         {
             "windows": {"night": {"start": "01:00", "end": "01:20"}},
-            "hosts": {"a": {"dump": job, "backup": job | {"after": ["dump"]}}},
+            "hosts": {
+                "a": {"dump": job | {"recoveryMinutes": 1}, "backup": job | {"after": ["dump"]}}
+            },
         }
     )
     with pytest.raises(Infeasible, match=r"a.backup after a.dump"):

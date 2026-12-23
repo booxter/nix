@@ -14,7 +14,7 @@ def _start(task: Task, value: str) -> int:
     if clock < minutes(task.window.start):
         day = (day - 1) % 7
         clock += DAY
-    if DAYS[day] not in task.window.weekdays or clock + task.duration > task.window.finish:
+    if DAYS[day] not in task.window.weekdays or clock + task.reserved_minutes > task.window.finish:
         raise ValueError(f"{task.name} outside window at {value}")
     return clock if task.daily else day * DAY + clock
 
@@ -42,7 +42,7 @@ def validate(fleet: Fleet, schedule: StartTimes) -> None:
     for key, task in tasks.items():
         for dep in task.after:
             for day, start in runs[key].items():
-                if day not in runs[dep] or runs[dep][day] + tasks[dep].duration > start:
+                if day not in runs[dep] or runs[dep][day] + tasks[dep].reserved_minutes > start:
                     raise ValueError(f"{key} must run after {dep} on the same scheduling day")
 
     for a, b in combinations(tasks.values(), 2):
@@ -51,5 +51,7 @@ def validate(fleet: Fleet, schedule: StartTimes) -> None:
                 continue
             for left in runs[a.name].values():
                 for right in runs[b.name].values():
-                    if (left - right) % WEEK < b.duration or (right - left) % WEEK < a.duration:
+                    if (left - right) % WEEK < b.reserved_minutes or (
+                        right - left
+                    ) % WEEK < a.reserved_minutes:
                         raise ValueError(f"{a.name} and {b.name} overlap on {resource}")

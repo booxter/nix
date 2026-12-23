@@ -31,7 +31,9 @@ def _place(model: cp.CpModel, task: Task) -> Placement:
     window = task.window
     days = [0] if task.daily else sorted(DAYS.index(day) for day in window.weekdays)
     day = model.new_int_var_from_domain(cp.Domain.from_values(days), task.name + ".day")
-    minute = model.new_int_var(minutes(window.start), window.finish - task.duration, task.name)
+    minute = model.new_int_var(
+        minutes(window.start), window.finish - task.reserved_minutes, task.name
+    )
     return Placement(task, day, minute)
 
 
@@ -67,7 +69,7 @@ def _constraints(model: cp.CpModel, jobs: dict[str, Placement]) -> dict[int, str
             prior = jobs[name]
             required = require(f"{job.task.name} after {name}")
             constraints: list[cp.Constraint] = [
-                model.add(job.minute >= prior.minute + prior.task.duration)
+                model.add(job.minute >= prior.minute + prior.task.reserved_minutes)
             ]
             if not prior.task.daily:
                 constraints.append(model.add(job.day == prior.day))
@@ -97,7 +99,7 @@ def _resources(
 
         # B must fit between the end of A and the next occurrence of A.
         separate: cp.Constraint = model.add_linear_constraint(
-            forward, a.task.duration, period - b.task.duration
+            forward, a.task.reserved_minutes, period - b.task.reserved_minutes
         )
         exclusive = [r for r in common if "exclusive" in (left[r], right[r])]
         if exclusive:
