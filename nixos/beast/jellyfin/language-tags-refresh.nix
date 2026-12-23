@@ -16,24 +16,13 @@ let
 
     (( now >= anchor && (now - anchor) / (7 * 24 * 60 * 60) % 2 == 0 ))
   '';
-  checkRefresh = pkgs.writeShellScript "check-${name}" ''
-    state="$(${config.systemd.package}/bin/systemctl show --property=ActiveState --value ${name}.service)" || exit 1
-
-    # A oneshot stays activating while its request is running.
-    case "$state" in
-      activating|active|deactivating)
-        echo "Jellyfin is refreshing language tags." >&2
-        exit 75
-        ;;
-    esac
-  '';
   dependencies = [
     "jellyfin.service"
     "sops-install-secrets.service"
   ];
 in
 {
-  host.maintenance.guards.${name} = [ "${checkRefresh}" ];
+  host.maintenance.guardedUnits = [ "${name}.service" ];
 
   systemd.services.${name} = {
     description = "Force a full refresh of Jellyfin language tags";
