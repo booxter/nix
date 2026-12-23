@@ -20,6 +20,12 @@ def plan(fleet: Fleet) -> Schedule:
     return schedule
 
 
+def columns(slot: Reservation | None) -> tuple[str, str, str]:
+    if slot is None:
+        return "-", "-", "-"
+    return slot.start, f"{slot.duration_minutes}m", " → ".join(slot.actions)
+
+
 def report(
     fleets: dict[str, Fleet],
     current: Schedule,
@@ -39,21 +45,15 @@ def report(
             realm = realms.get(host, "-")
             before, after = old.get(name), new.get(name)
             status = "current" if before == after else "drifted"
-            rows.append(
-                (
-                    realm,
-                    host,
-                    name,
-                    before.start if before else "-",
-                    after.start if after else "-",
-                    f"{after.duration_minutes}m" if after else "-",
-                    status,
-                )
-            )
+            details = [
+                left if left == right else f"{left} => {right}"
+                for left, right in zip(columns(before), columns(after), strict=True)
+            ]
+            rows.append((realm, host, name, *details, status))
 
     if not rows and (host_filter or job_filter):
         raise ValueError("no maintenance jobs match the filters")
-    header = ("REALM", "HOST", "JOB", "COMMITTED", "PLANNED", "RESERVED", "STATUS")
+    header = ("REALM", "HOST", "JOB", "START", "RESERVED", "ACTIONS", "STATUS")
     widths = [max(map(len, column)) for column in zip(header, *rows, strict=True)]
     for row in [header, *rows]:
         print(
