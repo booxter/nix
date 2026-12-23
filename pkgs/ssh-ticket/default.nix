@@ -20,6 +20,7 @@ pythonPackages.buildPythonApplication {
   dependencies = [
     atomicFileWrites
     pythonPackages.pydantic
+    pythonPackages.tabulate
   ];
 
   nativeCheckInputs = with pythonPackages; [
@@ -28,6 +29,7 @@ pythonPackages.buildPythonApplication {
     mypy
     pytestCheckHook
     pytest-cov
+    types-tabulate
   ];
 
   preCheck = ''
