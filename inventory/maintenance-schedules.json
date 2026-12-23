@@ -5,8 +5,8 @@
         "reboot"
       ],
       "durationMinutes": 30,
-      "recoveryMinutes": 5,
-      "start": "Sat 05:17"
+      "recoveryMinutes": 10,
+      "start": "Sat 05:50"
     },
     "upgrade": {
       "actions": [
@@ -14,7 +14,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 0,
-      "start": "04:46"
+      "start": "05:18"
     }
   },
   "builder1": {
@@ -25,7 +25,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "Fri 05:17"
+      "start": "Tue 05:53"
     }
   },
   "builder2": {
@@ -36,7 +36,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "Mon 05:18"
+      "start": "Sun 05:48"
     }
   },
   "builder3": {
@@ -47,7 +47,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "Wed 05:17"
+      "start": "Thu 05:48"
     }
   },
   "ci": {
@@ -69,7 +69,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "04:09"
+      "start": "04:07"
     }
   },
   "frame": {
@@ -79,7 +79,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 0,
-      "start": "Sun 05:16"
+      "start": "Fri 06:00"
     }
   },
   "gw": {
@@ -90,7 +90,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "05:53"
+      "start": "04:42"
     }
   },
   "nv": {
@@ -123,7 +123,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "03:34"
+      "start": "04:06"
     }
   },
   "pki": {
@@ -134,7 +134,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "04:11"
+      "start": "04:43"
     }
   },
   "prx1-lab": {
@@ -145,7 +145,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "Tue 05:18"
+      "start": "Wed 05:52"
     }
   },
   "prx2-lab": {
@@ -156,7 +156,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "Thu 05:18"
+      "start": "Fri 05:55"
     }
   },
   "prx3-lab": {
@@ -167,7 +167,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "Sun 05:18"
+      "start": "Mon 05:49"
     }
   },
   "srvarr": {
@@ -178,7 +178,7 @@
       ],
       "durationMinutes": 30,
       "recoveryMinutes": 5,
-      "start": "05:55"
+      "start": "03:31"
     }
   }
 }

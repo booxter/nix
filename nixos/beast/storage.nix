@@ -1,5 +1,8 @@
 { config, ... }:
 {
+  # Shutdown, mounting /volume2 and NFS client recovery have taken almost nine minutes.
+  host.maintenance.jobs.reboot.recoveryMinutes = 10;
+
   # Torrent writes can occupy several NFS workers waiting on the same inode.
   services.nfs.server.nproc = 16;
 
