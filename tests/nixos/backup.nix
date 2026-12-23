@@ -7,6 +7,11 @@ let
   );
   s3AccessKey = "GKaaaaaaaaaaaaaaaaaaaaaaaa";
   s3SecretKey = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  pauseJob = ''
+    while test -e /run/pause-backup; do
+      sleep 0.1
+    done
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "backup";
@@ -34,6 +39,10 @@ pkgs.testers.runNixOSTest {
         _: node: builtins.removeAttrs node [ "config" ]
       ) nodes;
 
+      environment.etc."check-backups".source = pkgs.writeShellScript "check-backups" ''
+        exec ${lib.escapeShellArgs config.host.maintenance.guards.systemd}
+      '';
+
       _module.args.fleetInventory.maintenanceSchedules.${config.networking.hostName} = lib.mapAttrs (
         name: job: {
           inherit (job) actions durationMinutes recoveryMinutes;
@@ -52,6 +61,8 @@ pkgs.testers.runNixOSTest {
   nodes = {
     server = {
       virtualisation.diskSize = 2 * 1024;
+      systemd.services.restic-client-cloud-offload.preStart = pauseJob;
+      systemd.services.restic-client-cloud-prune.preStart = pauseJob;
 
       environment.etc = {
         "ssh/ssh_host_ed25519_key" = {
@@ -122,6 +133,7 @@ pkgs.testers.runNixOSTest {
           name = "prepare-backup-test";
           runtimeInputs = [ pkgs.coreutils ];
           text = ''
+            ${pauseJob}
             if test -e /run/fail-backup-preparation; then
               exit 1
             fi

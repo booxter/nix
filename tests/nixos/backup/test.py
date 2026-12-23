@@ -29,6 +29,29 @@ def assert_timer(machine, name, calendar):
     assert "RandomizedDelayUSec=0" in settings, settings
 
 
+def assert_busy(machine, *units):
+    status, message = machine.execute("/etc/check-backups 2>&1")
+    assert status == 75, (status, message)
+    for unit in units:
+        assert unit in message, message
+
+
+def run_guarded(machine, service, preparation=None):
+    machine.succeed("touch /run/pause-backup", f"systemctl start --no-block {service}")
+    running = preparation or service
+    machine.wait_until_succeeds(
+        f"systemctl show {running} -p ActiveState --value | grep -x activating"
+    )
+    if preparation:
+        machine.succeed(f"systemctl show {service} -p ActiveState --value | grep -x inactive")
+        assert_busy(machine, preparation, service)
+    else:
+        assert_busy(machine, service)
+    machine.succeed("rm /run/pause-backup")
+    machine.wait_until_succeeds("/etc/check-backups", timeout=60)
+    machine.succeed(f"systemctl show {service} -p ActiveState --value | grep -x inactive")
+
+
 def assert_metric(machine, job_name, metric, value):
     metrics = machine.succeed("cat /var/lib/prometheus-node-exporter-textfile/backups/backups.prom")
     matches = [
@@ -65,8 +88,25 @@ with subtest("only scheduled pipeline stages have timers, without catch-up or ji
     client.fail("systemctl cat prepare-backup-test.timer")
     server.fail("systemctl cat restic-cloud-usage-export.timer")
 
-with subtest("pipeline prepares and snapshots once"):
-    client.succeed("systemctl start restic-backups-server.service")
+with subtest("incoming transfers hold maintenance across SFTP reconnects"):
+    server.succeed("/etc/check-backups")
+    client.succeed(
+        "mkfifo /run/transfer-gate",
+        "printf '%s\\n' 'pwd' '!: > /run/connected' "
+        "'!read -r done < /run/transfer-gate' > /run/batch",
+        "systemd-run --unit=transfer sftp -b /run/batch restic-client@restic-backup-server",
+    )
+    client.wait_until_succeeds("test -e /run/connected", timeout=30)
+    assert_busy(server)
+    client.succeed("echo done > /run/transfer-gate", timeout=10)
+    client.wait_until_succeeds("systemctl show transfer -p ActiveState --value | grep -x inactive")
+    assert_busy(server)
+    client.succeed("sftp -b /dev/null restic-client@restic-backup-server")
+    assert_busy(server)
+    server.wait_until_succeeds("/etc/check-backups", timeout=30)
+
+with subtest("running preparation and queued snapshot both hold maintenance"):
+    run_guarded(client, "restic-backups-server.service", "prepare-backup-test.service")
     assert client.succeed("cat /var/lib/backup-test/preparation-count").strip() == "1"
     assert snapshot_count() == 1
     assert_metric(
@@ -83,7 +123,8 @@ with subtest("pipeline prepares and snapshots once"):
     )
 
 with subtest("server offloads the repository"):
-    server.succeed("systemctl start restic-client-cloud-offload.service")
+    server.wait_until_succeeds("/etc/check-backups", timeout=30)
+    run_guarded(server, "restic-client-cloud-offload.service")
     assert cloud_snapshot_count() == 1
     metrics = assert_metric(
         server,
@@ -94,7 +135,7 @@ with subtest("server offloads the repository"):
     assert 'backup_job="restic-client-cloud-offload"' in metrics
 
 with subtest("server prunes the cloud repository separately"):
-    server.succeed("systemctl start restic-client-cloud-prune.service")
+    run_guarded(server, "restic-client-cloud-prune.service")
 
 with subtest("snapshot restores the prepared content"):
     client.succeed("rm -rf /tmp/restore")
@@ -105,6 +146,7 @@ with subtest("snapshot restores the prepared content"):
 with subtest("a missing source fails the job even when prepared data is available"):
     client.succeed("rmdir /var/lib/backup-test/archives")
     client.fail("systemctl start restic-backups-server.service")
+    client.succeed("/etc/check-backups")
     assert snapshot_count() == 1
     assert_metric(
         client,
@@ -117,6 +159,7 @@ with subtest("a missing source fails the job even when prepared data is availabl
 with subtest("failed preparation blocks a new snapshot"):
     client.succeed("touch /run/fail-backup-preparation")
     client.fail("systemctl start restic-backups-server.service")
+    client.succeed("/etc/check-backups")
     assert snapshot_count() == 1
     assert_metric(
         client,

@@ -167,13 +167,14 @@ with subtest("deployment leaves a pending timer job alone"):
     )
     assert set(machine.succeed("cat /run/guard-starts").splitlines()) == {"initial"}
 
-with subtest("the deployed guard can wait until the end of the 40-minute reboot slot"):
+with subtest("a busy refresh defers reboot until the 40-minute slot closes"):
     stage_kernel_change()
-    machine.succeed("rm /run/playback-idle /run/guard-starts")
+    machine.succeed("rm /run/guard-starts", f"systemctl start --no-block {refresh}")
     machine.succeed("date --set '2026-11-28 06:24:56'")
     machine.succeed("systemctl start nixos-reboot-if-needed", timeout=15)
     assert machine.succeed("cat /run/guard-starts") == "updated\n"
     assert machine.succeed("date +%H:%M").strip() == "06:25"
+    machine.succeed(f"systemctl stop {refresh}")
 
 with subtest("starting outside the window does not wait or schedule a reboot"):
     machine.succeed("rm /run/guard-starts")
@@ -183,7 +184,6 @@ with subtest("starting outside the window does not wait or schedule a reboot"):
 
 with subtest("the next scheduled night can reboot immediately in the last minute"):
     machine.succeed("date --set '2026-12-05 06:24:05'")
-    machine.succeed("touch /run/playback-idle")
     machine.succeed("systemctl start --no-block nixos-reboot-if-needed")
     # QEMU exits on reboot. A delayed shutdown would miss this deadline.
     machine.wait_for_shutdown(timeout=timedelta(seconds=45))
