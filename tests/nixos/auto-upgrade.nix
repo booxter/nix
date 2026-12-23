@@ -71,7 +71,8 @@ pkgs.testers.runNixOSTest {
       # QEMU boots the kernel directly. The test disk has no GRUB embedding area.
       boot.loader.grub.device = lib.mkOverride 5 "nodev";
 
-      system.autoUpgrade.flake = "path:/run/source";
+      host.autoUpgrade.source = "path:/run/source";
+      host.observability.enable = true;
       virtualisation.writableStore = true;
       nix.settings = {
         experimental-features = [
@@ -119,18 +120,17 @@ pkgs.testers.runNixOSTest {
         };
       };
 
-      systemd.services.nixos-upgrade = {
-        # Change conditions after admission, just before nixos-rebuild.
-        preStart = ''
+      # Change conditions inside activation, before the maintenance check.
+      system.preSwitchChecks.admissionRace = ''
+        if [[ $2 == switch ]]; then
           if test -e /run/resume-playback; then
-            rm /run/playback-idle
+            ${pkgs.coreutils}/bin/rm /run/playback-idle
           fi
           if test -e /run/delay-activation; then
-            date --set '2026-11-28 05:46:00'
+            ${pkgs.coreutils}/bin/date --set '2026-11-28 05:46:00'
           fi
-        '';
-        serviceConfig.ExecStartPost = lib.mkBefore [ "${pkgs.coreutils}/bin/touch /run/upgrade-success" ];
-      };
+        fi
+      '';
 
       systemd.services.nixos-reboot-if-needed = {
         environment.GUARD_VERSION = "initial";

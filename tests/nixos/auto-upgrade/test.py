@@ -21,6 +21,7 @@ machine.wait_for_unit("multi-user.target")
 original = machine.succeed("readlink -f /run/current-system").strip()
 candidate = machine.succeed("readlink -f /run/current-system/specialisation/updated").strip()
 profile = "/nix/var/nix/profiles/system"
+metric = "/var/lib/prometheus-node-exporter-textfile/auto-upgrade/nixos-upgrade.prom"
 machine.succeed(f"ln -sfn {original} {profile}")
 prepare_source(candidate)
 
@@ -41,7 +42,7 @@ def finish_build(result="ok"):
 
 def check_skipped():
     machine.fail("systemctl is-failed nixos-upgrade")
-    machine.fail("test -e /run/upgrade-success")
+    machine.fail(f"test -e {metric}")
     assert machine.succeed(f"readlink -f {profile}").strip() == original
     assert machine.succeed("readlink -f /run/current-system").strip() == original
 
@@ -58,7 +59,7 @@ with subtest("a build error fails the unit"):
     start_build("broken")
     finish_build("fail")
     machine.succeed("systemctl is-failed nixos-upgrade")
-    machine.fail("test -e /run/upgrade-success")
+    machine.fail(f"test -e {metric}")
     machine.succeed("systemctl reset-failed nixos-upgrade")
 
 with subtest("a hold introduced during the build skips activation"):
@@ -79,7 +80,7 @@ with subtest("playback resuming after admission vetoes the switch without waitin
     machine.succeed("date --set '2026-11-28 05:20:00'; touch /run/resume-playback")
     machine.fail("systemctl start nixos-upgrade", timeout=20)
     machine.fail("test -e /run/playback-idle")
-    machine.fail("test -e /run/upgrade-success")
+    machine.fail(f"test -e {metric}")
     assert machine.succeed("readlink -f /run/current-system").strip() == original
     machine.succeed("systemctl reset-failed nixos-upgrade")
     machine.succeed("rm /run/resume-playback; touch /run/playback-idle")
@@ -98,7 +99,7 @@ with subtest("an admitted switch can finish after the slot closes under a reboot
     machine.succeed("touch /run/delay-activation /run/reboot-hold")
     machine.succeed("date --set '2026-11-28 05:20:00'")
     machine.succeed("systemctl start nixos-upgrade")
-    machine.succeed("test -e /run/upgrade-success")
+    machine.succeed(f"grep '^node_nixos_upgrade_last_success_time_seconds ' {metric}")
     assert machine.succeed("date +%H:%M").strip() >= "05:46"
     assert machine.succeed("readlink -f /run/current-system").strip() == candidate
     machine.succeed("rm /run/delay-activation /run/reboot-hold")

@@ -43,6 +43,12 @@ let
 in
 {
   options.host.autoUpgrade = {
+    source = lib.mkOption {
+      type = lib.types.nonEmptyStr;
+      default = "github:booxter/nix";
+      internal = true;
+      description = "Flake reference prepared for unattended upgrades.";
+    };
     requiredHosts = lib.mkOption {
       type = with lib.types; listOf nonEmptyStr;
       default = [ ];

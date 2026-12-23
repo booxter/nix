@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import TextIO
 
-from .metrics import hold_description, write_hold_metrics, write_reboot_metric, write_success_metric
+from .metrics import hold_description, write_hold_metrics, write_reboot_metric
 from .model import GuardConfig, MaintenanceWindow, UpgradeConfig
 from .reboot import (
     CommandGuardRunner,
@@ -35,9 +35,6 @@ def build_parser() -> argparse.ArgumentParser:
     holds.add_argument("--config", required=True, type=Path)
     holds.add_argument("--output", required=True, type=Path)
 
-    success = commands.add_parser("write-success-metric", help="record a successful upgrade")
-    success.add_argument("--output", required=True, type=Path)
-
     pending = commands.add_parser("write-reboot-metric", help="record the pending reboot age")
     pending.add_argument("--output", required=True, type=Path)
     pending.add_argument("--state", required=True, type=Path)
@@ -45,9 +42,6 @@ def build_parser() -> argparse.ArgumentParser:
     pending.add_argument(
         "--current-system", type=Path, default=Path("/nix/var/nix/profiles/system")
     )
-
-    window = commands.add_parser("check-window", help="wait for guards within the upgrade slot")
-    window.add_argument("--config", required=True, type=Path)
 
     wait = commands.add_parser("wait-for-guards", help="wait for manual switch readiness")
     wait.add_argument("--config", required=True, type=Path)
@@ -83,9 +77,6 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
     if args.command == "write-hold-metrics":
         write_hold_metrics(args.output, UpgradeConfig.load(args.config), today)
         return 0
-    if args.command == "write-success-metric":
-        write_success_metric(args.output, int(time.time()))
-        return 0
     if args.command == "write-reboot-metric":
         write_reboot_metric(
             args.output, args.state, int(time.time()), args.booted_system, args.current_system
@@ -94,12 +85,6 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
     if args.command == "wait-for-guards":
         wait_for_guards(GuardConfig.load(args.config), CommandGuardRunner())
         return 0
-    if args.command == "check-window":
-        window = MaintenanceWindow.load(args.config)
-        if wait_for_guards(window, CommandGuardRunner(), window_remaining(window)):
-            return 0
-        print("Outside the allocated upgrade window.", file=stderr)
-        return 1
     if args.command == "reboot-if-needed":
         window = MaintenanceWindow.load(args.config)
         result = schedule_reboot_if_needed(
