@@ -5,13 +5,9 @@
 }:
 let
   evaluated = lib.evalModules {
-    specialArgs = {
-      inherit inputs pkgs;
-      modulesPath = "${inputs.nix-darwin}/modules";
-    };
+    specialArgs = { inherit pkgs; };
     modules = [
       "${inputs.nix-darwin}/modules/system/etc.nix"
-      ../../darwin/_mixins/etc/symlinks.nix
       {
         options.system = {
           build.etc = lib.mkOption { type = lib.types.package; };
