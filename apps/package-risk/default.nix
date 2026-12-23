@@ -31,6 +31,7 @@ pythonPackages.buildPythonApplication {
     pydantic
     pygithub
     requests
+    tabulate
     univers
   ];
 
@@ -40,6 +41,7 @@ pythonPackages.buildPythonApplication {
     pythonPackages.pytestCheckHook
     pythonPackages.pytest-cov
     pythonPackages.types-requests
+    pythonPackages.types-tabulate
     pythonRuffCheckHook
   ];
 

@@ -3,39 +3,16 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
+from tabulate import tabulate
+
 from .models import MetadataRecord, RiskReport, VersionInfo, Vulnerability
 
-OSC8 = re.compile(r"\x1b]8;;[^\x1b]*\x1b\\")
 CVE = re.compile(r"CVE-\d{4}-\d+", re.IGNORECASE)
 GHSA = re.compile(r"GHSA-[0-9a-z-]+", re.IGNORECASE)
 
 
 def _short(value: str, width: int = 48) -> str:
     return value if len(value) <= width else f"{value[: width - 1]}…"
-
-
-def _visible_length(value: str) -> int:
-    return len(OSC8.sub("", value))
-
-
-def _pad(value: str, width: int) -> str:
-    return value + " " * (width - _visible_length(value))
-
-
-def _table(headers: tuple[str, ...], rows: Iterable[tuple[str, ...]]) -> str:
-    materialized = list(rows)
-    widths = [len(header) for header in headers]
-    for row in materialized:
-        widths = [
-            max(current, _visible_length(value)) for current, value in zip(widths, row, strict=True)
-        ]
-    lines = ["  ".join(_pad(header, width) for header, width in zip(headers, widths, strict=True))]
-    lines.append("  ".join("-" * width for width in widths))
-    lines.extend(
-        "  ".join(_pad(value, width) for value, width in zip(row, widths, strict=True)).rstrip()
-        for row in materialized
-    )
-    return "\n".join(lines)
 
 
 def _versions(comparisons: tuple[VersionInfo, ...]) -> str:
@@ -85,32 +62,18 @@ def _vulnerability_rows(
     findings: tuple[Vulnerability, ...], *, hyperlinks: bool
 ) -> Iterable[tuple[str, ...]]:
     for finding in findings:
-        for index, identifiers in enumerate(
-            _advisory_lines(finding.identifiers, hyperlinks=hyperlinks)
-        ):
-            first = index == 0
-            score = ""
-            if first:
-                score = f"{finding.score:.1f}" if finding.score is not None else "-"
-            yield (
-                score,
-                finding.package if first else "",
-                finding.version if first else "",
-                _short(finding.attr_path, 32) if first else "",
-                identifiers,
-                _short(_versions(finding.comparisons), 96) if first else "",
-                (
-                    _hyperlink(
-                        finding.source,
-                        finding.reference_url,
-                        enabled=hyperlinks,
-                    )
-                    if first and finding.reference_url
-                    else finding.source
-                    if first
-                    else ""
-                ),
-            )
+        source = finding.source
+        if finding.reference_url:
+            source = _hyperlink(source, finding.reference_url, enabled=hyperlinks)
+        yield (
+            f"{finding.score:.1f}" if finding.score is not None else "-",
+            finding.package,
+            finding.version,
+            _short(finding.attr_path, 32),
+            "\n".join(_advisory_lines(finding.identifiers, hyperlinks=hyperlinks)),
+            _short(_versions(finding.comparisons), 96),
+            source,
+        )
 
 
 def _unmaintained_rows(packages: tuple[MetadataRecord, ...]) -> Iterable[tuple[str, ...]]:
@@ -136,9 +99,18 @@ def render(report: RiskReport, *, hyperlinks: bool = False) -> str:
     ]
     if report.vulnerabilities:
         lines.append(
-            _table(
-                ("CVSS", "PACKAGE", "CURRENT", "ATTR", "CVE / ADVISORY", "OTHER INPUTS", "SOURCE"),
+            tabulate(
                 _vulnerability_rows(report.vulnerabilities, hyperlinks=hyperlinks),
+                headers=(
+                    "CVSS",
+                    "PACKAGE",
+                    "CURRENT",
+                    "ATTR",
+                    "CVE / ADVISORY",
+                    "OTHER INPUTS",
+                    "SOURCE",
+                ),
+                disable_numparse=True,
             )
         )
     else:
@@ -146,8 +118,10 @@ def render(report: RiskReport, *, hyperlinks: bool = False) -> str:
     lines.extend(("", f"Packages without maintainers or teams ({len(report.unmaintained)})"))
     if report.unmaintained:
         lines.append(
-            _table(
-                ("PACKAGE", "VERSION", "ATTR", "POSITION"), _unmaintained_rows(report.unmaintained)
+            tabulate(
+                _unmaintained_rows(report.unmaintained),
+                headers=("PACKAGE", "VERSION", "ATTR", "POSITION"),
+                disable_numparse=True,
             )
         )
     else:

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from package_risk.audit import Auditor, make_report
 from package_risk.models import (
     Component,
@@ -7,9 +9,11 @@ from package_risk.models import (
     MetadataRecord,
     MetadataResponse,
     PackageMeta,
+    RiskReport,
     TrackerFinding,
     TrackerScan,
     VersionInfo,
+    Vulnerability,
     VulnixRecord,
 )
 from package_risk.report import render
@@ -84,6 +88,36 @@ def test_make_report_combines_vulnerability_sources() -> None:
     assert "\x1b]8;;https://nvd.nist.gov/vuln/detail/CVE-2026-1234\x1b\\" in linked
     assert "\x1b]8;;https://github.com/NixOS/nixpkgs/issues/1234\x1b\\" in linked
     assert "\x1b]8;;https://github.com/advisories/GHSA-1111-2222-3333\x1b\\" in linked
+
+
+def test_linked_advisories_wrap_without_changing_visible_columns() -> None:
+    identifiers = tuple(f"CVE-2026-{number}" for number in range(1000, 1005))
+    finding = Vulnerability(
+        package="example",
+        version="1.10",
+        attr_path="example",
+        identifiers=identifiers,
+        score=9.0,
+        source="tracker",
+        reference_url="https://example.org/issue",
+        comparisons=(),
+    )
+    report = RiskReport(
+        configuration=Configuration(kind="nixos", name="host", system="x86_64-linux"),
+        closure_paths=1,
+        components=1,
+        metadata=(),
+        vulnerabilities=(finding,),
+    )
+    plain = render(report)
+    linked = render(report, hyperlinks=True)
+    assert re.sub(r"\x1b]8;;[^\x1b]*\x1b\\", "", linked) == plain
+    rows = [line for line in plain.splitlines() if "CVE-2026-" in line]
+    assert len(rows) == 2
+    assert rows[0].split()[:3] == ["9.0", "example", "1.10"]
+    assert rows[1].index("CVE-") == rows[0].index("CVE-")
+    for identifier in identifiers:
+        assert f"https://nvd.nist.gov/vuln/detail/{identifier}" in linked
 
 
 def test_make_report_deduplicates_metadata_with_tracker_precedence() -> None:
