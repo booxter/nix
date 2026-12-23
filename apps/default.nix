@@ -2,6 +2,7 @@
   autoUpgradeEvaluation,
   fleetInventory,
   inputs,
+  maintenancePlanner,
   outputs,
   pkgs,
   system,
@@ -28,7 +29,15 @@ let
       );
   declarations =
     lib.mapAttrs (_: path: import path commonArgs) specPaths
-    // (import ./settings-schemas.nix { inherit pkgs; }).apps;
+    // (import ./settings-schemas.nix { inherit pkgs; }).apps
+    // (import ./maintenance.nix {
+      inherit
+        fleetInventory
+        maintenancePlanner
+        outputs
+        pkgs
+        ;
+    });
   appSpecs = lib.mapAttrs (
     name: declaration:
     let

@@ -6,7 +6,11 @@ build-backend = "setuptools.build_meta"
 name = "maintenance-planner"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = ["ortools", "pydantic"]
+dependencies = ["atomic-file-writes", "ortools", "pydantic"]
+
+[project.scripts]
+maint-show = "maintenance_planner.cli:show"
+maint-update = "maintenance_planner.cli:update"
 
 [tool.pytest.ini_options]
 addopts = "-q --cov=maintenance_planner --cov-report=term-missing --cov-fail-under=90"

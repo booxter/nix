@@ -1,15 +1,17 @@
 {
+  atomicFileWrites,
   python3Packages,
   pythonRuffCheckHook,
   maintenanceInput,
 }:
-python3Packages.buildPythonPackage {
+python3Packages.buildPythonApplication {
   pname = "maintenance-planner";
   version = "0.1.0";
   pyproject = true;
   src = ./.;
   build-system = [ python3Packages.setuptools ];
   dependencies = with python3Packages; [
+    atomicFileWrites
     ortools
     pydantic
   ];

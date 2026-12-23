@@ -3,6 +3,7 @@
   autoUpgradeEvaluation,
   fleetInventory,
   inputs,
+  maintenancePlanner,
   pkgs,
   system,
   ...
@@ -31,15 +32,13 @@ let
   };
   pythonQualityCheck = import ./python-quality.nix { inherit lib pkgs; };
   nixosTests = import ../../tests { inherit inputs pkgs; } // inputNixosTests;
-  maintenanceInput = import ./maintenance-input.nix { inherit lib pkgs; };
   batchChecks =
     appSet.packages
     // topologyChecks
     // (import ../../apps/settings-schemas.nix { inherit pkgs; }).checks
     // {
       python-quality = pythonQualityCheck;
-      maintenance-input = maintenanceInput;
-      maintenance-planner = pkgs.callPackage ../../pkgs/maintenance-planner { inherit maintenanceInput; };
+      maintenance-planner = maintenancePlanner;
       tack-update =
         let
           source = lib.fileset.toSource {
