@@ -36,3 +36,40 @@ def test_hundred_jobs_share_a_backup_destination() -> None:
     assert len(starts) == 20
     assert all(b - a >= 15 for a, b in pairwise(starts))
     assert solve(fleet) == schedule
+
+
+def test_parallel_uploads_between_storage_recovery_and_sunday_pruning() -> None:
+    daily = {"window": "night", "durationMinutes": 10}
+    backup = daily | {"resources": {"hosts": {"storage": "shared"}}}
+    storage = {
+        "reboot": {
+            "window": "early",
+            "durationMinutes": 5,
+            "recoveryMinutes": 5,
+            "resources": {"hosts": {"storage": "exclusive"}},
+        },
+    }
+    for client in ("a", "b"):
+        storage[f"upload-{client}"] = daily | {"after": [f"{client}.backup"]}
+        storage[f"prune-{client}"] = {
+            "window": "sunday",
+            "cadence": "weekly",
+            "durationMinutes": 10,
+            "after": [f"upload-{client}"],
+        }
+
+    fleet = Fleet.model_validate(
+        {
+            "windows": {
+                "early": {"start": "04:00", "end": "04:10"},
+                "night": {"start": "04:00", "end": "04:30"},
+                "sunday": {"start": "04:00", "end": "04:40", "weekdays": ["Sun"]},
+            },
+            "hosts": {"storage": storage, "a": {"backup": backup}, "b": {"backup": backup}},
+        }
+    )
+    schedule = solve(fleet)
+    for client in ("a", "b"):
+        assert schedule[client]["backup"] == "04:10"
+        assert schedule["storage"][f"upload-{client}"] == "04:20"
+        assert schedule["storage"][f"prune-{client}"] == "Sun 04:30"

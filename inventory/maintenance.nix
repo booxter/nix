@@ -32,7 +32,9 @@ in
         "Sun"
       ];
     };
-    sunday = weekend // { weekdays = [ "Sun" ]; };
+    sunday = weekend // {
+      weekdays = [ "Sun" ];
+    };
   }
   // builtins.listToAttrs (
     map (day: {
