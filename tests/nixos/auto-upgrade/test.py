@@ -69,11 +69,16 @@ with subtest("a hold introduced during the build skips activation"):
     check_skipped()
     machine.succeed("rm /run/hold")
 
-with subtest("a late build skips activation without changing the profile"):
-    start_build("late")
-    machine.succeed("date --set '2026-11-28 05:46:00'")
-    finish_build()
-    check_skipped()
+with subtest("a late build cannot activate even if the next night's slot is open"):
+    for scenario, finish in (
+        ("late", "2026-11-28 05:46:00"),
+        ("next-night", "2026-11-29 05:20:00"),
+    ):
+        machine.succeed("date --set '2026-11-28 05:20:00'")
+        start_build(scenario)
+        machine.succeed(f"date --set '{finish}'")
+        finish_build()
+        check_skipped()
 
 # Reuse the completed build to exercise activation without pausing Nix again.
 with subtest("playback resuming after admission vetoes the switch without waiting"):
@@ -103,6 +108,15 @@ with subtest("an admitted switch can finish after the slot closes under a reboot
     assert machine.succeed("date +%H:%M").strip() >= "05:46"
     assert machine.succeed("readlink -f /run/current-system").strip() == candidate
     machine.succeed("rm /run/delay-activation /run/reboot-hold")
+
+with subtest("a failed upgrade preserves the previous success timestamp"):
+    last_success = machine.succeed(f"cat {metric}")
+    machine.succeed("date --set '2026-11-29 05:20:00'")
+    start_build("broken-after-success")
+    finish_build("fail")
+    machine.succeed("systemctl is-failed nixos-upgrade")
+    assert machine.succeed(f"cat {metric}") == last_success
+    machine.succeed("systemctl reset-failed nixos-upgrade")
 
 with subtest("a manual switch outside the slot still checks playback"):
     machine.succeed("rm /run/guard-starts")
