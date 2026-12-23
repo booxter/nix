@@ -18,20 +18,20 @@ def sync(movies: set[str], state: State, destination: Destination, *, dry_run: b
     for offset in range(0, len(pending), 25):
         batch = pending[offset : offset + 25]
         preview = destination.preview(batch)
-        unmatched.extend(imdb_id for imdb_id in batch if imdb_id not in preview.imdb_ids)
+        missing = [imdb_id for imdb_id in batch if imdb_id not in preview.imdb_ids]
+        unmatched.extend(missing)
 
-        if not dry_run and preview.imdb_ids:
-            destination.confirm(preview)
+        if not dry_run:
+            if preview.imdb_ids:
+                destination.confirm(preview)
             # A crash between confirmation and this commit may replay watched flags,
             # which is safe because we never send dates, ratings, reviews, or rewatches.
-            state.record(preview.imdb_ids)
+            state.record(preview.imdb_ids, missing)
 
         processed += len(preview.imdb_ids)
         print(f"{'Previewed' if dry_run else 'Imported'} {processed}/{len(pending)} movies")
 
     if unmatched:
-        # Catalog gaps are normal. Leave these IDs pending in case Letterboxd
-        # adds them later, without treating an otherwise successful run as failed.
         print(f"Warning: no Letterboxd match for {len(unmatched)} movies: {', '.join(unmatched)}")
 
     return processed
