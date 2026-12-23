@@ -22,9 +22,8 @@ def test_drift_and_regeneration(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert not path.exists()
     assert run(args, write=True, root=tmp_path) == 0
     slot = {
-        "start": "03:30",
+        "start": {"hour": 3, "minute": 30},
         "every": {"days": 1},
-        "week": 0,
         "durationMinutes": 30,
         "recoveryMinutes": 0,
     }
@@ -47,7 +46,7 @@ def test_drift_and_regeneration(tmp_path: Path, capsys: pytest.CaptureFixture[st
     source.write_text(json.dumps({"home": fleet}))
     assert run(args, write=True, root=tmp_path) == 0
     slots = json.loads(path.read_bytes())
-    assert {slots["a"]["upgrade"]["week"], slots["b"]["backup"]["week"]} == {0, 1}
+    assert {slots["a"]["upgrade"]["start"]["week"], slots["b"]["backup"]["start"]["week"]} == {0, 1}
     assert slots["a"]["upgrade"]["every"] == {"weeks": 2}
     assert "week " in capsys.readouterr().out
 
@@ -79,9 +78,8 @@ def test_drift_without_a_start_change(
     path = tmp_path / "inventory" / "maintenance-schedules.json"
     path.parent.mkdir()
     old = {
-        "start": "03:30",
+        "start": {"hour": 3, "minute": 30},
         "every": {"days": 1},
-        "week": 0,
         "actions": actions,
         "durationMinutes": duration,
         "recoveryMinutes": recovery,
@@ -100,9 +98,8 @@ def test_drift_without_a_start_change(
     assert difference in capsys.readouterr().out
     assert run(args, write=True, root=tmp_path) == 0
     assert json.loads(path.read_bytes())["a"]["upgrade"] == {
-        "start": "03:30",
+        "start": {"hour": 3, "minute": 30},
         "every": {"days": 1},
-        "week": 0,
         "durationMinutes": 30,
         "recoveryMinutes": 0,
         "actions": ["upgrade", "reboot"],

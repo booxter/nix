@@ -16,9 +16,8 @@ def plan(fleet: Fleet) -> Schedule:
         for name, start in starts.items():
             job = fleet.hosts[host][name]
             schedule[host][name] = Reservation(
-                start=start.calendar,
+                start=start,
                 every=job.every,
-                week=start.week,
                 durationMinutes=job.duration_minutes,
                 recoveryMinutes=job.recovery_minutes,
                 actions=job.actions or [name],
@@ -32,10 +31,12 @@ def columns(slot: Reservation | None) -> tuple[str, ...]:
     recurrence = "daily"
     if not isinstance(slot.every, Daily):
         recurrence = (
-            "weekly" if slot.every.weeks == 1 else f"week {slot.week + 1}/{slot.every.weeks}"
+            "weekly"
+            if slot.start.week is None
+            else f"week {slot.start.week + 1}/{slot.every.weeks}"
         )
     return (
-        slot.start,
+        slot.start.calendar,
         recurrence,
         f"{slot.duration_minutes}m",
         f"{slot.recovery_minutes}m",
@@ -121,7 +122,9 @@ def run(args: list[str], *, write: bool, root: Path) -> int:
             print("Maintenance schedules differ. Run nix run .#maint-update", file=sys.stderr)
             return 1
         ordered = dict(sorted(planned.items()))
-        content = schedules.dump_json(ordered, by_alias=True, indent=2).decode() + "\n"
+        content = (
+            schedules.dump_json(ordered, by_alias=True, exclude_none=True, indent=2).decode() + "\n"
+        )
         write_text_atomic(path, content, create_mode=0o644)
         return 0
     except (ValueError, OSError) as error:

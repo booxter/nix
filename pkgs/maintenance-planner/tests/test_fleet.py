@@ -1,6 +1,6 @@
 from itertools import pairwise
 
-from maintenance_planner.models import Fleet, minutes
+from maintenance_planner.models import Fleet
 from maintenance_planner.solver import solve
 
 
@@ -32,7 +32,7 @@ def example_fleet() -> Fleet:
 def test_hundred_jobs_share_a_backup_destination() -> None:
     fleet = example_fleet()
     schedule = solve(fleet)
-    starts = sorted(minutes(host["backup"].calendar) for host in schedule.values())
+    starts = sorted(host["backup"].minutes for host in schedule.values())
     assert len(starts) == 20
     assert all(b - a >= 15 for a, b in pairwise(starts))
     assert solve(fleet) == schedule

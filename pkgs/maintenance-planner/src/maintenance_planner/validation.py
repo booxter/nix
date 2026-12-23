@@ -1,4 +1,3 @@
-import re
 from itertools import combinations
 from math import lcm
 
@@ -6,14 +5,9 @@ from maintenance_planner.models import DAY, DAYS, Fleet, Start, StartTimes, Task
 
 
 def _start(task: Task, slot: Start) -> int:
-    value = slot.calendar
-    if not 0 <= slot.week * 7 < task.period:
-        raise ValueError(f"invalid week for {task.name}")
-    match = re.fullmatch(r"(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun) )?([01]\d|2[0-3]):([0-5]\d)", value)
-    if not match or (match[1] is None) != task.daily:
-        raise ValueError(f"invalid schedule for {task.name}: {value}")
-    day = 0 if task.daily else slot.week * 7 + DAYS.index(match[1])
-    clock = int(match[2]) * 60 + int(match[3])
+    slot.check_period(task.period)
+    day = 0 if slot.weekday is None else (slot.week or 0) * 7 + DAYS.index(slot.weekday)
+    clock = slot.minutes
     # Attach post-midnight runs to the day on which the window opened.
     if clock < minutes(task.window.start):
         day = (day - 1) % task.period
@@ -22,7 +16,7 @@ def _start(task: Task, slot: Start) -> int:
         DAYS[day % 7] not in task.window.weekdays
         or clock + task.reserved_minutes > task.window.finish
     ):
-        raise ValueError(f"{task.name} outside window at {value}")
+        raise ValueError(f"{task.name} outside window at {slot.calendar}")
     return clock if task.daily else day * DAY + clock
 
 

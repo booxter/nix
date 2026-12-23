@@ -24,8 +24,13 @@ class Placement:
 
     def render(self, solver: cp.CpSolver) -> Start:
         day, clock = divmod(solver.value(self.start), DAY)
-        prefix = "" if self.task.daily else f"{DAYS[day % 7]} "
-        return Start(f"{prefix}{clock // 60:02}:{clock % 60:02}", (day % self.task.period) // 7)
+        hour, minute = divmod(clock, 60)
+        return Start(
+            hour=hour,
+            minute=minute,
+            weekday=None if self.task.daily else DAYS[day % 7],
+            week=(day % self.task.period) // 7 if self.task.period > 7 else None,
+        )
 
 
 def _place(model: cp.CpModel, task: Task) -> Placement:

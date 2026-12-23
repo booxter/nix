@@ -22,9 +22,9 @@ def test_earliest_start_of_most_constrained_job_blocks_both_others() -> None:
         }
     )
     assert solve(fleet)["a"] == {
-        "one": Start("00:02"),
-        "two": Start("00:00"),
-        "three": Start("00:03"),
+        "one": Start(hour=0, minute=2),
+        "two": Start(hour=0, minute=0),
+        "three": Start(hour=0, minute=3),
     }
 
 
@@ -36,7 +36,10 @@ def test_weekly_dependency_belongs_to_the_day_the_window_opens() -> None:
             "hosts": {"a": {"dump": job, "copy": job | {"after": ["dump"]}}},
         }
     )
-    assert solve(fleet)["a"] == {"dump": Start("Sun 23:45"), "copy": Start("Mon 00:00")}
+    assert solve(fleet)["a"] == {
+        "dump": Start(hour=23, minute=45, weekday="Sun"),
+        "copy": Start(hour=0, minute=0, weekday="Mon"),
+    }
 
 
 @pytest.mark.parametrize("recovery", [0, 5])
@@ -66,7 +69,10 @@ def test_allocate_constrained_job_before_flexible_job(recovery: int) -> None:
             },
         }
     )
-    assert solve(fleet) == {"a": {"copy": Start("03:30")}, "b": {"reboot": Start("03:00")}}
+    assert solve(fleet) == {
+        "a": {"copy": Start(hour=3, minute=30)},
+        "b": {"reboot": Start(hour=3, minute=0)},
+    }
 
 
 def test_chain_with_multiple_predecessors() -> None:
@@ -81,8 +87,8 @@ def test_chain_with_multiple_predecessors() -> None:
         }
     )
     assert solve(fleet) == {
-        "a": {"dump": Start("23:50"), "backup": Start("00:00")},
-        "b": {"dump": Start("23:50"), "offload": Start("00:10")},
+        "a": {"dump": Start(hour=23, minute=50), "backup": Start(hour=0, minute=0)},
+        "b": {"dump": Start(hour=23, minute=50), "offload": Start(hour=0, minute=10)},
     }
 
 
@@ -114,8 +120,8 @@ def test_weekly_group_uses_both_weekend_days() -> None:
         }
     )
     assert {jobs["upgrade"] for jobs in solve(fleet).values()} == {
-        Start("Sat 02:00"),
-        Start("Sun 02:00"),
+        Start(hour=2, minute=0, weekday="Sat"),
+        Start(hour=2, minute=0, weekday="Sun"),
     }
 
 
@@ -133,7 +139,10 @@ def test_alternate_weeks_avoid_collisions(access: str) -> None:
             "hosts": {"a": {"one": job, "two": job}},
         }
     )
-    assert set(solve(fleet)["a"].values()) == {Start("Tue 01:00", 0), Start("Tue 01:00", 1)}
+    assert set(solve(fleet)["a"].values()) == {
+        Start(hour=1, minute=0, weekday="Tue", week=0),
+        Start(hour=1, minute=0, weekday="Tue", week=1),
+    }
 
 
 def test_fortnightly_dependency_crosses_week_boundary() -> None:
@@ -145,7 +154,8 @@ def test_fortnightly_dependency_crosses_week_boundary() -> None:
         }
     )
     result = solve(fleet)["a"]
-    assert result["copy"] == Start("Mon 00:00", 1 - result["dump"].week)
+    assert result["dump"].week is not None
+    assert result["copy"] == Start(hour=0, minute=0, weekday="Mon", week=1 - result["dump"].week)
 
 
 @pytest.mark.parametrize("cadence", ["daily", "weekly"])
