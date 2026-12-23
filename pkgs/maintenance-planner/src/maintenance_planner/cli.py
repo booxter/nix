@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from atomic_file_writes import write_text_atomic
-from maintenance_planner.models import Fleet, Reservation, Schedule
+from maintenance_planner.models import Daily, Fleet, Reservation, Schedule
 from maintenance_planner.solver import solve
 from pydantic import TypeAdapter
 from tabulate import tabulate
@@ -17,6 +17,8 @@ def plan(fleet: Fleet) -> Schedule:
             job = fleet.hosts[host][name]
             schedule[host][name] = Reservation(
                 start=start.calendar,
+                every=job.every,
+                week=start.week,
                 durationMinutes=job.duration_minutes,
                 recoveryMinutes=job.recovery_minutes,
                 actions=job.actions or [name],
@@ -26,9 +28,15 @@ def plan(fleet: Fleet) -> Schedule:
 
 def columns(slot: Reservation | None) -> tuple[str, ...]:
     if slot is None:
-        return "-", "-", "-", "-", "-"
+        return ("-",) * 6
+    recurrence = "daily"
+    if not isinstance(slot.every, Daily):
+        recurrence = (
+            "weekly" if slot.every.weeks == 1 else f"week {slot.week + 1}/{slot.every.weeks}"
+        )
     return (
         slot.start,
+        recurrence,
         f"{slot.duration_minutes}m",
         f"{slot.recovery_minutes}m",
         f"{slot.duration_minutes + slot.recovery_minutes}m",
@@ -68,6 +76,7 @@ def report(
         "HOST",
         "JOB",
         "START",
+        "RECURRENCE",
         "EXECUTION",
         "RECOVERY",
         "RESERVED",

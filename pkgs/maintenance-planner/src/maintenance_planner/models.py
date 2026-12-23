@@ -32,11 +32,21 @@ class Declaration(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, alias_generator=to_camel)
 
 
+class Daily(Declaration):
+    days: Literal[1] = 1
+
+
+class Weekly(Declaration):
+    weeks: int = Field(gt=0, le=2)
+
+
 class Reservation(Declaration):
     actions: Actions
     duration_minutes: int = Field(gt=0, alias="durationMinutes")
+    every: Weekly | Daily
     recovery_minutes: int = Field(ge=0, alias="recoveryMinutes")
     start: str
+    week: int = Field(ge=0)
 
 
 type Schedule = dict[Name, dict[Name, Reservation]]
@@ -63,14 +73,6 @@ class Window(Declaration):
 class Resources(Declaration):
     hosts: dict[Name, Mode] = Field(default_factory=dict)
     groups: dict[Name, Mode] = Field(default_factory=dict)
-
-
-class Daily(Declaration):
-    days: Literal[1] = 1
-
-
-class Weekly(Declaration):
-    weeks: int = Field(gt=0, le=2)
 
 
 class Job(Declaration):

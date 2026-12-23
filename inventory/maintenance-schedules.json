@@ -5,88 +5,132 @@
         "backup"
       ],
       "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "00:20"
+      "start": "00:20",
+      "week": 0
     },
     "offload-beast": {
       "actions": [
         "offload-beast"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "00:40"
+      "start": "00:40",
+      "week": 0
     },
     "offload-org": {
       "actions": [
         "offload-org"
       ],
       "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "01:31"
+      "start": "01:31",
+      "week": 0
     },
     "offload-pki": {
       "actions": [
         "offload-pki"
       ],
       "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "01:41"
+      "start": "01:41",
+      "week": 0
     },
     "offload-srvarr": {
       "actions": [
         "offload-srvarr"
       ],
       "durationMinutes": 90,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "05:30"
+      "start": "05:30",
+      "week": 0
     },
     "prune-beast": {
       "actions": [
         "prune-beast"
       ],
       "durationMinutes": 20,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 0,
-      "start": "Sun 01:11"
+      "start": "Sun 01:11",
+      "week": 0
     },
     "prune-org": {
       "actions": [
         "prune-org"
       ],
       "durationMinutes": 20,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 0,
-      "start": "Sun 07:20"
+      "start": "Sun 07:20",
+      "week": 0
     },
     "prune-pki": {
       "actions": [
         "prune-pki"
       ],
       "durationMinutes": 20,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 0,
-      "start": "Sun 07:40"
+      "start": "Sun 07:40",
+      "week": 0
     },
     "prune-srvarr": {
       "actions": [
         "prune-srvarr"
       ],
       "durationMinutes": 20,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 0,
-      "start": "Sun 07:00"
+      "start": "Sun 07:00",
+      "week": 0
     },
     "reboot": {
       "actions": [
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 10,
-      "start": "Sat 04:40"
+      "start": "Sat 04:40",
+      "week": 0
     },
     "upgrade": {
       "actions": [
         "upgrade"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "04:06"
+      "start": "04:06",
+      "week": 0
     }
   },
   "builder1": {
@@ -96,8 +140,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Wed 04:45"
+      "start": "Wed 04:45",
+      "week": 0
     }
   },
   "builder2": {
@@ -107,8 +155,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Sun 04:36"
+      "start": "Sun 04:36",
+      "week": 0
     }
   },
   "builder3": {
@@ -118,8 +170,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Mon 04:39"
+      "start": "Mon 04:39",
+      "week": 0
     }
   },
   "ci": {
@@ -129,8 +185,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "03:31"
+      "start": "03:31",
+      "week": 0
     }
   },
   "fana": {
@@ -140,8 +200,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "05:20"
+      "start": "05:20",
+      "week": 0
     }
   },
   "frame": {
@@ -150,8 +214,12 @@
         "upgrade"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 0,
-      "start": "Tue 04:42"
+      "start": "Tue 04:42",
+      "week": 0
     }
   },
   "gw": {
@@ -161,8 +229,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "03:31"
+      "start": "03:31",
+      "week": 0
     }
   },
   "nv": {
@@ -172,8 +244,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "03:30"
+      "start": "03:30",
+      "week": 0
     }
   },
   "nvws": {
@@ -183,8 +259,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Mon 05:55"
+      "start": "Mon 05:55",
+      "week": 0
     }
   },
   "org": {
@@ -193,8 +273,12 @@
         "backup"
       ],
       "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "00:10"
+      "start": "00:10",
+      "week": 0
     },
     "upgrade": {
       "actions": [
@@ -202,8 +286,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "03:30"
+      "start": "03:30",
+      "week": 0
     }
   },
   "pki": {
@@ -212,8 +300,12 @@
         "backup"
       ],
       "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "00:00"
+      "start": "00:00",
+      "week": 0
     },
     "upgrade": {
       "actions": [
@@ -221,8 +313,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "05:55"
+      "start": "05:55",
+      "week": 0
     }
   },
   "prx1-lab": {
@@ -232,8 +328,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Thu 04:36"
+      "start": "Thu 04:36",
+      "week": 0
     }
   },
   "prx2-lab": {
@@ -243,8 +343,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Fri 04:45"
+      "start": "Fri 04:45",
+      "week": 0
     }
   },
   "prx3-lab": {
@@ -254,8 +358,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Tue 04:40"
+      "start": "Tue 04:40",
+      "week": 0
     }
   },
   "srvarr": {
@@ -264,16 +372,24 @@
         "audiobookshelf-backup"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "04:15"
+      "start": "04:15",
+      "week": 0
     },
     "backup": {
       "actions": [
         "backup"
       ],
       "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "05:20"
+      "start": "05:20",
+      "week": 0
     },
     "upgrade": {
       "actions": [
@@ -281,8 +397,12 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "05:55"
+      "start": "05:55",
+      "week": 0
     }
   }
 }

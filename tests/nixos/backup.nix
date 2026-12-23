@@ -55,7 +55,13 @@ pkgs.testers.runNixOSTest {
 
       _module.args.fleetInventory.maintenanceSchedules.${config.networking.hostName} = lib.mapAttrs (
         name: job: {
-          inherit (job) actions durationMinutes recoveryMinutes;
+          inherit (job)
+            actions
+            durationMinutes
+            recoveryMinutes
+            every
+            ;
+          week = 0;
           start =
             {
               backup = "01:12";

@@ -33,12 +33,16 @@ pkgs.testers.runNixOSTest {
       };
       _module.args.fleetInventory.maintenanceSchedules.machine = {
         upgrade = {
+          week = 0;
+          every.days = 1;
           start = "05:15";
           durationMinutes = 30;
           recoveryMinutes = 0;
           actions = [ "upgrade" ];
         };
         reboot = {
+          week = 0;
+          every.weeks = 1;
           start = "Sat 05:45";
           durationMinutes = 40;
           recoveryMinutes = 5;
@@ -154,6 +158,8 @@ pkgs.testers.runNixOSTest {
         host.maintenance.jobs.upgrade.recoveryMinutes = 10;
         _module.args.fleetInventory = lib.mkForce {
           maintenanceSchedules.machine.upgrade = {
+            week = 0;
+            every.days = 1;
             start = "05:15";
             durationMinutes = 30;
             recoveryMinutes = 10;

@@ -44,6 +44,8 @@
       with lib.types;
       attrsOf (submodule {
         options = {
+          every = lib.mkOption { type = attrsOf ints.positive; };
+          week = lib.mkOption { type = ints.unsigned; };
           start = lib.mkOption { type = nonEmptyStr; };
           durationMinutes = lib.mkOption { type = ints.positive; };
           recoveryMinutes = lib.mkOption { type = ints.unsigned; };
@@ -63,6 +65,8 @@
     {
       assertion =
         job != null
+        && job.every == reservation.every
+        && reservation.week < (job.every.weeks or 1)
         && job.actions == reservation.actions
         && job.durationMinutes == reservation.durationMinutes
         && job.recoveryMinutes == reservation.recoveryMinutes;
