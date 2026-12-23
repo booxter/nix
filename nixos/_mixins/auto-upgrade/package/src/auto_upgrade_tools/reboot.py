@@ -7,7 +7,7 @@ import subprocess
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
@@ -16,7 +16,6 @@ from .model import GuardConfig, MaintenanceWindow
 
 SYSTEM_LINKS = ("initrd", "kernel", "kernel-modules")
 REBOOT_MESSAGE = "Rebooting to activate staged NixOS kernel, initrd, or module upgrade"
-SHUTDOWN_DELAY_MINUTES = 1
 POLL_SECONDS = 30
 
 
@@ -63,17 +62,13 @@ class ShutdownCommand:
     executable: Path
 
     def schedule(self, message: str) -> None:
-        subprocess.run(
-            [self.executable, "-r", f"+{SHUTDOWN_DELAY_MINUTES}", message],
-            check=True,
-        )
+        subprocess.run([self.executable, "-r", "now", message], check=True)
 
 
 def window_remaining(
     config: MaintenanceWindow,
     *,
     now: Callable[[], datetime] = local_now,
-    reserve_minutes: int = 0,
 ) -> Callable[[], float]:
     started = now()
     if config.weekday is not None and config.weekday != started.weekday():
@@ -81,9 +76,7 @@ def window_remaining(
     opens = datetime.combine(started.date(), config.start, started.tzinfo)
 
     # A guard that crosses midnight must not borrow the following night's slot.
-    deadline = datetime.combine(started.date(), config.end, started.tzinfo) - timedelta(
-        minutes=reserve_minutes
-    )
+    deadline = datetime.combine(started.date(), config.end, started.tzinfo)
 
     def remaining_seconds() -> float:
         current = now()
@@ -127,7 +120,7 @@ def schedule_reboot_if_needed(
     booted_system: Path = Path("/run/booted-system"),
     current_system: Path = Path("/nix/var/nix/profiles/system"),
 ) -> RebootResult:
-    remaining = window_remaining(config, now=now, reserve_minutes=SHUTDOWN_DELAY_MINUTES)
+    remaining = window_remaining(config, now=now)
     if remaining() <= 0:
         return RebootResult.WINDOW_CLOSED
     if not reboot_required(booted_system, current_system):

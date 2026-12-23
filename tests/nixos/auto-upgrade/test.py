@@ -1,21 +1,28 @@
 # ruff: noqa: F821
 # The NixOS test driver supplies machine and subtest.
 
+from datetime import timedelta
+
+
+def prepare_source(candidate):
+    machine.succeed(
+        "mkdir -p /run/source/.tack /run/build-gate",
+        "chgrp nixbld /run/build-gate",
+        "chmod 770 /run/build-gate",
+        "mkfifo -m 644 /run/build-gate/release",
+        "cp /etc/upgrade-tack.nix /run/source/.tack/default.nix",
+        "cp /etc/upgrade-flake.nix /run/source/flake.nix",
+        f"echo {candidate} > /run/source/candidate",
+    )
+
+
 machine.start()
 machine.wait_for_unit("multi-user.target")
 original = machine.succeed("readlink -f /run/current-system").strip()
 candidate = machine.succeed("readlink -f /run/current-system/specialisation/updated").strip()
 profile = "/nix/var/nix/profiles/system"
 machine.succeed(f"ln -sfn {original} {profile}")
-machine.succeed(
-    "mkdir -p /run/source/.tack /run/build-gate",
-    "chgrp nixbld /run/build-gate",
-    "chmod 770 /run/build-gate",
-    "mkfifo -m 644 /run/build-gate/release",
-    "cp /etc/upgrade-tack.nix /run/source/.tack/default.nix",
-    "cp /etc/upgrade-flake.nix /run/source/flake.nix",
-    f"echo {candidate} > /run/source/candidate",
-)
+prepare_source(candidate)
 
 
 def start_build(scenario):
@@ -114,12 +121,6 @@ def stage_kernel_change():
     )
 
 
-def finish_reboot_job():
-    machine.wait_until_succeeds("test -e /run/systemd/shutdown/scheduled")
-    machine.succeed("shutdown -c")
-    machine.wait_until_fails("systemctl is-active nixos-reboot-if-needed")
-
-
 stage_kernel_change()
 
 with subtest("a weekly reboot is skipped on another weekday"):
@@ -142,36 +143,51 @@ with subtest("deployment leaves a pending timer job alone"):
         machine.succeed("systemctl show nixos-reboot-if-needed --property=InvocationID --value")
         == invocation
     )
-    machine.fail("test -e /run/systemd/shutdown/scheduled")
-
+    # Roll back the staged kernel while the guard is busy so the VM can stay up.
+    machine.succeed(f"ln -sfn /run/booted-system {profile}")
     machine.succeed("touch /run/playback-idle")
-    finish_reboot_job()
+    machine.wait_until_succeeds(
+        "systemctl show nixos-reboot-if-needed -p ActiveState --value | grep -x inactive"
+    )
     assert set(machine.succeed("cat /run/guard-starts").splitlines()) == {"initial"}
 
-with subtest("the next run uses the deployed definition"):
-    machine.succeed("rm /run/guard-starts")
-    machine.succeed("systemctl start nixos-reboot-if-needed")
-    assert machine.succeed("cat /run/guard-starts") == "updated\n"
-    finish_reboot_job()
-
-with subtest("a 40-minute reboot slot reserves its last minute for shutdown"):
+with subtest("the deployed guard can wait until the end of the 40-minute reboot slot"):
+    stage_kernel_change()
     machine.succeed("rm /run/playback-idle /run/guard-starts")
-    machine.succeed("date --set '2026-11-28 04:08:57'")
+    machine.succeed("date --set '2026-11-28 04:09:56'")
     machine.succeed("systemctl start nixos-reboot-if-needed", timeout=15)
-    machine.succeed("test -s /run/guard-starts")
-    machine.fail("test -e /run/systemd/shutdown/scheduled")
-    machine.succeed("touch /run/playback-idle")
-    machine.fail("pgrep -f '[g]uard.py'")
+    assert machine.succeed("cat /run/guard-starts") == "updated\n"
+    assert machine.succeed("date +%H:%M").strip() == "04:10"
 
 with subtest("starting outside the window does not wait or schedule a reboot"):
-    machine.succeed("rm /run/playback-idle /run/guard-starts")
+    machine.succeed("rm /run/guard-starts")
     machine.succeed("date --set '2026-11-28 15:18:45'")
     machine.succeed("systemctl start nixos-reboot-if-needed", timeout=10)
     machine.fail("test -e /run/guard-starts")
-    machine.fail("test -e /run/systemd/shutdown/scheduled")
 
-with subtest("the next scheduled night can reboot after an expired hold"):
-    machine.succeed("date --set '2026-12-05 03:40:00'")
+with subtest("the next scheduled night can reboot immediately in the last minute"):
+    machine.succeed("date --set '2026-12-05 04:09:05'")
     machine.succeed("touch /run/playback-idle")
-    machine.succeed("systemctl start nixos-reboot-if-needed")
-    finish_reboot_job()
+    machine.succeed("systemctl start --no-block nixos-reboot-if-needed")
+    # QEMU exits on reboot. A delayed shutdown would miss this deadline.
+    machine.wait_for_shutdown(timeout=timedelta(seconds=45))
+
+with subtest("a combined upgrade switches on an unchanged kernel"):
+    machine.start()
+    machine.wait_for_unit("multi-user.target")
+    combined = f"{original}/specialisation/combined"
+    machine.succeed(f"{combined}/bin/switch-to-configuration test")
+    prepare_source(candidate)
+    machine.succeed("date --set '2026-11-28 05:20:00'; touch /run/playback-idle")
+    start_build("combined")
+    finish_build()
+    assert machine.succeed("readlink -f /run/current-system").strip() == candidate
+
+with subtest("a combined upgrade reboots immediately for a changed kernel"):
+    machine.succeed(f"{combined}/bin/switch-to-configuration test")
+    stage_kernel_change()
+    machine.succeed("ln -sfn /run/staged-system /run/booted-system")
+    machine.succeed(f"ln -sfn {original} {profile}")
+    machine.succeed("date --set '2026-11-28 05:44:05'")
+    machine.succeed("systemctl start --no-block nixos-upgrade")
+    machine.wait_for_shutdown(timeout=timedelta(seconds=45))

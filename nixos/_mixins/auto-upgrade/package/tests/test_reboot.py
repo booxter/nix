@@ -92,7 +92,7 @@ def config() -> MaintenanceWindow:
     return MaintenanceWindow(start=time(3, 30), end=time(6, 30), guards=(("playback",),))
 
 
-@pytest.mark.parametrize("idle_at", [local_time(3, 45), local_time(6, 28, 59)])
+@pytest.mark.parametrize("idle_at", [local_time(3, 45), local_time(6, 29, 59)])
 def test_playback_clearing_in_time_schedules_one_reboot(
     profiles: tuple[Path, Path], config: MaintenanceWindow, idle_at: datetime
 ) -> None:
@@ -110,11 +110,11 @@ def test_playback_clearing_in_time_schedules_one_reboot(
 
     assert result == RebootResult.SCHEDULED
     assert scheduler.messages == [REBOOT_MESSAGE]
-    assert clock.current + timedelta(minutes=1) < local_time(6, 30)
+    assert clock.current < local_time(6, 30)
 
 
-@pytest.mark.parametrize("idle_at", [local_time(6, 29), local_time(15, 18)])
-def test_playback_hold_expires_before_shutdown_would_exceed_window(
+@pytest.mark.parametrize("idle_at", [local_time(6, 30), local_time(15, 18)])
+def test_playback_hold_expires_at_window_end(
     profiles: tuple[Path, Path], config: MaintenanceWindow, idle_at: datetime
 ) -> None:
     clock = Clock(local_time(3, 34))
@@ -131,10 +131,10 @@ def test_playback_hold_expires_before_shutdown_would_exceed_window(
 
     assert result == RebootResult.WINDOW_CLOSED
     assert scheduler.messages == []
-    assert clock.current == local_time(6, 29)
+    assert clock.current == local_time(6, 30)
 
 
-@pytest.mark.parametrize("started", [local_time(3, 29), local_time(6, 29), local_time(15)])
+@pytest.mark.parametrize("started", [local_time(3, 29), local_time(6, 30), local_time(15)])
 def test_starting_outside_window_skips_without_waiting(
     config: MaintenanceWindow, started: datetime
 ) -> None:

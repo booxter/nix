@@ -60,13 +60,15 @@ let
     "--config"
     (windowConfig "upgrade")
   ];
-  rebootIfNeeded = toolCommand [
-    "reboot-if-needed"
-    "--config"
-    (windowConfig "reboot")
-    "--shutdown-executable"
-    "${config.systemd.package}/bin/shutdown"
-  ];
+  rebootIfNeeded =
+    job:
+    toolCommand [
+      "reboot-if-needed"
+      "--config"
+      (windowConfig job)
+      "--shutdown-executable"
+      "${config.systemd.package}/bin/shutdown"
+    ];
   writeSuccessMetric = toolCommand [
     "write-success-metric"
     "--output"
@@ -119,12 +121,9 @@ in
         ];
         dates = schedules.upgrade;
         persistent = false;
-        allowReboot = withUpgrade;
-        # NixOS checks both bounds strictly and invokes shutdown -r +1.
-        rebootWindow = lib.mkIf withUpgrade {
-          lower = clock schedules.upgrade (-1);
-          upper = clock schedules.upgrade (jobs.upgrade.durationMinutes - 1);
-        };
+        # Native allowReboot adds a one-minute delay. Stage the generation and
+        # use the same immediate reboot decision as a standalone reboot job.
+        operation = if withUpgrade then "boot" else "switch";
       };
 
       systemd.services.nixos-upgrade.serviceConfig = {
@@ -133,7 +132,20 @@ in
         # The slot limits when activation can start. An admitted switch may
         # finish after it closes, while reboots retain their own deadline.
         ExecCondition = upgradeConditions ++ [ "${buildCondition}" ] ++ upgradeConditions;
+        ExecStartPost =
+          lib.optional metricsEnabled writeSuccessMetric
+          ++ lib.optional withUpgrade (rebootIfNeeded "upgrade");
       };
+
+      systemd.services.nixos-upgrade.script = lib.mkIf withUpgrade (
+        lib.mkAfter ''
+          booted=$(readlink /run/booted-system/{initrd,kernel,kernel-modules})
+          built=$(readlink ${target}/{initrd,kernel,kernel-modules})
+          if [[ "$booted" == "$built" ]]; then
+            ${config.system.build.nixos-rebuild}/bin/nixos-rebuild switch --store-path ${target}
+          fi
+        ''
+      );
     })
 
     (lib.mkIf (operationPolicy.jobs ? reboot) {
@@ -146,7 +158,7 @@ in
         serviceConfig = {
           Type = "oneshot";
           ExecCondition = rebootConditions;
-          ExecStart = rebootIfNeeded;
+          ExecStart = rebootIfNeeded "reboot";
           # The helper bounds each guard to this invocation's maintenance window.
           TimeoutStartSec = lib.mkIf (maintenanceGuards != [ ]) "infinity";
         };
@@ -174,7 +186,6 @@ in
             ExecStart = writeRebootMetric;
           };
         };
-        nixos-upgrade.serviceConfig.ExecStartPost = "${writeSuccessMetric}";
       };
 
       systemd.timers.nixos-reboot-metrics = {

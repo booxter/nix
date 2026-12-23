@@ -119,7 +119,7 @@ pkgs.testers.runNixOSTest {
             date --set '2026-11-28 05:46:00'
           fi
         '';
-        serviceConfig.ExecStartPost = "${pkgs.coreutils}/bin/touch /run/upgrade-success";
+        serviceConfig.ExecStartPost = lib.mkBefore [ "${pkgs.coreutils}/bin/touch /run/upgrade-success" ];
       };
 
       systemd.services.nixos-reboot-if-needed = {
@@ -130,6 +130,12 @@ pkgs.testers.runNixOSTest {
 
       specialisation.updated.configuration.systemd.services.nixos-reboot-if-needed.environment.GUARD_VERSION =
         lib.mkForce "updated";
+      specialisation.combined.configuration = {
+        host.autoUpgrade.claims.storage.reboot = lib.mkForce { };
+        host.maintenance.holds.reboot.scope = lib.mkForce "full";
+        systemd.services.nixos-reboot-if-needed.enable = false;
+        systemd.timers.nixos-reboot-if-needed.enable = false;
+      };
     };
   };
 
