@@ -14,6 +14,7 @@ python3Packages.buildPythonApplication {
     atomicFileWrites
     ortools
     pydantic
+    tabulate
   ];
 
   nativeCheckInputs = with python3Packages; [
@@ -21,6 +22,7 @@ python3Packages.buildPythonApplication {
     pytestCheckHook
     pytest-cov
     pythonRuffCheckHook
+    types-tabulate
   ];
   env.MAINTENANCE_INPUT = maintenanceInput;
   preCheck = ''

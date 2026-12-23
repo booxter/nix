@@ -6,6 +6,7 @@ from atomic_file_writes import write_text_atomic
 from maintenance_planner.models import Fleet, Reservation, Schedule
 from maintenance_planner.solver import solve
 from pydantic import TypeAdapter
+from tabulate import tabulate
 
 
 def plan(fleet: Fleet) -> Schedule:
@@ -54,11 +55,7 @@ def report(
     if not rows and (host_filter or job_filter):
         raise ValueError("no maintenance jobs match the filters")
     header = ("REALM", "HOST", "JOB", "START", "RESERVED", "ACTIONS", "STATUS")
-    widths = [max(map(len, column)) for column in zip(header, *rows, strict=True)]
-    for row in [header, *rows]:
-        print(
-            "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
-        )
+    print(tabulate(rows, headers=header, disable_numparse=True))
 
 
 def run(args: list[str], *, write: bool, root: Path) -> int:

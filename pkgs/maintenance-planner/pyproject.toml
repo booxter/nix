@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "maintenance-planner"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = ["atomic-file-writes", "ortools", "pydantic"]
+dependencies = ["atomic-file-writes", "ortools", "pydantic", "tabulate"]
 
 [project.scripts]
 maint-show = "maintenance_planner.cli:show"
