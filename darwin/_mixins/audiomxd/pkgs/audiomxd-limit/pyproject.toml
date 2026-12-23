@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "audiomxd-limit"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = ["atomic-file-writes", "psutil"]
+
+[project.scripts]
+audiomxd-limit = "audiomxd_limit:main"
+
+[tool.pytest.ini_options]
+addopts = "-q --cov=audiomxd_limit --cov-report=term-missing --cov-fail-under=85"
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
