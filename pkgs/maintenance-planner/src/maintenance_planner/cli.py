@@ -16,7 +16,7 @@ def plan(fleet: Fleet) -> Schedule:
         for name, start in starts.items():
             job = fleet.hosts[host][name]
             schedule[host][name] = Reservation(
-                start=start,
+                start=start.calendar,
                 durationMinutes=job.duration_minutes,
                 recoveryMinutes=job.recovery_minutes,
                 actions=job.actions or [name],

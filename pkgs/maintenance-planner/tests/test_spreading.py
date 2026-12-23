@@ -10,7 +10,7 @@ def starts(end: str, names: list[str]) -> dict[str, int]:
             "hosts": {"a": dict.fromkeys(names, job)},
         }
     )
-    return {key: minutes(time) for key, time in solve(fleet)["a"].items()}
+    return {key: minutes(time.calendar) for key, time in solve(fleet)["a"].items()}
 
 
 def test_spare_capacity_is_distributed_evenly() -> None:

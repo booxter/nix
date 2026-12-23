@@ -6,14 +6,21 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 DAY = 1440
-WEEK = 7 * DAY
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 type Name = Annotated[str, Field(pattern=r"^[^.\s]+$")]
 type Clock = Annotated[str, Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")]
 type Mode = Literal["shared", "exclusive"]
 type Actions = Annotated[list[Name], Field(min_length=1)]
-type StartTimes = dict[str, dict[str, str]]
+
+
+@dataclass(frozen=True)
+class Start:
+    calendar: str
+    week: int = 0
+
+
+type StartTimes = dict[str, dict[str, Start]]
 
 
 def minutes(clock: str) -> int:
@@ -63,7 +70,7 @@ class Daily(Declaration):
 
 
 class Weekly(Declaration):
-    weeks: int = Field(gt=0)
+    weeks: int = Field(gt=0, le=2)
 
 
 class Job(Declaration):
@@ -81,9 +88,13 @@ class Task:
     name: str
     window: Window
     reserved_minutes: int
-    daily: bool
+    period: int
     resources: dict[str, Mode]
     after: tuple[str, ...]
+
+    @property
+    def daily(self) -> bool:
+        return self.period == 1
 
 
 class Fleet(Declaration):
@@ -100,8 +111,8 @@ class Fleet(Declaration):
             for dependency in task.after:
                 if dependency not in tasks:
                     raise ValueError(f"{task.name} requires unknown job {dependency}")
-                if task.daily and not tasks[dependency].daily:
-                    raise ValueError(f"daily {task.name} requires weekly {dependency}")
+                if task.period % tasks[dependency].period:
+                    raise ValueError(f"{task.name} requires incompatible interval for {dependency}")
         try:
             TopologicalSorter({key: task.after for key, task in tasks.items()}).prepare()
         except CycleError as error:
@@ -116,8 +127,8 @@ class Fleet(Declaration):
         reserved = job.duration_minutes + job.recovery_minutes
         if reserved > window.finish - minutes(window.start):
             raise ValueError(f"{key} exceeds window {job.window}")
-        daily = isinstance(job.every, Daily)
-        if daily and set(window.weekdays) != set(DAYS):
+        period = 1 if isinstance(job.every, Daily) else 7 * job.every.weeks
+        if period == 1 and set(window.weekdays) != set(DAYS):
             raise ValueError(f"daily {key} requires all weekdays")
         unknown = job.resources.hosts.keys() - self.hosts.keys()
         if unknown:
@@ -126,4 +137,4 @@ class Fleet(Declaration):
         resources.update({f"host:{h}": mode for h, mode in job.resources.hosts.items()})
         resources.update({f"group:{g}": mode for g, mode in job.resources.groups.items()})
         after = tuple(sorted(dep if "." in dep else f"{host}.{dep}" for dep in job.after))
-        return Task(key, window, reserved, daily, resources, after)
+        return Task(key, window, reserved, period, resources, after)

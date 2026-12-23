@@ -51,7 +51,7 @@ def test_small_fleets() -> None:
             assert expected is None, fleet
             continue
 
-        starts = [minutes(result[name]) for name in jobs]
+        starts = [minutes(result[name].calendar) for name in jobs]
         collisions = sum(
             starts[a] < starts[b] + lengths[b] and starts[b] < starts[a] + lengths[a]
             for a, b in combinations(range(3), 2)

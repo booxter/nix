@@ -1,8 +1,9 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import combinations
+from math import gcd, lcm
 
-from maintenance_planner.models import DAY, DAYS, WEEK, Fleet, StartTimes, Task, minutes
+from maintenance_planner.models import DAY, DAYS, Fleet, Start, StartTimes, Task, minutes
 from maintenance_planner.validation import validate
 from ortools.sat.python import cp_model as cp
 
@@ -21,15 +22,19 @@ class Placement:
     def start(self) -> cp.LinearExpr:
         return self.day * DAY + self.minute
 
-    def render(self, solver: cp.CpSolver) -> str:
+    def render(self, solver: cp.CpSolver) -> Start:
         day, clock = divmod(solver.value(self.start), DAY)
         prefix = "" if self.task.daily else f"{DAYS[day % 7]} "
-        return f"{prefix}{clock // 60:02}:{clock % 60:02}"
+        return Start(f"{prefix}{clock // 60:02}:{clock % 60:02}", (day % self.task.period) // 7)
 
 
 def _place(model: cp.CpModel, task: Task) -> Placement:
     window = task.window
-    days = [0] if task.daily else sorted(DAYS.index(day) for day in window.weekdays)
+    days = (
+        [0]
+        if task.daily
+        else [day for day in range(task.period) if DAYS[day % 7] in window.weekdays]
+    )
     day = model.new_int_var_from_domain(cp.Domain.from_values(days), task.name + ".day")
     minute = model.new_int_var(
         minutes(window.start), window.finish - task.reserved_minutes, task.name
@@ -38,18 +43,12 @@ def _place(model: cp.CpModel, task: Task) -> Placement:
 
 
 def _distance(model: cp.CpModel, a: Placement, b: Placement) -> tuple[cp.LinearExpr, int]:
-    # A daily job repeats at the same clock time on every weekday. Only two
-    # weekly jobs need their weekdays in the circular distance calculation.
-    if a.task.daily or b.task.daily:
-        period = DAY
-        distance = b.minute - a.minute
-    else:
-        period = WEEK
-        distance = b.start - a.start
-
-    # Both starts are within two periods of zero, including overnight spill.
-    # Choose the occurrence of B at or immediately following A.
-    offset = model.new_int_var(-1, 2, "periods")
+    # Across the common cycle, all differences between occurrences are
+    # congruent modulo the GCD of their periods. Only the closest pair matters.
+    period = gcd(a.task.period, b.task.period) * DAY
+    distance = b.minute - a.minute if period == DAY else b.start - a.start
+    limit = max(a.task.period, b.task.period) * DAY // period if period > DAY else 1
+    offset = model.new_int_var(-limit, limit + 1, "periods")
     forward = distance + period * offset
     model.add_linear_constraint(forward, 0, period - 1)
     return forward, period
@@ -72,7 +71,9 @@ def _constraints(model: cp.CpModel, jobs: dict[str, Placement]) -> dict[int, str
                 model.add(job.minute >= prior.minute + prior.task.reserved_minutes)
             ]
             if not prior.task.daily:
-                constraints.append(model.add(job.day == prior.day))
+                cycles = job.task.period // prior.task.period
+                repeat = model.new_int_var(0, cycles - 1, "repeat")
+                constraints.append(model.add(job.day == prior.day + repeat * prior.task.period))
             for constraint in constraints:
                 constraint.only_enforce_if(required)
 
@@ -83,6 +84,7 @@ def _constraints(model: cp.CpModel, jobs: dict[str, Placement]) -> dict[int, str
 def _resources(
     model: cp.CpModel, jobs: dict[str, Placement], require: Callable[[str], cp.IntVar]
 ) -> None:
+    horizon = lcm(7, *(job.task.period for job in jobs.values())) * DAY
     overlaps: list[cp.IntVar] = []
     gaps: dict[str, cp.IntVar] = {}
     for a, b in combinations(jobs.values(), 2):
@@ -93,7 +95,7 @@ def _resources(
         forward, period = _distance(model, a, b)
         for resource in common:
             if resource not in gaps:
-                gaps[resource] = model.new_int_var(0, WEEK // 2, resource)
+                gaps[resource] = model.new_int_var(0, horizon // 2, resource)
             model.add(forward >= gaps[resource])
             model.add(period - forward >= gaps[resource])
 
@@ -111,7 +113,7 @@ def _resources(
             separate.only_enforce_if(~overlap)
 
     # One fewer overlapping pair outweighs every possible gain in spacing.
-    weight = len(gaps) * (WEEK // 2) + 1
+    weight = len(gaps) * (horizon // 2) + 1
     model.minimize(weight * sum(overlaps) - sum(gaps.values()))
 
 

@@ -32,7 +32,7 @@ def example_fleet() -> Fleet:
 def test_hundred_jobs_share_a_backup_destination() -> None:
     fleet = example_fleet()
     schedule = solve(fleet)
-    starts = sorted(minutes(host["backup"]) for host in schedule.values())
+    starts = sorted(minutes(host["backup"].calendar) for host in schedule.values())
     assert len(starts) == 20
     assert all(b - a >= 15 for a, b in pairwise(starts))
     assert solve(fleet) == schedule
@@ -70,6 +70,6 @@ def test_parallel_uploads_between_storage_recovery_and_sunday_pruning() -> None:
     )
     schedule = solve(fleet)
     for client in ("a", "b"):
-        assert schedule[client]["backup"] == "04:10"
-        assert schedule["storage"][f"upload-{client}"] == "04:20"
-        assert schedule["storage"][f"prune-{client}"] == "Sun 04:30"
+        assert schedule[client]["backup"].calendar == "04:10"
+        assert schedule["storage"][f"upload-{client}"].calendar == "04:20"
+        assert schedule["storage"][f"prune-{client}"].calendar == "Sun 04:30"
