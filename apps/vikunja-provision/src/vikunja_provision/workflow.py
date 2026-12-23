@@ -10,29 +10,20 @@ from vikunja_provision.models import (
     Credentials,
     Declaration,
     Project,
-    ProjectSpec,
     ProvisionError,
     Share,
     Token,
 )
 from vikunja_provision.storage import CredentialStore
 
-
-@dataclass(frozen=True)
-class ProjectAccess:
-    desired: ProjectSpec
-    project: Project
-    current: Share | None
-
-    @property
-    def needs_update(self) -> bool:
-        return self.current is None or self.current.permission != self.desired.permission
+READ_WRITE = 1
 
 
 @dataclass(frozen=True)
 class Plan:
     bot: Bot | None
-    projects: tuple[ProjectAccess, ...]
+    project: Project
+    share: Share | None
     token: Token | None
     credentials: Credentials | None
     retiring_token: Token | None
@@ -61,7 +52,9 @@ def plan(
     ):
         raise ProvisionError("SOPS credentials belong to a different server or bot")
 
-    projects = _project_access(desired, api)
+    project = _default_project(api)
+    share = next((s for s in api.shares(project.id) if s.username == desired.bot.username), None)
+
     tokens = api.tokens(bot.id) if bot is not None else []
     token = _managed_token(tokens, credentials, desired.token.title)
     retiring_token = next(
@@ -76,7 +69,15 @@ def plan(
     if not rotate_token:
         _check_existing_token(token, credentials, desired)
 
-    changes = _changes(desired, bot, projects)
+    changes = []
+    if bot is None:
+        changes.append(f"create bot {desired.bot.username}")
+    elif bot.name != desired.bot.name or bot.status != 0:
+        changes.append(f"update bot {desired.bot.username} (name and active status)")
+
+    if _needs_share(share):
+        changes.append(f"grant read-write access to Default ({project.id})")
+
     if issue_token:
         changes.append(f"{'rotate' if token else 'issue'} token {desired.token.title}")
     if retiring_token is not None:
@@ -84,7 +85,8 @@ def plan(
 
     return Plan(
         bot=bot,
-        projects=projects,
+        project=project,
+        share=share,
         token=token,
         credentials=credentials,
         retiring_token=retiring_token,
@@ -93,27 +95,20 @@ def plan(
     )
 
 
-def _project_access(desired: Declaration, api: Vikunja) -> tuple[ProjectAccess, ...]:
-    projects = api.projects()
-    access = []
-    for grant in desired.projects:
-        matches = [project for project in projects if project.title == grant.title]
-        if not matches:
-            raise ProvisionError(f"Project {grant.title!r} was not found among accessible projects")
+def _needs_share(share: Share | None) -> bool:
+    return share is None or share.permission != READ_WRITE
 
-        if len(matches) > 1:
-            raise ProvisionError(
-                f"Project title {grant.title!r} is ambiguous; titles must be unique"
-            )
 
-        project = matches[0]
-        current = next(
-            (share for share in api.shares(project.id) if share.username == desired.bot.username),
-            None,
-        )
-        access.append(ProjectAccess(grant, project, current))
+def _default_project(api: Vikunja) -> Project:
+    matches = [
+        project
+        for project in api.projects()
+        if project.parent_project_id == 0 and project.title == "Default"
+    ]
+    if len(matches) != 1:
+        raise ProvisionError("Expected exactly one top-level project named Default")
 
-    return tuple(access)
+    return matches[0]
 
 
 def _check_existing_token(
@@ -154,25 +149,6 @@ def _managed_token(
     return saved or (named[0] if named else None)
 
 
-def _changes(
-    desired: Declaration, bot: Bot | None, projects: tuple[ProjectAccess, ...]
-) -> list[str]:
-    changes = []
-    if bot is None:
-        changes.append(f"create bot {desired.bot.username}")
-    elif bot.name != desired.bot.name or bot.status != 0:
-        changes.append(f"update bot {desired.bot.username} (name and active status)")
-
-    changes.extend(
-        f"set project {access.project.title!r} ({access.project.id}) permission "
-        f"to {access.desired.permission}"
-        for access in projects
-        if access.needs_update
-    )
-
-    return changes
-
-
 def apply(
     desired: Declaration,
     prepared: Plan,
@@ -186,13 +162,12 @@ def apply(
     elif bot.name != desired.bot.name or bot.status != 0:
         api.update_bot(bot, desired.bot)
 
-    for access in prepared.projects:
-        if access.needs_update:
-            api.set_share(
-                access.project.id,
-                Share(username=bot.username, permission=access.desired.permission),
-                exists=access.current is not None,
-            )
+    if _needs_share(prepared.share):
+        api.set_share(
+            prepared.project.id,
+            Share(username=bot.username, permission=READ_WRITE),
+            exists=prepared.share is not None,
+        )
 
     credentials = prepared.credentials
     retiring_token = prepared.retiring_token

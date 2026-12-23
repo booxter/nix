@@ -13,17 +13,6 @@ let
           type = lib.types.nonEmptyStr;
           description = "Display name for this bot.";
         };
-        projects = lib.mkOption {
-          type = lib.types.attrsOf (
-            lib.types.enum [
-              "read"
-              "read-write"
-              "admin"
-            ]
-          );
-          default = { };
-          description = "Direct project grants keyed by exact, unique project title.";
-        };
         seats = lib.mkOption {
           type = with lib.types; listOf nonEmptyStr;
           default = [ ];

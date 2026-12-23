@@ -72,14 +72,7 @@ def test_declaration_rejects_unsafe_server_urls(declaration: Declaration, server
         Declaration.model_validate(body)
 
 
-def test_declaration_rejects_duplicate_projects_and_missing_mcp_scope(
-    declaration: Declaration,
-) -> None:
-    declaration.projects.append(declaration.projects[0])
-    with pytest.raises(ValidationError, match="unique"):
-        Declaration.model_validate_json(declaration.model_dump_json())
-
-    declaration.projects.clear()
+def test_declaration_rejects_missing_mcp_scope(declaration: Declaration) -> None:
     declaration.token.permissions.clear()
     with pytest.raises(ValidationError, match=r"mcp\.access"):
         Declaration.model_validate_json(declaration.model_dump_json())

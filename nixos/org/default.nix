@@ -34,17 +34,6 @@ in
 
   host.vikunja.bots.agents = {
     displayName = "Coding agents";
-    # Shares include descendants. Keep Work separate for any future work-realm bot.
-    projects = lib.genAttrs [
-      "Augment"
-      "Code"
-      "Home"
-      "Homelab"
-      "Inbox"
-      "Learn"
-      "Routines"
-      "Upstream"
-    ] (_: "read-write");
     seats = [
       "mair"
       "frame"
@@ -57,16 +46,41 @@ in
         projects = [
           "read_all"
           "read_one"
+          "views_buckets"
+          "views_buckets_create"
+          "views_buckets_update"
+          "views_buckets_delete"
+          "views_buckets_tasks"
+          "views_buckets_tasks_update"
         ];
         tasks = [
           "read_all"
           "read_one"
           "create"
           "update"
+          "delete"
+          "position"
+          "attachments_preview"
+        ];
+        tasks_attachments = [
+          "read_all"
+          "read_one"
+          "create"
+          "delete"
         ];
         tasks_comments = [
           "read_all"
           "create"
+          "update"
+          "delete"
+        ];
+        tasks_labels = [
+          "create"
+          "delete"
+        ];
+        tasks_relations = [
+          "create"
+          "delete"
         ];
       };
     };
