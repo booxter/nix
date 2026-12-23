@@ -93,14 +93,19 @@ let
 in
 {
   config = lib.mkIf (server != null) {
-    host.maintenance.jobs = lib.mapAttrs' (
-      name: _:
-      lib.nameValuePair "offload-${name}" {
+    host.maintenance.jobs = lib.concatMapAttrs (name: _: {
+      "offload-${name}" = {
         window = "overnight";
         durationMinutes = lib.mkDefault 5;
         after = [ "${name}.backup" ];
-      }
-    ) enabledOffloads;
+      };
+      "prune-${name}" = {
+        window = "sunday";
+        cadence = "weekly";
+        durationMinutes = 10;
+        after = [ "offload-${name}" ];
+      };
+    }) enabledOffloads;
 
     systemd.services =
       lib.mapAttrs' (
