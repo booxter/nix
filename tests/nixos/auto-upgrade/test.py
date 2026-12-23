@@ -18,6 +18,9 @@ def prepare_source(candidate):
 
 machine.start()
 machine.wait_for_unit("multi-user.target")
+with subtest("the execution budget excludes reboot recovery"):
+    plan = machine.succeed("cat /etc/maintenance-metrics/plan.prom")
+    assert 'nixos_maintenance_planned_duration_seconds{maintenance_job="reboot"} 2400' in plan
 original = machine.succeed("readlink -f /run/current-system").strip()
 candidate = machine.succeed("readlink -f /run/current-system/specialisation/updated").strip()
 profile = "/nix/var/nix/profiles/system"

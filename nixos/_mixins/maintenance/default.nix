@@ -8,6 +8,7 @@
   imports = [
     ./guards.nix
     ./jobs.nix
+    ./metrics.nix
     ./vacations.nix
   ];
 
