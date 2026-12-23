@@ -34,7 +34,7 @@ pythonPackages.buildPythonApplication {
   pythonImportsCheck = [ "jellyfin_tools" ];
 
   meta = {
-    description = "Back up Jellyfin and gate maintenance on playback";
+    description = "Back up Jellyfin and guard maintenance during playback and scheduled tasks";
     license = lib.licenses.mit;
     platforms = lib.platforms.linux;
   };

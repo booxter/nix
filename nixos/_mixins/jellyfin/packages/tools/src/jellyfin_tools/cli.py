@@ -11,16 +11,17 @@ from .api import JellyfinApi, JellyfinApiError
 from .service import (
     JellyfinServiceError,
     create_backup_artifact,
-    playback_idle,
+    maintenance_idle,
     read_secret,
 )
 from .systemd import PystemdUnitState, UnitState
 
 
 def check_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Check whether Jellyfin playback is idle")
+    parser = argparse.ArgumentParser(description="Check whether Jellyfin is idle for maintenance")
     parser.add_argument("--url", required=True)
     parser.add_argument("--api-key-file", required=True)
+    parser.add_argument("--task", required=True)
     parser.add_argument("--unit", default="jellyfin.service")
     return parser
 
@@ -44,13 +45,10 @@ def run_check(
     stderr: TextIO,
 ) -> bool:
     args = check_parser().parse_args(arguments)
-    return playback_idle(
-        unit_state,
-        lambda: JellyfinApi(args.url, read_secret(Path(args.api_key_file)), timeout=5).sessions(),
-        unit_name=str(args.unit),
-        now=now,
-        stderr=stderr,
-    )
+    if not unit_state.is_active(args.unit):
+        return True
+    client = JellyfinApi(args.url, read_secret(Path(args.api_key_file)), timeout=5)
+    return maintenance_idle(client, args.task, now=now, stderr=stderr)
 
 
 def run_backup(arguments: Sequence[str]) -> Path:

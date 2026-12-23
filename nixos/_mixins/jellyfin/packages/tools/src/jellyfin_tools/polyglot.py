@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from pydantic.alias_generators import to_pascal
 
 from .api import JellyfinApi
+from .models import Task
 
 
 class ApiModel(BaseModel):
@@ -60,12 +61,6 @@ class Plugin(ApiModel):
     status: str
 
 
-class Task(ApiModel):
-    key: str
-    id: str
-    state: str
-
-
 class Api(Protocol):
     def plugins(self) -> object: ...
 
@@ -75,7 +70,7 @@ class Api(Protocol):
 
     def update_plugin_configuration(self, plugin_id: str, configuration: BaseModel) -> None: ...
 
-    def tasks(self) -> object: ...
+    def tasks(self) -> list[Task]: ...
 
     def start_task(self, task_id: str) -> None: ...
 
@@ -181,8 +176,7 @@ def configure(api: Api, desired: Alternative) -> None:
         for mirror in updated.language_alternatives[0].mirrored_libraries
     )
     if updated != current or pending:
-        tasks = TypeAdapter(list[Task]).validate_python(api.tasks())
-        task = next(task for task in tasks if task.key == "PolyglotMirrorSync")
+        task = next(task for task in api.tasks() if task.key == "PolyglotMirrorSync")
         if task.state == "Idle":
             api.start_task(task.id)
 
