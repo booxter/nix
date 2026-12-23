@@ -53,6 +53,10 @@ in
         localAliases = [ "ollama" ];
         recommendedProxySettings = false;
         locationExtraConfig = ''
+          # A 4096² RGB page from Paperless can reach 64 MiB in base64
+          # before PNG and JSON overhead.
+          client_max_body_size 80m;
+
           # Ollama rejects non-local Host values when it listens on loopback;
           # replace the recommended headers so nginx sends only one Host.
           proxy_set_header Host localhost;
