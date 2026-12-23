@@ -1,6 +1,9 @@
 { lib, ... }:
 {
-  imports = [ ./authority.nix ];
+  imports = [
+    ./authority.nix
+    ./maintenance.nix
+  ];
 
   options.host.pki.server = lib.mkOption {
     type = lib.types.nullOr (lib.types.submodule { });

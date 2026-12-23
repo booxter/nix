@@ -215,18 +215,5 @@ in
         };
       };
     };
-
-    systemd.timers = lib.mkIf enabled {
-      pki-rotate = {
-        description = "Run the internal PKI rotation controller";
-        wantedBy = [ "timers.target" ];
-        timerConfig = {
-          OnCalendar = "daily";
-          RandomizedDelaySec = "1h";
-          Persistent = true;
-          Unit = "pki-rotate.service";
-        };
-      };
-    };
   };
 }
