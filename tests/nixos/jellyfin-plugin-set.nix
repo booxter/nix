@@ -30,7 +30,7 @@ pkgs.testers.runNixOSTest {
       ../../nixos/beast/jellyfin/scheduled-tasks.nix
     ];
     _module.args.fleetInventory.maintenanceSchedules.machine.jellyfin-language-tags-incremental = {
-      start = "02:00";
+      start = "03:07";
       every.days = 1;
       week = 0;
       durationMinutes = 60;
