@@ -9,6 +9,7 @@ let
   autoUpgradeTools = pkgs.callPackage ./package {
     atomicFileWrites = pkgs.atomic-file-writes;
   };
+  prepareSource = pkgs.callPackage ../../../apps/prepare-source { nix = config.nix.package; };
   hostname = config.networking.hostName;
   operationPolicy = import ./policy.nix {
     inherit lib hostname;
@@ -26,6 +27,7 @@ let
     in
     "${pad (builtins.div minute 60)}:${pad (lib.mod minute 60)}";
   upgradeDirectory = "/run/nixos-upgrade";
+  target = "${upgradeDirectory}/target";
   metricsEnabled = config.host.observability.enable;
   textfileDir = "/var/lib/prometheus-node-exporter-textfile/auto-upgrade";
   toolCommand =
@@ -77,7 +79,17 @@ let
   ];
   maintenanceGuards = builtins.attrValues config.host.maintenance.guards;
   holds = builtins.attrValues config.host.maintenance.holds;
-  upgradeConditions = map (hold: hold.condition) (lib.filter (hold: hold.scope == "full") holds);
+  upgradeConditions = map (hold: hold.condition) (lib.filter (hold: hold.scope == "full") holds) ++ [
+    checkWindow
+  ];
+  buildCondition = pkgs.writeShellScript "prepare-upgrade" ''
+    set -euo pipefail
+    # ExecCondition treats exits 1–254 as a clean skip. A failed build must fail the unit.
+    trap 'exit 255' ERR
+    source_path=$(${lib.getExe prepareSource} ${lib.escapeShellArg config.system.autoUpgrade.flake} --root ${upgradeDirectory})
+    nix build -L --show-trace --out-link ${target} \
+      "$source_path#nixosConfigurations.${hostname}.config.system.build.toplevel"
+  '';
   rebootConditions = map (hold: hold.condition) holds;
 in
 {
@@ -95,11 +107,13 @@ in
     (lib.mkIf (operationPolicy.jobs ? upgrade) {
       system.autoUpgrade = {
         enable = true;
-        # The prepended service script selects the revision for both rebuilds.
-        flake = "$upgrade_source#${hostname}";
-        flags = [
-          "-L"
-          "--show-trace"
+        upgrade = false;
+        flake = lib.mkDefault "github:booxter/nix";
+        # Prepare the flake before the final window check. Suppress NixOS's
+        # automatic --flake because nixos-rebuild rejects it with --store-path.
+        flags = lib.mkForce [
+          "--store-path"
+          target
         ];
         dates = schedules.upgrade;
         persistent = false;
@@ -119,16 +133,8 @@ in
           RuntimeDirectory = "nixos-upgrade";
           TimeoutStartSec = "12h";
           LoadCredential = [ "window:${windowConfig schedules.upgrade}" ];
-          ExecCondition = upgradeConditions ++ [ checkWindow ];
+          ExecCondition = upgradeConditions ++ [ "${buildCondition}" ] ++ upgradeConditions;
         };
-        path = [ pkgs.jq ];
-        script = lib.mkBefore ''
-          upgrade_source=$(nix flake archive --json --refresh github:booxter/nix | jq -er .path)
-
-          # Root one revision and its patched inputs through both rebuilds and activation GC.
-          nix-store --realise "$upgrade_source" --add-root ${upgradeDirectory}/source
-          nix-build "$upgrade_source/.tack" -A _patched -o ${upgradeDirectory}/patched
-        '';
       };
     })
 

@@ -3,28 +3,93 @@
 
 machine.start()
 machine.wait_for_unit("multi-user.target")
-with subtest("an upgrade outside its slot skips the build and guards"):
-    machine.succeed("date --set '2026-11-28 05:14:00'")
-    machine.succeed("systemctl start nixos-upgrade", timeout=10)
-    machine.fail("test -e /run/guard-starts")
+original = machine.succeed("readlink -f /run/current-system").strip()
+candidate = machine.succeed("readlink -f /run/current-system/specialisation/updated").strip()
+profile = "/nix/var/nix/profiles/system"
+machine.succeed(f"ln -sfn {original} {profile}")
+machine.succeed(
+    "mkdir -p /run/source/.tack /run/build-gate",
+    "chgrp nixbld /run/build-gate",
+    "chmod 770 /run/build-gate",
+    "mkfifo -m 644 /run/build-gate/release",
+    "cp /etc/upgrade-tack.nix /run/source/.tack/default.nix",
+    "cp /etc/upgrade-flake.nix /run/source/flake.nix",
+    f"echo {candidate} > /run/source/candidate",
+)
 
-with subtest("an upgrade can activate while its slot is open"):
-    machine.succeed("date --set '2026-11-28 05:20:00'; touch /run/playback-idle")
-    machine.succeed("systemctl start nixos-upgrade")
-    machine.succeed("test -s /run/guard-starts")
 
-with subtest("a build finishing late cannot activate outside its slot"):
-    machine.succeed("touch /run/slow-build")
+def start_build(scenario):
+    machine.succeed(f"printf %s {scenario} > /run/source/.tack/scenario")
+    machine.succeed("systemctl start --no-block nixos-upgrade")
+    machine.wait_until_succeeds("test -s /run/build-gate/ready", timeout=30)
+
+
+def finish_build(result="ok"):
+    machine.succeed("rm /run/build-gate/ready")
+    machine.succeed(f"echo {result} > /run/build-gate/release", timeout=10)
+    machine.wait_until_succeeds(
+        "systemctl show nixos-upgrade -p ActiveState --value | grep -Ex 'inactive|failed'"
+    )
+
+
+def check_skipped():
+    machine.fail("systemctl is-failed nixos-upgrade")
+    machine.fail("test -e /run/upgrade-success")
+    assert machine.succeed(f"readlink -f {profile}").strip() == original
+    assert machine.succeed("readlink -f /run/current-system").strip() == original
+
+
+with subtest("a vacation or closed slot skips the build and guards"):
+    for moment in ("2026-11-27 05:20:00", "2026-11-28 05:14:00"):
+        machine.succeed(f"date --set '{moment}'")
+        machine.succeed("systemctl start nixos-upgrade", timeout=10)
+        machine.fail("test -e /run/guard-starts")
+        check_skipped()
+
+machine.succeed("date --set '2026-11-28 05:20:00'; touch /run/playback-idle")
+with subtest("a build error fails the unit"):
+    start_build("broken")
+    finish_build("fail")
+    machine.succeed("systemctl is-failed nixos-upgrade")
+    machine.fail("test -e /run/upgrade-success")
+    machine.succeed("systemctl reset-failed nixos-upgrade")
+
+with subtest("a hold introduced during the build skips activation"):
+    start_build("held")
+    machine.succeed("touch /run/hold")
+    finish_build()
+    check_skipped()
+    machine.succeed("rm /run/hold")
+
+with subtest("a late build skips activation without changing the profile"):
+    start_build("late")
+    machine.succeed("date --set '2026-11-28 05:46:00'")
+    finish_build()
+    check_skipped()
+
+# Reuse the completed build to exercise activation without pausing Nix again.
+with subtest("activation still rejects a slot that expires after the final condition"):
+    machine.succeed("touch /run/delay-activation")
+    machine.succeed("date --set '2026-11-28 05:20:00'")
     machine.fail("systemctl start nixos-upgrade")
     machine.succeed(
-        "journalctl -u nixos-upgrade --since '2026-11-28 05:46:00' "
-        "| grep 'Outside the allocated upgrade window'"
+        "journalctl -u nixos-upgrade --invocation=0 | grep 'Outside the allocated upgrade window'"
     )
+    machine.fail("test -e /run/upgrade-success")
     machine.succeed("systemctl reset-failed nixos-upgrade")
+    machine.succeed("rm /run/delay-activation")
+
+with subtest("a reboot-only hold allows the upgrade to activate"):
+    machine.succeed("date --set '2026-11-28 05:20:00'; touch /run/reboot-hold")
+    machine.succeed("systemctl start nixos-upgrade")
+    machine.succeed("test -e /run/upgrade-success")
+    assert machine.succeed("readlink -f /run/current-system").strip() == candidate
+    machine.succeed("rm /run/reboot-hold")
 
 with subtest("a manual switch outside the slot still checks playback"):
     machine.succeed("rm /run/guard-starts")
-    machine.succeed("/run/current-system/bin/switch-to-configuration switch")
+    machine.succeed("date --set '2026-11-28 05:46:00'")
+    machine.succeed(f"{original}/bin/switch-to-configuration switch")
     machine.succeed("test -s /run/guard-starts")
     machine.succeed("rm /run/guard-starts /run/playback-idle")
 

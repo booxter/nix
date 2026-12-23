@@ -31,7 +31,20 @@ pkgs.testers.runNixOSTest {
         reboot = "Sat 03:30";
       };
       host.maintenance = {
-        vacations = lib.mkForce [ ];
+        vacations = lib.mkForce [
+          {
+            startDate = "2026-11-27";
+            stopDate = "2026-11-27";
+          }
+        ];
+        holds.reboot = {
+          scope = "reboot";
+          condition = "${pkgs.coreutils}/bin/test ! -e /run/reboot-hold";
+        };
+        holds.test = {
+          scope = "full";
+          condition = "${pkgs.coreutils}/bin/test ! -e /run/hold";
+        };
         guards.playback = [
           "${pkgs.python3}/bin/python"
           "${./auto-upgrade/guard.py}"
@@ -42,17 +55,52 @@ pkgs.testers.runNixOSTest {
       # QEMU boots the kernel directly. The test disk has no GRUB embedding area.
       boot.loader.grub.device = lib.mkOverride 5 "nodev";
 
-      # Simulate a build that finishes outside the assigned slot, then
-      # use the real rebuild activation path with a local store target.
+      system.autoUpgrade.flake = "path:/run/source";
+      virtualisation.writableStore = true;
+      nix.settings = {
+        experimental-features = [
+          "flakes"
+          "nix-command"
+        ];
+        substituters = lib.mkForce [ ];
+        extra-sandbox-paths = [ "/run/build-gate" ];
+      };
+      # Expose the VM's specialisation as a local installable without fetching nixpkgs.
+      environment.etc."upgrade-flake.nix".text = ''
+        {
+          outputs = { self }:
+            let
+              path = builtins.head (builtins.split "\n" (builtins.readFile ./candidate));
+            in {
+              nixosConfigurations.machine.config.system.build.toplevel =
+                builtins.appendContext path { "''${path}" = { path = true; }; };
+            };
+        }
+      '';
+      # A distinct derivation per scenario lets the driver pause an actual build.
+      environment.etc."upgrade-tack.nix".text = ''
+        {
+          _patched = builtins.derivation {
+            name = "patched-" + builtins.readFile ./scenario;
+            system = "${pkgs.stdenv.hostPlatform.system}";
+            builder = (builtins.storePath "${pkgs.bash}") + "/bin/bash";
+            args = [ "-ec" "
+              echo ready > /run/build-gate/ready
+              read result < /run/build-gate/release
+              test \"$result\" = ok
+              echo patched > \"$out\"
+            " ];
+          };
+        }
+      '';
       systemd.services.nixos-upgrade = {
-        environment.GUARD_VERSION = "upgrade";
-        script = lib.mkForce ''
-          if test -e /run/slow-build; then
+        # Advance the clock after the final condition, just before nixos-rebuild.
+        preStart = ''
+          if test -e /run/delay-activation; then
             date --set '2026-11-28 05:46:00'
           fi
-          exec nixos-rebuild switch --store-path "$(readlink -f /run/current-system)"
         '';
-        path = [ pkgs.nixos-rebuild ];
+        serviceConfig.ExecStartPost = "${pkgs.coreutils}/bin/touch /run/upgrade-success";
       };
 
       systemd.services.nixos-reboot-if-needed = {
