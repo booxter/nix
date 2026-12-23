@@ -45,5 +45,10 @@ in
   inherit withUpgrade;
   jobs =
     lib.optionalAttrs (upgrade != null) { upgrade = job upgrade; }
-    // lib.optionalAttrs (reboot != null && !withUpgrade) { reboot = job reboot; };
+    // lib.optionalAttrs (reboot != null && !withUpgrade) {
+      reboot = job reboot // {
+        # Include that morning's kernel in the weekly reboot.
+        after = lib.optional (upgrade != null && upgrade.cadence == "daily") "upgrade";
+      };
+    };
 }

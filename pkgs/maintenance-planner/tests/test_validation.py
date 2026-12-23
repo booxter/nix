@@ -8,9 +8,17 @@ from maintenance_planner.validation import validate
 
 def test_nix_input() -> None:
     fleet = Fleet.model_validate_json(Path(os.environ["MAINTENANCE_INPUT"]).read_bytes())
-    validate(fleet, {"source": {"backup": "06:45"}})
+    storage = {"upgrade": "05:00", "reboot": "Sat 05:30"}
+    validate(fleet, {"source": {"backup": "06:45"}, "storage": storage})
     with pytest.raises(ValueError, match="outside window"):
-        validate(fleet, {"source": {"backup": "06:46"}})
+        validate(fleet, {"source": {"backup": "06:46"}, "storage": storage})
+
+
+def test_weekly_reboot_cannot_precede_daily_upgrade() -> None:
+    fleet = Fleet.model_validate_json(Path(os.environ["MAINTENANCE_INPUT"]).read_bytes())
+    storage = {"upgrade": "05:30", "reboot": "Sat 05:00"}
+    with pytest.raises(ValueError, match="must run after"):
+        validate(fleet, {"source": {"backup": "06:45"}, "storage": storage})
 
 
 def pair(**changes: object) -> Fleet:

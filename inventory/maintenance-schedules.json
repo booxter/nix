@@ -1,28 +1,28 @@
 {
   "beast": {
-    "reboot": "Sat 05:00",
-    "upgrade": "05:30"
+    "reboot": "Sat 04:00",
+    "upgrade": "03:30"
   },
   "builder1": {
-    "upgrade": "Fri 05:00"
+    "upgrade": "Sat 06:00"
   },
   "builder2": {
-    "upgrade": "Sun 03:30"
+    "upgrade": "Mon 04:00"
   },
   "builder3": {
-    "upgrade": "Mon 05:00"
+    "upgrade": "Wed 04:00"
   },
   "ci": {
     "upgrade": "04:30"
   },
   "fana": {
-    "upgrade": "06:00"
+    "upgrade": "05:30"
   },
   "frame": {
-    "upgrade": "Wed 05:00"
+    "upgrade": "Fri 04:00"
   },
   "gw": {
-    "upgrade": "03:30"
+    "upgrade": "04:30"
   },
   "nv": {
     "upgrade": "03:30"
@@ -31,21 +31,21 @@
     "upgrade": "Mon 06:00"
   },
   "org": {
-    "upgrade": "04:00"
+    "upgrade": "05:00"
   },
   "pki": {
-    "upgrade": "04:30"
+    "upgrade": "05:30"
   },
   "prx1-lab": {
-    "upgrade": "Thu 05:00"
+    "upgrade": "Wed 06:00"
   },
   "prx2-lab": {
-    "upgrade": "Tue 05:00"
+    "upgrade": "Fri 06:00"
   },
   "prx3-lab": {
-    "upgrade": "Sun 05:00"
+    "upgrade": "Sun 06:00"
   },
   "srvarr": {
-    "upgrade": "06:00"
+    "upgrade": "05:00"
   }
 }

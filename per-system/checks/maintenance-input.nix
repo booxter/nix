@@ -34,7 +34,24 @@ let
           resources.hosts.storage = "shared";
         };
       };
-      storage = machine { };
+      storage =
+        machine
+          (import ../../nixos/_mixins/auto-upgrade/policy.nix {
+            inherit lib;
+            hostname = "storage";
+            requiredHosts = [ ];
+            availabilityGroups = [ ];
+            claims.storage = {
+              switch = {
+                cadence = null;
+                weekday = null;
+              };
+              reboot = {
+                cadence = "weekly";
+                weekday = "Sat";
+              };
+            };
+          }).jobs;
       other = machine { };
     };
   };
