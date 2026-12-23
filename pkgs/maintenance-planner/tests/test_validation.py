@@ -13,10 +13,20 @@ def test_nix_input() -> None:
     assert schedule["source"]["backup"].actions == ["backup"]
     assert schedule["storage"]["upgrade"].actions == ["upgrade"]
     assert schedule["storage"]["reboot"].actions == ["reboot"]
+    assert schedule["storage"]["upgrade"].recovery_minutes == 0
+    assert schedule["storage"]["reboot"].recovery_minutes == 5
     storage = {"upgrade": "05:00", "reboot": "Sat 05:30"}
     validate(fleet, {"source": {"backup": "06:45"}, "storage": storage})
     with pytest.raises(ValueError, match="outside window"):
         validate(fleet, {"source": {"backup": "06:46"}, "storage": storage})
+
+
+def test_storage_client_waits_through_reboot_recovery() -> None:
+    fleet = Fleet.model_validate_json(Path(os.environ["MAINTENANCE_INPUT"]).read_bytes())
+    storage = {"upgrade": "05:00", "reboot": "Sat 05:30"}
+    with pytest.raises(ValueError, match="host:storage"):
+        validate(fleet, {"source": {"backup": "06:04"}, "storage": storage})
+    validate(fleet, {"source": {"backup": "06:05"}, "storage": storage})
 
 
 def test_weekly_reboot_cannot_precede_daily_upgrade() -> None:
@@ -64,6 +74,7 @@ def test_week_boundary_and_cross_host_dependency() -> None:
     [
         ({"window": "missing"}, "unknown window"),
         ({"durationMinutes": 121}, "exceeds"),
+        ({"durationMinutes": 120, "recoveryMinutes": 1}, "exceeds"),
         ({"durationMinutes": 0}, "greater than"),
         ({"recoveryMinutes": -1}, "greater than or equal"),
         ({"actions": []}, "at least 1"),

@@ -199,11 +199,16 @@ with subtest("a combined upgrade switches on an unchanged kernel"):
     finish_build()
     assert machine.succeed("readlink -f /run/current-system").strip() == candidate
 
-with subtest("a combined upgrade reboots immediately for a changed kernel"):
+with subtest("the extra ten minutes of recovery do not extend upgrade admission"):
     machine.succeed(f"{combined}/bin/switch-to-configuration test")
     stage_kernel_change()
     machine.succeed("ln -sfn /run/staged-system /run/booted-system")
     machine.succeed(f"ln -sfn {original} {profile}")
+    machine.succeed("date --set '2026-11-28 05:46:00'")
+    machine.succeed("systemctl start nixos-upgrade", timeout=10)
+    assert machine.succeed(f"readlink -f {profile}").strip() == original
+
+with subtest("a combined upgrade reboots immediately for a changed kernel"):
     machine.succeed("date --set '2026-11-28 05:44:05'")
     machine.succeed("systemctl start --no-block nixos-upgrade")
     machine.wait_for_shutdown(timeout=timedelta(seconds=45))

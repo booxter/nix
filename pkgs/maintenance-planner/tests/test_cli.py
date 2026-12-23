@@ -43,11 +43,12 @@ def test_drift_and_regeneration(tmp_path: Path, capsys: pytest.CaptureFixture[st
 
 
 @pytest.mark.parametrize(
-    ("actions", "duration", "difference"),
+    ("actions", "duration", "recovery", "difference"),
     [
-        (["upgrade"], 30, "upgrade => upgrade → reboot"),
-        (["reboot", "upgrade"], 30, "reboot → upgrade => upgrade → reboot"),
-        (["upgrade", "reboot"], 20, "20m => 30m"),
+        (["upgrade"], 30, 0, "upgrade => upgrade → reboot"),
+        (["reboot", "upgrade"], 30, 0, "reboot → upgrade => upgrade → reboot"),
+        (["upgrade", "reboot"], 20, 0, "20m => 30m"),
+        (["upgrade", "reboot"], 30, 5, "35m => 30m"),
     ],
 )
 def test_drift_without_a_start_change(
@@ -55,11 +56,17 @@ def test_drift_without_a_start_change(
     capsys: pytest.CaptureFixture[str],
     actions: list[str],
     duration: int,
+    recovery: int,
     difference: str,
 ) -> None:
     path = tmp_path / "inventory" / "maintenance-schedules.json"
     path.parent.mkdir()
-    old = {"start": "03:30", "actions": actions, "durationMinutes": duration, "recoveryMinutes": 0}
+    old = {
+        "start": "03:30",
+        "actions": actions,
+        "durationMinutes": duration,
+        "recoveryMinutes": recovery,
+    }
     path.write_text(json.dumps({"a": {"upgrade": old}}))
 
     source = tmp_path / "input.json"

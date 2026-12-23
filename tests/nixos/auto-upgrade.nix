@@ -151,11 +151,12 @@ pkgs.testers.runNixOSTest {
       specialisation.updated.configuration.systemd.services.nixos-reboot-if-needed.environment.GUARD_VERSION =
         lib.mkForce "updated";
       specialisation.combined.configuration = {
+        host.maintenance.jobs.upgrade.recoveryMinutes = 10;
         _module.args.fleetInventory = lib.mkForce {
           maintenanceSchedules.machine.upgrade = {
             start = "05:15";
             durationMinutes = 30;
-            recoveryMinutes = 5;
+            recoveryMinutes = 10;
             actions = [
               "upgrade"
               "reboot"

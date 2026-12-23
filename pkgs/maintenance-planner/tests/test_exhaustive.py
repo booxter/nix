@@ -31,7 +31,8 @@ def test_small_fleets() -> None:
         jobs = {
             str(index): {
                 "window": "night",
-                "durationMinutes": length,
+                "durationMinutes": 1,
+                "recoveryMinutes": length - 1,
                 "resources": {"hosts": {"storage": "exclusive" if exclusive[index] else "shared"}},
                 "after": ["0"] if ordered and index == 1 else [],
             }
