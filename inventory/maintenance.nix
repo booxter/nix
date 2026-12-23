@@ -14,7 +14,7 @@ let
   ];
 in
 {
-  windows = {
+  windows = rec {
     overnight = {
       start = "00:00";
       end = "07:00";
@@ -28,6 +28,7 @@ in
         "Sun"
       ];
     };
+    sunday = weekend // { weekdays = [ "Sun" ]; };
   }
   // builtins.listToAttrs (
     map (day: {
