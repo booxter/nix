@@ -204,7 +204,22 @@
     "url": "https://releases.nixos.org/nixpkgs/26.11/nixpkgs-26.11pre1132891.5cad52ae6d68/nixexprs.tar.zst?lastModified=1797914135&rev=5cad52ae6d6826c2a749ba4285e2fbfa8dd8fc01",
     "rev": "5cad52ae6d6826c2a749ba4285e2fbfa8dd8fc01",
     "narHash": "sha256-9MV0y58Mepob+/f9LMrAuGF+Z0k2K1SePIJoj93FmjA=",
-    "lastModified": 1797914135
+    "lastModified": 1797914135,
+    "patched": {
+      "path": "/nix/store/iysbam5m53kwapsldxkvpkzvxzsa0pa5-source",
+      "narHash": "sha256-mfRi3bGDSwqUodbCWVhEeg7R9KWkqE2OS3HEwfajOm4=",
+      "lastModified": 1797914135,
+      "patches": [
+        {
+          "source": "https://github.com/NixOS/nixpkgs/pull/598186",
+          "url": "https://github.com/NixOS/nixpkgs/pull/598186",
+          "file": "patches/nixpkgs/pr-598186.patch",
+          "sha256": "d29f7211acb13a35749f0fffc62ee19ecf74647112c0cf3d030bd92f861a9c6b",
+          "head": "ef27d91a85770f5b90fb6c0085bfe8fed6456a4d"
+        }
+      ],
+      "diff": "cf94c8c66d4e6a929610ffa74d330abb599fa16ea359a086020892451ee0421e"
+    }
   },
   "nixpkgs-unstable": {
     "type": "tarball",

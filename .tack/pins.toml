@@ -10,6 +10,7 @@ systems = "systems"
 
 [inputs.nixpkgs]
 url = "https://channels.nixos.org/nixpkgs-26.11/nixexprs.tar.zst"
+patches = ["https://github.com/NixOS/nixpkgs/pull/598186"]
 
 [inputs.nixpkgs-unstable]
 url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
