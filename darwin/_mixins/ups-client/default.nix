@@ -26,6 +26,10 @@ let
 in
 {
   config = lib.mkIf (server != null) {
+    # UID 536 is already assigned to the LAN/WAN accounting service.
+    ids.uids.nutmon = lib.mkForce 539;
+    ids.gids.nutmon = lib.mkForce 539;
+
     sops.secrets.${monitorPasswordSecret} = lib.mkIf (!useLiteralPassword) {
       owner = "root";
       group = "wheel";
