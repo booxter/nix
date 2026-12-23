@@ -311,5 +311,49 @@ func StorageOverview(config Config) (dashboard.Dashboard, error) {
 		}
 	}
 
+	addScrubPanels(builder, layout, datasource)
 	return builder.Build()
+}
+
+func addScrubPanels(builder *dashboard.DashboardBuilder, layout *panelLayout, datasource common.DataSourceRef) {
+	const legend = "{{instance}} {{mountpoint}}"
+	metric := func(name string, matchers ...string) string {
+		return nodeMetric("host_observability_btrfs_scrub_"+name, matchers...)
+	}
+	done := metric("bytes_scrubbed")
+	total := metric("bytes_to_scrub")
+	speed := nodeMetric("btrfs_scrub:bytes_per_second")
+
+	// Btrfs estimates the total from filesystem usage. A finished scrub can
+	// have checked fewer bytes than that estimate.
+	finished := "max without(status) (" + metric("status", `status="finished"`) + ")"
+	progress := "100 * " + finished + " or clamp_max(100 * " + done + " / (" + total + " > 0), 100)"
+
+	health := layout.row(5, 8, 6, 10)
+	builder.WithPanel(valueStat(ValueStatOptions{
+		ID: health[0].ID, Grid: health[0].Grid, Title: "Btrfs Scrub Status",
+		Expression: metric("status"), Legend: legend + " · {{status}}",
+		TextMode: common.BigValueTextModeName, DataSource: datasource,
+	})).WithPanel(valueStat(ValueStatOptions{
+		ID: health[1].ID, Grid: health[1].Grid, Title: "Time Since Last Successful Scrub",
+		Expression: "time() - (" + metric("last_success_timestamp_seconds") + " > 0)",
+		Legend:     legend, Unit: units.DurationInDaysHoursMinutesSeconds, DataSource: datasource,
+	})).WithPanel(valueStat(ValueStatOptions{
+		ID: health[2].ID, Grid: health[2].Grid, Title: "Btrfs Scrub Errors",
+		Expression: metric("errors"), Legend: legend + " · {{type}}", Unit: units.Short,
+		Thresholds: greenToRedThreshold(1), DataSource: datasource,
+	}))
+
+	work := layout.row(5, 8, 8, 8)
+	builder.WithPanel(valueStat(ValueStatOptions{
+		ID: work[0].ID, Grid: work[0].Grid, Title: "Btrfs Scrub Progress",
+		Expression: progress, Legend: legend, Unit: units.Percent, DataSource: datasource,
+	})).WithPanel(valueStat(ValueStatOptions{
+		ID: work[1].ID, Grid: work[1].Grid, Title: "Btrfs Scrub Throughput (15m)",
+		Expression: speed, Legend: legend, Unit: units.BytesPerSecondSI, DataSource: datasource,
+	})).WithPanel(valueStat(ValueStatOptions{
+		ID: work[2].ID, Grid: work[2].Grid, Title: "Estimated Scrub Time Remaining",
+		Expression: "clamp_min(" + total + " - " + done + ", 0) / (" + speed + " > 0)",
+		Legend:     legend, Unit: units.DurationInDaysHoursMinutesSeconds, DataSource: datasource,
+	}))
 }
