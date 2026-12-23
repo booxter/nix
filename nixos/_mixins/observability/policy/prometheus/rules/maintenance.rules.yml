@@ -1,0 +1,25 @@
+groups:
+  - name: maintenance
+    interval: 30s
+    rules:
+      - alert: MaintenanceJobOverrun
+        # A running job was only known to be active at its last scrape.
+        # Keep completed overruns visible for an hour, even for weekly jobs.
+        expr: |
+          (
+            (
+              timestamp(nixos_maintenance_running_start_timestamp_seconds{scrape_profile="node"})
+              - nixos_maintenance_running_start_timestamp_seconds{scrape_profile="node"}
+            )
+            or
+            (
+              nixos_maintenance_last_duration_seconds{scrape_profile="node"}
+              and (nixos_maintenance_last_finish_timestamp_seconds{scrape_profile="node"} > time() - 3600)
+            )
+          ) - nixos_maintenance_planned_duration_seconds{scrape_profile="node"} > 0
+        labels:
+          severity: warning
+          category: maintenance
+        annotations:
+          summary: "{{ $labels.maintenance_job }} exceeded its reservation on {{ $labels.instance }}"
+          description: "The job exceeded its planned duration by {{ $value | humanizeDuration }}. Check the job logs before adjusting the reservation."
