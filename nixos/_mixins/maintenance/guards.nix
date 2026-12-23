@@ -6,6 +6,7 @@
 }:
 let
   guards = config.host.maintenance.guards;
+  inherit (config.host.maintenance) guardedUnits guardedUsers;
   tools = pkgs.callPackage ../auto-upgrade/package {
     atomicFileWrites = pkgs.atomic-file-writes;
   };
@@ -17,6 +18,32 @@ let
   '';
 in
 {
+  options.host.maintenance.guardedUnits = lib.mkOption {
+    type = with lib.types; listOf nonEmptyStr;
+    default = [ ];
+    description = "Defer maintenance while these units are queued or running.";
+  };
+  options.host.maintenance.guardedUsers = lib.mkOption {
+    type = with lib.types; listOf nonEmptyStr;
+    default = [ ];
+    description = "Defer maintenance while these accounts have a running systemd user manager.";
+  };
+
+  config.host.maintenance.guards.systemd = lib.mkIf (guardedUnits != [ ] || guardedUsers != [ ]) (
+    [
+      (lib.getExe tools)
+      "check-units"
+    ]
+    ++ lib.concatMap (unit: [
+      "--unit"
+      unit
+    ]) guardedUnits
+    ++ lib.concatMap (user: [
+      "--user"
+      user
+    ]) guardedUsers
+  );
+
   options.host.maintenance.guards = lib.mkOption {
     type = with lib.types; attrsOf (nonEmptyListOf nonEmptyStr);
     default = { };

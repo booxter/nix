@@ -18,6 +18,7 @@ from .reboot import (
     wait_for_guards,
     window_remaining,
 )
+from .units import Systemd, check_units
 from .upgrade import NixUpgrade, UpgradePlan, upgrade
 
 
@@ -30,6 +31,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     guard = commands.add_parser("guard", help="reject maintenance during an active hold")
     guard.add_argument("--config", required=True, type=Path)
+
+    units = commands.add_parser("check-units", help="defer maintenance while units are busy")
+    units.add_argument("--unit", action="append", default=[])
+    units.add_argument("--user", action="append", default=[])
 
     holds = commands.add_parser("write-hold-metrics", help="export the current hold state")
     holds.add_argument("--config", required=True, type=Path)
@@ -73,6 +78,8 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
         return 0
     if args.command == "guard":
         return guard(UpgradeConfig.load(args.config), today, stderr)
+    if args.command == "check-units":
+        return check_units(Systemd(), args.unit, args.user, stderr)
     if args.command == "write-hold-metrics":
         write_hold_metrics(args.output, UpgradeConfig.load(args.config), today)
         return 0
