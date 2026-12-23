@@ -39,6 +39,21 @@ pkgs.testers.runNixOSTest {
       };
       services.timesyncd.enable = false;
       nix.package = pkgs.nixVersions.stable;
+      # QEMU boots the kernel directly. The test disk has no GRUB embedding area.
+      boot.loader.grub.device = lib.mkOverride 5 "nodev";
+
+      # Simulate a build that finishes outside the assigned slot, then
+      # use the real rebuild activation path with a local store target.
+      systemd.services.nixos-upgrade = {
+        environment.GUARD_VERSION = "upgrade";
+        script = lib.mkForce ''
+          if test -e /run/slow-build; then
+            date --set '2026-11-28 05:46:00'
+          fi
+          exec nixos-rebuild switch --store-path "$(readlink -f /run/current-system)"
+        '';
+        path = [ pkgs.nixos-rebuild ];
+      };
 
       systemd.services.nixos-reboot-if-needed = {
         environment.GUARD_VERSION = "initial";

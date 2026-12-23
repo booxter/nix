@@ -9,6 +9,7 @@ def md_value(field):
 
 
 def check_reboot_held_during_reshape():
+    machine.succeed("date --set '2026-11-28 05:20:00'")
     machine.succeed("rm -f /run/upgrade-ran /run/reboot-ran")
     machine.succeed("systemctl start nixos-upgrade nixos-reboot-if-needed")
     machine.succeed("test -e /run/upgrade-ran")
@@ -53,8 +54,7 @@ with subtest("active and paused reshapes hold reboots while upgrades run"):
     assert md_value("reshape_position") != "none"
     check_reboot_held_during_reshape()
     machine.succeed("umount /bulk")
-    machine.succeed("systemctl reboot", timeout=10)
-    machine.wait_for_shutdown()
+    machine.shutdown()
     machine.start()
 
 with subtest("unfinished reshape does not prevent SSH after reboot"):
@@ -88,7 +88,7 @@ with subtest("operator recovery resumes reshape and preserves data"):
 
 with subtest("vacations independently hold maintenance after reshape completes"):
     current_time = machine.succeed("date +%s").strip()
-    machine.succeed("date --set '2020-01-02 12:00:00'")
+    machine.succeed("date --set '2020-01-02 05:20:00'")
     machine.succeed("rm /run/upgrade-ran /run/reboot-ran")
     machine.succeed("systemctl start nixos-upgrade nixos-reboot-if-needed")
     machine.fail("test -e /run/upgrade-ran")
@@ -98,8 +98,7 @@ with subtest("vacations independently hold maintenance after reshape completes")
     machine.succeed("test -e /run/upgrade-ran; test -e /run/reboot-ran")
 
 with subtest("completed array assembles automatically on subsequent boots"):
-    machine.succeed("systemctl reboot", timeout=10)
-    machine.wait_for_shutdown()
+    machine.shutdown()
     machine.start()
     machine.wait_for_unit("bulk-consumer.service")
     machine.wait_for_open_port(22)

@@ -11,7 +11,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
-from auto_upgrade_tools.model import RebootConfig
+from auto_upgrade_tools.model import MaintenanceWindow
 from auto_upgrade_tools.reboot import (
     REBOOT_MESSAGE,
     CommandGuardRunner,
@@ -87,13 +87,13 @@ def profiles(tmp_path: Path) -> tuple[Path, Path]:
 
 
 @pytest.fixture
-def config() -> RebootConfig:
-    return RebootConfig(start=time(3, 30), end=time(6, 30), guards=(("playback",),))
+def config() -> MaintenanceWindow:
+    return MaintenanceWindow(start=time(3, 30), end=time(6, 30), guards=(("playback",),))
 
 
 @pytest.mark.parametrize("idle_at", [local_time(3, 45), local_time(6, 28, 59)])
 def test_playback_clearing_in_time_schedules_one_reboot(
-    profiles: tuple[Path, Path], config: RebootConfig, idle_at: datetime
+    profiles: tuple[Path, Path], config: MaintenanceWindow, idle_at: datetime
 ) -> None:
     clock = Clock(local_time(3, 34))
     scheduler = Scheduler()
@@ -114,7 +114,7 @@ def test_playback_clearing_in_time_schedules_one_reboot(
 
 @pytest.mark.parametrize("idle_at", [local_time(6, 29), local_time(15, 18)])
 def test_playback_hold_expires_before_shutdown_would_exceed_window(
-    profiles: tuple[Path, Path], config: RebootConfig, idle_at: datetime
+    profiles: tuple[Path, Path], config: MaintenanceWindow, idle_at: datetime
 ) -> None:
     clock = Clock(local_time(3, 34))
     scheduler = Scheduler()
@@ -135,7 +135,7 @@ def test_playback_hold_expires_before_shutdown_would_exceed_window(
 
 @pytest.mark.parametrize("started", [local_time(3, 29), local_time(6, 29), local_time(15)])
 def test_starting_outside_window_skips_without_waiting(
-    config: RebootConfig, started: datetime
+    config: MaintenanceWindow, started: datetime
 ) -> None:
     clock = Clock(started)
     scheduler = Scheduler()
@@ -150,7 +150,7 @@ def test_starting_outside_window_skips_without_waiting(
 
 @pytest.mark.parametrize("destination", [local_time(15), local_time(4, day=29), local_time(3)])
 def test_clock_changes_during_guard_cannot_move_reboot_outside_original_window(
-    profiles: tuple[Path, Path], config: RebootConfig, destination: datetime
+    profiles: tuple[Path, Path], config: MaintenanceWindow, destination: datetime
 ) -> None:
     clock = Clock(local_time(3, 34))
     scheduler = Scheduler()
@@ -168,7 +168,7 @@ def test_clock_changes_during_guard_cannot_move_reboot_outside_original_window(
 
 
 def test_matching_profile_does_not_wait_for_playback(
-    profiles: tuple[Path, Path], config: RebootConfig
+    profiles: tuple[Path, Path], config: MaintenanceWindow
 ) -> None:
     clock = Clock(local_time(3, 34))
     scheduler = Scheduler()
@@ -195,7 +195,7 @@ def test_guard_command_expires_and_failures_are_not_ignored() -> None:
 
 
 def test_rollback_during_playback_hold_cancels_unneeded_reboot(
-    profiles: tuple[Path, Path], config: RebootConfig
+    profiles: tuple[Path, Path], config: MaintenanceWindow
 ) -> None:
     scheduler = Scheduler()
     clock = Clock(local_time(3, 34))
@@ -217,4 +217,4 @@ def test_rollback_during_playback_hold_cancels_unneeded_reboot(
 )
 def test_invalid_windows_are_rejected(start: str, end: str) -> None:
     with pytest.raises(ValidationError):
-        RebootConfig(start=start, end=end)
+        MaintenanceWindow(start=start, end=end)

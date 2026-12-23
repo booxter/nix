@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 with Path("/run/guard-starts").open("a", encoding="utf-8") as starts:
-    starts.write(os.environ["GUARD_VERSION"] + "\n")
+    starts.write(os.environ.get("GUARD_VERSION", "activation") + "\n")
 
 while not Path("/run/playback-idle").exists():
     time.sleep(0.1)

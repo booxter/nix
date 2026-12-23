@@ -3,7 +3,30 @@
 
 machine.start()
 machine.wait_for_unit("multi-user.target")
-machine.succeed("date --set '2026-11-28 03:40:00'")
+with subtest("an upgrade outside its slot skips the build and guards"):
+    machine.succeed("date --set '2026-11-28 05:14:00'")
+    machine.succeed("systemctl start nixos-upgrade", timeout=10)
+    machine.fail("test -e /run/guard-starts")
+
+with subtest("an upgrade can activate while its slot is open"):
+    machine.succeed("date --set '2026-11-28 05:20:00'; touch /run/playback-idle")
+    machine.succeed("systemctl start nixos-upgrade")
+    machine.succeed("test -s /run/guard-starts")
+
+with subtest("a build finishing late cannot activate outside its slot"):
+    machine.succeed("touch /run/slow-build")
+    machine.fail("systemctl start nixos-upgrade")
+    machine.succeed(
+        "journalctl -u nixos-upgrade --since '2026-11-28 05:46:00' "
+        "| grep 'Outside the allocated upgrade window'"
+    )
+    machine.succeed("systemctl reset-failed nixos-upgrade")
+
+with subtest("a manual switch outside the slot still checks playback"):
+    machine.succeed("rm /run/guard-starts")
+    machine.succeed("/run/current-system/bin/switch-to-configuration switch")
+    machine.succeed("test -s /run/guard-starts")
+    machine.succeed("rm /run/guard-starts /run/playback-idle")
 
 
 def stage_kernel_change():
@@ -24,7 +47,13 @@ def finish_reboot_job():
 
 stage_kernel_change()
 
+with subtest("a weekly reboot is skipped on another weekday"):
+    machine.succeed("date --set '2026-11-27 03:40:00'")
+    machine.succeed("systemctl start nixos-reboot-if-needed", timeout=10)
+    machine.fail("test -e /run/guard-starts")
+
 with subtest("deployment leaves a pending timer job alone"):
+    machine.succeed("date --set '2026-11-28 03:40:00'")
     machine.succeed("systemctl start --no-block nixos-reboot-if-needed")
     machine.wait_until_succeeds("test -s /run/guard-starts")
     invocation = machine.succeed(

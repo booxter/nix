@@ -39,21 +39,22 @@ class UpgradeConfig(BaseModel):
         return next((hold for hold in self.holds if hold.contains(day)), None)
 
 
-class RebootConfig(BaseModel):
+class MaintenanceWindow(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     start: time
     end: time
+    weekday: int | None = Field(default=None, ge=0, le=6)
     guards: tuple[Annotated[tuple[str, ...], Field(min_length=1)], ...] = ()
 
     @model_validator(mode="after")
-    def validate_window(self) -> RebootConfig:
+    def validate_window(self) -> MaintenanceWindow:
         if self.start.tzinfo is not None or self.end.tzinfo is not None:
-            raise ValueError("reboot window must use local clock times")
+            raise ValueError("maintenance window must use local clock times")
         if self.start >= self.end:
-            raise ValueError("reboot window must start and end on the same day, in order")
+            raise ValueError("maintenance window must start and end on the same day, in order")
         return self
 
     @classmethod
-    def load(cls, path: Path) -> RebootConfig:
+    def load(cls, path: Path) -> MaintenanceWindow:
         return cls.model_validate_json(path.read_text(encoding="utf-8"))

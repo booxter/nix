@@ -1,11 +1,15 @@
 {
   config,
   lib,
+  pkgs,
   fleetInventory,
   ...
 }:
 let
   guards = config.host.maintenance.guards;
+  tools = pkgs.callPackage ../auto-upgrade/package {
+    atomicFileWrites = pkgs.atomic-file-writes;
+  };
 in
 {
   imports = [
@@ -54,9 +58,14 @@ in
     description = "Conditions that must be satisfied before disruptive maintenance.";
   };
 
-  config.system.preSwitchChecks = lib.mapAttrs (_name: command: ''
-    if [ "''${2-}" = switch ]; then
-      ${lib.escapeShellArgs command}
+  # A manual deployment can run while the upgrade service is building.
+  # Only the service's own activation inherits its deadline and guard list.
+  config.system.preSwitchChecks.maintenance = ''
+    if [[ $(</proc/self/cgroup) == */nixos-upgrade.service ]]; then
+      ${lib.getExe tools} check-window --config /run/credentials/nixos-upgrade.service/window
+    elif [[ $2 == switch ]]; then
+      ${lib.concatMapStringsSep "\n" lib.escapeShellArgs (builtins.attrValues guards)}
+      :
     fi
-  '') guards;
+  '';
 }

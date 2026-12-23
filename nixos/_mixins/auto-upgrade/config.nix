@@ -30,15 +30,36 @@ let
   textfileDir = "/var/lib/prometheus-node-exporter-textfile/auto-upgrade";
   toolCommand =
     arguments: utils.escapeSystemdExecArgs ([ (lib.getExe autoUpgradeTools) ] ++ arguments);
-  rebootConfig = (pkgs.formats.json { }).generate "reboot-window.json" {
-    start = clock schedules.reboot 0;
-    end = clock schedules.reboot operationPolicy.runMinutes;
-    guards = maintenanceGuards;
-  };
+  windowConfig =
+    calendar:
+    (pkgs.formats.json { }).generate "maintenance-window.json" {
+      start = clock calendar 0;
+      end = clock calendar operationPolicy.runMinutes;
+      weekday =
+        if lib.hasInfix " " calendar then
+          {
+            Mon = 0;
+            Tue = 1;
+            Wed = 2;
+            Thu = 3;
+            Fri = 4;
+            Sat = 5;
+            Sun = 6;
+          }
+          .${builtins.substring 0 3 calendar}
+        else
+          null;
+      guards = maintenanceGuards;
+    };
+  checkWindow = toolCommand [
+    "check-window"
+    "--config"
+    "/run/credentials/nixos-upgrade.service/window"
+  ];
   rebootIfNeeded = toolCommand [
     "reboot-if-needed"
     "--config"
-    rebootConfig
+    (windowConfig schedules.reboot)
     "--shutdown-executable"
     "${config.systemd.package}/bin/shutdown"
   ];
@@ -91,9 +112,14 @@ in
       };
 
       systemd.services.nixos-upgrade = {
+        # Keep activation in the invoking unit so its pre-switch check can
+        # identify an automatic switch and use the original slot after a build.
+        environment.NIXOS_REBUILD_NO_SYSTEMD_RUN = "1";
         serviceConfig = {
           RuntimeDirectory = "nixos-upgrade";
           TimeoutStartSec = "12h";
+          LoadCredential = [ "window:${windowConfig schedules.upgrade}" ];
+          ExecCondition = upgradeConditions ++ [ checkWindow ];
         };
         path = [ pkgs.jq ];
         script = lib.mkBefore ''
@@ -104,11 +130,6 @@ in
           nix-build "$upgrade_source/.tack" -A _patched -o ${upgradeDirectory}/patched
         '';
       };
-    })
-
-    (lib.mkIf (maintenanceGuards != [ ]) {
-      systemd.services.nixos-upgrade.serviceConfig.ExecStartPre =
-        map utils.escapeSystemdExecArgs maintenanceGuards;
     })
 
     (lib.mkIf (operationPolicy.jobs ? reboot) {
@@ -135,10 +156,6 @@ in
           Unit = "nixos-reboot-if-needed.service";
         };
       };
-    })
-
-    (lib.mkIf (upgradeConditions != [ ]) {
-      systemd.services.nixos-upgrade.serviceConfig.ExecCondition = upgradeConditions;
     })
 
     (lib.mkIf metricsEnabled {

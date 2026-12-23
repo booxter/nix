@@ -10,7 +10,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
-from .model import RebootConfig
+from .model import MaintenanceWindow
 
 SYSTEM_LINKS = ("initrd", "kernel", "kernel-modules")
 REBOOT_MESSAGE = "Rebooting to activate staged NixOS kernel, initrd, or module upgrade"
@@ -63,22 +63,20 @@ class ShutdownCommand:
         )
 
 
-def schedule_reboot_if_needed(
-    scheduler: RebootScheduler,
-    config: RebootConfig,
-    guard_runner: GuardRunner,
+def window_remaining(
+    config: MaintenanceWindow,
     *,
     now: Callable[[], datetime] = local_now,
-    booted_system: Path = Path("/run/booted-system"),
-    current_system: Path = Path("/nix/var/nix/profiles/system"),
-) -> RebootResult:
+    reserve_minutes: int = 0,
+) -> Callable[[], float]:
     started = now()
+    if config.weekday is not None and config.weekday != started.weekday():
+        return lambda: 0
     opens = datetime.combine(started.date(), config.start, started.tzinfo)
 
-    # Pin this invocation to today's window, including shutdown's +1 minute.
     # A guard that crosses midnight must not borrow the following night's slot.
     deadline = datetime.combine(started.date(), config.end, started.tzinfo) - timedelta(
-        minutes=SHUTDOWN_DELAY_MINUTES
+        minutes=reserve_minutes
     )
 
     def remaining_seconds() -> float:
@@ -87,23 +85,41 @@ def schedule_reboot_if_needed(
             return 0
         return (deadline - current).total_seconds()
 
-    if remaining_seconds() <= 0:
-        return RebootResult.WINDOW_CLOSED
-    if not reboot_required(booted_system, current_system):
-        return RebootResult.NOT_NEEDED
+    return remaining_seconds
 
+
+def guards_clear(
+    config: MaintenanceWindow, guard_runner: GuardRunner, remaining_seconds: Callable[[], float]
+) -> bool:
     for command in config.guards:
         remaining = remaining_seconds()
         if remaining <= 0 or not guard_runner.run(command, remaining):
-            return RebootResult.WINDOW_CLOSED
+            return False
+    return remaining_seconds() > 0
+
+
+def schedule_reboot_if_needed(
+    scheduler: RebootScheduler,
+    config: MaintenanceWindow,
+    guard_runner: GuardRunner,
+    *,
+    now: Callable[[], datetime] = local_now,
+    booted_system: Path = Path("/run/booted-system"),
+    current_system: Path = Path("/nix/var/nix/profiles/system"),
+) -> RebootResult:
+    remaining = window_remaining(config, now=now, reserve_minutes=SHUTDOWN_DELAY_MINUTES)
+    if remaining() <= 0:
+        return RebootResult.WINDOW_CLOSED
+    if not reboot_required(booted_system, current_system):
+        return RebootResult.NOT_NEEDED
+    if not guards_clear(config, guard_runner, remaining):
+        return RebootResult.WINDOW_CLOSED
 
     # Deployment may have changed the selected profile while playback held us.
     if not reboot_required(booted_system, current_system):
         return RebootResult.NOT_NEEDED
 
-    # Playback may have cleared only after the deadline, or the clock may have moved.
-    if remaining_seconds() <= 0:
+    if remaining() <= 0:
         return RebootResult.WINDOW_CLOSED
-
     scheduler.schedule(REBOOT_MESSAGE)
     return RebootResult.SCHEDULED

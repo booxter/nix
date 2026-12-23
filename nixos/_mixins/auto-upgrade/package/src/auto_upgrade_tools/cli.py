@@ -9,8 +9,14 @@ from pathlib import Path
 from typing import TextIO
 
 from .metrics import hold_description, write_hold_metrics, write_reboot_metric, write_success_metric
-from .model import RebootConfig, UpgradeConfig
-from .reboot import CommandGuardRunner, ShutdownCommand, schedule_reboot_if_needed
+from .model import MaintenanceWindow, UpgradeConfig
+from .reboot import (
+    CommandGuardRunner,
+    ShutdownCommand,
+    guards_clear,
+    schedule_reboot_if_needed,
+    window_remaining,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,6 +40,9 @@ def build_parser() -> argparse.ArgumentParser:
     pending.add_argument(
         "--current-system", type=Path, default=Path("/nix/var/nix/profiles/system")
     )
+
+    window = commands.add_parser("check-window", help="wait for guards within the upgrade slot")
+    window.add_argument("--config", required=True, type=Path)
 
     reboot = commands.add_parser("reboot-if-needed", help="schedule a reboot for a changed system")
     reboot.add_argument("--config", required=True, type=Path)
@@ -65,10 +74,16 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
             args.output, args.state, int(time.time()), args.booted_system, args.current_system
         )
         return 0
+    if args.command == "check-window":
+        window = MaintenanceWindow.load(args.config)
+        if guards_clear(window, CommandGuardRunner(), window_remaining(window)):
+            return 0
+        print("Outside the allocated upgrade window.", file=stderr)
+        return 1
     if args.command == "reboot-if-needed":
         result = schedule_reboot_if_needed(
             ShutdownCommand(args.shutdown_executable),
-            RebootConfig.load(args.config),
+            MaintenanceWindow.load(args.config),
             CommandGuardRunner(),
         )
         print(result)
