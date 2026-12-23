@@ -17,8 +17,23 @@ let
       clientRealm = config.host.realm;
       serverRealm = fleetInventory.hosts.${serverName}.realm;
     };
-  monitorPassword =
-    if useLiteralPassword then "upsslave123" else config.sops.placeholder.${monitorPasswordSecret};
+  passwordFile =
+    if useLiteralPassword then
+      pkgs.writeText "upsclient.pass" "upsslave123"
+    else
+      config.sops.secrets.${monitorPasswordSecret}.path;
+  # Keep the rendered secret on the SOPS RAM disk, outside its numbered generations.
+  monitorConfig =
+    if useLiteralPassword then "/var/run/nut-upsmon.conf" else "/run/secrets.d/nut-upsmon.conf";
+  installer = import ./install-config.nix {
+    inherit pkgs;
+    ups = "${server.deviceName}@${siteNetwork.addressFor serverName}";
+  };
+  installConfig = lib.escapeShellArgs [
+    (lib.getExe installer)
+    passwordFile
+    monitorConfig
+  ];
   shutdownDelay = config.host.power.shutdown.delaySeconds;
 in
 {
@@ -29,7 +44,7 @@ in
       MODE = netclient
     '';
 
-    environment.etc."nut/upsmon.conf".source = config.sops.templates."nut-upsmon.conf".path;
+    environment.etc."nut/upsmon.conf".source = monitorConfig;
 
     sops.secrets.${monitorPasswordSecret} = lib.mkIf (!useLiteralPassword) {
       owner = "root";
@@ -37,22 +52,10 @@ in
       mode = "0400";
     };
 
-    sops.templates."nut-upsmon.conf" = {
-      owner = "root";
-      group = "wheel";
-      mode = "0400";
-      content = ''
-        MINSUPPLIES 1
-        MONITOR ${server.deviceName}@${siteNetwork.addressFor serverName} 1 upsslave ${monitorPassword} slave
-        NOTIFYCMD ${pkgs.nut}/bin/upssched
-        NOTIFYFLAG ONBATT SYSLOG+EXEC
-        NOTIFYFLAG ONLINE SYSLOG+EXEC
-        NOTIFYFLAG LOWBATT SYSLOG+EXEC
-        POWERDOWNFLAG /var/lib/nut/upsmon.powerdown
-        RUN_AS_USER root
-        SHUTDOWNCMD /sbin/shutdown -h now
-      '';
-    };
+    # SOPS installs secrets at mkAfter (1500). A rotation leaves the plist unchanged.
+    system.activationScripts.postActivation.text = lib.mkOrder 1600 ''
+      ${installConfig} /bin/launchctl kickstart -k system/${config.launchd.daemons.nut-upsmon.serviceConfig.Label}
+    '';
 
     environment.etc."nut/upssched.conf".text = ''
       CMDSCRIPT /etc/nut/upssched-cmd
@@ -94,10 +97,13 @@ in
     };
 
     launchd.daemons.nut-upsmon = {
-      command = lib.escapeShellArgs [
-        "${pkgs.nut}/sbin/upsmon"
-        "-D"
-      ];
+      command = toString (
+        pkgs.writeShellScript "start-upsmon" ''
+          set -e
+          ${installConfig}
+          exec ${pkgs.nut}/sbin/upsmon -D
+        ''
+      );
       serviceConfig = {
         RunAtLoad = true;
         KeepAlive = true;
