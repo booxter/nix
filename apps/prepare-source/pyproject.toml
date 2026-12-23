@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prepare-source"
+version = "0.1.0"
+requires-python = ">=3.13"
+
+[project.scripts]
+prepare-source = "prepare_source:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-q --cov=prepare_source --cov-report=term-missing --cov-fail-under=70"
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
