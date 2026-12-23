@@ -25,7 +25,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-      - run: nix-build .tack -A _patched -o .tack/patched
+      - run: nix run .#prepare-source
       - id: targets
         run: |
           targets="$(nix eval --json .#lib.ci.diffTargets)"
