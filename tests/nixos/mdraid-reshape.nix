@@ -79,12 +79,7 @@ pkgs.testers.runNixOSTest {
         };
       };
 
-      # Exercise the real service conditions without downloading an upgrade or
-      # rebooting the VM while the test is checking the guarded operation.
-      systemd.services.nixos-upgrade.serviceConfig = {
-        ExecStart = lib.mkForce "${pkgs.coreutils}/bin/touch /run/upgrade-ran";
-        ExecStartPost = lib.mkForce [ ];
-      };
+      # Observe when the reboot is allowed without restarting the VM.
       systemd.services.nixos-reboot-if-needed.serviceConfig.ExecStart =
         lib.mkForce "${pkgs.coreutils}/bin/touch /run/reboot-ran";
       systemd.timers.nixos-upgrade.wantedBy = lib.mkForce [ ];
