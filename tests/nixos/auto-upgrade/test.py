@@ -138,13 +138,14 @@ def stage_kernel_change():
 
 stage_kernel_change()
 
-with subtest("a weekly reboot is skipped on another weekday"):
-    machine.succeed("date --set '2026-11-27 03:40:00'")
-    machine.succeed("systemctl start nixos-reboot-if-needed", timeout=10)
-    machine.fail("test -e /run/guard-starts")
+with subtest("a weekly reboot waits for its own slot after the upgrade"):
+    for moment in ("2026-11-26 05:55:00", "2026-11-28 05:44:00", "2026-11-28 06:25:00"):
+        machine.succeed(f"date --set '{moment}'")
+        machine.succeed("systemctl start nixos-reboot-if-needed", timeout=10)
+        machine.fail("test -e /run/guard-starts")
 
 with subtest("deployment leaves a pending timer job alone"):
-    machine.succeed("date --set '2026-11-28 03:40:00'")
+    machine.succeed("date --set '2026-11-28 05:55:00'")
     machine.succeed("systemctl start --no-block nixos-reboot-if-needed")
     machine.wait_until_succeeds("test -s /run/guard-starts")
     invocation = machine.succeed(
@@ -169,10 +170,10 @@ with subtest("deployment leaves a pending timer job alone"):
 with subtest("the deployed guard can wait until the end of the 40-minute reboot slot"):
     stage_kernel_change()
     machine.succeed("rm /run/playback-idle /run/guard-starts")
-    machine.succeed("date --set '2026-11-28 04:09:56'")
+    machine.succeed("date --set '2026-11-28 06:24:56'")
     machine.succeed("systemctl start nixos-reboot-if-needed", timeout=15)
     assert machine.succeed("cat /run/guard-starts") == "updated\n"
-    assert machine.succeed("date +%H:%M").strip() == "04:10"
+    assert machine.succeed("date +%H:%M").strip() == "06:25"
 
 with subtest("starting outside the window does not wait or schedule a reboot"):
     machine.succeed("rm /run/guard-starts")
@@ -181,7 +182,7 @@ with subtest("starting outside the window does not wait or schedule a reboot"):
     machine.fail("test -e /run/guard-starts")
 
 with subtest("the next scheduled night can reboot immediately in the last minute"):
-    machine.succeed("date --set '2026-12-05 04:09:05'")
+    machine.succeed("date --set '2026-12-05 06:24:05'")
     machine.succeed("touch /run/playback-idle")
     machine.succeed("systemctl start --no-block nixos-reboot-if-needed")
     # QEMU exits on reboot. A delayed shutdown would miss this deadline.

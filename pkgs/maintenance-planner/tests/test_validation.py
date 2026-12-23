@@ -2,12 +2,17 @@ import os
 from pathlib import Path
 
 import pytest
+from maintenance_planner.cli import plan
 from maintenance_planner.models import Fleet
 from maintenance_planner.validation import validate
 
 
 def test_nix_input() -> None:
     fleet = Fleet.model_validate_json(Path(os.environ["MAINTENANCE_INPUT"]).read_bytes())
+    schedule = plan(fleet)
+    assert schedule["source"]["backup"].actions == ["backup"]
+    assert schedule["storage"]["upgrade"].actions == ["upgrade"]
+    assert schedule["storage"]["reboot"].actions == ["reboot"]
     storage = {"upgrade": "05:00", "reboot": "Sat 05:30"}
     validate(fleet, {"source": {"backup": "06:45"}, "storage": storage})
     with pytest.raises(ValueError, match="outside window"):
@@ -60,6 +65,7 @@ def test_week_boundary_and_cross_host_dependency() -> None:
         ({"window": "missing"}, "unknown window"),
         ({"durationMinutes": 121}, "exceeds"),
         ({"durationMinutes": 0}, "greater than"),
+        ({"actions": []}, "at least 1"),
         ({"resources": {"hosts": {"b": "shared"}}}, "unknown hosts"),
         ({"after": ["missing"]}, "unknown job"),
         ({"after": ["two"]}, "cycle"),

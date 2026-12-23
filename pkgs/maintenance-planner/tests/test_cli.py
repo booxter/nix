@@ -40,3 +40,42 @@ def test_drift_and_regeneration(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert run(args, write=True, root=tmp_path) == 1
     assert "exceeds" in capsys.readouterr().err
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    ("actions", "duration", "difference"),
+    [
+        (["upgrade"], 30, "upgrade => upgrade → reboot"),
+        (["reboot", "upgrade"], 30, "reboot → upgrade => upgrade → reboot"),
+        (["upgrade", "reboot"], 20, "20m => 30m"),
+    ],
+)
+def test_drift_without_a_start_change(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    actions: list[str],
+    duration: int,
+    difference: str,
+) -> None:
+    path = tmp_path / "inventory" / "maintenance-schedules.json"
+    path.parent.mkdir()
+    old = {"start": "03:30", "actions": actions, "durationMinutes": duration}
+    path.write_text(json.dumps({"a": {"upgrade": old}}))
+
+    source = tmp_path / "input.json"
+    job = {"window": "night", "durationMinutes": 30, "actions": ["upgrade", "reboot"]}
+    fleet = {
+        "windows": {"night": {"start": "03:30", "end": "04:00"}},
+        "hosts": {"a": {"upgrade": job}},
+    }
+    source.write_text(json.dumps({"home": fleet}))
+    args = [str(source)]
+    assert run(args, write=False, root=tmp_path) == 1
+    assert difference in capsys.readouterr().out
+    assert run(args, write=True, root=tmp_path) == 0
+    assert json.loads(path.read_bytes())["a"]["upgrade"] == {
+        "start": "03:30",
+        "durationMinutes": 30,
+        "actions": ["upgrade", "reboot"],
+    }
+    assert run(args, write=False, root=tmp_path) == 0

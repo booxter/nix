@@ -38,7 +38,7 @@ pkgs.testers.runNixOSTest {
           actions = [ "upgrade" ];
         };
         reboot = {
-          start = "Sat 03:30";
+          start = "Sat 05:45";
           durationMinutes = 40;
           actions = [ "reboot" ];
         };
