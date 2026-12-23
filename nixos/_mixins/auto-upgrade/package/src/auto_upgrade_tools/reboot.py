@@ -116,11 +116,10 @@ def schedule_reboot_if_needed(
     config: MaintenanceWindow,
     guard_runner: GuardRunner,
     *,
-    now: Callable[[], datetime] = local_now,
+    remaining: Callable[[], float],
     booted_system: Path = Path("/run/booted-system"),
     current_system: Path = Path("/nix/var/nix/profiles/system"),
 ) -> RebootResult:
-    remaining = window_remaining(config, now=now)
     if remaining() <= 0:
         return RebootResult.WINDOW_CLOSED
     if not reboot_required(booted_system, current_system):

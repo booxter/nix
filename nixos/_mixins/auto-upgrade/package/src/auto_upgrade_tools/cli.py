@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -17,11 +18,15 @@ from .reboot import (
     wait_for_guards,
     window_remaining,
 )
+from .upgrade import NixUpgrade, UpgradePlan, upgrade
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Manage NixOS auto-upgrade state.")
     commands = parser.add_subparsers(dest="command", required=True)
+
+    update = commands.add_parser("upgrade", help="build and activate the scheduled upgrade")
+    update.add_argument("--config", required=True, type=Path)
 
     guard = commands.add_parser("guard", help="reject maintenance during an active hold")
     guard.add_argument("--config", required=True, type=Path)
@@ -64,6 +69,15 @@ def guard(config: UpgradeConfig, today: date, stderr: TextIO) -> int:
 def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
     args = build_parser().parse_args(arguments)
     today = datetime.now(UTC).astimezone().date()
+    if args.command == "upgrade":
+        result = upgrade(
+            UpgradePlan.load(args.config),
+            NixUpgrade(Path(os.environ["RUNTIME_DIRECTORY"])),
+            CommandGuardRunner(),
+            ShutdownCommand(Path("shutdown")),
+        )
+        print(result)
+        return 0
     if args.command == "guard":
         return guard(UpgradeConfig.load(args.config), today, stderr)
     if args.command == "write-hold-metrics":
@@ -87,10 +101,12 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
         print("Outside the allocated upgrade window.", file=stderr)
         return 1
     if args.command == "reboot-if-needed":
+        window = MaintenanceWindow.load(args.config)
         result = schedule_reboot_if_needed(
             ShutdownCommand(args.shutdown_executable),
-            MaintenanceWindow.load(args.config),
+            window,
             CommandGuardRunner(),
+            remaining=window_remaining(window),
         )
         print(result)
         return 0

@@ -18,6 +18,7 @@ from auto_upgrade_tools.reboot import (
     RebootResult,
     schedule_reboot_if_needed,
     wait_for_guards,
+    window_remaining,
 )
 from pydantic import ValidationError
 
@@ -103,7 +104,7 @@ def test_playback_clearing_in_time_schedules_one_reboot(
         scheduler,
         config,
         Playback(clock, idle_at),
-        now=clock.now,
+        remaining=window_remaining(config, now=clock.now),
         booted_system=profiles[0],
         current_system=profiles[1],
     )
@@ -124,7 +125,7 @@ def test_playback_hold_expires_at_window_end(
         scheduler,
         config,
         Playback(clock, idle_at),
-        now=clock.now,
+        remaining=window_remaining(config, now=clock.now),
         booted_system=profiles[0],
         current_system=profiles[1],
     )
@@ -141,7 +142,10 @@ def test_starting_outside_window_skips_without_waiting(
     clock = Clock(started)
     scheduler = Scheduler()
     result = schedule_reboot_if_needed(
-        scheduler, config, Playback(clock, local_time(16)), now=clock.now
+        scheduler,
+        config,
+        Playback(clock, local_time(16)),
+        remaining=window_remaining(config, now=clock.now),
     )
 
     assert result == RebootResult.WINDOW_CLOSED
@@ -159,7 +163,7 @@ def test_clock_changes_during_guard_cannot_move_reboot_outside_original_window(
         scheduler,
         config,
         ClockJump(clock, destination),
-        now=clock.now,
+        remaining=window_remaining(config, now=clock.now),
         booted_system=profiles[0],
         current_system=profiles[1],
     )
@@ -177,7 +181,7 @@ def test_matching_profile_does_not_wait_for_playback(
         scheduler,
         config,
         Playback(clock, local_time(16)),
-        now=clock.now,
+        remaining=window_remaining(config, now=clock.now),
         booted_system=profiles[0],
         current_system=profiles[0],
     )
@@ -223,7 +227,7 @@ def test_rollback_during_playback_hold_cancels_unneeded_reboot(
         scheduler,
         config,
         Rollback(*profiles),
-        now=clock.now,
+        remaining=window_remaining(config, now=clock.now),
         booted_system=profiles[0],
         current_system=profiles[1],
     )
