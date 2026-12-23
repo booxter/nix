@@ -14,7 +14,7 @@ def example_fleet() -> Fleet:
             "upgrade": base | {"durationMinutes": 30, "resources": {"hosts": exclusive}},
             "reboot": base
             | {
-                "cadence": "weekly",
+                "every": {"weeks": 1},
                 "resources": {"hosts": exclusive, "groups": {"cluster": "exclusive"}},
             },
             "dump": base,
@@ -53,7 +53,7 @@ def test_parallel_uploads_between_storage_recovery_and_sunday_pruning() -> None:
         storage[f"upload-{client}"] = daily | {"after": [f"{client}.backup"]}
         storage[f"prune-{client}"] = {
             "window": "sunday",
-            "cadence": "weekly",
+            "every": {"weeks": 1},
             "durationMinutes": 10,
             "after": [f"upload-{client}"],
         }

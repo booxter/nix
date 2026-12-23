@@ -109,7 +109,7 @@ in
       };
       "prune-${name}" = {
         window = "sunday";
-        cadence = "weekly";
+        every.weeks = 1;
         durationMinutes = 20;
         after = [ "offload-${name}" ];
       };

@@ -25,7 +25,7 @@ def test_earliest_start_of_most_constrained_job_blocks_both_others() -> None:
 
 
 def test_weekly_dependency_belongs_to_the_day_the_window_opens() -> None:
-    job = {"window": "night", "cadence": "weekly", "durationMinutes": 15}
+    job = {"window": "night", "every": {"weeks": 1}, "durationMinutes": 15}
     fleet = Fleet.model_validate(
         {
             "windows": {"night": {"start": "23:45", "end": "00:15", "weekdays": ["Sun"]}},
@@ -100,7 +100,7 @@ def test_weekly_group_uses_both_weekend_days() -> None:
     job = {
         "window": "weekend",
         "durationMinutes": 30,
-        "cadence": "weekly",
+        "every": {"weeks": 1},
         "resources": {"groups": {"builders": "exclusive"}},
     }
     fleet = Fleet.model_validate(
@@ -126,11 +126,11 @@ def test_sunday_spill_blocks_monday(cadence: str) -> None:
             },
             "hosts": {
                 "a": {
-                    "copy": {"window": "late", "durationMinutes": 30, "cadence": "weekly"},
+                    "copy": {"window": "late", "durationMinutes": 30, "every": {"weeks": 1}},
                     "reboot": {
                         "window": "early",
                         "durationMinutes": 10,
-                        "cadence": cadence,
+                        "every": {"weeks": 1} if cadence == "weekly" else {"days": 1},
                         "resources": {"hosts": {"a": "exclusive"}},
                     },
                 }

@@ -58,12 +58,20 @@ class Resources(Declaration):
     groups: dict[Name, Mode] = Field(default_factory=dict)
 
 
+class Daily(Declaration):
+    days: Literal[1] = 1
+
+
+class Weekly(Declaration):
+    weeks: int = Field(gt=0)
+
+
 class Job(Declaration):
     window: Name
     actions: Actions | None = None
     duration_minutes: int = Field(gt=0)
     recovery_minutes: int = Field(default=0, ge=0)
-    cadence: Literal["daily", "weekly"] = "daily"
+    every: Weekly | Daily = Field(default_factory=Daily)
     resources: Resources = Field(default_factory=Resources)
     after: list[str] = Field(default_factory=list)
 
@@ -108,7 +116,7 @@ class Fleet(Declaration):
         reserved = job.duration_minutes + job.recovery_minutes
         if reserved > window.finish - minutes(window.start):
             raise ValueError(f"{key} exceeds window {job.window}")
-        daily = job.cadence == "daily"
+        daily = isinstance(job.every, Daily)
         if daily and set(window.weekdays) != set(DAYS):
             raise ValueError(f"daily {key} requires all weekdays")
         unknown = job.resources.hosts.keys() - self.hosts.keys()

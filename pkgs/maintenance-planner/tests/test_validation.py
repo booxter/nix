@@ -55,7 +55,7 @@ def test_shared_jobs_and_exact_boundaries() -> None:
 
 
 def test_week_boundary_and_cross_host_dependency() -> None:
-    job = {"window": "night", "durationMinutes": 30, "cadence": "weekly"}
+    job = {"window": "night", "durationMinutes": 30, "every": {"weeks": 1}}
     fleet = Fleet.model_validate(
         {
             "windows": {"night": {"start": "23:00", "end": "01:00", "weekdays": ["Sun"]}},
@@ -110,7 +110,7 @@ def test_daily_job_cannot_require_a_weekly_predecessor() -> None:
             "windows": {"night": {"start": "01:00", "end": "02:00"}},
             "hosts": {
                 "a": {
-                    "dump": job | {"cadence": "weekly"},
+                    "dump": job | {"every": {"weeks": 1}},
                     "copy": job | {"after": ["dump"]},
                 }
             },
