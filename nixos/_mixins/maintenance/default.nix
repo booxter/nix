@@ -10,6 +10,9 @@ let
   tools = pkgs.callPackage ../auto-upgrade/package {
     atomicFileWrites = pkgs.atomic-file-writes;
   };
+  guardConfig = (pkgs.formats.json { }).generate "maintenance-guards.json" {
+    guards = builtins.attrValues guards;
+  };
 in
 {
   imports = [
@@ -52,10 +55,10 @@ in
     fleetInventory.maintenanceSchedules.${config.networking.hostName} or { };
 
   options.host.maintenance.guards = lib.mkOption {
-    type = with lib.types; attrsOf (listOf nonEmptyStr);
+    type = with lib.types; attrsOf (nonEmptyListOf nonEmptyStr);
     default = { };
     internal = true;
-    description = "Conditions that must be satisfied before disruptive maintenance.";
+    description = "Single checks returning 0 when ready, 75 while busy, or another status on failure.";
   };
 
   # A manual deployment can run while the upgrade service is building.
@@ -64,8 +67,7 @@ in
     if [[ $(</proc/self/cgroup) == */nixos-upgrade.service ]]; then
       ${lib.getExe tools} check-window --config /run/credentials/nixos-upgrade.service/window
     elif [[ $2 == switch ]]; then
-      ${lib.concatMapStringsSep "\n" lib.escapeShellArgs (builtins.attrValues guards)}
-      :
+      ${lib.getExe tools} wait-for-guards --config ${guardConfig}
     fi
   '';
 }

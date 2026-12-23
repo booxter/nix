@@ -16,20 +16,16 @@ let
 
     (( now >= anchor && (now - anchor) / (7 * 24 * 60 * 60) % 2 == 0 ))
   '';
-  waitForRefresh = pkgs.writeShellScript "wait-for-${name}" ''
-    while true; do
-      state="$(${config.systemd.package}/bin/systemctl show --property=ActiveState --value ${name}.service)" || exit 1
+  checkRefresh = pkgs.writeShellScript "check-${name}" ''
+    state="$(${config.systemd.package}/bin/systemctl show --property=ActiveState --value ${name}.service)" || exit 1
 
-      # A oneshot stays activating while its request is running.
-      case "$state" in
-        activating|active|deactivating)
-          ${lib.getExe' pkgs.coreutils "sleep"} 30
-          ;;
-        *)
-          exit 0
-          ;;
-      esac
-    done
+    # A oneshot stays activating while its request is running.
+    case "$state" in
+      activating|active|deactivating)
+        echo "Jellyfin is refreshing language tags." >&2
+        exit 75
+        ;;
+    esac
   '';
   dependencies = [
     "jellyfin.service"
@@ -37,7 +33,7 @@ let
   ];
 in
 {
-  host.maintenance.guards.${name} = [ "${waitForRefresh}" ];
+  host.maintenance.guards.${name} = [ "${checkRefresh}" ];
 
   systemd.services.${name} = {
     description = "Force a full refresh of Jellyfin language tags";

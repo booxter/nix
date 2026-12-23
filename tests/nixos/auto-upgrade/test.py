@@ -132,15 +132,16 @@ with subtest("deployment leaves a pending timer job alone"):
         machine.succeed("systemctl show nixos-reboot-if-needed --property=InvocationID --value")
         == invocation
     )
-    assert machine.succeed("cat /run/guard-starts") == "initial\n"
     machine.fail("test -e /run/systemd/shutdown/scheduled")
 
     machine.succeed("touch /run/playback-idle")
     finish_reboot_job()
+    assert set(machine.succeed("cat /run/guard-starts").splitlines()) == {"initial"}
 
 with subtest("the next run uses the deployed definition"):
+    machine.succeed("rm /run/guard-starts")
     machine.succeed("systemctl start nixos-reboot-if-needed")
-    assert machine.succeed("cat /run/guard-starts") == "initial\nupdated\n"
+    assert machine.succeed("cat /run/guard-starts") == "updated\n"
     finish_reboot_job()
 
 with subtest("a held reboot expires before the window closes"):

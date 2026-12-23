@@ -7,8 +7,8 @@
 let
   cfg = config.host.jellyfin;
   tools = pkgs.callPackage ./packages/tools { };
-  waitForIdle = [
-    (lib.getExe' tools "wait-for-jellyfin-idle")
+  checkIdle = [
+    (lib.getExe' tools "check-jellyfin-idle")
     "--url"
     "http://127.0.0.1:8096"
     "--api-key-file"
@@ -17,6 +17,6 @@ let
 in
 {
   config = lib.mkIf (cfg != null) {
-    host.maintenance.guards.jellyfin-playback = waitForIdle;
+    host.maintenance.guards.jellyfin-playback = checkIdle;
   };
 }

@@ -17,6 +17,7 @@ from auto_upgrade_tools.reboot import (
     CommandGuardRunner,
     RebootResult,
     schedule_reboot_if_needed,
+    wait_for_guards,
 )
 from pydantic import ValidationError
 
@@ -189,9 +190,28 @@ def test_matching_profile_does_not_wait_for_playback(
 def test_guard_command_expires_and_failures_are_not_ignored() -> None:
     runner = CommandGuardRunner()
     assert not runner.run((sys.executable, "-c", "import time; time.sleep(60)"), 0.1)
+    assert not runner.run((sys.executable, "-c", "raise SystemExit(75)"), 5)
     assert runner.run((sys.executable, "-c", "pass"), 5)
     with pytest.raises(subprocess.CalledProcessError):
         runner.run((sys.executable, "-c", "raise SystemExit(1)"), 5)
+
+
+def test_wait_needs_all_guards_idle_at_once(config: MaintenanceWindow) -> None:
+    elapsed = 0.0
+
+    def advance(delay: float) -> None:
+        nonlocal elapsed
+        elapsed += delay
+
+    class BusyServices:
+        def run(self, command: Sequence[str], timeout: float) -> bool:
+            if command[0] == "playback":
+                return elapsed == 0
+            return elapsed > 0
+
+    config.guards = (("playback",), ("refresh",))
+    assert not wait_for_guards(config, BusyServices(), lambda: 45 - elapsed, sleep=advance)
+    assert elapsed == 45
 
 
 def test_rollback_during_playback_hold_cancels_unneeded_reboot(

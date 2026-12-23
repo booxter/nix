@@ -9,12 +9,12 @@ from pathlib import Path
 from typing import TextIO
 
 from .metrics import hold_description, write_hold_metrics, write_reboot_metric, write_success_metric
-from .model import MaintenanceWindow, UpgradeConfig
+from .model import GuardConfig, MaintenanceWindow, UpgradeConfig
 from .reboot import (
     CommandGuardRunner,
     ShutdownCommand,
-    guards_clear,
     schedule_reboot_if_needed,
+    wait_for_guards,
     window_remaining,
 )
 
@@ -43,6 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     window = commands.add_parser("check-window", help="wait for guards within the upgrade slot")
     window.add_argument("--config", required=True, type=Path)
+
+    wait = commands.add_parser("wait-for-guards", help="wait for manual switch readiness")
+    wait.add_argument("--config", required=True, type=Path)
 
     reboot = commands.add_parser("reboot-if-needed", help="schedule a reboot for a changed system")
     reboot.add_argument("--config", required=True, type=Path)
@@ -74,9 +77,12 @@ def run(arguments: list[str], stderr: TextIO = sys.stderr) -> int:
             args.output, args.state, int(time.time()), args.booted_system, args.current_system
         )
         return 0
+    if args.command == "wait-for-guards":
+        wait_for_guards(GuardConfig.load(args.config), CommandGuardRunner())
+        return 0
     if args.command == "check-window":
         window = MaintenanceWindow.load(args.config)
-        if guards_clear(window, CommandGuardRunner(), window_remaining(window)):
+        if wait_for_guards(window, CommandGuardRunner(), window_remaining(window)):
             return 0
         print("Outside the allocated upgrade window.", file=stderr)
         return 1
@@ -96,5 +102,6 @@ def main() -> None:
         status = run(sys.argv[1:])
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"auto-upgrade-tools: {error}", file=sys.stderr)
-        status = 1
+        # A failed check must fail ExecCondition, not silently skip the unit.
+        status = 255
     raise SystemExit(status)

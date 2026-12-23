@@ -56,7 +56,7 @@ class JellyfinApiError(RuntimeError):
 
 
 class JellyfinApi:
-    def __init__(self, base_url: str, api_key: str) -> None:
+    def __init__(self, base_url: str, api_key: str, *, timeout: int = 120) -> None:
         client = cast(NativeClient, JellyfinClient())
         client.config.app(
             "jellyfin-tools",
@@ -65,7 +65,7 @@ class JellyfinApi:
             "jellyfin-tools",
         )
         client.config.auth(base_url, "", token=api_key, ssl=False)
-        client.config.http(max_retries=0, timeout=120)
+        client.config.http(max_retries=0, timeout=timeout)
         self.api = client.jellyfin
 
     def plugins(self) -> object:

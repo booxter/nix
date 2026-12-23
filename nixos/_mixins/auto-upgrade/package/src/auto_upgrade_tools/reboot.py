@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -10,11 +12,12 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
-from .model import MaintenanceWindow
+from .model import GuardConfig, MaintenanceWindow
 
 SYSTEM_LINKS = ("initrd", "kernel", "kernel-modules")
 REBOOT_MESSAGE = "Rebooting to activate staged NixOS kernel, initrd, or module upgrade"
 SHUTDOWN_DELAY_MINUTES = 1
+POLL_SECONDS = 30
 
 
 class RebootResult(StrEnum):
@@ -46,9 +49,12 @@ class GuardRunner(Protocol):
 class CommandGuardRunner:
     def run(self, command: Sequence[str], timeout: float) -> bool:
         try:
-            subprocess.run(command, check=True, timeout=timeout)
+            result = subprocess.run(command, check=False, timeout=timeout)
         except subprocess.TimeoutExpired:
             return False
+        if result.returncode == os.EX_TEMPFAIL:
+            return False
+        result.check_returncode()
         return True
 
 
@@ -88,14 +94,28 @@ def window_remaining(
     return remaining_seconds
 
 
-def guards_clear(
-    config: MaintenanceWindow, guard_runner: GuardRunner, remaining_seconds: Callable[[], float]
+def wait_for_guards(
+    config: GuardConfig,
+    guard_runner: GuardRunner,
+    remaining_seconds: Callable[[], float] | None = None,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> bool:
-    for command in config.guards:
-        remaining = remaining_seconds()
-        if remaining <= 0 or not guard_runner.run(command, remaining):
+    # A previously idle service can become busy while another guard holds us.
+    while True:
+        for command in config.guards:
+            timeout = remaining_seconds() if remaining_seconds else POLL_SECONDS
+            if timeout <= 0:
+                return False
+            if not guard_runner.run(command, timeout):
+                break
+        else:
+            return remaining_seconds is None or remaining_seconds() > 0
+
+        delay = min(POLL_SECONDS, remaining_seconds()) if remaining_seconds else POLL_SECONDS
+        if delay <= 0:
             return False
-    return remaining_seconds() > 0
+        sleep(delay)
 
 
 def schedule_reboot_if_needed(
@@ -112,7 +132,7 @@ def schedule_reboot_if_needed(
         return RebootResult.WINDOW_CLOSED
     if not reboot_required(booted_system, current_system):
         return RebootResult.NOT_NEEDED
-    if not guards_clear(config, guard_runner, remaining):
+    if not wait_for_guards(config, guard_runner, remaining):
         return RebootResult.WINDOW_CLOSED
 
     # Deployment may have changed the selected profile while playback held us.
