@@ -1,0 +1,84 @@
+groups:
+  - name: btrfs-scrubs
+    interval: 30s
+    rules:
+      # A status file may already describe a running scrub when monitoring begins.
+      # Start the overdue clock at first observation until a completion is known.
+      - record: btrfs_scrub:completion_age_seconds
+        expr: |
+          time() - (
+            (host_observability_btrfs_scrub_last_success_timestamp_seconds{scrape_profile="node"} != 0)
+            or host_observability_btrfs_scrub_monitored_since_timestamp_seconds{scrape_profile="node"}
+          )
+      # Samples repeat between five-minute collections. Divide by the actual
+      # collection interval and ignore counter resets at the start of a scrub.
+      - record: btrfs_scrub:bytes_per_second
+        expr: |
+          delta(host_observability_btrfs_scrub_bytes_scrubbed{scrape_profile="node"}[15m])
+          / (delta(host_observability_btrfs_scrub_collected_timestamp_seconds{scrape_profile="node"}[15m]) > 0)
+          and resets(host_observability_btrfs_scrub_bytes_scrubbed{scrape_profile="node"}[15m]) == 0
+          and ignoring(status) host_observability_btrfs_scrub_status{scrape_profile="node",status="running"}
+      - alert: BtrfsScrubInterrupted
+        expr: host_observability_btrfs_scrub_status{scrape_profile="node",status=~"aborted|interrupted"} == 1
+        for: 30m
+        labels:
+          category: storage
+          severity: warning
+        annotations:
+          summary: "Btrfs scrub interrupted on {{ $labels.instance }} {{ $labels.mountpoint }}"
+          description: "The scrub has not resumed for 30 minutes. Check the boot resume service."
+      - alert: BtrfsScrubStalled
+        expr: |
+          host_observability_btrfs_scrub_status{scrape_profile="node",status="running"}
+          and host_observability_btrfs_scrub_status{scrape_profile="node",status="running"} offset 1h
+          and ignoring(status) changes(host_observability_btrfs_scrub_bytes_scrubbed{scrape_profile="node"}[1h]) == 0
+          and ignoring(status) host_observability_btrfs_scrub_collected_timestamp_seconds{scrape_profile="node"} > time() - 900
+        labels:
+          category: storage
+          severity: warning
+        annotations:
+          summary: "Btrfs scrub stalled on {{ $labels.instance }} {{ $labels.mountpoint }}"
+          description: "The scrub is running but the checked byte count has not changed in an hour."
+      - alert: BtrfsScrubOverdue
+        expr: btrfs_scrub:completion_age_seconds > 45 * 86400 and btrfs_scrub:completion_age_seconds <= 60 * 86400
+        labels:
+          category: storage
+          severity: warning
+        annotations:
+          summary: "Btrfs scrub overdue on {{ $labels.instance }} {{ $labels.mountpoint }}"
+          description: "No successful scrub has been observed for more than 45 days."
+      - alert: BtrfsScrubOverdueCritical
+        expr: btrfs_scrub:completion_age_seconds > 60 * 86400
+        labels:
+          category: storage
+          severity: critical
+        annotations:
+          summary: "Btrfs scrub overdue on {{ $labels.instance }} {{ $labels.mountpoint }}"
+          description: "No successful scrub has been observed for more than 60 days."
+      - alert: BtrfsScrubCorrectedErrors
+        expr: host_observability_btrfs_scrub_errors{scrape_profile="node",type="corrected"} > 0
+        labels:
+          category: storage
+          severity: warning
+        annotations:
+          summary: "Btrfs repaired errors on {{ $labels.instance }} {{ $labels.mountpoint }}"
+          description: "The latest scrub corrected {{ $value }} errors. Check the underlying storage."
+      - alert: BtrfsScrubUncorrectableErrors
+        expr: host_observability_btrfs_scrub_errors{scrape_profile="node",type="uncorrectable"} > 0
+        labels:
+          category: storage
+          severity: critical
+        annotations:
+          summary: "Uncorrectable Btrfs errors on {{ $labels.instance }} {{ $labels.mountpoint }}"
+          description: "The latest scrub found {{ $value }} uncorrectable errors. Check affected files and backups."
+      - alert: BtrfsScrubTelemetryMissing
+        expr: |
+          nixos_systemd_unit_expected_active{scrape_profile="node",name="btrfs-scrub-metrics.timer"}
+          unless on(instance) host_observability_btrfs_scrub_collected_timestamp_seconds{scrape_profile="node"} > time() - 900
+        for: 5m
+        labels:
+          category: storage
+          severity: warning
+        annotations:
+          summary: "Btrfs scrub metrics missing on {{ $labels.instance }}"
+          description: "No fresh scrub status is available. Check btrfs-scrub-metrics.service and its timer."
