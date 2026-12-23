@@ -5,6 +5,7 @@
   makeWrapper,
   python3,
   pythonRuffCheckHook,
+  smartmontools,
   storcli,
 }:
 let
@@ -39,6 +40,8 @@ pythonPackages.buildPythonApplication {
   pythonImportsCheck = [ "storage_observability" ];
 
   postFixup = ''
+    wrapProgram "$out/bin/storage-smart-test" \
+      --prefix PATH : ${lib.makeBinPath [ smartmontools ]}
     wrapProgram "$out/bin/storage-btrfs-metrics" \
       --prefix PATH : ${lib.makeBinPath [ btrfs-progs ]}
     wrapProgram "$out/bin/storage-storcli-metrics" \
