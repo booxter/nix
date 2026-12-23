@@ -2,6 +2,7 @@
 # NixOS test-driver globals and Nix-generated constants are prepended at evaluation.
 
 import json
+from contextlib import contextmanager
 
 
 def snapshot_count():
@@ -47,7 +48,8 @@ def timing_value(machine, job, metric):
     )
 
 
-def run_guarded(machine, job, service, preparation=None):
+@contextmanager
+def paused_service(machine, service, preparation=None):
     machine.succeed("touch /run/pause-backup", f"systemctl start --no-block {service}")
     running = preparation or service
     machine.wait_until_succeeds(
@@ -58,14 +60,22 @@ def run_guarded(machine, job, service, preparation=None):
         assert_busy(machine, preparation, service)
     else:
         assert_busy(machine, service)
-    started = timing_value(machine, job, "running_start_timestamp_seconds")
-    assert started > 0
-    if preparation:
-        # Hold preparation long enough to distinguish pipeline time from Restic alone.
-        machine.succeed("sleep 2")
-    machine.succeed("rm /run/pause-backup")
+    try:
+        yield
+    finally:
+        machine.succeed("rm /run/pause-backup")
     machine.wait_until_succeeds("/etc/check-backups", timeout=60)
     machine.succeed(f"systemctl show {service} -p ActiveState --value | grep -x inactive")
+
+
+def run_guarded(machine, job, service, preparation=None):
+    with paused_service(machine, service, preparation):
+        started = timing_value(machine, job, "running_start_timestamp_seconds")
+        assert started > 0
+        if preparation:
+            # Hold preparation long enough to distinguish pipeline time from Restic alone.
+            machine.succeed("sleep 2")
+
     machine.wait_until_fails(f"test -e /run/backup-timing-{job}/timing.prom", timeout=10)
     duration = timing_value(machine, job, "last_duration_seconds")
     assert duration > (2 if preparation else 0), duration
@@ -106,6 +116,12 @@ with subtest("Kanidm writes an online backup at the planned 01:02 start"):
     client.wait_until_succeeds(f"gzip -t {backups}/backup-*.json.gz", timeout=60)
     (archive,) = client.succeed(f"ls {backups}/backup-*.json.gz").split()
     assert client.succeed(f"date -r {archive} +%H:%M").strip() == "01:02"
+
+with (
+    subtest("PKI rotation has a daily slot before Restic and holds disruptive maintenance"),
+    paused_service(client, "pki-rotate.service"),
+):
+    assert_timer(client, "pki-rotate", "*-*-* 00:40:00")
 
 with subtest("only scheduled pipeline stages have timers, without catch-up or jitter"):
     assert_timer(client, "restic-backups-server", "*-*-* 01:12:00")

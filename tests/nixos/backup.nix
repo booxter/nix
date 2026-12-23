@@ -63,6 +63,10 @@ pkgs.testers.runNixOSTest {
             ;
           start =
             {
+              pki-rotate = {
+                hour = 0;
+                minute = 40;
+              };
               kanidm-backup = {
                 hour = 1;
                 minute = 2;
@@ -185,7 +189,18 @@ pkgs.testers.runNixOSTest {
         };
       in
       {
-        imports = [ ../../nixos/_mixins/sso/provider/kanidm-server.nix ];
+        imports = [
+          ../../nixos/_mixins/pki/maintenance.nix
+          ../../nixos/_mixins/sso/provider/kanidm-server.nix
+          { options.host.pki.server = lib.mkOption { default = { }; }; }
+        ];
+
+        # Exercise the real schedule and guard without issuing certificates or opening a PR.
+        systemd.services.pki-rotate = {
+          serviceConfig.Type = "oneshot";
+          script = pauseJob;
+        };
+
         _module.args.kanidmModel = {
           enabled = true;
           idPublicHost = certs.domain;
