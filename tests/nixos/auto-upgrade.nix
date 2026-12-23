@@ -35,11 +35,13 @@ pkgs.testers.runNixOSTest {
         upgrade = {
           start = "05:15";
           durationMinutes = 30;
+          recoveryMinutes = 0;
           actions = [ "upgrade" ];
         };
         reboot = {
           start = "Sat 05:45";
           durationMinutes = 40;
+          recoveryMinutes = 5;
           actions = [ "reboot" ];
         };
       };
@@ -153,6 +155,7 @@ pkgs.testers.runNixOSTest {
           maintenanceSchedules.machine.upgrade = {
             start = "05:15";
             durationMinutes = 30;
+            recoveryMinutes = 5;
             actions = [
               "upgrade"
               "reboot"

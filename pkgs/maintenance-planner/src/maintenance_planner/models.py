@@ -26,9 +26,10 @@ class Declaration(BaseModel):
 
 
 class Reservation(Declaration):
-    start: str
-    duration_minutes: int = Field(gt=0, alias="durationMinutes")
     actions: Actions
+    duration_minutes: int = Field(gt=0, alias="durationMinutes")
+    recovery_minutes: int = Field(ge=0, alias="recoveryMinutes")
+    start: str
 
 
 type Schedule = dict[Name, dict[Name, Reservation]]

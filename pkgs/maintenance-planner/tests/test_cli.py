@@ -20,7 +20,7 @@ def test_drift_and_regeneration(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert run(args, write=False, root=tmp_path) == 1
     assert not path.exists()
     assert run(args, write=True, root=tmp_path) == 0
-    slot = {"start": "03:30", "durationMinutes": 30}
+    slot = {"start": "03:30", "durationMinutes": 30, "recoveryMinutes": 0}
     assert json.loads(path.read_bytes()) == {
         "a": {"upgrade": slot | {"actions": ["upgrade"]}},
         "b": {"backup": slot | {"actions": ["backup"]}},
@@ -59,7 +59,7 @@ def test_drift_without_a_start_change(
 ) -> None:
     path = tmp_path / "inventory" / "maintenance-schedules.json"
     path.parent.mkdir()
-    old = {"start": "03:30", "actions": actions, "durationMinutes": duration}
+    old = {"start": "03:30", "actions": actions, "durationMinutes": duration, "recoveryMinutes": 0}
     path.write_text(json.dumps({"a": {"upgrade": old}}))
 
     source = tmp_path / "input.json"
@@ -76,6 +76,7 @@ def test_drift_without_a_start_change(
     assert json.loads(path.read_bytes())["a"]["upgrade"] == {
         "start": "03:30",
         "durationMinutes": 30,
+        "recoveryMinutes": 0,
         "actions": ["upgrade", "reboot"],
     }
     assert run(args, write=False, root=tmp_path) == 0

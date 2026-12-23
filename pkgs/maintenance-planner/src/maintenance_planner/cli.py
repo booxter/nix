@@ -16,15 +16,24 @@ def plan(fleet: Fleet) -> Schedule:
         for name, start in starts.items():
             job = fleet.hosts[host][name]
             schedule[host][name] = Reservation(
-                start=start, durationMinutes=job.duration_minutes, actions=job.actions or [name]
+                start=start,
+                durationMinutes=job.duration_minutes,
+                recoveryMinutes=job.recovery_minutes,
+                actions=job.actions or [name],
             )
     return schedule
 
 
-def columns(slot: Reservation | None) -> tuple[str, str, str]:
+def columns(slot: Reservation | None) -> tuple[str, ...]:
     if slot is None:
-        return "-", "-", "-"
-    return slot.start, f"{slot.duration_minutes}m", " → ".join(slot.actions)
+        return "-", "-", "-", "-", "-"
+    return (
+        slot.start,
+        f"{slot.duration_minutes}m",
+        f"{slot.recovery_minutes}m",
+        f"{slot.duration_minutes + slot.recovery_minutes}m",
+        " → ".join(slot.actions),
+    )
 
 
 def report(
@@ -54,7 +63,17 @@ def report(
 
     if not rows and (host_filter or job_filter):
         raise ValueError("no maintenance jobs match the filters")
-    header = ("REALM", "HOST", "JOB", "START", "RESERVED", "ACTIONS", "STATUS")
+    header = (
+        "REALM",
+        "HOST",
+        "JOB",
+        "START",
+        "EXECUTION",
+        "RECOVERY",
+        "RESERVED",
+        "ACTIONS",
+        "STATUS",
+    )
     print(tabulate(rows, headers=header, disable_numparse=True))
 
 
