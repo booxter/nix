@@ -83,7 +83,8 @@ let
   ];
   maintenanceGuards = builtins.attrValues config.host.maintenance.guards;
   holds = builtins.attrValues config.host.maintenance.holds;
-  upgradeConditions = map (hold: hold.condition) (lib.filter (hold: hold.scope == "full") holds) ++ [
+  holdCommand = hold: utils.escapeSystemdExecArgs hold.condition;
+  upgradeConditions = map holdCommand (lib.filter (hold: hold.scope == "full") holds) ++ [
     checkWindow
   ];
   buildCondition = pkgs.writeShellScript "prepare-upgrade" ''
@@ -94,7 +95,7 @@ let
     nix build -L --show-trace --out-link ${target} \
       "$source_path#nixosConfigurations.${hostname}.config.system.build.toplevel"
   '';
-  rebootConditions = map (hold: hold.condition) holds;
+  rebootConditions = map holdCommand holds;
 in
 {
   config = lib.mkMerge [

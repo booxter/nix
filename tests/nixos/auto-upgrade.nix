@@ -45,11 +45,21 @@ pkgs.testers.runNixOSTest {
         ];
         holds.reboot = {
           scope = "reboot";
-          condition = "${pkgs.coreutils}/bin/test ! -e /run/reboot-hold";
+          condition = [
+            "${pkgs.coreutils}/bin/test"
+            "!"
+            "-e"
+            "/run/reboot-hold"
+          ];
         };
         holds.test = {
           scope = "full";
-          condition = "${pkgs.coreutils}/bin/test ! -e /run/hold";
+          condition = [
+            "${pkgs.coreutils}/bin/test"
+            "!"
+            "-e"
+            "/run/hold"
+          ];
         };
         guards.playback = [
           "${pkgs.python3}/bin/python"

@@ -24,7 +24,7 @@
             description = "Hold upgrades and reboots (full), or only reboots (reboot).";
           };
           condition = lib.mkOption {
-            type = nonEmptyStr;
+            type = nonEmptyListOf nonEmptyStr;
             description = ''
               Command checked before maintenance. Exit zero to proceed or 1–254
               to skip this run, following systemd ExecCondition semantics.

@@ -73,10 +73,11 @@ in
     (lib.mkIf (vacations != [ ]) {
       host.maintenance.holds.vacations = {
         scope = "full";
-        condition = command [
+        condition = [
+          (lib.getExe tools)
           "guard"
           "--config"
-          toolsConfig
+          "${toolsConfig}"
         ];
       };
     })
