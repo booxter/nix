@@ -19,6 +19,16 @@ def cloud_snapshot_count():
     return len(json.loads(server.succeed(command)))
 
 
+def assert_timer(machine, name, calendar):
+    machine.wait_for_unit(f"{name}.timer")
+    settings = machine.succeed(
+        f"systemctl show {name}.timer -p TimersCalendar -p Persistent -p RandomizedDelayUSec"
+    )
+    assert f"OnCalendar={calendar}" in settings, settings
+    assert "Persistent=no" in settings, settings
+    assert "RandomizedDelayUSec=0" in settings, settings
+
+
 def assert_metric(machine, job_name, metric, value):
     metrics = machine.succeed("cat /var/lib/prometheus-node-exporter-textfile/backups/backups.prom")
     matches = [
@@ -48,11 +58,11 @@ client.wait_for_unit("multi-user.target")
 client.wait_for_unit("backup-metrics-configured.service")
 client.succeed("printf 'first version\\n' > /var/lib/backup-test/source.txt")
 
-with subtest("only the complete pipeline has a timer"):
-    client.succeed("systemctl cat restic-backups-server.timer")
+with subtest("only scheduled pipeline stages have timers, without catch-up or jitter"):
+    assert_timer(client, "restic-backups-server", "*-*-* 01:12:00")
+    assert_timer(server, "restic-client-cloud-offload", "*-*-* 01:37:00")
+    assert_timer(server, "restic-client-cloud-prune", "Sun *-*-* 03:23:00")
     client.fail("systemctl cat prepare-backup-test.timer")
-    server.succeed("systemctl cat restic-client-cloud-offload.timer")
-    server.succeed("systemctl cat restic-client-cloud-prune.timer")
     server.fail("systemctl cat restic-cloud-usage-export.timer")
 
 with subtest("pipeline prepares and snapshots once"):

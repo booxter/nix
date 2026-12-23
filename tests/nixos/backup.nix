@@ -12,12 +12,20 @@ pkgs.testers.runNixOSTest {
   name = "backup";
 
   defaults =
-    { lib, nodes, ... }:
+    {
+      config,
+      lib,
+      nodes,
+      ...
+    }:
     {
       imports = [
         inputs.sops-nix.nixosModules.sops
         ../../nixos/_mixins/backups/composition.nix
-        ../../nixos/_mixins/maintenance/jobs.nix
+        ../../nixos/_mixins/maintenance
+        {
+          options.host.observability.enable = lib.mkEnableOption "observability";
+        }
         ../../common/_mixins/observability/textfiles.nix
         ./lib/sops.nix
       ];
@@ -25,6 +33,20 @@ pkgs.testers.runNixOSTest {
       _module.args.backupConfigurations = lib.mapAttrs (
         _: node: builtins.removeAttrs node [ "config" ]
       ) nodes;
+
+      _module.args.fleetInventory.maintenanceSchedules.${config.networking.hostName} = lib.mapAttrs (
+        name: job: {
+          inherit (job) actions durationMinutes recoveryMinutes;
+          start =
+            {
+              backup = "01:12";
+              offload-client = "01:37";
+              offload-server = "02:14";
+              prune-client = "Sun 03:23";
+              prune-server = "Sun 03:52";
+            }
+            .${name};
+        }) config.host.maintenance.jobs;
     };
 
   nodes = {

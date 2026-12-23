@@ -65,6 +65,11 @@ let
       }
     );
 
+  cloudTimer = job: {
+    wantedBy = [ "timers.target" ];
+    timerConfig.OnCalendar = config.host.maintenance.schedules.${job}.start;
+  };
+
   cloudService =
     name: description: executable:
     let
@@ -141,28 +146,9 @@ in
         )
       ) enabledOffloads;
 
-    systemd.timers =
-      lib.mapAttrs' (
-        name: _:
-        lib.nameValuePair (offloadService name) {
-          wantedBy = [ "timers.target" ];
-          timerConfig = {
-            OnCalendar = "06:00";
-            RandomizedDelaySec = "5m";
-            Persistent = true;
-          };
-        }
-      ) enabledOffloads
-      // lib.mapAttrs' (
-        name: _:
-        lib.nameValuePair (pruneService name) {
-          wantedBy = [ "timers.target" ];
-          timerConfig = {
-            OnCalendar = "Sun *-*-* 07:00:00";
-            RandomizedDelaySec = "5m";
-            Persistent = true;
-          };
-        }
-      ) enabledOffloads;
+    systemd.timers = lib.concatMapAttrs (name: _: {
+      ${offloadService name} = cloudTimer "offload-${name}";
+      ${pruneService name} = cloudTimer "prune-${name}";
+    }) enabledOffloads;
   };
 }

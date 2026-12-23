@@ -40,11 +40,8 @@ in
         "--keep-monthly 6"
       ];
       runCheck = false;
-      timerConfig = {
-        OnCalendar = "04:45";
-        RandomizedDelaySec = "5m";
-        Persistent = true;
-      };
+      # Missed runs wait for the next reservation instead of catching up during maintenance.
+      timerConfig.OnCalendar = config.host.maintenance.schedules.backup.start;
       user = job.destination.user;
     };
 
