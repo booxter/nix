@@ -1,5 +1,6 @@
 {
   atomicFileWrites,
+  btrfs-progs,
   lib,
   makeWrapper,
   python3,
@@ -38,6 +39,8 @@ pythonPackages.buildPythonApplication {
   pythonImportsCheck = [ "storage_observability" ];
 
   postFixup = ''
+    wrapProgram "$out/bin/storage-btrfs-metrics" \
+      --prefix PATH : ${lib.makeBinPath [ btrfs-progs ]}
     wrapProgram "$out/bin/storage-storcli-metrics" \
       --prefix PATH : ${lib.makeBinPath [ storcli ]}
   '';
