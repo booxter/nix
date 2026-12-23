@@ -1,6 +1,5 @@
 {
   appSet,
-  autoUpgradeEvaluation,
   fleetInventory,
   inputs,
   maintenancePlanner,
@@ -24,7 +23,6 @@ let
       };
   topologyChecks = import ./topo {
     inherit
-      autoUpgradeEvaluation
       fleetInventory
       lib
       pkgs
@@ -39,6 +37,12 @@ let
     // {
       python-quality = pythonQualityCheck;
       maintenance-planner = maintenancePlanner;
+      maintenance-schedules = pkgs.runCommand "maintenance-schedules" { } ''
+        mkdir inventory
+        ln -s ${../../inventory/maintenance-schedules.json} inventory/maintenance-schedules.json
+        ${appSet.packages.maint-show}/bin/maint-show
+        touch "$out"
+      '';
       tack-update =
         let
           source = lib.fileset.toSource {

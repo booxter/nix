@@ -1,7 +1,6 @@
 { pkgs, ... }:
 let
   inherit (pkgs) lib;
-  schedule = import ../../inventory/auto-upgrade.nix;
 in
 pkgs.testers.runNixOSTest {
   name = "auto-upgrade";
@@ -23,8 +22,13 @@ pkgs.testers.runNixOSTest {
     };
 
     config = {
-      _module.args.fleetInventory.autoUpgrade = schedule // {
-        schedules.machine = schedule.schedules.beast;
+      host.autoUpgrade.claims.storage.reboot = {
+        cadence = "weekly";
+        weekday = "Sat";
+      };
+      _module.args.fleetInventory.maintenanceSchedules.machine = {
+        upgrade = "05:15";
+        reboot = "Sat 03:30";
       };
       host.maintenance = {
         vacations = lib.mkForce [ ];

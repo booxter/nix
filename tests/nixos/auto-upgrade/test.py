@@ -51,7 +51,7 @@ with subtest("the next run uses the deployed definition"):
 
 with subtest("a held reboot expires before the window closes"):
     machine.succeed("rm /run/playback-idle /run/guard-starts")
-    machine.succeed("date --set '2026-11-28 06:28:57'")
+    machine.succeed("date --set '2026-11-28 03:58:57'")
     machine.succeed("systemctl start nixos-reboot-if-needed")
     machine.succeed("test -s /run/guard-starts")
     machine.fail("test -e /run/systemd/shutdown/scheduled")

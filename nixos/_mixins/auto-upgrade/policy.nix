@@ -2,6 +2,8 @@
   lib,
   claims,
   hostname,
+  requiredHosts,
+  availabilityGroups,
 }:
 let
   roles = builtins.attrValues claims;
@@ -34,7 +36,12 @@ let
     timing
     // {
       durationMinutes = runMinutes + 5;
-      resources.hosts.${hostname} = "exclusive";
+      resources = {
+        hosts = lib.genAttrs requiredHosts (_: "shared") // {
+          ${hostname} = "exclusive";
+        };
+        groups = lib.genAttrs availabilityGroups (_: "exclusive");
+      };
     };
 in
 {

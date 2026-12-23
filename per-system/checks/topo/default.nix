@@ -1,5 +1,4 @@
 {
-  autoUpgradeEvaluation,
   fleetInventory,
   lib,
   pkgs,
@@ -9,7 +8,7 @@ let
     name: type: name != "default.nix" && type == "regular" && lib.hasSuffix ".nix" name
   ) (builtins.readDir ./.);
   availableArgs = {
-    inherit autoUpgradeEvaluation fleetInventory lib;
+    inherit fleetInventory lib;
   };
 in
 lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (

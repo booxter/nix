@@ -28,18 +28,6 @@ let
       };
     };
   };
-  exclusionType = lib.types.submodule {
-    options = {
-      hosts = lib.mkOption {
-        type = with lib.types; listOf nonEmptyStr;
-        description = "Hosts whose maintenance must not overlap this claim.";
-      };
-      minimumGapMinutes = lib.mkOption {
-        type = lib.types.ints.unsigned;
-        default = 0;
-      };
-    };
-  };
   claimType = lib.types.submodule {
     options = {
       switch = lib.mkOption {
@@ -50,21 +38,21 @@ let
         type = operationClaimType;
         default = { };
       };
-      availabilityGroup = lib.mkOption {
-        type = with lib.types; nullOr nonEmptyStr;
-        default = null;
-        description = "Group whose members must receive distinct maintenance slots.";
-      };
-      exclusions = lib.mkOption {
-        type = lib.types.listOf exclusionType;
-        default = [ ];
-        description = "Cross-host maintenance exclusions requested by this role.";
-      };
     };
   };
 in
 {
   options.host.autoUpgrade = {
+    requiredHosts = lib.mkOption {
+      type = with lib.types; listOf nonEmptyStr;
+      default = [ ];
+      description = "Hosts needed during both switches and reboots.";
+    };
+    availabilityGroups = lib.mkOption {
+      type = with lib.types; listOf nonEmptyStr;
+      default = [ ];
+      description = "Groups in which only one member can undergo maintenance at a time.";
+    };
     claims = lib.mkOption {
       type = lib.types.attrsOf claimType;
       default = { };

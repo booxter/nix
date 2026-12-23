@@ -1,2 +1,0 @@
-{ autoUpgradeEvaluation }:
-autoUpgradeEvaluation.errors

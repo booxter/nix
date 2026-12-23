@@ -1,5 +1,4 @@
 {
-  autoUpgradeEvaluation,
   fleetInventory,
   inputs,
   maintenancePlanner,
@@ -11,7 +10,6 @@ let
   inherit (pkgs) lib;
   commonArgs = {
     inherit
-      autoUpgradeEvaluation
       fleetInventory
       inputs
       outputs

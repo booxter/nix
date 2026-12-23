@@ -20,17 +20,9 @@ let
     atomicFileWrites = pkgs.atomic-file-writes;
     maintenanceInput = import ./per-system/checks/maintenance-input.nix { inherit lib pkgs; };
   };
-  autoUpgradeEvaluation = import ./lib/auto-upgrade/evaluate.nix {
-    inherit
-      fleetInventory
-      lib
-      outputs
-      ;
-  };
   appSet = import ./apps {
     inherit
       maintenancePlanner
-      autoUpgradeEvaluation
       fleetInventory
       inputs
       outputs
@@ -42,7 +34,6 @@ let
     inherit
       maintenancePlanner
       appSet
-      autoUpgradeEvaluation
       fleetInventory
       inputs
       lib
