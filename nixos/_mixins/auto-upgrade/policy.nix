@@ -28,14 +28,11 @@ let
   reboot = operation "reboot";
   withUpgrade = reboot != null && reboot == upgrade;
 
-  # Leave five minutes after disruptive work for storage and cache clients
-  # to reconnect, regardless of which side of the relationship runs first.
-  runMinutes = 30;
   job =
     timing:
     timing
     // {
-      durationMinutes = runMinutes + 5;
+      durationMinutes = lib.mkDefault 30;
       resources = {
         hosts = lib.genAttrs requiredHosts (_: "shared") // {
           ${hostname} = "exclusive";
@@ -45,7 +42,7 @@ let
     };
 in
 {
-  inherit withUpgrade runMinutes;
+  inherit withUpgrade;
   jobs =
     lib.optionalAttrs (upgrade != null) { upgrade = job upgrade; }
     // lib.optionalAttrs (reboot != null && !withUpgrade) { reboot = job reboot; };

@@ -154,10 +154,10 @@ with subtest("the next run uses the deployed definition"):
     assert machine.succeed("cat /run/guard-starts") == "updated\n"
     finish_reboot_job()
 
-with subtest("a held reboot expires before the window closes"):
+with subtest("a 40-minute reboot slot reserves its last minute for shutdown"):
     machine.succeed("rm /run/playback-idle /run/guard-starts")
-    machine.succeed("date --set '2026-11-28 03:58:57'")
-    machine.succeed("systemctl start nixos-reboot-if-needed")
+    machine.succeed("date --set '2026-11-28 04:08:57'")
+    machine.succeed("systemctl start nixos-reboot-if-needed", timeout=15)
     machine.succeed("test -s /run/guard-starts")
     machine.fail("test -e /run/systemd/shutdown/scheduled")
     machine.succeed("touch /run/playback-idle")

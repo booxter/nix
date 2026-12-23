@@ -36,6 +36,7 @@ pkgs.testers.runNixOSTest {
         reboot = "Sat 03:30";
       };
       host.maintenance = {
+        jobs.reboot.durationMinutes = 40;
         vacations = lib.mkForce [
           {
             startDate = "2026-11-27";

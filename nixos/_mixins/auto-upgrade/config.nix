@@ -15,9 +15,8 @@ let
     inherit lib hostname;
     inherit (config.host.autoUpgrade) claims requiredHosts availabilityGroups;
   };
-  inherit (config.host.maintenance) schedules;
+  inherit (config.host.maintenance) jobs schedules;
   inherit (operationPolicy) withUpgrade;
-  # The activation window excludes the recovery margin reserved by the planner.
   clock =
     calendar: offset:
     let
@@ -33,10 +32,13 @@ let
   toolCommand =
     arguments: utils.escapeSystemdExecArgs ([ (lib.getExe autoUpgradeTools) ] ++ arguments);
   windowConfig =
-    calendar:
+    name:
+    let
+      calendar = schedules.${name};
+    in
     (pkgs.formats.json { }).generate "maintenance-window.json" {
       start = clock calendar 0;
-      end = clock calendar operationPolicy.runMinutes;
+      end = clock calendar jobs.${name}.durationMinutes;
       weekday =
         if lib.hasInfix " " calendar then
           {
@@ -56,12 +58,12 @@ let
   checkWindow = toolCommand [
     "check-window"
     "--config"
-    (windowConfig schedules.upgrade)
+    (windowConfig "upgrade")
   ];
   rebootIfNeeded = toolCommand [
     "reboot-if-needed"
     "--config"
-    (windowConfig schedules.reboot)
+    (windowConfig "reboot")
     "--shutdown-executable"
     "${config.systemd.package}/bin/shutdown"
   ];
@@ -121,7 +123,7 @@ in
         # NixOS checks both bounds strictly and invokes shutdown -r +1.
         rebootWindow = lib.mkIf withUpgrade {
           lower = clock schedules.upgrade (-1);
-          upper = clock schedules.upgrade (operationPolicy.runMinutes - 1);
+          upper = clock schedules.upgrade (jobs.upgrade.durationMinutes - 1);
         };
       };
 
