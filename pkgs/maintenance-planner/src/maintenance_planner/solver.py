@@ -2,7 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import combinations
 
-from maintenance_planner.models import DAY, DAYS, WEEK, Fleet, Schedule, Task, minutes
+from maintenance_planner.models import DAY, DAYS, WEEK, Fleet, StartTimes, Task, minutes
 from maintenance_planner.validation import validate
 from ortools.sat.python import cp_model as cp
 
@@ -113,7 +113,7 @@ def _resources(
     model.minimize(weight * sum(overlaps) - sum(gaps.values()))
 
 
-def solve(fleet: Fleet) -> Schedule:
+def solve(fleet: Fleet) -> StartTimes:
     model = cp.CpModel()
     jobs = {name: _place(model, task) for name, task in fleet.tasks().items()}
     reasons = _constraints(model, jobs)
@@ -133,7 +133,7 @@ def solve(fleet: Fleet) -> Schedule:
     if status not in (cp.OPTIMAL, cp.FEASIBLE):
         raise RuntimeError(f"maintenance search ended with {solver.status_name(status)}")
 
-    schedule: Schedule = {}
+    schedule: StartTimes = {}
     for key, job in jobs.items():
         host, name = key.split(".")
         schedule.setdefault(host, {})[name] = job.render(solver)

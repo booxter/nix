@@ -32,8 +32,16 @@ pkgs.testers.runNixOSTest {
         weekday = "Sat";
       };
       _module.args.fleetInventory.maintenanceSchedules.machine = {
-        upgrade = "05:15";
-        reboot = "Sat 03:30";
+        upgrade = {
+          start = "05:15";
+          durationMinutes = 30;
+          actions = [ "upgrade" ];
+        };
+        reboot = {
+          start = "Sat 03:30";
+          durationMinutes = 40;
+          actions = [ "reboot" ];
+        };
       };
       host.maintenance = {
         jobs.reboot.durationMinutes = 40;
@@ -141,6 +149,16 @@ pkgs.testers.runNixOSTest {
       specialisation.updated.configuration.systemd.services.nixos-reboot-if-needed.environment.GUARD_VERSION =
         lib.mkForce "updated";
       specialisation.combined.configuration = {
+        _module.args.fleetInventory = lib.mkForce {
+          maintenanceSchedules.machine.upgrade = {
+            start = "05:15";
+            durationMinutes = 30;
+            actions = [
+              "upgrade"
+              "reboot"
+            ];
+          };
+        };
         host.autoUpgrade.claims.storage.reboot = lib.mkForce { };
         host.maintenance.holds.reboot.scope = lib.mkForce "full";
         systemd.services.nixos-reboot-if-needed.enable = false;

@@ -33,8 +33,16 @@ pkgs.testers.runNixOSTest {
         weekday = "Sat";
       };
       _module.args.fleetInventory.maintenanceSchedules.machine = {
-        upgrade = "05:15";
-        reboot = "Sat 03:30";
+        upgrade = {
+          start = "03:30";
+          durationMinutes = 30;
+          actions = [ "upgrade" ];
+        };
+        reboot = {
+          start = "Sat 04:00";
+          durationMinutes = 30;
+          actions = [ "reboot" ];
+        };
       };
       host.hardware.storage.mdraid.enable = true;
       host.maintenance.vacations = lib.mkForce [

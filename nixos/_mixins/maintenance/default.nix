@@ -39,10 +39,31 @@
 
   options.host.maintenance.schedules = lib.mkOption {
     readOnly = true;
-    type = lib.types.attrsOf lib.types.str;
-    description = "Committed local job calendars, checked against fleet constraints in CI.";
+    type =
+      with lib.types;
+      attrsOf (submodule {
+        options = {
+          start = lib.mkOption { type = nonEmptyStr; };
+          durationMinutes = lib.mkOption { type = ints.positive; };
+          actions = lib.mkOption { type = nonEmptyListOf nonEmptyStr; };
+        };
+      });
+    description = "Committed local reservations, checked against fleet constraints in CI.";
   };
   config.host.maintenance.schedules =
     fleetInventory.maintenanceSchedules.${config.networking.hostName} or { };
 
+  config.assertions = lib.mapAttrsToList (
+    name: reservation:
+    let
+      job = config.host.maintenance.jobs.${name} or null;
+    in
+    {
+      assertion =
+        job != null
+        && job.actions == reservation.actions
+        && job.durationMinutes == reservation.durationMinutes;
+      message = "Stale maintenance reservation for ${config.networking.hostName}.${name}. Run nix run .#maint-update.";
+    }
+  ) config.host.maintenance.schedules;
 }

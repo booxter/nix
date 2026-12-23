@@ -1,12 +1,23 @@
 import argparse
-import json
 import sys
 from pathlib import Path
 
 from atomic_file_writes import write_text_atomic
-from maintenance_planner.models import Fleet, Schedule
+from maintenance_planner.models import Fleet, Reservation, Schedule
 from maintenance_planner.solver import solve
 from pydantic import TypeAdapter
+
+
+def plan(fleet: Fleet) -> Schedule:
+    schedule: Schedule = {}
+    for host, starts in solve(fleet).items():
+        schedule[host] = {}
+        for name, start in starts.items():
+            job = fleet.hosts[host][name]
+            schedule[host][name] = Reservation(
+                start=start, durationMinutes=job.duration_minutes, actions=job.actions or [name]
+            )
+    return schedule
 
 
 def report(
@@ -26,12 +37,18 @@ def report(
             if job_filter and name != job_filter:
                 continue
             realm = realms.get(host, "-")
-            duration = "-"
-            if name in new:
-                duration = f"{fleets[realm].hosts[host][name].duration_minutes}m"
-            status = "current" if old.get(name) == new.get(name) else "drifted"
+            before, after = old.get(name), new.get(name)
+            status = "current" if before == after else "drifted"
             rows.append(
-                (realm, host, name, old.get(name, "-"), new.get(name, "-"), duration, status)
+                (
+                    realm,
+                    host,
+                    name,
+                    before.start if before else "-",
+                    after.start if after else "-",
+                    f"{after.duration_minutes}m" if after else "-",
+                    status,
+                )
             )
 
     if not rows and (host_filter or job_filter):
@@ -57,14 +74,15 @@ def run(args: list[str], *, write: bool, root: Path) -> int:
         planned: Schedule = {}
         for realm, fleet in sorted(fleets.items()):
             try:
-                planned.update(solve(fleet))
+                planned.update(plan(fleet))
             except (ValueError, RuntimeError) as error:
                 raise ValueError(f"{realm}: {error}") from error
         if not path.parent.is_dir():
             raise ValueError("run from the checkout root")
+        schedules: TypeAdapter[Schedule] = TypeAdapter(Schedule)
         current: Schedule = {}
         if path.exists():
-            current = TypeAdapter(Schedule).validate_json(path.read_bytes())
+            current = schedules.validate_json(path.read_bytes())
         report(
             fleets,
             current,
@@ -77,7 +95,8 @@ def run(args: list[str], *, write: bool, root: Path) -> int:
         if not write:
             print("Maintenance schedules differ. Run nix run .#maint-update", file=sys.stderr)
             return 1
-        content = json.dumps(planned, indent=2, sort_keys=True) + "\n"
+        ordered = dict(sorted(planned.items()))
+        content = schedules.dump_json(ordered, by_alias=True, indent=2).decode() + "\n"
         write_text_atomic(path, content, create_mode=0o644)
         return 0
     except (ValueError, OSError) as error:

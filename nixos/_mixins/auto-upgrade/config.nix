@@ -33,11 +33,12 @@ let
   windowConfig =
     name:
     let
-      calendar = schedules.${name};
+      reservation = schedules.${name};
+      calendar = reservation.start;
     in
     {
       start = clock calendar 0;
-      end = clock calendar jobs.${name}.durationMinutes;
+      end = clock calendar reservation.durationMinutes;
       weekday =
         if lib.hasInfix " " calendar then
           {
@@ -96,7 +97,7 @@ in
     (lib.mkIf (upgradeJobs ? upgrade) {
       systemd.services.nixos-upgrade = {
         description = "Upgrade NixOS within the scheduled maintenance window";
-        startAt = schedules.upgrade;
+        startAt = schedules.upgrade.start;
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
 
@@ -139,7 +140,7 @@ in
     (lib.mkIf (upgradeJobs ? reboot) {
       systemd.services.nixos-reboot-if-needed = {
         description = "Reboot on schedule if the current NixOS profile needs it";
-        startAt = schedules.reboot;
+        startAt = schedules.reboot.start;
 
         # A timer-started job may still be waiting for playback during deployment.
         # Leave that invocation alone; the next timer run uses the new definition.

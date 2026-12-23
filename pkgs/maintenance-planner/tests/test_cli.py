@@ -20,14 +20,18 @@ def test_drift_and_regeneration(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert run(args, write=False, root=tmp_path) == 1
     assert not path.exists()
     assert run(args, write=True, root=tmp_path) == 0
-    assert json.loads(path.read_bytes()) == {"a": {"upgrade": "03:30"}, "b": {"backup": "03:30"}}
+    slot = {"start": "03:30", "durationMinutes": 30}
+    assert json.loads(path.read_bytes()) == {
+        "a": {"upgrade": slot | {"actions": ["upgrade"]}},
+        "b": {"backup": slot | {"actions": ["backup"]}},
+    }
     capsys.readouterr()
     assert run([*args, "--host", "b", "--job", "backup"], write=False, root=tmp_path) == 0
     output = capsys.readouterr().out
     assert "backup" in output and "upgrade" not in output
     assert run([*args, "--host", "typo"], write=False, root=tmp_path) == 1
 
-    path.write_text(json.dumps({"removed": {"old": "01:00"}}))
+    path.write_text(json.dumps({"removed": {"old": slot | {"actions": ["old"]}}}))
     assert run(args, write=False, root=tmp_path) == 1
     assert "removed" in capsys.readouterr().out
     before = path.read_bytes()

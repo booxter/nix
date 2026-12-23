@@ -13,7 +13,7 @@ type Name = Annotated[str, Field(pattern=r"^[^.\s]+$")]
 type Clock = Annotated[str, Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")]
 type Mode = Literal["shared", "exclusive"]
 type Actions = Annotated[list[Name], Field(min_length=1)]
-type Schedule = dict[str, dict[str, str]]
+type StartTimes = dict[str, dict[str, str]]
 
 
 def minutes(clock: str) -> int:
@@ -23,6 +23,15 @@ def minutes(clock: str) -> int:
 
 class Declaration(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, alias_generator=to_camel)
+
+
+class Reservation(Declaration):
+    start: str
+    duration_minutes: int = Field(gt=0, alias="durationMinutes")
+    actions: Actions
+
+
+type Schedule = dict[Name, dict[Name, Reservation]]
 
 
 class Window(Declaration):

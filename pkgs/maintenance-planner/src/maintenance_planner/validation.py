@@ -1,7 +1,7 @@
 import re
 from itertools import combinations
 
-from maintenance_planner.models import DAY, DAYS, WEEK, Fleet, Schedule, Task, minutes
+from maintenance_planner.models import DAY, DAYS, WEEK, Fleet, StartTimes, Task, minutes
 
 
 def _start(task: Task, value: str) -> int:
@@ -26,7 +26,7 @@ def _runs(task: Task, start: int) -> dict[int, int]:
     return {day: start}
 
 
-def validate(fleet: Fleet, schedule: Schedule) -> None:
+def validate(fleet: Fleet, schedule: StartTimes) -> None:
     tasks = fleet.tasks()
     if unknown := schedule.keys() - fleet.hosts.keys():
         raise ValueError(f"schedule contains unknown hosts {sorted(unknown)}")

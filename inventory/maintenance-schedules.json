@@ -1,51 +1,167 @@
 {
   "beast": {
-    "reboot": "Sat 04:00",
-    "upgrade": "03:30"
+    "reboot": {
+      "actions": [
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "Sat 04:00"
+    },
+    "upgrade": {
+      "actions": [
+        "upgrade"
+      ],
+      "durationMinutes": 30,
+      "start": "03:30"
+    }
   },
   "builder1": {
-    "upgrade": "Sat 06:00"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "Sat 06:00"
+    }
   },
   "builder2": {
-    "upgrade": "Mon 04:00"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "Mon 04:00"
+    }
   },
   "builder3": {
-    "upgrade": "Wed 04:00"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "Wed 04:00"
+    }
   },
   "ci": {
-    "upgrade": "04:30"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "04:30"
+    }
   },
   "fana": {
-    "upgrade": "05:30"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "05:30"
+    }
   },
   "frame": {
-    "upgrade": "Fri 04:00"
+    "upgrade": {
+      "actions": [
+        "upgrade"
+      ],
+      "durationMinutes": 30,
+      "start": "Fri 04:00"
+    }
   },
   "gw": {
-    "upgrade": "04:30"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "04:30"
+    }
   },
   "nv": {
-    "upgrade": "03:30"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "03:30"
+    }
   },
   "nvws": {
-    "upgrade": "Mon 06:00"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "Mon 06:00"
+    }
   },
   "org": {
-    "upgrade": "05:00"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "05:00"
+    }
   },
   "pki": {
-    "upgrade": "05:30"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "05:30"
+    }
   },
   "prx1-lab": {
-    "upgrade": "Wed 06:00"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "Wed 06:00"
+    }
   },
   "prx2-lab": {
-    "upgrade": "Fri 06:00"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "Fri 06:00"
+    }
   },
   "prx3-lab": {
-    "upgrade": "Sun 06:00"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "Sun 06:00"
+    }
   },
   "srvarr": {
-    "upgrade": "05:00"
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "start": "05:00"
+    }
   }
 }
