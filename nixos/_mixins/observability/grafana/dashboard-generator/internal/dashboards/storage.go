@@ -312,6 +312,23 @@ func StorageOverview(config Config) (dashboard.Dashboard, error) {
 	}
 
 	addScrubPanels(builder, layout, datasource)
+
+	tests := layout.row(10, 12, 12)
+	result := node("smart_test:result")
+	withResult := func(expression string) string {
+		return "max by(device,bay,outcome) ((" + expression + ") * on(instance,serial) group_left(bay,outcome) " + result + ")"
+	}
+	last := node("host_observability_smart_test_last_success_timestamp_seconds")
+	builder.WithPanel(metricTable(MetricTableOptions{
+		ID: tests[0].ID, Grid: tests[0].Grid, Title: "Time Since Last Successful SMART Short Test",
+		Expression: withResult("time() - (" + last + " > 0)"),
+		Unit:       units.DurationInDaysHoursMinutesSeconds, DataSource: datasource,
+		Thresholds: greenToRedThreshold(10 * 86400), DisplayMode: common.TableCellDisplayModeColorText,
+	})).WithPanel(metricTable(MetricTableOptions{
+		ID: tests[1].ID, Grid: tests[1].Grid, Title: "SMART Short Test Result and Duration",
+		Expression: withResult(node("host_observability_smart_test_duration_seconds")),
+		Unit:       units.DurationInDaysHoursMinutesSeconds, DataSource: datasource,
+	}))
 	return builder.Build()
 }
 
