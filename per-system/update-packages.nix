@@ -10,6 +10,7 @@ let
   jellyfinPlugins = import ../nixos/beast/pkgs/jellyfin-plugins { inherit pkgs; };
 in
 lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
+  cpulimit = plainPkgs.callPackage ../darwin/_mixins/audiomxd/pkgs/cpulimit { };
   ismc = plainPkgs.callPackage ../darwin/_mixins/thermal-accounting/pkgs/ismc { };
   sketchybar-tools = plainPkgs.callPackage ../hm/_mixins/gui/sketchybar/pkgs/sketchybar-tools { };
 }
