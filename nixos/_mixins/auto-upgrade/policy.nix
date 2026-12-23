@@ -29,10 +29,12 @@ let
   withUpgrade = reboot != null && reboot == upgrade;
 
   job =
-    timing:
+    timing: actions:
     timing
     // {
+      inherit actions;
       durationMinutes = lib.mkDefault 30;
+      recoveryMinutes = lib.mkDefault (if builtins.elem "reboot" actions then 5 else 0);
       resources = {
         hosts = lib.genAttrs requiredHosts (_: "shared") // {
           ${hostname} = "exclusive";
@@ -42,12 +44,10 @@ let
     };
 in
 lib.optionalAttrs (upgrade != null) {
-  upgrade = job upgrade // {
-    actions = [ "upgrade" ] ++ lib.optional withUpgrade "reboot";
-  };
+  upgrade = job upgrade ([ "upgrade" ] ++ lib.optional withUpgrade "reboot");
 }
 // lib.optionalAttrs (reboot != null && !withUpgrade) {
-  reboot = job reboot // {
+  reboot = job reboot [ "reboot" ] // {
     # Include that morning's kernel in the weekly reboot.
     after = lib.optional (upgrade != null && upgrade.cadence == "daily") "upgrade";
   };
