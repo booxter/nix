@@ -17,19 +17,18 @@ let
       clientRealm = config.host.realm;
       serverRealm = fleetInventory.hosts.${serverName}.realm;
     };
-  monitorPassword =
-    if useLiteralPassword then "upsslave123" else config.sops.placeholder.${monitorPasswordSecret};
+  passwordFile =
+    if useLiteralPassword then
+      pkgs.writeText "upsclient.pass" "upsslave123"
+    else
+      config.sops.secrets.${monitorPasswordSecret}.path;
   shutdownDelay = config.host.power.shutdown.delaySeconds;
 in
 {
   config = lib.mkIf (server != null) {
-    environment.systemPackages = [ pkgs.nut ];
-
-    environment.etc."nut/nut.conf".text = ''
-      MODE = netclient
-    '';
-
-    environment.etc."nut/upsmon.conf".source = config.sops.templates."nut-upsmon.conf".path;
+    # UID 536 is already assigned to the LAN/WAN accounting service.
+    ids.uids.nutmon = lib.mkForce 539;
+    ids.gids.nutmon = lib.mkForce 539;
 
     sops.secrets.${monitorPasswordSecret} = lib.mkIf (!useLiteralPassword) {
       owner = "root";
@@ -37,75 +36,64 @@ in
       mode = "0400";
     };
 
-    sops.templates."nut-upsmon.conf" = {
-      owner = "root";
-      group = "wheel";
-      mode = "0400";
-      content = ''
-        MINSUPPLIES 1
-        MONITOR ${server.deviceName}@${siteNetwork.addressFor serverName} 1 upsslave ${monitorPassword} slave
-        NOTIFYCMD ${pkgs.nut}/bin/upssched
-        NOTIFYFLAG ONBATT SYSLOG+EXEC
-        NOTIFYFLAG ONLINE SYSLOG+EXEC
-        NOTIFYFLAG LOWBATT SYSLOG+EXEC
-        POWERDOWNFLAG /var/lib/nut/upsmon.powerdown
-        RUN_AS_USER root
-        SHUTDOWNCMD /sbin/shutdown -h now
+    power.ups = {
+      enable = true;
+      mode = "netclient";
+      upsmon = {
+        monitor.${monitorName} = {
+          system = "${server.deviceName}@${siteNetwork.addressFor serverName}";
+          user = "upsslave";
+          inherit passwordFile;
+          type = "slave";
+        };
+        settings.NOTIFYFLAG = [
+          [
+            "ONBATT"
+            "SYSLOG+EXEC"
+          ]
+          [
+            "ONLINE"
+            "SYSLOG+EXEC"
+          ]
+          [
+            "LOWBATT"
+            "SYSLOG+EXEC"
+          ]
+        ];
+      };
+      schedulerRules = "${pkgs.writeText "upssched.conf" ''
+        CMDSCRIPT /etc/nut/upssched-cmd
+        PIPEFN /var/lib/nut/upssched.pipe
+        LOCKFN /var/lib/nut/upssched.lock
+        ${lib.optionalString (shutdownDelay != null) ''
+          AT ONBATT * START-TIMER onbatt ${toString shutdownDelay}
+          AT ONLINE * CANCEL-TIMER onbatt
+        ''}
+        AT LOWBATT * EXECUTE lowbatt
+      ''}";
+    };
+
+    environment.etc."nut/upssched-cmd" = {
+      mode = "0755";
+      text = ''
+        #!/bin/sh
+        case "$1" in
+          onbatt)
+            /sbin/shutdown -h now "UPS on battery"
+            ;;
+          lowbatt)
+            /sbin/shutdown -h now "UPS battery low"
+            ;;
+          *)
+            exit 0
+            ;;
+        esac
       '';
     };
 
-    environment.etc."nut/upssched.conf".text = ''
-      CMDSCRIPT /etc/nut/upssched-cmd
-      PIPEFN /var/lib/nut/upssched.pipe
-      LOCKFN /var/lib/nut/upssched.lock
-
-      ${
-        if shutdownDelay == null then
-          ""
-        else
-          ''
-            AT ONBATT * START-TIMER onbatt ${toString shutdownDelay}
-            AT ONLINE * CANCEL-TIMER onbatt
-          ''
-      }
-      AT LOWBATT * EXECUTE lowbatt
-    '';
-
-    environment.etc."nut/upssched-cmd".mode = "0755";
-    environment.etc."nut/upssched-cmd".text = ''
-      #!/bin/sh
-      case "$1" in
-        onbatt)
-          /sbin/shutdown -h now "UPS on battery"
-          ;;
-        lowbatt)
-          /sbin/shutdown -h now "UPS battery low"
-          ;;
-        *)
-          exit 0
-          ;;
-      esac
-    '';
-
-    system.tmpfiles.settings.ups."/var/lib/nut".d = {
-      mode = "0700";
-      user = "root";
-      group = "wheel";
-    };
-
-    launchd.daemons.nut-upsmon = {
-      command = lib.escapeShellArgs [
-        "${pkgs.nut}/sbin/upsmon"
-        "-D"
-      ];
+    launchd.daemons.upsmon = {
+      environment.NUT_QUIET_INIT_UPSNOTIFY = "true";
       serviceConfig = {
-        RunAtLoad = true;
-        KeepAlive = true;
-        EnvironmentVariables = {
-          NUT_CONFPATH = "/etc/nut";
-          NUT_STATEPATH = "/var/lib/nut";
-          NUT_QUIET_INIT_UPSNOTIFY = "true";
-        };
         StandardOutPath = "/var/log/nix-darwin/upsmon.log";
         StandardErrorPath = "/var/log/nix-darwin/upsmon.log";
       };

@@ -10,6 +10,7 @@ systems = "systems"
 
 [inputs.nixpkgs]
 url = "https://channels.nixos.org/nixpkgs-26.11/nixexprs.tar.zst"
+patches = ["https://github.com/NixOS/nixpkgs/pull/598186"]
 
 [inputs.nixpkgs-unstable]
 url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
@@ -19,6 +20,7 @@ url = "gh:NixOS/nixos-hardware/master"
 
 [inputs.nix-darwin]
 url = "gh:nix-darwin/nix-darwin/nix-darwin-26.11"
+patches = ["https://github.com/nix-darwin/nix-darwin/pull/1931"]
 
 # TODO(26.11): Drop the fork module once upstream reconciles GUI agents.
 [inputs.nix-darwin-launchd]

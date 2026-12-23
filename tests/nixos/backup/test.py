@@ -20,9 +20,10 @@ def cloud_snapshot_count():
 
 
 def assert_timer(machine, name, calendar):
-    machine.wait_for_unit(f"{name}.timer")
+    (timer,) = machine.succeed(f"systemctl show {name}.service -p TriggeredBy --value").split()
+    machine.wait_for_unit(timer)
     settings = machine.succeed(
-        f"systemctl show {name}.timer -p TimersCalendar -p Persistent -p RandomizedDelayUSec"
+        f"systemctl show {timer} -p TimersCalendar -p Persistent -p RandomizedDelayUSec"
     )
     assert f"OnCalendar={calendar}" in settings, settings
     assert "Persistent=no" in settings, settings

@@ -8,6 +8,7 @@
 let
   model = import ./model.nix { inherit backupTopology config lib; };
   inherit (model) job;
+  timer = import ../../maintenance/timer.nix;
   resticServiceName = "restic-backups-${if job == null then "unused" else job.name}";
   sshHostAlias = "restic-backup-${if job == null then "unused" else job.name}";
   preparationUnits = map (preparation: "${preparation.service}.service") (
@@ -42,8 +43,7 @@ in
         "--keep-monthly 6"
       ];
       runCheck = false;
-      # Missed runs wait for the next reservation instead of catching up during maintenance.
-      timerConfig.OnCalendar = config.host.maintenance.schedules.backup.start;
+      timerConfig = null;
       user = job.destination.user;
     };
 
@@ -57,6 +57,8 @@ in
           BatchMode yes
       ''
     );
+
+    systemd.timers = timer resticServiceName config.host.maintenance.schedules.backup.start;
 
     systemd.services.${resticServiceName} = {
       wants = job.destination.dependencyUnits;

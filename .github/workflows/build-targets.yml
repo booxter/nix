@@ -45,7 +45,7 @@ jobs:
           ref: ${{ github.sha }}
 
       - name: Materialize patched inputs
-        run: nix run .#prepare-source
+        run: nix-build .tack -A _patched -o .tack/patched
 
       - name: Format
         run: nix fmt .

@@ -19,6 +19,11 @@ let
   proxmoxCache = import ../../../common/_mixins/nix/cache/proxmox.nix { inherit lib; };
 in
 {
+  # Use the patched UPS module until Proxmox's nixpkgs-stable includes
+  # https://github.com/NixOS/nixpkgs/pull/598186.
+  disabledModules = [ "services/monitoring/ups.nix" ];
+  imports = [ (inputs.nixpkgs + "/nixos/modules/services/monitoring/ups.nix") ];
+
   config = lib.mkIf (config.host.proxmox.node != null) {
     assertions = [
       {

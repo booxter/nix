@@ -65,10 +65,8 @@ let
       }
     );
 
-  cloudTimer = job: {
-    wantedBy = [ "timers.target" ];
-    timerConfig.OnCalendar = config.host.maintenance.schedules.${job}.start;
-  };
+  timer = import ../../maintenance/timer.nix;
+  inherit (config.host.maintenance) schedules;
 
   cloudService =
     name: description: executable:
@@ -151,9 +149,10 @@ in
         )
       ) enabledOffloads;
 
-    systemd.timers = lib.concatMapAttrs (name: _: {
-      ${offloadService name} = cloudTimer "offload-${name}";
-      ${pruneService name} = cloudTimer "prune-${name}";
-    }) enabledOffloads;
+    systemd.timers = lib.concatMapAttrs (
+      name: _:
+      timer (offloadService name) schedules."offload-${name}".start
+      // timer (pruneService name) schedules."prune-${name}".start
+    ) enabledOffloads;
   };
 }
