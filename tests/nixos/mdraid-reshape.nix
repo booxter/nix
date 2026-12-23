@@ -34,17 +34,22 @@ pkgs.testers.runNixOSTest {
       };
       _module.args.fleetInventory.maintenanceSchedules.machine = {
         upgrade = {
-          week = 0;
           every.days = 1;
-          start = "03:30";
+          start = {
+            hour = 3;
+            minute = 30;
+          };
           durationMinutes = 30;
           recoveryMinutes = 0;
           actions = [ "upgrade" ];
         };
         reboot = {
-          week = 0;
           every.weeks = 1;
-          start = "Sat 04:00";
+          start = {
+            hour = 4;
+            minute = 0;
+            weekday = "Sat";
+          };
           durationMinutes = 30;
           recoveryMinutes = 5;
           actions = [ "reboot" ];

@@ -61,14 +61,30 @@ pkgs.testers.runNixOSTest {
             recoveryMinutes
             every
             ;
-          week = 0;
           start =
             {
-              backup = "01:12";
-              offload-client = "01:37";
-              offload-server = "02:14";
-              prune-client = "Sun 03:23";
-              prune-server = "Sun 03:52";
+              backup = {
+                hour = 1;
+                minute = 12;
+              };
+              offload-client = {
+                hour = 1;
+                minute = 37;
+              };
+              offload-server = {
+                hour = 2;
+                minute = 14;
+              };
+              prune-client = {
+                hour = 3;
+                minute = 23;
+                weekday = "Sun";
+              };
+              prune-server = {
+                hour = 3;
+                minute = 52;
+                weekday = "Sun";
+              };
             }
             .${name};
         }) config.host.maintenance.jobs;

@@ -1,6 +1,6 @@
 pkgs: service: slot:
 let
-  inherit (slot) start week;
+  inherit (slot.start) calendar week;
   weeks = slot.every.weeks or 1;
   checkWeek = pkgs.writeShellScript "maintenance-week" ''
     date=${pkgs.coreutils}/bin/date
@@ -13,7 +13,7 @@ let
 
   # systemd retains the last trigger across timer restarts even with Persistent=no.
   # A new calendar needs a fresh timer or a later slot can fire during activation.
-  suffix = builtins.replaceStrings [ " " ":" ] [ "-" "" ] start;
+  suffix = builtins.replaceStrings [ " " ":" ] [ "-" "" ] calendar;
 in
 {
   services.${service}.serviceConfig = pkgs.lib.optionalAttrs (weeks > 1) {
@@ -22,7 +22,7 @@ in
   timers."${service}-${suffix}" = {
     wantedBy = [ "timers.target" ];
     timerConfig = {
-      OnCalendar = start;
+      OnCalendar = calendar;
       Unit = "${service}.service";
     };
   };

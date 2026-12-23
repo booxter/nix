@@ -1,13 +1,10 @@
 {
   config,
   inputs,
-  lib,
   ...
 }:
 let
   start = config.host.maintenance.schedules.jellyfin-language-tags-incremental.start;
-  clock = map lib.toIntBase10 (lib.splitString ":" start);
-  minutes = builtins.head clock * 60 + lib.last clock;
 in
 {
   imports = [ inputs.apinix.nixosModules.default ];
@@ -26,7 +23,7 @@ in
     resources.scheduledTasks.LanguageTagsSetsRefreshLibraryTask.triggers = [
       {
         Type = "DailyTrigger";
-        TimeOfDayTicks = minutes * 60 * 10000000;
+        TimeOfDayTicks = start.seconds * 10000000;
       }
     ];
   };

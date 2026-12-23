@@ -2,9 +2,13 @@
 let
   inherit (pkgs) lib;
   refresh = {
-    start = "Sat 00:30";
+    start = {
+      hour = 0;
+      minute = 30;
+      weekday = "Sat";
+      week = 0;
+    };
     every.weeks = 2;
-    week = 0;
     durationMinutes = 150;
     recoveryMinutes = 0;
     actions = [ "jellyfin-language-tags-refresh" ];
@@ -20,9 +24,11 @@ pkgs.testers.runNixOSTest {
       ../../nixos/_mixins/maintenance
       {
         systemd = import ../../nixos/_mixins/maintenance/timer.nix pkgs "cycle-test" {
-          start = "Mon 00:30";
+          start = {
+            calendar = "Mon 00:30";
+            week = 0;
+          };
           every.weeks = 2;
-          week = 0;
         };
       }
       ../../nixos/beast/jellyfin/language-tags-refresh.nix
@@ -49,17 +55,22 @@ pkgs.testers.runNixOSTest {
       _module.args.fleetInventory.maintenanceSchedules.machine = {
         jellyfin-language-tags-refresh = refresh;
         upgrade = {
-          week = 0;
           every.days = 1;
-          start = "05:15";
+          start = {
+            hour = 5;
+            minute = 15;
+          };
           durationMinutes = 30;
           recoveryMinutes = 0;
           actions = [ "upgrade" ];
         };
         reboot = {
-          week = 0;
           every.weeks = 1;
-          start = "Sat 05:45";
+          start = {
+            hour = 5;
+            minute = 45;
+            weekday = "Sat";
+          };
           durationMinutes = 40;
           recoveryMinutes = 5;
           actions = [ "reboot" ];
@@ -182,9 +193,11 @@ pkgs.testers.runNixOSTest {
         _module.args.fleetInventory = lib.mkForce {
           maintenanceSchedules.machine.jellyfin-language-tags-refresh = refresh;
           maintenanceSchedules.machine.upgrade = {
-            week = 0;
             every.days = 1;
-            start = "05:15";
+            start = {
+              hour = 5;
+              minute = 15;
+            };
             durationMinutes = 30;
             recoveryMinutes = 10;
             actions = [

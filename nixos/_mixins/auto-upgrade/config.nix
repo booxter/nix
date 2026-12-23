@@ -18,10 +18,8 @@ let
   inherit (config.host.maintenance) jobs schedules;
   withUpgrade = builtins.elem "reboot" (jobs.upgrade.actions or [ ]);
   clock =
-    calendar: offset:
+    minute:
     let
-      parts = lib.splitString ":" (lib.last (lib.splitString " " calendar));
-      minute = lib.toIntBase10 (builtins.head parts) * 60 + lib.toIntBase10 (lib.last parts) + offset;
       pad = n: lib.fixedWidthNumber 2 n;
     in
     "${pad (builtins.div minute 60)}:${pad (lib.mod minute 60)}";
@@ -34,13 +32,14 @@ let
     name:
     let
       reservation = schedules.${name};
-      calendar = reservation.start;
+      minute = builtins.div reservation.start.seconds 60;
+      inherit (reservation.start) weekday;
     in
     {
-      start = clock calendar 0;
-      end = clock calendar reservation.durationMinutes;
+      start = clock minute;
+      end = clock (minute + reservation.durationMinutes);
       weekday =
-        if lib.hasInfix " " calendar then
+        if weekday != null then
           {
             Mon = 0;
             Tue = 1;
@@ -50,7 +49,7 @@ let
             Sat = 5;
             Sun = 6;
           }
-          .${builtins.substring 0 3 calendar}
+          .${weekday}
         else
           null;
       guards = maintenanceGuards;
@@ -97,7 +96,7 @@ in
     (lib.mkIf (upgradeJobs ? upgrade) {
       systemd.services.nixos-upgrade = {
         description = "Upgrade NixOS within the scheduled maintenance window";
-        startAt = schedules.upgrade.start;
+        startAt = schedules.upgrade.start.calendar;
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
 
@@ -140,7 +139,7 @@ in
     (lib.mkIf (upgradeJobs ? reboot) {
       systemd.services.nixos-reboot-if-needed = {
         description = "Reboot on schedule if the current NixOS profile needs it";
-        startAt = schedules.reboot.start;
+        startAt = schedules.reboot.start.calendar;
 
         # A timer-started job may still be waiting for playback during deployment.
         # Leave that invocation alone; the next timer run uses the new definition.
