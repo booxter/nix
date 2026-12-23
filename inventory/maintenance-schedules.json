@@ -11,7 +11,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 1,
-        "minute": 44
+        "minute": 20
       }
     },
     "jellyfin-language-tags-incremental": {
@@ -41,7 +41,7 @@
         "hour": 1,
         "minute": 0,
         "week": 0,
-        "weekday": "Mon"
+        "weekday": "Tue"
       }
     },
     "nix-gc": {
@@ -54,8 +54,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 5,
-        "minute": 30
+        "hour": 6,
+        "minute": 45
       }
     },
     "nix-optimise": {
@@ -68,8 +68,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 1,
-        "minute": 10
+        "hour": 3,
+        "minute": 30
       }
     },
     "offload-beast": {
@@ -83,7 +83,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 2,
-        "minute": 4
+        "minute": 39
       }
     },
     "offload-org": {
@@ -96,8 +96,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 6,
-        "minute": 20
+        "hour": 1,
+        "minute": 10
       }
     },
     "offload-pki": {
@@ -110,8 +110,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 1,
-        "minute": 30
+        "hour": 3,
+        "minute": 50
       }
     },
     "offload-srvarr": {
@@ -138,8 +138,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 2,
-        "minute": 34,
+        "hour": 7,
+        "minute": 20,
         "weekday": "Sun"
       }
     },
@@ -153,8 +153,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 7,
-        "minute": 0,
+        "hour": 1,
+        "minute": 50,
         "weekday": "Sun"
       }
     },
@@ -169,7 +169,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 7,
-        "minute": 40,
+        "minute": 0,
         "weekday": "Sun"
       }
     },
@@ -184,7 +184,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 7,
-        "minute": 20,
+        "minute": 40,
         "weekday": "Sun"
       }
     },
@@ -199,8 +199,23 @@
       "recoveryMinutes": 10,
       "start": {
         "hour": 4,
-        "minute": 0,
+        "minute": 35,
         "weekday": "Sat"
+      }
+    },
+    "smart-test": {
+      "actions": [
+        "smart-test"
+      ],
+      "durationMinutes": 10,
+      "every": {
+        "weeks": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 1,
+        "minute": 50,
+        "weekday": "Mon"
       }
     },
     "upgrade": {
@@ -213,8 +228,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 3,
-        "minute": 30
+        "hour": 4,
+        "minute": 5
       }
     }
   },
@@ -244,7 +259,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 24
+        "minute": 15
       }
     },
     "upgrade": {
@@ -259,8 +274,8 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 0,
-        "weekday": "Sun"
+        "minute": 35,
+        "weekday": "Mon"
       }
     }
   },
@@ -305,8 +320,8 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 0,
-        "weekday": "Mon"
+        "minute": 37,
+        "weekday": "Tue"
       }
     }
   },
@@ -321,8 +336,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 6,
-        "minute": 45
+        "hour": 0,
+        "minute": 0
       }
     },
     "nix-optimise": {
@@ -336,7 +351,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 0
+        "minute": 15
       }
     },
     "upgrade": {
@@ -351,8 +366,8 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 0,
-        "weekday": "Tue"
+        "minute": 39,
+        "weekday": "Wed"
       }
     }
   },
@@ -367,8 +382,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 0
+        "hour": 6,
+        "minute": 45
       }
     },
     "nix-optimise": {
@@ -381,8 +396,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 6,
-        "minute": 40
+        "hour": 0,
+        "minute": 0
       }
     },
     "upgrade": {
@@ -396,8 +411,8 @@
       },
       "recoveryMinutes": 5,
       "start": {
-        "hour": 4,
-        "minute": 41
+        "hour": 3,
+        "minute": 30
       }
     }
   },
@@ -412,8 +427,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 6,
-        "minute": 45
+        "hour": 0,
+        "minute": 0
       }
     },
     "nix-optimise": {
@@ -426,8 +441,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 0
+        "hour": 2,
+        "minute": 49
       }
     },
     "upgrade": {
@@ -442,7 +457,7 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 5,
-        "minute": 45
+        "minute": 17
       }
     }
   },
@@ -471,8 +486,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 6,
-        "minute": 40
+        "hour": 0,
+        "minute": 15
       }
     },
     "upgrade": {
@@ -486,8 +501,8 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 4,
-        "minute": 0,
-        "weekday": "Wed"
+        "minute": 41,
+        "weekday": "Thu"
       }
     }
   },
@@ -531,8 +546,8 @@
       },
       "recoveryMinutes": 5,
       "start": {
-        "hour": 4,
-        "minute": 42
+        "hour": 5,
+        "minute": 50
       }
     }
   },
@@ -640,8 +655,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 5,
-        "minute": 20
+        "hour": 1,
+        "minute": 0
       }
     },
     "nix-gc": {
@@ -683,8 +698,8 @@
       },
       "recoveryMinutes": 5,
       "start": {
-        "hour": 4,
-        "minute": 40
+        "hour": 5,
+        "minute": 52
       }
     }
   },
@@ -700,7 +715,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 1,
-        "minute": 0
+        "minute": 40
       }
     },
     "kanidm-backup": {
@@ -714,7 +729,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 20
+        "minute": 0
       }
     },
     "nix-gc": {
@@ -727,8 +742,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 6,
-        "minute": 45
+        "hour": 0,
+        "minute": 10
       }
     },
     "nix-optimise": {
@@ -741,8 +756,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 0
+        "hour": 6,
+        "minute": 40
       }
     },
     "pki-rotate": {
@@ -756,7 +771,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 40
+        "minute": 25
       }
     },
     "upgrade": {
@@ -770,58 +785,12 @@
       },
       "recoveryMinutes": 5,
       "start": {
-        "hour": 4,
-        "minute": 43
+        "hour": 5,
+        "minute": 15
       }
     }
   },
   "prx1-lab": {
-    "nix-gc": {
-      "actions": [
-        "nix-gc"
-      ],
-      "durationMinutes": 15,
-      "every": {
-        "days": 1
-      },
-      "recoveryMinutes": 0,
-      "start": {
-        "hour": 6,
-        "minute": 45
-      }
-    },
-    "nix-optimise": {
-      "actions": [
-        "nix-optimise"
-      ],
-      "durationMinutes": 20,
-      "every": {
-        "days": 1
-      },
-      "recoveryMinutes": 0,
-      "start": {
-        "hour": 0,
-        "minute": 0
-      }
-    },
-    "upgrade": {
-      "actions": [
-        "upgrade",
-        "reboot"
-      ],
-      "durationMinutes": 30,
-      "every": {
-        "weeks": 1
-      },
-      "recoveryMinutes": 5,
-      "start": {
-        "hour": 4,
-        "minute": 0,
-        "weekday": "Thu"
-      }
-    }
-  },
-  "prx2-lab": {
     "nix-gc": {
       "actions": [
         "nix-gc"
@@ -862,7 +831,53 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 5,
+        "minute": 35,
+        "weekday": "Sun"
+      }
+    }
+  },
+  "prx2-lab": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 40
+      }
+    },
+    "upgrade": {
+      "actions": [
+        "upgrade",
+        "reboot"
+      ],
+      "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
+      "recoveryMinutes": 5,
+      "start": {
+        "hour": 4,
+        "minute": 40,
         "weekday": "Fri"
       }
     }
@@ -892,8 +907,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 3,
-        "minute": 40
+        "hour": 0,
+        "minute": 15
       }
     },
     "upgrade": {
@@ -908,8 +923,8 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 0,
-        "weekday": "Wed"
+        "minute": 35,
+        "weekday": "Thu"
       }
     }
   },
@@ -939,7 +954,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 5,
-        "minute": 20
+        "minute": 15
       }
     },
     "nix-gc": {
@@ -981,8 +996,8 @@
       },
       "recoveryMinutes": 5,
       "start": {
-        "hour": 4,
-        "minute": 45
+        "hour": 5,
+        "minute": 54
       }
     }
   }
