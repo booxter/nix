@@ -31,13 +31,29 @@ func (facts albumFacts) assessReplacement(binding *ImportBinding, item lidarr.Ma
 	}
 }
 
-func (facts albumFacts) checkTrack(track lidarr.Track, file servarr.LibraryFile, item lidarr.ManualImport, artifact lidarrcontracts.Artifact, segment string) error {
-	if len(item.Rejections) > 0 {
-		return fmt.Errorf("Lidarr rejected the file")
+func (facts albumFacts) checkTrack(
+	track lidarr.Track,
+	file servarr.LibraryFile,
+	item lidarr.ManualImport,
+	artifact lidarrcontracts.Artifact,
+	segment string,
+) error {
+	// Lidarr applies album coverage failures to every file. A partial
+	// import leaves all unselected tracks intact. Keep every other veto.
+	for _, rejection := range item.Rejections {
+		switch rejection.Reason {
+		case "Has missing tracks", "Has unmatched tracks", "Has fewer tracks than existing release":
+			continue
+		default:
+			return fmt.Errorf("Lidarr rejected the file")
+		}
 	}
-	if file.ID <= 0 || file.Added.IsZero() || facts.history == nil || !servarr.AutomaticGrab(facts.history.Data.ReleaseSource) || !file.Added.Before(facts.history.Date) {
+
+	grab := facts.history
+	if grab == nil || !file.PredatesAutomaticGrab(grab.Data.ReleaseSource, grab.Date) {
 		return fmt.Errorf("no automatic grab after the current file was added")
 	}
+
 	for _, other := range facts.tracks {
 		if other.ID != track.ID && other.TrackFileID == file.ID {
 			return fmt.Errorf("multiple tracks share the current file")
@@ -48,12 +64,21 @@ func (facts albumFacts) checkTrack(track lidarr.Track, file servarr.LibraryFile,
 			return fmt.Errorf("multiple files match the track")
 		}
 	}
+	// Lidarr can group both bit depths at the same profile rank.
+	quality := item.Quality.Quality.Name
+	codec, highResolution := strings.CutSuffix(quality, " 24bit")
+	if strings.HasSuffix(file.QualityName(), " 24bit") && !highResolution {
+		return fmt.Errorf("lower quality")
+	}
+	if highResolution && (item.AudioTags == nil || item.AudioTags.Bits < 24) {
+		return fmt.Errorf("cannot verify 24-bit audio")
+	}
 	change := servarr.Replacement{Current: file, Candidate: item.Quality}
 	if err := change.Check(facts.profile); err != nil {
 		return err
 	}
 	// A split cue can be encoded as FLAC regardless of the original codec.
-	if segment != "" || !matchesCodec(artifact, item.Quality.Quality.Name) {
+	if segment != "" || !matchesCodec(artifact, codec) {
 		return fmt.Errorf("cannot verify audio codec")
 	}
 	return nil

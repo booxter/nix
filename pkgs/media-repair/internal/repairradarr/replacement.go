@@ -93,8 +93,7 @@ func (adapter *Adapter) checkReplacement(ctx context.Context, r *authorizedRepai
 		return nil
 	}
 	grab := controller.LatestMatchingGrab(o.History, movie.ID, o.Queue.DownloadID)
-	if grab == nil || !servarr.AutomaticGrab(grab.ReleaseSource) || grab.Quality == nil ||
-		movie.File.Added.IsZero() || !movie.File.Added.Before(grab.OccurredAt) {
+	if grab == nil || grab.Quality == nil || !movie.File.PredatesAutomaticGrab(grab.ReleaseSource, grab.OccurredAt) {
 		return &repair.BlockedError{Reason: "Replacement blocked: no automatic grab after the current file was added"}
 	}
 	profile, err := adapter.Client.ReadProfile(ctx, movie.ProfileID)
@@ -116,7 +115,8 @@ func (r authorizedRepair) verifyReplacement(command controller.RadarrManualImpor
 		next.Revision = &starr.QualityRevision{Version: rev.Version, Real: rev.Real, IsRepack: rev.IsRepack}
 	}
 	blocked := func(reason string) (controller.RadarrManualImportCommand, error) {
-		return controller.RadarrManualImportCommand{}, &repair.BlockedError{Reason: fmt.Sprintf("Replacement blocked: %s → %s: %s", movie.File.QualityName(), next.Quality.Name, reason)}
+		message := fmt.Sprintf("Replacement blocked: %s → %s: %s", movie.File.QualityName(), next.Quality.Name, reason)
+		return controller.RadarrManualImportCommand{}, &repair.BlockedError{Reason: message}
 	}
 	// Cropped widescreen encodes can retain the full width but fewer lines.
 	resolution := int64(quality.Quality.Resolution)

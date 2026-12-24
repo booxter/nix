@@ -31,9 +31,6 @@ func assembleAlbum(
 ) (lidarrcontracts.Case, []ImportBinding, error) {
 	importsByPath := make(map[string]lidarr.ManualImport, len(facts.imports))
 	for _, item := range facts.imports {
-		if _, duplicate := importsByPath[item.Path]; duplicate {
-			return lidarrcontracts.Case{}, nil, fmt.Errorf("duplicate Lidarr assessment for %q", item.Path)
-		}
 		importsByPath[item.Path] = item
 	}
 	assessments := make([]lidarrcontracts.Assessment, 0, len(workspace.files))

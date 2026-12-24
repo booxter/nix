@@ -7,8 +7,9 @@ artifact, and Lidarr's own manual-import assessment of those artifacts.
 The v3 action keeps its original name for saved decisions. Its track IDs
 include missing tracks and individually verified upgrades on one release.
 An existing track requires the exact artifact assessed for that track.
-A decision may leave other tracks unresolved. Paths, download IDs, import quality, commands, and
-other host details remain controller-local. The controller validates the
+A decision may leave other tracks unresolved. Paths, download IDs, import
+quality, commands, and other host details remain controller-local.
+The controller validates the
 mapping against the advertised capability and current Lidarr state before it
 can execute an explicit manual-import command.
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"golift.io/starr"
 )
@@ -16,10 +17,10 @@ type Replacement struct {
 	PreferredAudioGain int
 }
 
-func AutomaticGrab(source string) bool {
+func (file LibraryFile) PredatesAutomaticGrab(source string, grabbed time.Time) bool {
 	switch source {
 	case "Search", "UserInvokedSearch", "Rss":
-		return true
+		return file.ID > 0 && !file.Added.IsZero() && file.Added.Before(grabbed)
 	}
 	return false
 }
