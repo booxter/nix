@@ -24,6 +24,10 @@ const (
 
 var _ controller.RadarrMovieReader = (*Client)(nil)
 
+func (client *Client) ReadProfile(ctx context.Context, id int64) (servarr.Profile, error) {
+	return servarr.ReadProfile(ctx, client.api, starrRadarr.APIver, id)
+}
+
 // Starr's movie model omits the metadata keywords supplied by Radarr.
 type movieResource struct {
 	starrRadarr.Movie

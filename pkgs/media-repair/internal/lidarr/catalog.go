@@ -131,6 +131,10 @@ func mapAlbum(item *starrLidarr.Album, expectedID int64) (Album, error) {
 	}, nil
 }
 
+func (client *Client) ReadProfile(ctx context.Context, id int64) (servarr.Profile, error) {
+	return servarr.ReadProfile(ctx, client.api, starrLidarr.APIver, id)
+}
+
 func (client *Client) ReadTrackFiles(ctx context.Context, albumID int64) (map[int64]servarr.LibraryFile, error) {
 	items, err := client.api.GetTrackFilesForAlbumContext(ctx, albumID)
 	if err != nil {
