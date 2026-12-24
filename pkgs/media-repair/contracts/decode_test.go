@@ -145,6 +145,38 @@ func TestRepairCaseRetainsLargeBoundedFileLists(t *testing.T) {
 	}
 }
 
+func TestMovieProbeStreamLimit(t *testing.T) {
+	t.Parallel()
+
+	repairCase := exampleCase(t)
+	probe := &repairCase.Files[0].Probe
+	decodeWithStreams := func(count int) (RepairCaseV3, error) {
+		t.Helper()
+		for len(probe.Streams) < count {
+			probe.Streams = append(probe.Streams, StreamElement{
+				Index: int64(len(probe.Streams)), Kind: Subtitle,
+				TimeBase: probe.Streams[0].TimeBase,
+			})
+		}
+		data, err := json.Marshal(repairCase)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return DecodeCase(data)
+	}
+
+	decoded, err := decodeWithStreams(64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(decoded.Files[0].Probe.Streams); got != 64 {
+		t.Fatalf("retained %d of 64 streams", got)
+	}
+	if _, err := decodeWithStreams(65); err == nil {
+		t.Fatal("accepted 65 streams")
+	}
+}
+
 func TestJoinCandidatePoolHasIndependentBound(t *testing.T) {
 	t.Parallel()
 
