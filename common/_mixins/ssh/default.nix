@@ -29,6 +29,13 @@ in
     "ssh/ssh-device-identities.json".text = builtins.toJSON (map identityFor sshKeys.yubikeyIdentities);
   };
 
+  # Keep quiet sessions alive during long builds, including those run by the Nix daemon.
+  programs.ssh.extraConfig = lib.mkAfter ''
+    Host *
+      ServerAliveInterval 60
+      ServerAliveCountMax 5
+  '';
+
   services.openssh.enable = true;
   services.openssh.extraConfig = ''
     AcceptEnv SOPS_KEYSERVICE SOPS_ENABLE_LOCAL_KEYSERVICE

@@ -60,14 +60,14 @@ groups:
           summary: "Cloud repository statistics stale on {{ $labels.instance }} for {{ $labels.backup_title }}"
           description: "Restic repository statistics for {{ $labels.backup_job }} are missing or out of date. Check restic-cloud-usage-export.service and its timer on {{ $labels.instance }}."
       - alert: B2BackupStorageHigh
-        expr: host_observability_b2_bucket_total_size_bytes{job="node-mtls"} > 100000000000
+        expr: host_observability_b2_bucket_total_size_bytes{job="node-mtls"} > 1000000000000
         for: 30m
         labels:
           severity: warning
           category: backup
         annotations:
           summary: "B2 backup storage usage high on {{ $labels.instance }}: {{ $labels.bucket }}"
-          description: "B2 bucket {{ $labels.bucket }} on {{ $labels.instance }} reports more than 100 GB of stored backup data."
+          description: "B2 bucket {{ $labels.bucket }} on {{ $labels.instance }} reports more than 1 TB of stored backup data."
       - alert: B2BackupUsageDataStale
         expr: ((time() - host_observability_b2_bucket_usage_last_success_timestamp_seconds{job="node-mtls"}) / 3600) > 48 and on(instance, job, bucket) host_observability_b2_bucket_usage_last_success_timestamp_seconds{job="node-mtls"} > 0
         for: 30m

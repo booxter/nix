@@ -47,6 +47,7 @@ func assembleAlbum(
 		assessments = append(assessments, contractAssessment(artifact.ArtifactID, item))
 		binding := bindingFromImport(artifact.ArtifactID, item, queue.DownloadID)
 		binding.CueSegment = workspace.cueSegments[artifact.ArtifactID]
+		facts.assessReplacement(&binding, item, artifact)
 		bindings = append(bindings, binding)
 		artifactIDs = append(artifactIDs, artifact.ArtifactID)
 	}
@@ -100,7 +101,7 @@ func assembleCase(
 	if len(releases) == 0 || len(contractTracks) == 0 {
 		return lidarrcontracts.Case{}, nil, fmt.Errorf("Lidarr album has no release or track candidates")
 	}
-	capabilities, err := buildImportCapabilities(album.ID, releases, contractTracks, artifactIDs)
+	capabilities, err := buildImportCapabilities(album.ID, releases, contractTracks, artifactIDs, bindings)
 	if err != nil {
 		return lidarrcontracts.Case{}, nil, err
 	}
@@ -136,17 +137,25 @@ func buildImportCapabilities(
 	releases []lidarrcontracts.Release,
 	tracks []lidarrcontracts.Track,
 	artifactIDs []string,
+	bindings []ImportBinding,
 ) ([]lidarrcontracts.Capability, error) {
+	upgrades := make(map[int64]bool)
+	for _, binding := range bindings {
+		if binding.UpgradeTrackID > 0 {
+			upgrades[binding.UpgradeTrackID] = true
+		}
+	}
 	trackCountByRelease := make(map[int64]int, len(releases))
-	missingTrackIDsByRelease := make(map[int64][]int64, len(releases))
+	targets := make(map[int64][]int64, len(releases))
 	albumHasFiles := false
 	for _, track := range tracks {
 		trackCountByRelease[track.ReleaseID]++
 		if track.HasFile {
 			albumHasFiles = true
-		} else {
-			missingTrackIDsByRelease[track.ReleaseID] = append(
-				missingTrackIDsByRelease[track.ReleaseID], track.TrackID,
+		}
+		if !track.HasFile || upgrades[track.TrackID] {
+			targets[track.ReleaseID] = append(
+				targets[track.ReleaseID], track.TrackID,
 			)
 		}
 	}
@@ -159,8 +168,8 @@ func buildImportCapabilities(
 				release.ReleaseID, release.TrackCount, trackCountByRelease[release.ReleaseID],
 			)
 		}
-		missingTrackIDs := missingTrackIDsByRelease[release.ReleaseID]
-		if len(missingTrackIDs) == 0 || (albumHasFiles && !release.Monitored) {
+		ids := targets[release.ReleaseID]
+		if len(ids) == 0 || (albumHasFiles && !release.Monitored) {
 			continue
 		}
 		capabilities = append(capabilities, lidarrcontracts.Capability{
@@ -169,7 +178,7 @@ func buildImportCapabilities(
 			AlbumID:      albumID,
 			ArtifactIDs:  append([]string(nil), artifactIDs...),
 			ReleaseID:    release.ReleaseID,
-			TrackIDs:     append([]int64(nil), missingTrackIDs...),
+			TrackIDs:     ids,
 		})
 	}
 	return capabilities, nil

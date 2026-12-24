@@ -20,6 +20,7 @@ type planningInputs struct {
 	Releases  []lidarrcontracts.Release  `json:"releases"`
 	Tracks    []lidarrcontracts.Track    `json:"tracks"`
 	Artifacts []lidarrcontracts.Artifact `json:"artifacts"`
+	Upgrades  []int64                    `json:"upgrades,omitempty"`
 }
 
 func planningCaseInputs(repairCase lidarrcontracts.Case) planningInputs {
@@ -28,6 +29,21 @@ func planningCaseInputs(repairCase lidarrcontracts.Case) planningInputs {
 		Album: repairCase.Album, Releases: slices.Clone(repairCase.Releases),
 		Tracks: slices.Clone(repairCase.Tracks), Artifacts: slices.Clone(repairCase.Artifacts),
 	}
+	// Missing tracks are already implicit in the catalog. An existing
+	// track can become eligible without any change to HasFile.
+	existing := make(map[int64]bool)
+	for _, track := range inputs.Tracks {
+		existing[track.TrackID] = track.HasFile
+	}
+	for _, offer := range repairCase.Capabilities {
+		for _, id := range offer.TrackIDs {
+			if existing[id] {
+				inputs.Upgrades = append(inputs.Upgrades, id)
+			}
+		}
+	}
+	slices.Sort(inputs.Upgrades)
+
 	sort.Slice(inputs.Releases, func(i, j int) bool { return inputs.Releases[i].ReleaseID < inputs.Releases[j].ReleaseID })
 	sort.Slice(inputs.Tracks, func(i, j int) bool { return inputs.Tracks[i].TrackID < inputs.Tracks[j].TrackID })
 	sort.Slice(inputs.Artifacts, func(i, j int) bool { return inputs.Artifacts[i].ArtifactID < inputs.Artifacts[j].ArtifactID })

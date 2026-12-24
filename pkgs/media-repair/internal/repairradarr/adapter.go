@@ -15,6 +15,7 @@ import (
 )
 
 type Client interface {
+	ReadProfile(context.Context, int64) (servarr.Profile, error)
 	ReadQueue(context.Context) ([]controller.RadarrQueueRecord, error)
 	ReadMovie(context.Context, int64) (controller.RadarrMovie, error)
 	RecoverMovieID(context.Context, string) (int64, bool, error)
@@ -63,6 +64,22 @@ func (adapter *Adapter) prepareImport(
 		return repair.ImportRequest[controller.RadarrManualImportCommand]{}, err
 	}
 
+	// A transform may take hours. Do not overwrite a newer library import.
+	movie := authorized.source.LocalSnapshot.Observation.Movie
+	if movie != nil {
+		command.PreviousFileID = movie.File.ID
+		if authorized.operation.ManualImport == nil {
+			current, err := adapter.Client.ReadMovie(ctx, movie.ID)
+			if err != nil {
+				return repair.ImportRequest[controller.RadarrManualImportCommand]{}, err
+			}
+			if current.HasFile != movie.HasFile || current.File.ID != movie.File.ID {
+				return repair.ImportRequest[controller.RadarrManualImportCommand]{}, &repair.BlockedError{
+					Reason: "movie file changed during preparation", Code: jobs.OutcomeEvidenceChanged,
+				}
+			}
+		}
+	}
 	return repair.ImportRequest[controller.RadarrManualImportCommand]{
 		OutputPath: command.File.Path, Command: command,
 	}, nil
@@ -79,7 +96,17 @@ func (adapter *Adapter) importCommand(
 ) (controller.RadarrManualImportCommand, error) {
 	fresh, authorized := repair.source, repair.operation
 	if authorized.ManualImport != nil {
-		return *authorized.ManualImport, nil
+		command := *authorized.ManualImport
+		if repair.profile != nil {
+			selected := repair.selectedFiles()[0]
+			for _, probe := range fresh.LocalSnapshot.Observation.Probes {
+				if probe.FileID == selected && probe.Outcome.Evidence != nil {
+					return repair.verifyReplacement(command, probe.Outcome.Evidence.VideoEvidence())
+				}
+			}
+			return repair.verifyReplacement(command, controller.VideoEvidence{})
+		}
+		return command, nil
 	}
 
 	paths := make(map[controller.FileID]string)
@@ -106,7 +133,7 @@ func (adapter *Adapter) importCommand(
 		return controller.RadarrManualImportCommand{}, fmt.Errorf("movie has no matching grab metadata for import")
 	}
 
-	return command, nil
+	return repair.verifyReplacement(command, output.Video)
 }
 
 func (adapter *Adapter) Submit(ctx context.Context, request json.RawMessage) (int64, error) {
@@ -137,9 +164,20 @@ func (adapter *Adapter) readImportEvidence(ctx context.Context, data json.RawMes
 	if err != nil {
 		return repair.ImportEvidence{}, err
 	}
+	var currentID int64
+	if request.PreviousFileID > 0 {
+		movie, err := adapter.Client.ReadMovie(ctx, request.File.MovieID)
+		if err != nil {
+			return repair.ImportEvidence{}, err
+		}
+		if movie.HasFile {
+			currentID = movie.File.ID
+		}
+	}
 	return repair.ImportEvidence{
 		History: history,
 		Targets: []repair.ImportTarget{{
+			PreviousFileID: request.PreviousFileID, CurrentFileID: currentID,
 			DroppedPath: request.File.Path,
 			Matches: func(imported servarr.ImportedFile) bool {
 				return imported.MovieID == request.File.MovieID && imported.DownloadID == request.File.DownloadID

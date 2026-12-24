@@ -14,6 +14,7 @@ import (
 const manualImportCommandName = "ManualImport"
 
 type ManualImportCommandFile struct {
+	PreviousFileID          int64 `json:",omitempty"`
 	Path                    string
 	ArtistID                int64
 	AlbumID                 int64

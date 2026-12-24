@@ -32,6 +32,14 @@ DOWNLOAD_SIZE = (
     else sum(path.stat().st_size for path in DOWNLOAD.rglob("*") if path.is_file())
 )
 ARTIST = {"id": 7, "artistName": "Example Artist"}
+UPGRADE = bool(os.environ.get("UPGRADE"))
+if UPGRADE:
+    ARTIST["qualityProfileId"] = 2
+QUALITIES = [
+    {"id": 2, "name": "MP3-320"},
+    {"id": 1, "name": "FLAC"},
+    {"id": 3, "name": "FLAC 24bit"},
+]
 RELEASE = {
     "id": 81,
     "albumId": 3,
@@ -155,6 +163,19 @@ class AlbumImport:
             return page([{**QUEUE_ENTRY, "status": "downloading"}, UNFINISHED])
         return page([QUEUE_ENTRY, UNFINISHED])
 
+    def library_tracks(self, release_id):
+        tracks = TRACKS_BY_RELEASE[release_id]
+        if not UPGRADE and not Path("/run/lidarr-fixture/library-complete").exists():
+            return tracks
+        return [
+            {
+                **track,
+                "hasFile": True,
+                "trackFileId": 112 if self.commands and track["id"] == 12 else track["id"],
+            }
+            for track in tracks
+        ]
+
     def manual_imports(self, folder):
         workspace = Path(folder)
         files = []
@@ -178,6 +199,9 @@ class AlbumImport:
                     "album": {"id": ALBUM["id"]},
                     "albumReleaseId": RELEASE["id"],
                     "tracks": [track],
+                    "rejections": [{"type": "permanent", "reason": "Has missing tracks"}]
+                    if UPGRADE
+                    else [],
                     "quality": {"quality": {"id": 1, "name": "FLAC"}},
                 }
             )
@@ -211,6 +235,8 @@ class AlbumImport:
         visible = tracks if PUBLISH_SECOND.exists() else tracks[:1]
         records = []
         for track in visible:
+            if track["id"] not in submitted_paths:
+                continue
             number = track["absoluteTrackNumber"]
             name = Path(submitted_paths[track["id"]]).name
             if MULTI_DISC:
@@ -224,6 +250,7 @@ class AlbumImport:
                     "artistId": ARTIST["id"],
                     "trackId": track["id"],
                     "data": {
+                        "fileId": str(100 + track["id"]),
                         "droppedPath": submitted_paths[track["id"]],
                         "importedPath": f"/music/Example Album/{name}",
                     },
@@ -251,12 +278,24 @@ class Lidarr(BaseHTTPRequestHandler):
                 payload = album.queue()
             case "/api/v1/album/3":
                 payload = ALBUM
+            case "/api/v1/qualityprofile/2":
+                payload = {
+                    "id": 2,
+                    "upgradeAllowed": True,
+                    "items": [{"quality": quality, "allowed": True} for quality in QUALITIES],
+                }
+            case "/api/v1/trackfile":
+                payload = [
+                    {
+                        "id": track_id,
+                        "albumId": 3,
+                        "dateAdded": "2026-09-01T12:00:00Z",
+                        "quality": {"quality": quality},
+                    }
+                    for track_id, quality in [(12, QUALITIES[0]), (11, QUALITIES[2])]
+                ]
             case "/api/v1/track" if "albumReleaseId" in query:
-                payload = TRACKS_BY_RELEASE[int(query["albumReleaseId"][0])]
-                if Path("/run/lidarr-fixture/library-complete").exists():
-                    payload = [
-                        {**track, "hasFile": True, "trackFileId": track["id"]} for track in payload
-                    ]
+                payload = album.library_tracks(int(query["albumReleaseId"][0]))
             case "/api/v1/manualimport" if query.get("artistId") == ["7"]:
                 payload = album.manual_imports(query["folder"][0])
             case "/api/v1/history" if query.get("eventType") == ["1"]:
@@ -265,6 +304,7 @@ class Lidarr(BaseHTTPRequestHandler):
                         {
                             "id": 89,
                             "eventType": "grabbed",
+                            "data": {"releaseSource": "Search"},
                             "date": "2026-09-22T12:00:00Z",
                             "albumId": ALBUM["id"],
                             "artistId": ARTIST["id"],

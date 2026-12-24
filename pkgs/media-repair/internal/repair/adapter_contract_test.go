@@ -254,6 +254,14 @@ func TestFreshObservationReplacesObsoleteMovieCase(t *testing.T) {
 	}
 }
 
+func TestNewTrackUpgradeReopensAlbumOnce(t *testing.T) {
+	fixture := newHistoryFixture(t, jobs.Lidarr, &repairlidarr.Adapter{})
+	fixture.observe(lidarrObservation(t, "complete"), 1)
+	fixture.observe(lidarrObservation(t, "upgrade"), 2)
+	fixture.observe(lidarrObservation(t, "upgrade"), 2)
+	fixture.observe(lidarrObservation(t, "complete"), 2)
+}
+
 func TestIncompleteAlbumWithNoUnusedAudioStopsWithoutInference(t *testing.T) {
 	adapter := &repairlidarr.Adapter{}
 	decision, err := adapter.Plan(t.Context(), lidarrObservation(t, "exhausted"))
@@ -281,6 +289,16 @@ func lidarrObservation(t *testing.T, variant string) jobs.Job {
 		Assessments: []lidarrcontracts.Assessment{}, Capabilities: []lidarrcontracts.Capability{},
 	}
 	switch variant {
+	case "complete", "upgrade":
+		repairCase.Tracks[0].HasFile = true
+		repairCase.Releases[0].Monitored = true
+		if variant == "upgrade" {
+			repairCase.Capabilities = []lidarrcontracts.Capability{{
+				Action:       string(lidarrcontracts.ActionImportMissingTracks),
+				CapabilityID: "capability:import_missing_tracks:3", AlbumID: 1, ReleaseID: 3,
+				ArtifactIDs: []string{"artifact:one"}, TrackIDs: []int64{4},
+			}}
+		}
 	case "edition":
 		repairCase.Grab.SourceTitle = "Artist - Album [LP]"
 	case "noise":

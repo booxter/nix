@@ -65,6 +65,8 @@ def album_plan(request):
     for file in case["assessments"]:
         (assessed_id,) = file["track_ids"]
         assessed = tracks[assessed_id]
+        if assessed["has_file"] and assessed_id not in offer["track_ids"]:
+            continue
         (track_id,) = [
             id_
             for id_ in offer["track_ids"]
@@ -79,7 +81,7 @@ def album_plan(request):
         "release_id": offer["release_id"],
         "mappings": mappings,
         "evidence_refs": [case["grab"]["evidence_id"], *offer["artifact_ids"]],
-        "explanation": "Import each file as the missing track identified by Lidarr.",
+        "explanation": "Import the offered tracks identified by Lidarr.",
     }
 
 

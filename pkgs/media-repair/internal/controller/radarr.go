@@ -3,6 +3,8 @@ package controller
 import (
 	"context"
 	"time"
+
+	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
 type RadarrQueueReader interface {
@@ -75,6 +77,8 @@ func (record RadarrQueueRecord) DownloadSubject() DownloadSubject {
 }
 
 type RadarrMovie struct {
+	File            servarr.LibraryFile
+	ProfileID       int64
 	ID              int64
 	TMDBID          int64
 	HasFile         bool
@@ -88,14 +92,15 @@ type RadarrMovie struct {
 }
 
 type RadarrHistoryEvent struct {
-	ID          int64
-	MovieID     int64
-	DownloadID  string
-	EventType   RadarrHistoryEventType
-	OccurredAt  time.Time
-	SourceTitle string
-	Quality     *RadarrQualityModel
-	Languages   []RadarrLanguage
+	ReleaseSource string
+	ID            int64
+	MovieID       int64
+	DownloadID    string
+	EventType     RadarrHistoryEventType
+	OccurredAt    time.Time
+	SourceTitle   string
+	Quality       *RadarrQualityModel
+	Languages     []RadarrLanguage
 }
 
 type RadarrQuality struct {

@@ -137,8 +137,14 @@ func (client *Client) ReadImportedTracks(
 			record.Data.DroppedPath == "" || record.Data.ImportedPath == "" {
 			return nil, fmt.Errorf("Lidarr imported-track history record %d is incomplete", record.ID)
 		}
+		// Older history can omit the ID. Such a record cannot prove a replacement.
+		fileID, err := strconv.ParseInt(record.Data.FileID, 10, 64)
+		if err != nil {
+			fileID = 0
+		}
 		imports = append(imports, servarr.ImportedFile{
-			HistoryID: record.ID, AlbumID: record.AlbumID, ArtistID: record.ArtistID,
+			TrackFileID: fileID,
+			HistoryID:   record.ID, AlbumID: record.AlbumID, ArtistID: record.ArtistID,
 			TrackID: record.TrackID, DownloadID: record.DownloadID,
 			DroppedPath: record.Data.DroppedPath, ImportedPath: record.Data.ImportedPath,
 			OccurredAt: record.Date.UTC(),

@@ -21,5 +21,6 @@ func (request Transform) ID() string {
 }
 
 type Output struct {
-	Path string
+	Path  string
+	Video controller.VideoEvidence
 }

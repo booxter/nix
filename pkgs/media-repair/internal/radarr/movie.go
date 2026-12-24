@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
+	"github.com/booxter/nix-config/media-repair/internal/servarr"
 	"golift.io/starr"
 	starrRadarr "golift.io/starr/radarr"
 )
@@ -22,6 +23,10 @@ const (
 )
 
 var _ controller.RadarrMovieReader = (*Client)(nil)
+
+func (client *Client) ReadProfile(ctx context.Context, id int64) (servarr.Profile, error) {
+	return servarr.ReadProfile(ctx, client.api, starrRadarr.APIver, id)
+}
 
 // Starr's movie model omits the metadata keywords supplied by Radarr.
 type movieResource struct {
@@ -128,6 +133,7 @@ func mapMovie(movie *movieResource, requestedID int64) (controller.RadarrMovie, 
 	}
 
 	result := controller.RadarrMovie{
+		ProfileID:       movie.QualityProfileID,
 		ID:              movie.ID,
 		TMDBID:          movie.TmdbID,
 		HasFile:         movie.HasFile,
@@ -135,6 +141,16 @@ func mapMovie(movie *movieResource, requestedID int64) (controller.RadarrMovie, 
 		AlternateTitles: alternateTitles,
 		Keywords:        append([]string{}, movie.Keywords...),
 		Year:            movie.Year,
+	}
+	if file := movie.MovieFile; file != nil && file.MovieID == movie.ID {
+		result.File = servarr.LibraryFile{
+			ID: file.ID, Size: file.Size, Added: file.DateAdded, Quality: file.Quality,
+		}
+		for _, language := range file.Languages {
+			if language != nil {
+				result.File.Languages = append(result.File.Languages, language.Name)
+			}
+		}
 	}
 	if movie.ImdbID != "" {
 		imdbID := movie.ImdbID

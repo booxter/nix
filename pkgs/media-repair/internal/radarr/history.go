@@ -127,13 +127,14 @@ func mapHistoryRecord(
 	}
 
 	return controller.RadarrHistoryEvent{
-		ID:          record.ID,
-		MovieID:     record.MovieID,
-		DownloadID:  record.DownloadID,
-		EventType:   controller.RadarrHistoryEventType(record.EventType),
-		OccurredAt:  record.Date.UTC(),
-		SourceTitle: record.SourceTitle,
-		Quality:     mapQuality(record.Quality),
-		Languages:   languages,
+		ReleaseSource: record.Data.ReleaseSource,
+		ID:            record.ID,
+		MovieID:       record.MovieID,
+		DownloadID:    record.DownloadID,
+		EventType:     controller.RadarrHistoryEventType(record.EventType),
+		OccurredAt:    record.Date.UTC(),
+		SourceTitle:   record.SourceTitle,
+		Quality:       mapQuality(record.Quality),
+		Languages:     languages,
 	}, nil
 }

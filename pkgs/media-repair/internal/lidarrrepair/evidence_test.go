@@ -22,6 +22,14 @@ import (
 	"golift.io/starr"
 )
 
+func (fake *fakeLidarr) ReadTrackFiles(context.Context, int64) (map[int64]servarr.LibraryFile, error) {
+	return nil, nil
+}
+
+func (fake *fakeLidarr) ReadProfile(context.Context, int64) (servarr.Profile, error) {
+	return servarr.Profile{}, nil
+}
+
 type fakeLidarr struct {
 	grab              *servarr.HistoryRecord
 	imports           []lidarr.ManualImport

@@ -24,17 +24,18 @@ type HistoryRecord struct {
 	Quality     *starr.Quality
 	Languages   []*starr.Value
 	Data        struct {
-		FileID       string
-		DroppedPath  string
-		ImportedPath string
+		ReleaseSource string
+		FileID        string
+		DroppedPath   string
+		ImportedPath  string
 	}
 }
 
-type HistoryClient interface {
+type ResourceReader interface {
 	GetInto(context.Context, starr.Request, any) error
 }
 
-func ReadHistory(ctx context.Context, client HistoryClient, service, version string, query *starr.PageReq) ([]*HistoryRecord, error) {
+func ReadHistory(ctx context.Context, client ResourceReader, service, version string, query *starr.PageReq) ([]*HistoryRecord, error) {
 	readPage := func(ctx context.Context, number, size int) (Page[*HistoryRecord], error) {
 		query.Page, query.PageSize = number, size
 		request := starr.Request{URI: version + "/history", Query: query.Params()}

@@ -25,6 +25,7 @@ type ImportedFile struct {
 	ArtistID    int64 `json:"artistId,omitempty"`
 	AlbumID     int64 `json:"albumId,omitempty"`
 	TrackID     int64 `json:"trackId,omitempty"`
+	TrackFileID int64 `json:"trackFileId,omitempty"`
 }
 
 // Record the last history ID before submission so older imports cannot confirm this attempt.

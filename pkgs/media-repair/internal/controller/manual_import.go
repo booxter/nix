@@ -27,8 +27,9 @@ type RadarrManualImportCommandFile struct {
 }
 
 type RadarrManualImportCommand struct {
-	ImportMode RadarrImportMode
-	File       RadarrManualImportCommandFile
+	PreviousFileID int64 `json:",omitempty"`
+	ImportMode     RadarrImportMode
+	File           RadarrManualImportCommandFile
 }
 
 func (command RadarrManualImportCommand) Complete() bool {

@@ -17,7 +17,7 @@ from .model_projection import (
 )
 
 OMITTED_FIELDS = frozenset({"download_ref", "fingerprint", "foreign_release_id", "queue_id"})
-OMITTED_CAPABILITY_FIELDS = frozenset({"action", "album_id", "artifact_ids", "track_ids"})
+OMITTED_CAPABILITY_FIELDS = frozenset({"action", "album_id", "artifact_ids"})
 
 
 def _integer(item: dict[str, object], field: str) -> int:
@@ -66,7 +66,13 @@ def _validate_capabilities(value: object) -> None:
             for track in tracks
             if _integer(track, "release_id") == release_id and track.get("has_file") is False
         }
-        if set(_integer_list(capability, "track_ids")) != missing_tracks:
+        offered = set(_integer_list(capability, "track_ids"))
+        release_tracks = {
+            _integer(track, "track_id")
+            for track in tracks
+            if _integer(track, "release_id") == release_id
+        }
+        if not missing_tracks <= offered <= release_tracks:
             raise ValueError("Lidarr capability does not match the release's missing tracks")
 
 

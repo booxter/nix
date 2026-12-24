@@ -15,11 +15,24 @@ def test_projects_compact_model_evidence() -> None:
     value = json.loads(projection.case_content)
 
     assert value["case_id"] == MODEL_CASE_ID
-    assert value["capabilities"] == [{"capability_id": "capability:1", "release_id": 4}]
+    assert value["capabilities"] == [
+        {"capability_id": "capability:1", "release_id": 4, "track_ids": [5, 6]}
+    ]
     assert "queue_id" not in value["queue"]
     assert "download_ref" not in value["queue"]
     assert "fingerprint" not in value["artifacts"][0]
     assert "foreign_release_id" not in value["releases"][0]
+
+
+def test_projects_explicit_upgrade_target() -> None:
+    case = case_value()
+    tracks = case["tracks"]
+    assert isinstance(tracks, list)
+    tracks[0]["has_file"] = True
+    projected = project_case(decode_case(json.dumps(case).encode()))
+    value = json.loads(projected.case_content)
+    assert value["tracks"][0]["has_file"]
+    assert value["capabilities"][0]["track_ids"] == [5, 6]
 
 
 def test_restores_canonical_capability_in_decision() -> None:

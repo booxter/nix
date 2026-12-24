@@ -95,6 +95,7 @@ func importCommand(authorized lidarrrepair.AuthorizedImport) lidarr.ManualImport
 	files := make([]lidarr.ManualImportCommandFile, len(authorized.Tracks))
 	for index, track := range authorized.Tracks {
 		files[index] = lidarr.ManualImportCommandFile{
+			PreviousFileID:          track.PreviousFileID,
 			Path:                    track.Path,
 			ArtistID:                authorized.ArtistID,
 			AlbumID:                 authorized.AlbumID,
@@ -141,8 +142,22 @@ func (adapter *Adapter) readImportEvidence(ctx context.Context, data json.RawMes
 	}
 
 	targets := make([]repair.ImportTarget, 0, len(request.Files))
+	var catalog map[int64]int64
 	for _, file := range request.Files {
+		if file.PreviousFileID > 0 && catalog == nil {
+			tracks, err := adapter.Client.ReadReleaseTracks(ctx, file.AlbumID, file.AlbumReleaseID)
+			if err != nil {
+				return repair.ImportEvidence{}, err
+			}
+			catalog = make(map[int64]int64)
+			for _, track := range tracks {
+				if track.HasFile {
+					catalog[track.ID] = track.TrackFileID
+				}
+			}
+		}
 		targets = append(targets, repair.ImportTarget{
+			PreviousFileID: file.PreviousFileID, CurrentFileID: catalog[file.TrackID],
 			DroppedPath: file.Path,
 			// Lidarr's manual import omits download identity; the staged path
 			// and track identify the receipt within this album's history.

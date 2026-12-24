@@ -20,8 +20,22 @@ type ConfirmationSteps struct {
 // Adapters identify the requested movie or tracks. The engine matches paths,
 // enforces freshness, and requires a receipt for every requested import.
 type ImportTarget struct {
-	DroppedPath string
-	Matches     func(servarr.ImportedFile) bool
+	PreviousFileID int64
+	CurrentFileID  int64
+	DroppedPath    string
+	Matches        func(servarr.ImportedFile) bool
+}
+
+// For replacements, history and the catalog must agree on a new file.
+func (target ImportTarget) confirmsFile(file servarr.ImportedFile) bool {
+	if target.PreviousFileID == 0 {
+		return true
+	}
+	id := file.MovieFileID
+	if file.TrackID > 0 {
+		id = file.TrackFileID
+	}
+	return id > 0 && id != target.PreviousFileID && id == target.CurrentFileID
 }
 
 type ImportEvidence struct {
@@ -39,7 +53,7 @@ func (evidence ImportEvidence) confirmedFiles(attempt jobs.Attempt) ([]servarr.I
 		found := false
 		for _, imported := range evidence.History {
 			if imported.HistoryID <= attempt.HistoryIDBefore || imported.OccurredAt.Before(attempt.ImportStartedAt) ||
-				imported.DroppedPath != target.DroppedPath || !target.Matches(imported) {
+				imported.DroppedPath != target.DroppedPath || !target.Matches(imported) || !target.confirmsFile(imported) {
 				continue
 			}
 			if !found || imported.HistoryID < selected.HistoryID {

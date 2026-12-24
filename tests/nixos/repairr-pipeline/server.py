@@ -25,6 +25,11 @@ FIXTURE = Path("/run/radarr-fixture")
 COMPLETED_ID = "SABnzbd_nzo_complete"
 UNFINISHED_ID = "SABnzbd_nzo_incomplete"
 MOVIE = {"id": 42, "tmdbId": 123456, "title": "Example Movie", "year": 2026}
+UPGRADE = bool(os.environ.get("UPGRADE"))
+QUALITY = {
+    "quality": {"id": 1, "name": "HDTV-720p", "resolution": 720},
+    "revision": {"version": 1},
+}
 
 
 @dataclass(frozen=True)
@@ -113,8 +118,13 @@ def manual_import(path: Path, size: int) -> dict[str, object]:
         "relativePath": path.name,
         "size": size,
         "languages": [],
-        "rejections": [],
-        "quality": {"quality": {"id": 1, "name": "HDTV-720p"}},
+        "rejections": [
+            {"reasonCode": "unableToParse", "type": "permanent", "reason": "Cannot parse filename"}
+        ]
+        if UPGRADE
+        else [],
+        # An unparseable file gets its quality from the grab.
+        "quality": None if UPGRADE else {"quality": {"id": 1, "name": "HDTV-720p"}},
     }
 
 
@@ -139,6 +149,19 @@ def import_record(
 def import_history() -> dict[str, object]:
     # The older entry matches the movie, download and path but predates this repair.
     records = [import_record(50, 7, str(VIDEO), "2026-11-01T09:00:00Z")]
+    if UPGRADE:
+        records.append(
+            {
+                "id": 49,
+                "movieId": 42,
+                "eventType": "grabbed",
+                "date": "2026-11-02T09:00:00Z",
+                "sourceTitle": VIDEO.parent.name,
+                "downloadId": COMPLETED_ID,
+                "quality": QUALITY,
+                "data": {"releaseSource": "Search"},
+            }
+        )
     if IMPORTS:
         (FIXTURE / "history-checked").touch()
         if (FIXTURE / "publish-import").exists():
@@ -160,6 +183,28 @@ def manual_imports(query: dict[str, list[str]]) -> list[dict[str, object]] | Non
     return None
 
 
+def library_movie() -> dict[str, object]:
+    if (FIXTURE / "runtime-mismatch").exists():
+        return {**MOVIE, "runtime": 12}
+    if not UPGRADE:
+        return MOVIE
+    file_id = 9 if (FIXTURE / "changed").exists() else 7
+    if (FIXTURE / "catalog-updated").exists():
+        file_id = 8
+    return {
+        **MOVIE,
+        "hasFile": True,
+        "qualityProfileId": 2,
+        "movieFile": {
+            "id": file_id,
+            "movieId": 42,
+            "dateAdded": "2026-11-01T09:00:00Z",
+            "quality": QUALITY,
+            "languages": [{"id": 1, "name": "English"}],
+        },
+    }
+
+
 def response_for(path: str, query: dict[str, list[str]]) -> object | None:
     if path == "/fixture/removals":
         return REMOVALS
@@ -171,10 +216,15 @@ def response_for(path: str, query: dict[str, list[str]]) -> object | None:
         return QUEUED
     if path == "/api/v3/queue":
         return radarr_queue()
+    if path == "/api/v3/qualityprofile/2":
+        return {
+            "id": 2,
+            "upgradeAllowed": True,
+            "items": [{**QUALITY, "allowed": True}],
+            "formatItems": [{"name": "Prefer with Russian", "score": 17}],
+        }
     if path == "/api/v3/movie/42":
-        if (FIXTURE / "runtime-mismatch").exists():
-            return {**MOVIE, "runtime": 12}
-        return MOVIE
+        return library_movie()
     # When a queue entry loses its movie ID, Repairr searches by download ID alone.
     if (
         path == "/api/v3/history"
