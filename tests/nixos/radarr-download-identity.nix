@@ -11,9 +11,9 @@ pkgs.testers.runNixOSTest {
     security.pki.certificateFiles = [ "${pki}/ca.crt" ];
     environment.systemPackages = [
       pkgs.ffmpeg-headless
-      pkgs.python3
+      (pkgs.python3.withPackages (ps: [ ps.bencode-py ]))
     ];
-    environment.etc."radarr-identity-probe.py".source = ./radarr-download-identity/probe.py;
+    environment.etc."radarr-download-identity".source = ./radarr-download-identity;
 
     services.nginx = {
       enable = true;
@@ -45,12 +45,13 @@ pkgs.testers.runNixOSTest {
 
     for case, description in [
         ("history", "recover identity after an import with an opaque filename"),
+        ("upgrades", "skip automatic re-grabs of the current torrent but allow manual grabs"),
         ("parser", "parse a movie title and year enclosed together in square brackets"),
         ("languages", "score audio independently of trailing subtitle lists"),
     ]:
         with subtest(description):
             try:
-                print(machine.succeed(f"python3 /etc/radarr-identity-probe.py {case}", timeout=180))
+                print(machine.succeed(f"python3 /etc/radarr-download-identity/probe.py {case}", timeout=180))
             except Exception:
                 print(machine.succeed("journalctl -u radarr -n 150 --no-pager"))
                 print(machine.succeed("cat /var/lib/radarr/.config/Radarr/logs/radarr.trace.txt"))

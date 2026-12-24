@@ -1,0 +1,95 @@
+diff --git a/src/NzbDrone.Core/Blocklisting/BlocklistService.cs b/src/NzbDrone.Core/Blocklisting/BlocklistService.cs
+--- a/src/NzbDrone.Core/Blocklisting/BlocklistService.cs
++++ b/src/NzbDrone.Core/Blocklisting/BlocklistService.cs
+@@ -5,6 +5,7 @@ using NzbDrone.Common.Extensions;
+ using NzbDrone.Core.Datastore;
+ using NzbDrone.Core.Download;
++using NzbDrone.Core.History;
+ using NzbDrone.Core.Indexers;
+ using NzbDrone.Core.Messaging.Commands;
+ using NzbDrone.Core.Messaging.Events;
+ using NzbDrone.Core.Movies.Events;
+@@ -16,6 +17,7 @@ namespace NzbDrone.Core.Blocklisting
+     public interface IBlocklistService
+     {
+         bool Blocklisted(int movieId, ReleaseInfo release);
++        bool IsCurrentTorrent(RemoteMovie remoteMovie, string hash);
+         bool BlocklistedTorrentHash(int movieId, string hash);
+         PagingSpec<Blocklist> Paged(PagingSpec<Blocklist> pagingSpec);
+         List<Blocklist> GetByMovieId(int movieId);
+@@ -32,10 +34,22 @@ namespace NzbDrone.Core.Blocklisting
+     {
+         private readonly IBlocklistRepository _blocklistRepository;
++        private readonly IHistoryService _historyService;
+ 
+-        public BlocklistService(IBlocklistRepository blocklistRepository)
++        public BlocklistService(IBlocklistRepository blocklistRepository, IHistoryService historyService)
+         {
+             _blocklistRepository = blocklistRepository;
++            _historyService = historyService;
++        }
++
++        public bool IsCurrentTorrent(RemoteMovie remoteMovie, string hash)
++        {
++            // Older imports can legitimately be wanted again after a replacement.
++            var movie = remoteMovie.Movie;
++            return movie.HasFile && _historyService
++                .GetByMovieId(movie.Id, MovieHistoryEventType.DownloadFolderImported)
++                .Any(import => import.Data.GetValueOrDefault("fileId") == movie.MovieFileId.ToString() &&
++                               string.Equals(import.DownloadId, hash, StringComparison.OrdinalIgnoreCase));
+         }
+ 
+         public bool Blocklisted(int movieId, ReleaseInfo release)
+         {
+diff --git a/src/NzbDrone.Core/Download/TorrentClientBase.cs b/src/NzbDrone.Core/Download/TorrentClientBase.cs
+--- a/src/NzbDrone.Core/Download/TorrentClientBase.cs
++++ b/src/NzbDrone.Core/Download/TorrentClientBase.cs
+@@ -19,6 +19,10 @@ using NzbDrone.Core.ThingiProvider;
+ 
+ namespace NzbDrone.Core.Download
+ {
++    internal sealed class TorrentAlreadyImportedException : Exception
++    {
++    }
++
+     public abstract class TorrentClientBase<TSettings> : DownloadClientBase<TSettings>
+         where TSettings : IProviderConfig, new()
+     {
+@@ -77,7 +81,7 @@ namespace NzbDrone.Core.Download
+                     {
+                         return await DownloadFromWebUrl(remoteMovie, indexer, torrentUrl);
+                     }
+-                    catch (Exception ex)
++                    catch (Exception ex) when (ex is not TorrentAlreadyImportedException)
+                     {
+                         if (!magnetUrl.IsNullOrWhiteSpace())
+                         {
+@@ -248,6 +252,13 @@ namespace NzbDrone.Core.Download
+ 
+         private void EnsureReleaseIsNotBlocklisted(RemoteMovie remoteMovie, IIndexer indexer, string hash)
+         {
++            // Some Torznab results expose only a URL. Both torrent files and magnets have a hash here.
++            if (remoteMovie.ReleaseSource != ReleaseSourceType.InteractiveSearch &&
++                _blocklistService.IsCurrentTorrent(remoteMovie, hash))
++            {
++                throw new TorrentAlreadyImportedException();
++            }
++
+             var indexerSettings = indexer?.Definition?.Settings as ITorrentIndexerSettings;
+             var torrentInfo = remoteMovie.Release as TorrentInfo;
+             var torrentInfoHash = torrentInfo?.InfoHash;
+diff --git a/src/NzbDrone.Core/Download/ProcessDownloadDecisions.cs b/src/NzbDrone.Core/Download/ProcessDownloadDecisions.cs
+--- a/src/NzbDrone.Core/Download/ProcessDownloadDecisions.cs
++++ b/src/NzbDrone.Core/Download/ProcessDownloadDecisions.cs
+@@ -203,6 +203,11 @@ namespace NzbDrone.Core.Download
+ 
+                 return ProcessedDecisionResult.Grabbed;
+             }
++            catch (TorrentAlreadyImportedException)
++            {
++                _logger.Debug("Skipping '{0}': torrent already imported as the current movie file", remoteMovie);
++                return ProcessedDecisionResult.Rejected;
++            }
+             catch (ReleaseUnavailableException)
+             {
+                 _logger.Warn("Failed to download release '{0}' from Indexer {1}. Release not available", remoteMovie, remoteIndexer);

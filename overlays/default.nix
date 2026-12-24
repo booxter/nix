@@ -235,6 +235,7 @@
           ../patches/radarr-recover-downloads-from-grab-history.patch
           ../patches/radarr-parse-bracketed-movie-titles.patch
           ../patches/radarr-ignore-subtitle-language-lists.patch
+          ../patches/radarr-skip-current-torrent.patch
         ];
       });
 
