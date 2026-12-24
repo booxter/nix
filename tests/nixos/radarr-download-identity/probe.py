@@ -1,6 +1,7 @@
-"""Exercise Radarr's movie identity recovery and bracketed filename parsing."""
+"""Exercise Radarr's import history, upgrade decisions and release parsing."""
 
 import argparse
+import base64
 import json
 import socket
 import subprocess
@@ -12,7 +13,9 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-DOWNLOAD_ID = "0123456789ABCDEF0123456789ABCDEF01234567"
+from torznab import BASE_URL, OTHER_TORRENT, TITLE, TORRENT, Indexer, info_hash
+
+DOWNLOAD_ID = info_hash(TORRENT)
 SOURCE = Path("/srv/downloads/opaque-download.mkv")
 
 
@@ -62,15 +65,15 @@ class Transmission:
     """A download client whose completion we control independently of its files."""
 
     def __init__(self):
-        self.added = False
+        self.added = []
         self.complete = False
 
-    def reply(self, method):
+    def reply(self, method, arguments):
         if method == "session-get":
             return {"version": "4.0.6", "rpc-version": 17, "download-dir": "/srv/downloads"}
         if method == "torrent-get":
             torrents = []
-            if self.added:
+            if DOWNLOAD_ID in self.added:
                 torrents.append(
                     {
                         "id": 1,
@@ -87,8 +90,12 @@ class Transmission:
                 )
             return {"torrents": torrents}
         if method == "torrent-add":
-            self.added = True
-            return {"torrent-added": {"id": 1, "hashString": DOWNLOAD_ID.lower()}}
+            if "metainfo" in arguments:
+                download_id = info_hash(base64.b64decode(arguments["metainfo"]))
+            else:
+                download_id = arguments["filename"].split("btih:")[1]
+            self.added.append(download_id)
+            return {"torrent-added": {"id": len(self.added), "hashString": download_id.lower()}}
         if method in {"torrent-set", "queue-move-top"}:
             return {}
         raise AssertionError(f"Unexpected Transmission request: {method}")
@@ -110,9 +117,8 @@ class Transmission:
             def do_POST(self):
                 request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 self.log_message("RPC request: %s", request)
-                body = json.dumps(
-                    {"result": "success", "arguments": client.reply(request["method"])}
-                ).encode()
+                reply = client.reply(request["method"], request.get("arguments"))
+                body = json.dumps({"result": "success", "arguments": reply}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
@@ -227,6 +233,49 @@ def check_history(client):
     print("Recovered the movie after restart and completed tracking without another import")
 
 
+def configure_upgrades(api, movie):
+    # The same BluRay now appears in search results as a higher-quality remux.
+    profile = api.request(f"qualityprofile/{movie['qualityProfileId']}")
+    profile.update(upgradeAllowed=True, cutoff=31)
+    api.request(f"qualityprofile/{profile['id']}", profile, method="PUT")
+
+    schema = next(
+        row for row in api.request("indexer/schema") if row["implementation"] == "Torznab"
+    )
+    schema.update(name="Fixture", enableAutomaticSearch=True, enableInteractiveSearch=True)
+    for field in schema["fields"]:
+        if field["name"] == "baseUrl":
+            field["value"] = BASE_URL
+        if field["name"] == "categories":
+            field["value"] = [2000]
+    api.request("indexer", schema)
+
+
+def check_upgrades(client, indexer):
+    api = Api()
+    (movie,) = api.request("movie")
+    movie_id = movie["id"]
+    assert movie["hasFile"], movie
+    configure_upgrades(api, movie)
+
+    api.command("MoviesSearch", movieIds=[movie_id])
+    assert indexer.downloads > 0, "Radarr never fetched the candidate torrent"
+    assert not client.added, "Radarr sent the current torrent to Transmission again"
+    history = api.request("history?downloadId=" + DOWNLOAD_ID)["records"]
+    assert sum(event["eventType"] == "grabbed" for event in history) == 1, history
+
+    # The same title and URL can legitimately point to a new torrent.
+    indexer.torrent = OTHER_TORRENT
+    api.command("MoviesSearch", movieIds=[movie_id])
+    assert client.added == [info_hash(OTHER_TORRENT)], client.added
+
+    indexer.torrent = TORRENT
+    (release,) = api.request(f"release?movieId={movie_id}")
+    assert release["title"] == TITLE, release
+    api.request("release", release)
+    assert client.added == [info_hash(OTHER_TORRENT), DOWNLOAD_ID], client.added
+
+
 def port_open():
     try:
         with socket.create_connection(("127.0.0.1", 7878), timeout=1):
@@ -290,14 +339,55 @@ def check_parser():
     )
 
 
+def check_languages():
+    api = Api()
+    for tags, expected in [
+        ("[eng] + sub [rus, eng]", {"English"}),
+        ("[fre] + sub[rus, eng]", {"French"}),
+        ("[eng]+[fre]+[ger] + sub[rus, eng]", {"English", "French", "German"}),
+        ("[rus]+[ger]+sub(eng)", {"Russian", "German"}),
+        ("[eng] + [rus] + SUB (eng)", {"English", "Russian"}),
+        ("[eng]+[rus]", {"English", "Russian"}),
+    ]:
+        title = f"Taxi 1998 BDRemux 1080p {tags}"
+        parsed = parse_movie(api, title)
+        assert {language["name"] for language in parsed["languages"]} == expected, parsed
+        assert parsed["releaseTitle"] == title, parsed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=["history", "parser"])
+    parser.add_argument("case", choices=["history", "parser", "languages", "upgrades"])
     args = parser.parse_args()
+    if args.case == "languages":
+        check_languages()
+        return
+
     if args.case == "parser":
         check_parser()
         return
 
+    if args.case == "history":
+        create_source()
+
+    client = Transmission()
+    with client.server() as server, Indexer() as indexer:
+        threads = [threading.Thread(target=s.serve_forever) for s in (server, indexer)]
+        for thread in threads:
+            thread.start()
+        try:
+            if args.case == "history":
+                check_history(client)
+            else:
+                check_upgrades(client, indexer)
+        finally:
+            server.shutdown()
+            indexer.shutdown()
+            for thread in threads:
+                thread.join()
+
+
+def create_source():
     subprocess.run(
         [
             "ffmpeg",
@@ -322,15 +412,6 @@ def main():
         ],
         check=True,
     )
-    client = Transmission()
-    with client.server() as server:
-        thread = threading.Thread(target=server.serve_forever)
-        thread.start()
-        try:
-            check_history(client)
-        finally:
-            server.shutdown()
-            thread.join()
 
 
 if __name__ == "__main__":
