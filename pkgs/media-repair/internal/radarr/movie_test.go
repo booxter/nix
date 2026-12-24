@@ -45,6 +45,10 @@ func TestReadMovie(t *testing.T) {
 		t.Fatalf("movie = %#v", movie)
 	}
 	wantTitles := []string{"Le film", "The Motion Picture"}
+	if movie.File.ID != 17 || movie.File.Quality.Revision.Version != 2 ||
+		!reflect.DeepEqual(movie.File.Languages, []string{"English"}) {
+		t.Fatalf("existing movie file = %#v", movie.File)
+	}
 	if !reflect.DeepEqual(movie.AlternateTitles, wantTitles) {
 		t.Fatalf("alternate titles = %v, want %v", movie.AlternateTitles, wantTitles)
 	}

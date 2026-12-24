@@ -11,6 +11,7 @@ import (
 )
 
 type Album struct {
+	ProfileID    int64
 	ID           int64
 	ArtistID     int64
 	ArtistName   string
@@ -123,10 +124,28 @@ func mapAlbum(item *starrLidarr.Album, expectedID int64) (Album, error) {
 	}
 	sort.Slice(releases, func(left, right int) bool { return releases[left].ID < releases[right].ID })
 	return Album{
-		ID: item.ID, ArtistID: item.ArtistID, ArtistName: item.Artist.ArtistName,
+		ProfileID: item.Artist.QualityProfileID,
+		ID:        item.ID, ArtistID: item.ArtistID, ArtistName: item.Artist.ArtistName,
 		Title: item.Title, Monitored: item.Monitored, AnyReleaseOK: item.AnyReleaseOk,
 		Releases: releases,
 	}, nil
+}
+
+func (client *Client) ReadTrackFiles(ctx context.Context, albumID int64) (map[int64]servarr.LibraryFile, error) {
+	items, err := client.api.GetTrackFilesForAlbumContext(ctx, albumID)
+	if err != nil {
+		return nil, servarr.NormalizeRequestError("Lidarr", "read album files", err)
+	}
+	files := make(map[int64]servarr.LibraryFile, len(items))
+	for _, item := range items {
+		if item == nil || item.AlbumID != albumID || item.ID <= 0 {
+			return nil, fmt.Errorf("invalid track file for album %d", albumID)
+		}
+		files[item.ID] = servarr.LibraryFile{
+			ID: item.ID, Size: item.Size, Added: item.DateAdded, Quality: item.Quality,
+		}
+	}
+	return files, nil
 }
 
 func mapTrack(

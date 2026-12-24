@@ -24,9 +24,10 @@ type HistoryRecord struct {
 	Quality     *starr.Quality
 	Languages   []*starr.Value
 	Data        struct {
-		FileID       string
-		DroppedPath  string
-		ImportedPath string
+		ReleaseSource string
+		FileID        string
+		DroppedPath   string
+		ImportedPath  string
 	}
 }
 
