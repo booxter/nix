@@ -201,6 +201,7 @@
         patches = (old.patches or [ ]) ++ [
           # Artist and album refreshes reconcile the same releases and tracks.
           ../patches/lidarr-serialize-refresh-children.patch
+          ../patches/lidarr-preserve-search-year.patch
           # Restore queue associations from grab titles, not import-failure folder names.
           ../patches/lidarr-use-grab-history-for-ambiguous-title.patch
           # Reject unidentified queue removal without crashing or reporting success.
