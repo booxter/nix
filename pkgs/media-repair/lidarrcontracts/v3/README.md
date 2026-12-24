@@ -4,10 +4,10 @@ The controller supplies the planner with the selected Lidarr album and its
 releases and tracks, content-derived evidence for every materialized audio
 artifact, and Lidarr's own manual-import assessment of those artifacts.
 
-The repair action maps distinct offered artifacts to one or
-more tracks currently missing from one Lidarr release. A decision may leave
-other missing tracks unresolved. Existing tracks are outside the capability
-and cannot be replaced. Paths, download IDs, import quality, commands, and
+The v3 action keeps its original name for saved decisions. Its track IDs
+include missing tracks and individually verified upgrades on one release.
+An existing track requires the exact artifact assessed for that track.
+A decision may leave other tracks unresolved. Paths, download IDs, import quality, commands, and
 other host details remain controller-local. The controller validates the
 mapping against the advertised capability and current Lidarr state before it
 can execute an explicit manual-import command.

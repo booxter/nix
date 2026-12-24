@@ -15,6 +15,8 @@ import (
 )
 
 type Lidarr interface {
+	ReadTrackFiles(context.Context, int64) (map[int64]servarr.LibraryFile, error)
+	ReadProfile(context.Context, int64) (servarr.Profile, error)
 	ReadQueue(context.Context) ([]lidarr.QueueRecord, error)
 	RecoverAlbumIdentity(context.Context, string) (lidarr.AlbumIdentity, bool, error)
 	ReadGrab(context.Context, lidarr.AlbumIdentity, string) (*servarr.HistoryRecord, error)

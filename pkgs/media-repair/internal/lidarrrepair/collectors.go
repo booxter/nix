@@ -3,11 +3,13 @@ package lidarrrepair
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/booxter/nix-config/media-repair/contracts"
 	"github.com/booxter/nix-config/media-repair/internal/lidarr"
 	"github.com/booxter/nix-config/media-repair/internal/pipeline"
+	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
 var albumCollectors = pipeline.Collectors[collectionInput, albumFacts]{
@@ -24,6 +26,9 @@ type collectionInput struct {
 }
 
 type albumFacts struct {
+	files   map[int64]servarr.LibraryFile
+	profile servarr.Profile
+	history *servarr.HistoryRecord
 	grab    *contracts.Grab
 	album   lidarr.Album
 	tracks  []lidarr.Track
@@ -48,7 +53,21 @@ func collectCatalog(ctx context.Context, in collectionInput) (addFact, error) {
 		}
 		tracks = append(tracks, releaseTracks...)
 	}
+	var files map[int64]servarr.LibraryFile
+	var profile servarr.Profile
+	if album.ProfileID > 0 && slices.ContainsFunc(tracks, func(t lidarr.Track) bool { return t.HasFile }) {
+		files, err = in.client.ReadTrackFiles(ctx, album.ID)
+		if err != nil {
+			return nil, err
+		}
+		profile, err = in.client.ReadProfile(ctx, album.ProfileID)
+		if err != nil {
+			return nil, err
+		}
+	}
 	return func(facts *albumFacts) {
+		facts.files = files
+		facts.profile = profile
 		facts.album = album
 		facts.tracks = tracks
 	}, nil
@@ -68,6 +87,7 @@ func collectGrab(ctx context.Context, in collectionInput) (addFact, error) {
 			quality = &record.Quality.Quality.Name
 		}
 		facts.grab = contracts.NewGrab(record.SourceTitle, quality, nil)
+		facts.history = record
 	}, nil
 }
 

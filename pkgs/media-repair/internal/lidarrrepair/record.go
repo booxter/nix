@@ -16,6 +16,9 @@ const (
 )
 
 type ImportBinding struct {
+	UpgradeTrackID          int64          `json:"upgrade_track_id,omitempty"`
+	PreviousFileID          int64          `json:"previous_file_id,omitempty"`
+	Comparison              string         `json:"comparison,omitempty"`
 	ArtifactID              string         `json:"artifact_id"`
 	CueSegment              string         `json:"cue_segment,omitempty"`
 	Path                    string         `json:"path"`

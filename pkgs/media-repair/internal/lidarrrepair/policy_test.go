@@ -20,7 +20,7 @@ func TestBuildImportCapabilitiesFillsOnlyMissingTracks(t *testing.T) {
 		{TrackID: 9, ReleaseID: 7},
 	}
 
-	capabilities, err := buildImportCapabilities(3, releases, tracks, []string{"artifact:one"})
+	capabilities, err := buildImportCapabilities(3, releases, tracks, []string{"artifact:one"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestBuildImportCapabilitiesAllowsReleaseChoiceForEmptyAlbum(t *testing.T) {
 		{TrackID: 8, ReleaseID: 7},
 	}
 
-	capabilities, err := buildImportCapabilities(3, releases, tracks, []string{"artifact:one"})
+	capabilities, err := buildImportCapabilities(3, releases, tracks, []string{"artifact:one"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestBuildImportCapabilitiesDoesNotReplaceCompleteAlbum(t *testing.T) {
 	releases := []lidarrcontracts.Release{{ReleaseID: 4, TrackCount: 1, Monitored: true}}
 	tracks := []lidarrcontracts.Track{{TrackID: 5, ReleaseID: 4, HasFile: true}}
 
-	capabilities, err := buildImportCapabilities(3, releases, tracks, []string{"artifact:one"})
+	capabilities, err := buildImportCapabilities(3, releases, tracks, []string{"artifact:one"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

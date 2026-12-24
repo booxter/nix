@@ -87,7 +87,9 @@ func AuthorizeImport(
 	}
 	fingerprints := artifactFingerprints(current.Case.Artifacts)
 	albumHasFiles := false
+	existing := make(map[int64]bool)
 	for _, track := range current.Case.Tracks {
+		existing[track.TrackID] = track.HasFile
 		albumHasFiles = albumHasFiles || track.HasFile
 	}
 
@@ -107,6 +109,11 @@ func AuthorizeImport(
 				"Lidarr import mapping %d has no complete current binding",
 				index,
 			)
+		}
+		if existing[mapping.TrackID] || binding.UpgradeTrackID != 0 {
+			if binding.UpgradeTrackID != mapping.TrackID || binding.PreviousFileID <= 0 || !existing[mapping.TrackID] {
+				return AuthorizedImport{}, false, fmt.Errorf("Lidarr replacement does not match the verified track")
+			}
 		}
 		authorized.Tracks[index] = AuthorizedTrack{
 			ArtifactID: mapping.ArtifactID, ArtifactFingerprint: fingerprint,

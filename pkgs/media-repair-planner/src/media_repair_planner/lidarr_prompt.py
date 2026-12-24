@@ -2,7 +2,7 @@ from .prompt import PLANNER_RULES
 
 TASK = """\
 You decide whether materialized audio artifacts in a failed Lidarr album import
-can safely fill one or more tracks currently missing from one offered release."""
+can safely match one or more offered tracks from one release."""
 
 ALBUM_RULES = """\
 In evidence_refs, use only artifact IDs, capability IDs and the grab evidence ID
@@ -17,10 +17,11 @@ edition. Check each track mapping against the capabilities and evidence in
 the current case.
 
 Each capability identifies one release eligible for import_missing_tracks_v1.
-Its offered tracks are the tracks for that release where has_file is false,
-and all listed artifacts are offered to every capability. Choose that action
+Use only its track_ids. An offered track with has_file true is an upgrade.
+For an upgrade, use only the artifact whose Lidarr assessment identifies
+that exact track and release. Never redirect it to another track. Choose that action
 when the evidence establishes a safe one-to-one mapping from distinct offered
-artifacts to at least one missing track for one capability. Include every
+artifacts to at least one offered track for one capability. Include every
 independently safe mapping for that release, but do not include an uncertain
 mapping merely to increase coverage. Extra artifacts and missing tracks
 without safe matches may be ignored. Never map another release's track.
