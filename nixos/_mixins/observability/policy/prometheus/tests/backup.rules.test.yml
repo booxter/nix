@@ -203,7 +203,7 @@ tests:
   - interval: 30s
     input_series:
       - series: 'host_observability_b2_bucket_total_size_bytes{job="node-mtls",instance="beast",bucket="ihar-restic-prod"}'
-        values: "100000000000x122"
+        values: "1000000000000x122"
     alert_rule_test:
       - eval_time: 1h
         alertname: B2BackupStorageHigh
@@ -211,7 +211,7 @@ tests:
   - interval: 30s
     input_series:
       - series: 'host_observability_b2_bucket_total_size_bytes{job="node-mtls",instance="beast",bucket="ihar-restic-prod"}'
-        values: "110000000000x122"
+        values: "1000000000001x122"
     alert_rule_test:
       - eval_time: 29m30s
         alertname: B2BackupStorageHigh
@@ -227,7 +227,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "B2 backup storage usage high on beast: ihar-restic-prod"
-              description: "B2 bucket ihar-restic-prod on beast reports more than 100 GB of stored backup data."
+              description: "B2 bucket ihar-restic-prod on beast reports more than 1 TB of stored backup data."
 
   - interval: 30s
     input_series:
