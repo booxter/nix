@@ -18,6 +18,14 @@ driver = Service("/run/current-system/sw/bin/chromedriver")
 with webdriver.Chrome(service=driver, options=options) as browser:
     browser.implicitly_wait(10)
     browser.get("https://localhost/lidarr")
+    browser.find_element(By.LINK_TEXT, "Needs you 1")
+    browser.find_element(By.LINK_TEXT, "Review 1").click()
+    review = browser.find_element(By.ID, "review")
+    assert "Technical failures" in review.text and "Missing download" in review.text
+    review.find_element(By.TAG_NAME, "summary").click()
+    assert "Missing download" not in review.text
+    browser.find_element(By.LINK_TEXT, "Needs you 1").click()
+    assert "Example Artist" in browser.find_element(By.ID, "input").text
     browser.find_element(By.LINK_TEXT, "Remove from queue…").click()
     blocklist = browser.find_element(By.NAME, "blocklist")
     assert blocklist.is_selected()

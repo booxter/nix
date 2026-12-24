@@ -10,7 +10,8 @@
   <header>
     <a class="brand" href="/">Repairr</a>
     <nav aria-label="Primary">
-      <a href="/"{{if .Inbox}} aria-current="page"{{end}}>Needs you</a>
+      <a href="/{{.Service}}#input">Needs you <span data-count="input"></span></a>
+      <a href="/{{.Service}}#review">Review <span data-count="review"></span></a>
       <a href="/activity"{{if .Activity}} aria-current="page"{{end}}>Queue activity</a>
       <a href="/history"{{if .History}} aria-current="page"{{end}}>History</a>
     </nav>
@@ -26,7 +27,6 @@
     <script src="/assets/job.js" type="module"></script>
     {{else}}
     {{if .Inbox}}
-    <p class="view-description">These downloads need a decision, a retry, or a technical fix. Review the problem before sending them back for processing.</p>
     <div class="filters" aria-label="Media filters">
       <a href="/"{{if eq .Service ""}} aria-current="page"{{end}}>All</a>
       <a href="/lidarr"{{if eq .Service "lidarr"}} aria-current="page"{{end}}>Music</a>
@@ -42,7 +42,7 @@
       <a href="?state=importing"{{if eq .State "importing"}} aria-current="page"{{end}}>Importing</a>
       <a href="?state=failed"{{if eq .State "failed"}} aria-current="page"{{end}}>Failed</a>
     </div>
-    {{if .Activity}}<p class="view-description">All current queue entries, including waiting downloads, work in progress, technical problems and declined repairs. <a href="/"><span data-count="inbox"></span> need your input or a retry →</a></p>{{end}}
+    {{if .Activity}}<p class="view-description">All current queue entries, including waiting downloads, work in progress, technical problems and declined repairs.</p>{{end}}
     {{end}}
     <form class="search" method="get">
       {{if .State}}<input type="hidden" name="state" value="{{.State}}">{{end}}

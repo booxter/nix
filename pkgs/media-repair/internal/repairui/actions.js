@@ -77,6 +77,13 @@ export function runtimeLimit(required, initialValue = "") {
     element("label", {}, "Maximum difference in minutes", minutes));
 }
 
+export function reconsiderForm(job) {
+  const controls = [guidance("Guidance", job)];
+  if (job.service === "radarr") controls.push(runtimeLimit(false, "15"));
+  return element("details", { class: "nudge" }, element("summary", {}, "Request reconsideration"),
+    actionForm(job, "reconsider", ...controls, element("button", { type: "submit" }, "Reconsider")));
+}
+
 export function answerForm(job) {
   const question = job.question;
   const controls = [element("h4", {}, question.text)];

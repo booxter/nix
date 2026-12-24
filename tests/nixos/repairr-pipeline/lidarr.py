@@ -161,7 +161,19 @@ class AlbumImport:
             return page([UNFINISHED])
         if Path("/run/lidarr-fixture/downloading").exists():
             return page([{**QUEUE_ENTRY, "status": "downloading"}, UNFINISHED])
-        return page([QUEUE_ENTRY, UNFINISHED])
+        entries = [QUEUE_ENTRY, UNFINISHED]
+        if os.environ.get("OFFER_REISSUE"):
+            # Keep a technical stop alongside the operator's edition choice.
+            entries.append(
+                {
+                    **QUEUE_ENTRY,
+                    "id": 44,
+                    "downloadId": "SABnzbd_nzo_missing",
+                    "title": "Missing download",
+                    "outputPath": str(DOWNLOAD.parent / "Missing"),
+                }
+            )
+        return page(entries)
 
     def library_tracks(self, release_id):
         tracks = TRACKS_BY_RELEASE[release_id]

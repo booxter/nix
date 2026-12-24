@@ -1,5 +1,5 @@
 /* global document, window, URL, fetch */
-import { actionForm, answerForm, guidance, runtimeLimit } from "./actions.js";
+import { actionForm, answerForm, reconsiderForm } from "./actions.js";
 import { element, timestamp } from "./dom.js";
 
 function row(list, label, value) {
@@ -40,13 +40,6 @@ function attemptDetails(attempt) {
       "Imported files (" + attempt.receipt.files.length + ")"), files));
   }
   return section;
-}
-
-function reconsiderForm(job) {
-  const controls = [guidance("Guidance", job)];
-  if (job.service === "radarr") controls.push(runtimeLimit(false, "15"));
-  return element("details", { class: "nudge" }, element("summary", {}, "Advanced: request a new review"),
-    actionForm(job, "reconsider", ...controls, element("button", { type: "submit" }, "Reconsider")));
 }
 
 function confirmRemoval(job) {
