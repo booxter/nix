@@ -47,13 +47,21 @@ func (evidence ImportEvidence) confirmedFiles(attempt jobs.Attempt) ([]servarr.I
 	if len(evidence.Targets) == 0 {
 		return nil, fmt.Errorf("stored import has no selected files")
 	}
+	// Servarr can drop fractional seconds from history. Accept the exact
+	// second boundary but keep rejecting explicitly earlier subsecond times.
+	startSecond := attempt.ImportStartedAt.Truncate(time.Second)
 	confirmed := make([]servarr.ImportedFile, 0, len(evidence.Targets))
 	for _, target := range evidence.Targets {
 		var selected servarr.ImportedFile
 		found := false
 		for _, imported := range evidence.History {
-			if imported.HistoryID <= attempt.HistoryIDBefore || imported.OccurredAt.Before(attempt.ImportStartedAt) ||
-				imported.DroppedPath != target.DroppedPath || !target.Matches(imported) || !target.confirmsFile(imported) {
+			if imported.HistoryID <= attempt.HistoryIDBefore {
+				continue
+			}
+			if imported.OccurredAt.Before(attempt.ImportStartedAt) && !imported.OccurredAt.Equal(startSecond) {
+				continue
+			}
+			if imported.DroppedPath != target.DroppedPath || !target.Matches(imported) || !target.confirmsFile(imported) {
 				continue
 			}
 			if !found || imported.HistoryID < selected.HistoryID {

@@ -286,7 +286,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        IMPORTS.append(SubmittedImport(request, datetime.now(UTC).isoformat()))
+        IMPORTS.append(SubmittedImport(request, datetime.now(UTC).isoformat(timespec="seconds")))
         if (FIXTURE / "drop-reply").exists():
             # The command is already recorded. Close without sending HTTP headers.
             self.close_connection = True

@@ -219,7 +219,7 @@ class AlbumImport:
             target.parent.mkdir(exist_ok=True)
             shutil.copyfile(source, target)
         self.commands.append(command)
-        self.imported_at = datetime.now(UTC).isoformat()
+        self.imported_at = datetime.now(UTC).isoformat(timespec="seconds")
 
     def history(self):
         if not self.commands:
