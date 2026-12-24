@@ -14,3 +14,10 @@ type LibraryFile struct {
 	Quality   *starr.Quality
 	Languages []string
 }
+
+func (file LibraryFile) QualityName() string {
+	if file.Quality == nil || file.Quality.Quality == nil {
+		return "unknown"
+	}
+	return file.Quality.Quality.Name
+}

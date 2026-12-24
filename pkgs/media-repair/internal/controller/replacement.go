@@ -29,9 +29,10 @@ const (
 )
 
 var supersededRejectionReasons = map[RadarrManualImportRejectionReason]struct{}{
-	RejectionNotQualityUpgrade:      {},
-	RejectionNotRevisionUpgrade:     {},
-	RejectionNotCustomFormatUpgrade: {},
+	RejectionNotQualityUpgrade:          {},
+	RejectionNotRevisionUpgrade:         {},
+	RejectionNotCustomFormatUpgrade:     {},
+	"notCustomFormatUpgradeAfterRename": {},
 }
 
 var incompleteDecisionRejectionReasons = map[RadarrManualImportRejectionReason]struct{}{

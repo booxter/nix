@@ -130,7 +130,7 @@ func (worker Transformer) join(ctx context.Context, request mediaoperation.Trans
 		if err != nil {
 			return mediaoperation.Output{}, err
 		}
-		return worker.output(root, published)
+		return worker.output(root, published, result.Evidence)
 	}
 	return mediaoperation.Output{}, failures
 }
@@ -222,7 +222,7 @@ func (worker Transformer) bluray(ctx context.Context, request mediaoperation.Tra
 		return mediaoperation.Output{}, err
 	}
 
-	return worker.output(root, published)
+	return worker.output(root, published, result.Evidence)
 }
 
 func (worker Transformer) dvd(ctx context.Context, request mediaoperation.Transform) (mediaoperation.Output, error) {
@@ -281,7 +281,7 @@ func (worker Transformer) dvd(ctx context.Context, request mediaoperation.Transf
 		return mediaoperation.Output{}, err
 	}
 
-	return worker.output(root, published)
+	return worker.output(root, published, result.Evidence)
 }
 
 func (worker Transformer) dvdSpecification(
@@ -352,7 +352,7 @@ func (worker Transformer) resolve(paths []string) (string, [][]string, error) {
 	return "", nil, fmt.Errorf("media inputs must share a configured root")
 }
 
-func (worker Transformer) output(root string, components []string) (mediaoperation.Output, error) {
+func (worker Transformer) output(root string, components []string, probe controller.ProbeEvidence) (mediaoperation.Output, error) {
 	path, err := worker.Files.AbsolutePath(root, components)
-	return mediaoperation.Output{Path: path}, err
+	return mediaoperation.Output{Path: path, Video: probe.VideoEvidence()}, err
 }

@@ -11,9 +11,11 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/executioncheck"
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/repair"
+	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
 type authorizedRepair struct {
+	profile   *servarr.Profile
 	source    casebuilder.Assembly
 	operation executioncheck.Authorization
 }
@@ -49,10 +51,11 @@ func (adapter *Adapter) authorize(ctx context.Context, job jobs.Job, plan json.R
 		}
 		return authorizedRepair{}, blocked
 	}
-	if reason, unsafe := executioncheck.ReplacementRejection(fresh, operation); unsafe {
-		return authorizedRepair{}, &repair.BlockedError{Reason: string(reason)}
+	approved := authorizedRepair{source: fresh, operation: operation}
+	if err := adapter.checkReplacement(ctx, &approved); err != nil {
+		return authorizedRepair{}, err
 	}
-	return authorizedRepair{source: fresh, operation: operation}, nil
+	return approved, nil
 }
 
 func (adapter *Adapter) recheckSteps() repair.RecheckSteps[controller.RadarrQueueRecord, casebuilder.Assembly] {

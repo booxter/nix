@@ -10,10 +10,8 @@ import (
 type RejectionReason string
 
 const (
-	SupersededReplacement RejectionReason = "superseded_replacement"
-	UnprovedReplacement   RejectionReason = "unproved_replacement"
-	UnsupportedAction     RejectionReason = "unsupported_action"
-	RuntimeMismatch       RejectionReason = RejectionReason(decisionpolicy.RemuxRuntimeMismatch)
+	UnsupportedAction RejectionReason = "unsupported_action"
+	RuntimeMismatch   RejectionReason = RejectionReason(decisionpolicy.RemuxRuntimeMismatch)
 )
 
 type Authorization struct {
