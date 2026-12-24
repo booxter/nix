@@ -40,6 +40,7 @@ type attemptResponse struct {
 }
 
 type jobDetail struct {
+	Comparisons []string `json:"comparisons,omitempty"`
 	jobSummary
 	jobResponse
 	QueueID  int64             `json:"queueId"`
@@ -109,7 +110,8 @@ func (app *Handler) jobInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	entry := present(job)
 	detail := jobDetail{
-		jobSummary: summarize(entry), jobResponse: app.jobActions(job, entry.review),
+		Comparisons: comparisons(job),
+		jobSummary:  summarize(entry), jobResponse: app.jobActions(job, entry.review),
 		QueueID: job.QueueID, QueueURL: app.config.QueueURLs[job.Service],
 		RetryAt:  job.PendingRetryAt(),
 		Attempts: make([]attemptResponse, 0, len(attempts)),

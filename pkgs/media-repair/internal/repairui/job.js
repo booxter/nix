@@ -71,6 +71,11 @@ function showJob(container, job) {
     element("div", {}, element("span", { class: "service" }, job.service), element("h2", {}, job.subject)),
     actions), element("p", { class: "case-explanation" }, job.explanation));
 
+  if (job.comparisons?.length) {
+    container.append(element("details", {},
+      element("summary", {}, "File comparisons"),
+      ...job.comparisons.map(row => element("p", {}, row))));
+  }
   const removing = job.actions.remove && window.location.pathname.endsWith("/remove");
   if (!removing && job.actions.answer && job.question) {
     container.append(answerForm(job));

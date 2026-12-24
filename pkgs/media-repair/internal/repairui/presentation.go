@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/planning"
 )
@@ -83,6 +84,16 @@ func present(job jobs.Job) item {
 	case job.State != jobs.Blocked:
 		view.Status = stateLabel(job.State)
 		view.Explanation = job.Reason
+	case strings.HasPrefix(job.Reason, "Replacement blocked: "):
+		view.Status = "Kept existing file"
+		view.Explanation = strings.TrimPrefix(job.Reason, "Replacement blocked: ")
+	case strings.HasSuffix(job.Reason, "unproved_replacement"):
+		view.Status = "Kept existing file"
+		view.Explanation = "Radarr could not verify an upgrade when this repair ran."
+		view.NextStep = "Request reconsideration to compare the current files."
+	case strings.HasSuffix(job.Reason, "superseded_replacement"):
+		view.Status = "Kept existing file"
+		view.Explanation = "Radarr rejected the upgrade."
 	case view.Outcome == jobs.OutcomeEvidenceChanged:
 		view.Status = "Evidence changed"
 		view.Explanation = job.Reason
@@ -154,6 +165,35 @@ func subject(job jobs.Job) string {
 		}
 	}
 	return job.Title
+}
+
+func comparisons(job jobs.Job) []string {
+	var saved struct {
+		Bindings []struct{ Comparison string }
+		Snapshot struct {
+			Observation struct {
+				Movie   *controller.RadarrMovie
+				History []controller.RadarrHistoryEvent
+			}
+		}
+	}
+	if json.Unmarshal(job.Evidence, &saved) != nil {
+		return nil
+	}
+	var rows []string
+	for _, binding := range saved.Bindings {
+		if binding.Comparison != "" {
+			rows = append(rows, binding.Comparison)
+		}
+	}
+	o := saved.Snapshot.Observation
+	if movie := o.Movie; movie != nil && movie.HasFile {
+		grab := controller.LatestMatchingGrab(o.History, movie.ID, job.DownloadID)
+		if grab != nil && grab.Quality != nil {
+			rows = append(rows, fmt.Sprintf("Library: %s · Grab: %s", movie.File.QualityName(), grab.Quality.Quality.Name))
+		}
+	}
+	return rows
 }
 
 func presentCollectionError(view *item, code jobs.Outcome, message string) {
