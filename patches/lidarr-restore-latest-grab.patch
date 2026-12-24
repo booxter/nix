@@ -1,0 +1,115 @@
+One download ID can recur in independent searches months apart. Restore
+only the latest grab, including all its albums. Older history has no grab
+ID and the writer timestamped each album separately. Allow five seconds
+for those consecutive inserts with the same artist and release title.
+
+--- a/src/NzbDrone.Core/History/EntityHistory.cs
++++ b/src/NzbDrone.Core/History/EntityHistory.cs
+@@ -12,7 +12,10 @@
+         public const string RELEASE_SOURCE = "releaseSource";
+         public const string RELEASE_GROUP = "releaseGroup";
+         public const string SIZE = "size";
+         public const string INDEXER = "indexer";
++
++        // Namespace this persisted key so a future Lidarr grabId cannot regroup existing history.
++        public const string REPAIRR_GRAB_ID = "repairrGrabId";
+ 
+         public EntityHistory()
+         {
+@@ -31,7 +34,27 @@
+         public EntityHistoryEventType EventType { get; set; }
+         public Dictionary<string, string> Data { get; set; }
+ 
+-        public string DownloadId { get; set; }
++        public string DownloadId { get; set; }
++
++        public bool IsSameGrab(EntityHistory other)
++        {
++            if (EventType != EntityHistoryEventType.Grabbed || other?.EventType != EntityHistoryEventType.Grabbed ||
++                DownloadId != other.DownloadId)
++            {
++                return false;
++            }
++
++            var id = Data?.GetValueOrDefault(REPAIRR_GRAB_ID);
++            var otherId = other.Data?.GetValueOrDefault(REPAIRR_GRAB_ID);
++            if (id != null || otherId != null)
++            {
++                return id == otherId;
++            }
++
++            // Legacy rows were timestamped separately inside the album loop.
++            return ArtistId == other.ArtistId && SourceTitle == other.SourceTitle &&
++                   (Date - other.Date).Duration() <= TimeSpan.FromSeconds(5);
++        }
+     }
+ 
+     public enum EntityHistoryEventType
+
+--- a/src/NzbDrone.Core/History/EntityHistoryService.cs
++++ b/src/NzbDrone.Core/History/EntityHistoryService.cs
+@@ -136,8 +136,9 @@
+             return downloadId;
+         }
+ 
+-        public void Handle(AlbumGrabbedEvent message)
+-        {
++        public void Handle(AlbumGrabbedEvent message)
++        {
++            var grabId = Guid.NewGuid().ToString("N");
+             foreach (var album in message.Album.Albums)
+             {
+                 var history = new EntityHistory
+@@ -151,7 +152,8 @@
+                     DownloadId = message.DownloadId
+                 };
+ 
+-                history.Data.Add("Indexer", message.Album.Release.Indexer);
++                history.Data.Add(EntityHistory.REPAIRR_GRAB_ID, grabId);
++                history.Data.Add("Indexer", message.Album.Release.Indexer);
+                 history.Data.Add("NzbInfoUrl", message.Album.Release.InfoUrl);
+                 history.Data.Add("ReleaseGroup", message.Album.ParsedAlbumInfo.ReleaseGroup);
+                 history.Data.Add("Age", message.Album.Release.Age.ToString());
+
+--- a/src/NzbDrone.Core/Download/TrackedDownloads/TrackedDownloadService.cs
++++ b/src/NzbDrone.Core/Download/TrackedDownloads/TrackedDownloadService.cs
+@@ -122,7 +122,8 @@
+             try
+             {
+                 var historyItems = _historyService.FindByDownloadId(downloadItem.DownloadId)
+-                    .OrderByDescending(h => h.Date)
++                    .OrderByDescending(h => h.Date)
++                    .ThenByDescending(h => h.Id)
+                     .ToList();
+ 
+                 // TODO: Create release info from history and use that here, so we don't loose indexer flags!
+@@ -161,7 +162,9 @@
+                     {
+                         // Try parsing the original source title and if that fails, try parsing it as a special
+                         var historyArtist = firstHistoryItem.Artist;
+                         var historyAlbums = new List<Album> { firstHistoryItem.Album };
++                        var grabbedAlbumIds = historyItems.Where(h => h.IsSameGrab(grabbedEvent))
++                            .Select(h => h.AlbumId).Distinct();
+ 
+                         parsedAlbumInfo = Parser.Parser.ParseAlbumTitle(firstHistoryItem.SourceTitle);
+ 
+@@ -169,8 +172,7 @@
+                         {
+                             trackedDownload.RemoteAlbum = _parsingService.Map(parsedAlbumInfo,
+                                 firstHistoryItem.ArtistId,
+-                                historyItems.Where(v => v.EventType == EntityHistoryEventType.Grabbed)
+-                                    .Select(h => h.AlbumId).Distinct());
++                                grabbedAlbumIds);
+                         }
+                         else
+                         {
+@@ -183,8 +185,7 @@
+                             {
+                                 trackedDownload.RemoteAlbum = _parsingService.Map(parsedAlbumInfo,
+                                     firstHistoryItem.ArtistId,
+-                                    historyItems.Where(v => v.EventType == EntityHistoryEventType.Grabbed)
+-                                        .Select(h => h.AlbumId).Distinct());
++                                    grabbedAlbumIds);
+                             }
+                         }
+                     }
