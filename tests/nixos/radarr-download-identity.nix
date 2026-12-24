@@ -46,6 +46,7 @@ pkgs.testers.runNixOSTest {
     for case, description in [
         ("history", "recover identity after an import with an opaque filename"),
         ("parser", "parse a movie title and year enclosed together in square brackets"),
+        ("languages", "score audio independently of trailing subtitle lists"),
     ]:
         with subtest(description):
             try:

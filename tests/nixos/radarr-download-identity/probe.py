@@ -290,10 +290,30 @@ def check_parser():
     )
 
 
+def check_languages():
+    api = Api()
+    for tags, expected in [
+        ("[eng] + sub [rus, eng]", {"English"}),
+        ("[fre] + sub[rus, eng]", {"French"}),
+        ("[eng]+[fre]+[ger] + sub[rus, eng]", {"English", "French", "German"}),
+        ("[rus]+[ger]+sub(eng)", {"Russian", "German"}),
+        ("[eng] + [rus] + SUB (eng)", {"English", "Russian"}),
+        ("[eng]+[rus]", {"English", "Russian"}),
+    ]:
+        title = f"Taxi 1998 BDRemux 1080p {tags}"
+        parsed = parse_movie(api, title)
+        assert {language["name"] for language in parsed["languages"]} == expected, parsed
+        assert parsed["releaseTitle"] == title, parsed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=["history", "parser"])
+    parser.add_argument("case", choices=["history", "parser", "languages"])
     args = parser.parse_args()
+    if args.case == "languages":
+        check_languages()
+        return
+
     if args.case == "parser":
         check_parser()
         return
