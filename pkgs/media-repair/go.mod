@@ -19,8 +19,8 @@ require (
 )
 
 require (
-	github.com/cenkalti/backoff/v7 v7.1.0 // indirect
-	github.com/pandatix/go-abnf v0.5.5 // indirect
+	github.com/cenkalti/backoff/v7 v7.1.1 // indirect
+	github.com/pandatix/go-abnf v0.6.0 // indirect
 )
 
 require (
@@ -35,7 +35,7 @@ require (
 	github.com/mattn/go-sqlite3 v1.14.55 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
-	github.com/prometheus/common v0.74.0 // indirect
+	github.com/prometheus/common v0.75.0 // indirect
 	github.com/prometheus/procfs v0.23.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0 // indirect
