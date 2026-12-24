@@ -56,12 +56,12 @@
     "type": "github",
     "owner": "J-x-Z",
     "repo": "homebrew-tap",
-    "rev": "b3cd63eaa4dc08c1c0d1eb4b1b2c3fc1d62d2e13",
-    "narHash": "sha256-wxn3zxsP2wodWscd+wKySeglh4z3vbCz4/SwqEdUnSg=",
-    "lastModified": 1797523004,
+    "rev": "ba56ba0bdeab8dd0f88bb97baf5e4dd4a58d78f8",
+    "narHash": "sha256-IqtcS17ZWKabjEQxVhmSaTP0AtQMEwBHWyAb5eOqVhE=",
+    "lastModified": 1798043573,
     "archive": {
-      "hash": "sha256-2MiwhesX12C2bzfBgfC8jTDa/xWIoEFzvse5nKfniro=",
-      "outHash": "sha256-+rc49ci4DBdkogy5fPf0M26N3D3ax9huZZazKjcV11U="
+      "hash": "sha256-+FWqeUFJ0oSheNdNAlxuTyHsd+BCrxAQvzBakvtrNic=",
+      "outHash": "sha256-xdkjPEBN2nMrMNqDK/Ppb0eBZrvT3cZ98FbNz7D3p2Q="
     },
     "public": true
   },
@@ -94,12 +94,12 @@
     "type": "github",
     "owner": "homebrew",
     "repo": "homebrew-cask",
-    "rev": "683735f4bf17ce8824ca21066a32f6457d34f165",
-    "narHash": "sha256-hzalp7NCwjuKgIrAqr4+or2Yj2QL4FgDYAq0oPlNE88=",
-    "lastModified": 1798003005,
+    "rev": "b930bd606285e2063844568b251cf935e624ca05",
+    "narHash": "sha256-jMEGHceG16m4NKbsVL6hsQ00BQb1x9onCXRcmpFXp10=",
+    "lastModified": 1798101750,
     "archive": {
-      "hash": "sha256-VF1EpTNFxrfrm0EATqFfZ4Drte5NMxlIpCGxaUUhPhU=",
-      "outHash": "sha256-uH9ac5gg0ZifvTv664/XE64zQ6mVpua0nzXMTDyoftI="
+      "hash": "sha256-08v4jw2tz913PqI/fyFIMsi1i7IUAbCOoM4r1bUUgx4=",
+      "outHash": "sha256-Z8pZMm/NdfvkViEXDNP5mZq5hHTDDAq/LfOXkBOEemI="
     },
     "public": true
   },
@@ -107,12 +107,12 @@
     "type": "github",
     "owner": "homebrew",
     "repo": "homebrew-core",
-    "rev": "1ed67ee222188bfdb8cb85f760d6440f61ed8268",
-    "narHash": "sha256-bXmS7Jf4t9bamBa/7QCZb3v4XN2+M6l+J25zJYNgNnc=",
-    "lastModified": 1798021226,
+    "rev": "3651b29920648aa33a440af440c2895f4b4d7122",
+    "narHash": "sha256-wAWZKwus3ZYk6M/wFWNch0KbEq708vlSzVTu/3d2opQ=",
+    "lastModified": 1798109622,
     "archive": {
-      "hash": "sha256-O9JKDcssxLtS9baXIxZZ6etYU/5fSncFm+dLwLfZatE=",
-      "outHash": "sha256-2+kxq2Zi82a8u/vDaCl5F5U/2jVFZkbsvDQGxj+VAvU="
+      "hash": "sha256-GGpt36+k9TjR91vJaUKvG2WhHG1rKC9W9u7cfNiOUVM=",
+      "outHash": "sha256-36x5YqiWLb8T1dXSW9/WDHGoFcplYud4PTQhO89ryeI="
     },
     "public": true
   },
@@ -216,14 +216,14 @@
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixpkgs/26.11/nixpkgs-26.11pre1132982.3085fb470598/nixexprs.tar.zst?lastModified=1797976196&rev=3085fb470598285fc7f2f7c65caa64e19a2975d1",
-    "rev": "3085fb470598285fc7f2f7c65caa64e19a2975d1",
-    "narHash": "sha256-RGFjyPErEr0IYZ9biBWrClGvqjorRlilE0piU0vhxgU=",
-    "lastModified": 1797976196,
+    "url": "https://releases.nixos.org/nixpkgs/26.11/nixpkgs-26.11pre1133014.46e47a6f836f/nixexprs.tar.zst?lastModified=1798010545&rev=46e47a6f836f08efdcdf43976d6344797d294d8a",
+    "rev": "46e47a6f836f08efdcdf43976d6344797d294d8a",
+    "narHash": "sha256-krCOz4Ty4G0Ih8cWdCMtxq1Pxj460OUo2xHZKe84QBM=",
+    "lastModified": 1798010545,
     "patched": {
-      "path": "/nix/store/ghcphznp618drm7ahvwi16dfny2mhiga-source",
-      "narHash": "sha256-I7SYQC5UlKOmcaoaIh2ThTTuSRQRptHtxdLxgoaw+ng=",
-      "lastModified": 1797976196,
+      "path": "/nix/store/mbp6kw6bby38si2g1ic2hdy7rad8dcc2-source",
+      "narHash": "sha256-Ysj8/CgvBgNvli9oCAGtsD94kGh3LVUaDlmG7+P/tIk=",
+      "lastModified": 1798010545,
       "patches": [
         {
           "source": "https://github.com/NixOS/nixpkgs/pull/598186",
@@ -247,18 +247,18 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "nixvim",
-    "rev": "ab37930d067069ce5ae18d656a5b4a6d0633e207",
-    "narHash": "sha256-HmyZv0gA+w9Du7Ki9pIEyZxY95Zk/Ps9loizCNszQ+8=",
-    "lastModified": 1796144114,
+    "rev": "2e1440f7a1e1664bad7f9bb8f24d403fc63caa7d",
+    "narHash": "sha256-kebg5KPQjFFpuS/76vXeZOi/FiLsKI/4APkkHXsAnq8=",
+    "lastModified": 1798048279,
     "public": true
   },
   "nur": {
     "type": "github",
     "owner": "nix-community",
     "repo": "NUR",
-    "rev": "8a9631759dfdc9b56c0eb63bd9810ffb3eaaf2e5",
-    "narHash": "sha256-xA+KlWuo9reO8R4qzMcOmOpWV/DujDcTJh+vbrdhKoY=",
-    "lastModified": 1798023216,
+    "rev": "5e45fd537d6d60bee8e4a5072b9e19f69daf1bcf",
+    "narHash": "sha256-yYnV5RyjnRAHCU6KaXf/mv6GfgbrroaJDrc1PLpYKu8=",
+    "lastModified": 1798109771,
     "public": true
   },
   "proxmox-nixos": {
