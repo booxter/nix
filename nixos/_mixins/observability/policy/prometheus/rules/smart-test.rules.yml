@@ -1,0 +1,45 @@
+groups:
+  - name: smart-short-tests
+    interval: 30s
+    rules:
+      # Keep unmapped disks, including NVMe controllers, in the result.
+      - record: smart_test:result
+        expr: |
+          host_observability_smart_test_result{scrape_profile="node"}
+          * on(instance,serial) group_left(bay)
+            max by(instance,serial,bay) (host_observability_disk_bay_info{scrape_profile="node"})
+          or on(instance,serial) host_observability_smart_test_result{scrape_profile="node"}
+      - alert: SmartShortTestFailed
+        expr: smart_test:result{outcome="failed"} == 1
+        labels:
+          category: storage
+          severity: critical
+        annotations:
+          summary: "SMART short test failed on {{ $labels.instance }} {{ $labels.device }}{{ with $labels.bay }} (bay {{ . }}){{ end }}"
+          description: "Drive {{ $labels.serial }} reported a self-test failure. Check its SMART log and backups."
+      - alert: SmartShortTestOverdue
+        expr: |
+          smart_test:result
+          and on(instance,serial) (
+            time() - (
+              (host_observability_smart_test_last_success_timestamp_seconds{scrape_profile="node"} > 0)
+              or host_observability_smart_test_monitored_since_timestamp_seconds{scrape_profile="node"}
+            ) > 10 * 86400
+          )
+        labels:
+          category: storage
+          severity: warning
+        annotations:
+          summary: "SMART short test overdue on {{ $labels.instance }} {{ $labels.device }}{{ with $labels.bay }} (bay {{ . }}){{ end }}"
+          description: "No successful short test for drive {{ $labels.serial }} in 10 days. Last outcome was {{ $labels.outcome }}."
+      - alert: SmartShortTestTelemetryMissing
+        expr: |
+          nixos_systemd_unit_expected_active{scrape_profile="node",name="smart-test-metrics.timer"}
+          unless on(instance) node_textfile_mtime_seconds{scrape_profile="node",file=~".*/smart-test-metrics/smart-test.prom"} > time() - 7200
+        for: 10m
+        labels:
+          category: storage
+          severity: warning
+        annotations:
+          summary: "SMART short test metrics missing on {{ $labels.instance }}"
+          description: "Check smart-test-metrics.service and its timer."

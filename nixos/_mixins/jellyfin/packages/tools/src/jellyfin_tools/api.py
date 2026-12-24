@@ -3,9 +3,9 @@ from __future__ import annotations
 from typing import Protocol, cast
 
 from jellyfin_apiclient_python import JellyfinClient  # type: ignore[import-untyped]
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from .models import BackupManifest, Session, Sessions
+from .models import BackupManifest, Session, Sessions, Task
 
 
 class NativeConfiguration(Protocol):
@@ -85,8 +85,15 @@ class JellyfinApi:
             json=configuration.model_dump(mode="json", by_alias=True),
         )
 
-    def tasks(self) -> object:
-        return self.api._get("ScheduledTasks")
+    def tasks(self) -> list[Task]:
+        try:
+            response = self.api._get("ScheduledTasks")
+        except Exception as error:
+            raise JellyfinApiError("Unable to query Jellyfin scheduled tasks") from error
+        try:
+            return TypeAdapter(list[Task]).validate_python(response)
+        except ValidationError as error:
+            raise JellyfinApiError("Jellyfin returned invalid scheduled tasks") from error
 
     def start_task(self, task_id: str) -> None:
         self.api._post(f"ScheduledTasks/Running/{task_id}")

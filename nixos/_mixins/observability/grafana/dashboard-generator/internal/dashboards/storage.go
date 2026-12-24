@@ -311,5 +311,66 @@ func StorageOverview(config Config) (dashboard.Dashboard, error) {
 		}
 	}
 
+	addScrubPanels(builder, layout, datasource)
+
+	tests := layout.row(10, 12, 12)
+	result := node("smart_test:result")
+	withResult := func(expression string) string {
+		return "max by(device,bay,outcome) ((" + expression + ") * on(instance,serial) group_left(bay,outcome) " + result + ")"
+	}
+	last := node("host_observability_smart_test_last_success_timestamp_seconds")
+	builder.WithPanel(metricTable(MetricTableOptions{
+		ID: tests[0].ID, Grid: tests[0].Grid, Title: "Time Since Last Successful SMART Short Test",
+		Expression: withResult("time() - (" + last + " > 0)"),
+		Unit:       units.DurationInDaysHoursMinutesSeconds, DataSource: datasource,
+		Thresholds: greenToRedThreshold(10 * 86400), DisplayMode: common.TableCellDisplayModeColorText,
+	})).WithPanel(metricTable(MetricTableOptions{
+		ID: tests[1].ID, Grid: tests[1].Grid, Title: "SMART Short Test Result and Duration",
+		Expression: withResult(node("host_observability_smart_test_duration_seconds")),
+		Unit:       units.DurationInDaysHoursMinutesSeconds, DataSource: datasource,
+	}))
 	return builder.Build()
+}
+
+func addScrubPanels(builder *dashboard.DashboardBuilder, layout *panelLayout, datasource common.DataSourceRef) {
+	const legend = "{{instance}} {{mountpoint}}"
+	metric := func(name string, matchers ...string) string {
+		return nodeMetric("host_observability_btrfs_scrub_"+name, matchers...)
+	}
+	done := metric("bytes_scrubbed")
+	total := metric("bytes_to_scrub")
+	speed := nodeMetric("btrfs_scrub:bytes_per_second")
+
+	// Btrfs estimates the total from filesystem usage. A finished scrub can
+	// have checked fewer bytes than that estimate.
+	finished := "max without(status) (" + metric("status", `status="finished"`) + ")"
+	progress := "100 * " + finished + " or clamp_max(100 * " + done + " / (" + total + " > 0), 100)"
+
+	health := layout.row(5, 8, 6, 10)
+	builder.WithPanel(valueStat(ValueStatOptions{
+		ID: health[0].ID, Grid: health[0].Grid, Title: "Btrfs Scrub Status",
+		Expression: metric("status"), Legend: legend + " · {{status}}",
+		TextMode: common.BigValueTextModeName, DataSource: datasource,
+	})).WithPanel(valueStat(ValueStatOptions{
+		ID: health[1].ID, Grid: health[1].Grid, Title: "Time Since Last Successful Scrub",
+		Expression: "time() - (" + metric("last_success_timestamp_seconds") + " > 0)",
+		Legend:     legend, Unit: units.DurationInDaysHoursMinutesSeconds, DataSource: datasource,
+	})).WithPanel(valueStat(ValueStatOptions{
+		ID: health[2].ID, Grid: health[2].Grid, Title: "Btrfs Scrub Errors",
+		Expression: metric("errors"), Legend: legend + " · {{type}}", Unit: units.Short,
+		Thresholds: greenToRedThreshold(1), DataSource: datasource,
+	}))
+
+	work := layout.row(5, 8, 8, 8)
+	builder.WithPanel(valueStat(ValueStatOptions{
+		ID: work[0].ID, Grid: work[0].Grid, Title: "Btrfs Scrub Progress",
+		Expression: progress, Legend: legend, Unit: units.Percent, DataSource: datasource,
+	})).WithPanel(valueStat(ValueStatOptions{
+		ID: work[1].ID, Grid: work[1].Grid, Title: "Btrfs Scrub Throughput (15m)",
+		Expression: speed, Legend: legend, Unit: units.BytesPerSecondSI, DataSource: datasource,
+	})).WithPanel(valueStat(ValueStatOptions{
+		ID: work[2].ID, Grid: work[2].Grid, Title: "Estimated Scrub Time Remaining",
+		Expression: "clamp_min(" + total + " - " + done + ", 0) / (" + speed + " > 0)",
+		Legend:     legend, Unit: units.DurationInDaysHoursMinutesSeconds, DataSource: datasource,
+	}))
 }

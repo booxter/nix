@@ -5,11 +5,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TextIO
+from typing import Protocol, TextIO
 
 from .api import JellyfinApiError
-from .models import Session
-from .systemd import UnitState
+from .models import Session, Task
 
 
 class JellyfinServiceError(RuntimeError):
@@ -38,24 +37,33 @@ def blocks_maintenance(session: Session, now: datetime) -> bool:
     return now - session.last_paused_date < timedelta(minutes=60)
 
 
-def playback_idle(
-    unit_state: UnitState,
-    load_sessions: Callable[[], tuple[Session, ...]],
-    *,
-    unit_name: str,
-    now: datetime,
-    stderr: TextIO,
-) -> bool:
-    if not unit_state.is_active(unit_name):
-        return True
+class Activity(Protocol):
+    def sessions(self) -> tuple[Session, ...]: ...
+
+    def tasks(self) -> list[Task]: ...
+
+
+def maintenance_idle(api: Activity, task_key: str, *, now: datetime, stderr: TextIO) -> bool:
     try:
-        sessions = [session for session in load_sessions() if blocks_maintenance(session, now)]
+        sessions = [session for session in api.sessions() if blocks_maintenance(session, now)]
+        if sessions:
+            report_playback(sessions, stderr)
+            return False
+
+        # The plugin registers its task on the first restart after installation.
+        for task in api.tasks():
+            if task.key == task_key and task.state != "Idle":
+                print(
+                    f"Holding maintenance for Jellyfin task {task.key} ({task.state})", file=stderr
+                )
+                return False
+        return True
     except JellyfinApiError as error:
         print(error, file=stderr)
         return False
 
-    if not sessions:
-        return True
+
+def report_playback(sessions: list[Session], stderr: TextIO) -> None:
     print(
         f"Holding maintenance for {len(sessions)} active Jellyfin playback session(s):", file=stderr
     )
@@ -64,7 +72,6 @@ def playback_idle(
         assert item is not None
         state = "paused" if session.play_state.is_paused else "playing"
         print(f"  - {session.user_name}: {item.name} ({state})", file=stderr)
-    return False
 
 
 def archives(directory: Path) -> tuple[Path, ...]:

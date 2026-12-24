@@ -38,6 +38,12 @@ class Sessions(RootModel[tuple[Session, ...]]):
     pass
 
 
+class Task(BaseModel):
+    key: str = Field(alias="Key")
+    id: str = Field(alias="Id")
+    state: str = Field(alias="State")
+
+
 class BackupManifest(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 

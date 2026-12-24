@@ -56,10 +56,10 @@ with subtest("all rebuilt plugins load together and remain active after reconcil
     machine.succeed("systemctl start jellyfin-config.service")
     assert_plugins_active()
 
-with subtest("Apinix changes only the incremental language tags schedule"):
+with subtest("Apinix applies the planned 03:07 start and preserves other task triggers"):
     expected = schedules()
     expected["LanguageTagsSetsRefreshLibraryTask"] = [
-        {"Type": "DailyTrigger", "TimeOfDayTicks": 72_000_000_000}
+        {"Type": "DailyTrigger", "TimeOfDayTicks": 112_200_000_000}
     ]
     machine.succeed("systemctl start apinix-jellyfin.service")
     machine.succeed("systemctl start jellyfin-config.service")

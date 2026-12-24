@@ -1,5 +1,5 @@
 import pytest
-from maintenance_planner.models import Fleet
+from maintenance_planner.models import Fleet, Start
 from maintenance_planner.solver import Infeasible, solve
 
 
@@ -21,18 +21,25 @@ def test_earliest_start_of_most_constrained_job_blocks_both_others() -> None:
             },
         }
     )
-    assert solve(fleet)["a"] == {"one": "00:02", "two": "00:00", "three": "00:03"}
+    assert solve(fleet)["a"] == {
+        "one": Start(hour=0, minute=2),
+        "two": Start(hour=0, minute=0),
+        "three": Start(hour=0, minute=3),
+    }
 
 
 def test_weekly_dependency_belongs_to_the_day_the_window_opens() -> None:
-    job = {"window": "night", "cadence": "weekly", "durationMinutes": 15}
+    job = {"window": "night", "every": {"weeks": 1}, "durationMinutes": 15}
     fleet = Fleet.model_validate(
         {
             "windows": {"night": {"start": "23:45", "end": "00:15", "weekdays": ["Sun"]}},
             "hosts": {"a": {"dump": job, "copy": job | {"after": ["dump"]}}},
         }
     )
-    assert solve(fleet)["a"] == {"dump": "Sun 23:45", "copy": "Mon 00:00"}
+    assert solve(fleet)["a"] == {
+        "dump": Start(hour=23, minute=45, weekday="Sun"),
+        "copy": Start(hour=0, minute=0, weekday="Mon"),
+    }
 
 
 @pytest.mark.parametrize("recovery", [0, 5])
@@ -62,7 +69,10 @@ def test_allocate_constrained_job_before_flexible_job(recovery: int) -> None:
             },
         }
     )
-    assert solve(fleet) == {"a": {"copy": "03:30"}, "b": {"reboot": "03:00"}}
+    assert solve(fleet) == {
+        "a": {"copy": Start(hour=3, minute=30)},
+        "b": {"reboot": Start(hour=3, minute=0)},
+    }
 
 
 def test_chain_with_multiple_predecessors() -> None:
@@ -77,8 +87,8 @@ def test_chain_with_multiple_predecessors() -> None:
         }
     )
     assert solve(fleet) == {
-        "a": {"dump": "23:50", "backup": "00:00"},
-        "b": {"dump": "23:50", "offload": "00:10"},
+        "a": {"dump": Start(hour=23, minute=50), "backup": Start(hour=0, minute=0)},
+        "b": {"dump": Start(hour=23, minute=50), "offload": Start(hour=0, minute=10)},
     }
 
 
@@ -100,7 +110,7 @@ def test_weekly_group_uses_both_weekend_days() -> None:
     job = {
         "window": "weekend",
         "durationMinutes": 30,
-        "cadence": "weekly",
+        "every": {"weeks": 1},
         "resources": {"groups": {"builders": "exclusive"}},
     }
     fleet = Fleet.model_validate(
@@ -109,7 +119,43 @@ def test_weekly_group_uses_both_weekend_days() -> None:
             "hosts": {host: {"upgrade": job} for host in ("a", "b")},
         }
     )
-    assert {jobs["upgrade"] for jobs in solve(fleet).values()} == {"Sat 02:00", "Sun 02:00"}
+    assert {jobs["upgrade"] for jobs in solve(fleet).values()} == {
+        Start(hour=2, minute=0, weekday="Sat"),
+        Start(hour=2, minute=0, weekday="Sun"),
+    }
+
+
+@pytest.mark.parametrize("access", ["exclusive", "shared"])
+def test_alternate_weeks_avoid_collisions(access: str) -> None:
+    job = {
+        "window": "night",
+        "every": {"weeks": 2},
+        "durationMinutes": 30,
+        "resources": {"hosts": {"a": access}},
+    }
+    fleet = Fleet.model_validate(
+        {
+            "windows": {"night": {"start": "01:00", "end": "01:30", "weekdays": ["Tue"]}},
+            "hosts": {"a": {"one": job, "two": job}},
+        }
+    )
+    assert set(solve(fleet)["a"].values()) == {
+        Start(hour=1, minute=0, weekday="Tue", week=0),
+        Start(hour=1, minute=0, weekday="Tue", week=1),
+    }
+
+
+def test_fortnightly_dependency_crosses_week_boundary() -> None:
+    job = {"window": "night", "every": {"weeks": 2}, "durationMinutes": 15}
+    fleet = Fleet.model_validate(
+        {
+            "windows": {"night": {"start": "23:45", "end": "00:15", "weekdays": ["Sun"]}},
+            "hosts": {"a": {"dump": job, "copy": job | {"after": ["dump"]}}},
+        }
+    )
+    result = solve(fleet)["a"]
+    assert result["dump"].week is not None
+    assert result["copy"] == Start(hour=0, minute=0, weekday="Mon", week=1 - result["dump"].week)
 
 
 @pytest.mark.parametrize("cadence", ["daily", "weekly"])
@@ -126,11 +172,11 @@ def test_sunday_spill_blocks_monday(cadence: str) -> None:
             },
             "hosts": {
                 "a": {
-                    "copy": {"window": "late", "durationMinutes": 30, "cadence": "weekly"},
+                    "copy": {"window": "late", "durationMinutes": 30, "every": {"weeks": 2}},
                     "reboot": {
                         "window": "early",
                         "durationMinutes": 10,
-                        "cadence": cadence,
+                        "every": {"weeks": 1} if cadence == "weekly" else {"days": 1},
                         "resources": {"hosts": {"a": "exclusive"}},
                     },
                 }

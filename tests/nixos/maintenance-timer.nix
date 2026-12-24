@@ -1,6 +1,6 @@
 { pkgs, ... }:
 let
-  timer = import ../../nixos/_mixins/maintenance/timer.nix;
+  timer = import ../../nixos/_mixins/maintenance/timer.nix pkgs;
 in
 pkgs.testers.runNixOSTest {
   name = "maintenance-timer";
@@ -13,13 +13,20 @@ pkgs.testers.runNixOSTest {
       time.timeZone = "UTC";
       specialisation.later.configuration.system.nixos.tags = [ "later" ];
 
-      systemd.timers = timer "prune" (if config.specialisation == { } then "Sun 07:20" else "Sun 07:00");
-      systemd.services.prune = {
-        serviceConfig.Type = "oneshot";
-        script = ''
-          date +%F >> /run/prune-runs
-        '';
-      };
+      systemd = pkgs.lib.mkMerge [
+        (timer "prune" {
+          start.calendar = if config.specialisation == { } then "Sun 07:20" else "Sun 07:00";
+          every.weeks = 1;
+        })
+        {
+          services.prune = {
+            serviceConfig.Type = "oneshot";
+            script = ''
+              date +%F >> /run/prune-runs
+            '';
+          };
+        }
+      ];
     };
 
   testScript = ''

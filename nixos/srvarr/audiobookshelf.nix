@@ -1,8 +1,4 @@
-{ config, lib, ... }:
-let
-  start = config.host.maintenance.schedules.audiobookshelf-backup.start;
-  clock = map lib.toIntBase10 (lib.splitString ":" start);
-in
+{ config, ... }:
 {
   host.maintenance.jobs = {
     audiobookshelf-backup = {
@@ -33,7 +29,7 @@ in
     stateDir = "/data/.state/nixarr/audiobookshelf";
     publicHostName = "au.${config.host.network.publicDomain}";
     settings = {
-      backupSchedule = "${toString (lib.last clock)} ${toString (builtins.head clock)} * * *";
+      backupSchedule = config.host.maintenance.schedules.audiobookshelf-backup.start.dailyCron;
       backupsToKeep = 2;
       maxBackupSize = 1;
     };

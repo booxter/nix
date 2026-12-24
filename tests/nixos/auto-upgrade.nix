@@ -1,6 +1,18 @@
 { pkgs, ... }:
 let
   inherit (pkgs) lib;
+  refresh = {
+    start = {
+      hour = 0;
+      minute = 30;
+      weekday = "Sat";
+      week = 0;
+    };
+    every.weeks = 2;
+    durationMinutes = 150;
+    recoveryMinutes = 0;
+    actions = [ "jellyfin-language-tags-refresh" ];
+  };
 in
 pkgs.testers.runNixOSTest {
   name = "auto-upgrade";
@@ -10,6 +22,15 @@ pkgs.testers.runNixOSTest {
       ../../nixos/_mixins/auto-upgrade/options.nix
       ../../nixos/_mixins/auto-upgrade/config.nix
       ../../nixos/_mixins/maintenance
+      {
+        systemd = import ../../nixos/_mixins/maintenance/timer.nix pkgs "cycle-test" {
+          start = {
+            calendar = "Mon 00:30";
+            week = 0;
+          };
+          every.weeks = 2;
+        };
+      }
       ../../nixos/beast/jellyfin/language-tags-refresh.nix
     ];
 
@@ -32,14 +53,24 @@ pkgs.testers.runNixOSTest {
         weekday = "Sat";
       };
       _module.args.fleetInventory.maintenanceSchedules.machine = {
+        jellyfin-language-tags-refresh = refresh;
         upgrade = {
-          start = "05:15";
+          every.days = 1;
+          start = {
+            hour = 5;
+            minute = 15;
+          };
           durationMinutes = 30;
           recoveryMinutes = 0;
           actions = [ "upgrade" ];
         };
         reboot = {
-          start = "Sat 05:45";
+          every.weeks = 1;
+          start = {
+            hour = 5;
+            minute = 45;
+            weekday = "Sat";
+          };
           durationMinutes = 40;
           recoveryMinutes = 5;
           actions = [ "reboot" ];
@@ -75,6 +106,14 @@ pkgs.testers.runNixOSTest {
           "${pkgs.python3}/bin/python"
           "${./auto-upgrade/guard.py}"
         ];
+      };
+      systemd.timers.cycle-test-Mon-0030.wantedBy = lib.mkForce [ ];
+      systemd.services.cycle-test = {
+        environment.TZ = "${pkgs.tzdata}/share/zoneinfo/America/New_York";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.coreutils}/bin/touch /run/cycle-ran";
+        };
       };
       services.timesyncd.enable = false;
       nix.package = pkgs.nixVersions.stable;
@@ -121,11 +160,10 @@ pkgs.testers.runNixOSTest {
         }
       '';
       # Keep the real refresh guard and hold the oneshot open without a Jellyfin server.
-      systemd.timers.jellyfin-language-tags-refresh.wantedBy = lib.mkForce [ ];
+      systemd.timers.jellyfin-language-tags-refresh-Sat-0030.wantedBy = lib.mkForce [ ];
       systemd.services.jellyfin-language-tags-refresh = {
         requires = lib.mkForce [ ];
         serviceConfig = {
-          ExecCondition = lib.mkForce [ ];
           ExecStart = lib.mkForce "${pkgs.coreutils}/bin/sleep infinity";
         };
       };
@@ -153,8 +191,13 @@ pkgs.testers.runNixOSTest {
       specialisation.combined.configuration = {
         host.maintenance.jobs.upgrade.recoveryMinutes = 10;
         _module.args.fleetInventory = lib.mkForce {
+          maintenanceSchedules.machine.jellyfin-language-tags-refresh = refresh;
           maintenanceSchedules.machine.upgrade = {
-            start = "05:15";
+            every.days = 1;
+            start = {
+              hour = 5;
+              minute = 15;
+            };
             durationMinutes = 30;
             recoveryMinutes = 10;
             actions = [

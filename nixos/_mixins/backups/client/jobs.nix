@@ -8,7 +8,7 @@
 let
   model = import ./model.nix { inherit backupTopology config lib; };
   inherit (model) job;
-  timer = import ../../maintenance/timer.nix;
+  timer = import ../../maintenance/timer.nix pkgs;
   resticServiceName = "restic-backups-${if job == null then "unused" else job.name}";
   sshHostAlias = "restic-backup-${if job == null then "unused" else job.name}";
   preparationUnits = map (preparation: "${preparation.service}.service") (
@@ -58,19 +58,22 @@ in
       ''
     );
 
-    systemd.timers = timer resticServiceName config.host.maintenance.schedules.backup.start;
-
-    systemd.services.${resticServiceName} = {
-      wants = job.destination.dependencyUnits;
-      after = job.destination.dependencyUnits ++ preparationUnits;
-      requires = preparationUnits;
-      # Restic skips unmatched --files-from entries even when the snapshot succeeds.
-      preStart = lib.mkBefore ''
-        ${pkgs.coreutils}/bin/stat -L -- ${lib.escapeShellArgs job.requiredPaths} > /dev/null
-      '';
-      unitConfig.RequiresMountsFor =
-        job.requiredPaths
-        ++ lib.optional (job.destination.transport == "local") job.destination.repositoryPath;
-    };
+    systemd = lib.mkMerge [
+      (timer resticServiceName config.host.maintenance.schedules.backup)
+      {
+        services.${resticServiceName} = {
+          wants = job.destination.dependencyUnits;
+          after = job.destination.dependencyUnits ++ preparationUnits;
+          requires = preparationUnits;
+          # Restic skips unmatched --files-from entries even when the snapshot succeeds.
+          preStart = lib.mkBefore ''
+            ${pkgs.coreutils}/bin/stat -L -- ${lib.escapeShellArgs job.requiredPaths} > /dev/null
+          '';
+          unitConfig.RequiresMountsFor =
+            job.requiredPaths
+            ++ lib.optional (job.destination.transport == "local") job.destination.repositoryPath;
+        };
+      }
+    ];
   };
 }

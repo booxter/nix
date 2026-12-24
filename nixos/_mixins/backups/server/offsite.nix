@@ -65,8 +65,12 @@ let
       }
     );
 
-  timer = import ../../maintenance/timer.nix;
+  timer = import ../../maintenance/timer.nix pkgs;
   inherit (config.host.maintenance) schedules;
+  scheduled = lib.concatMap (name: [
+    (timer (offloadService name) schedules."offload-${name}")
+    (timer (pruneService name) schedules."prune-${name}")
+  ]) (builtins.attrNames enabledOffloads);
 
   cloudService =
     name: description: executable:
@@ -109,50 +113,49 @@ in
       };
       "prune-${name}" = {
         window = "sunday";
-        cadence = "weekly";
+        every.weeks = 1;
         durationMinutes = 20;
         after = [ "offload-${name}" ];
       };
     }) enabledOffloads;
 
-    systemd.services =
-      lib.mapAttrs' (
-        name: _:
-        lib.nameValuePair (aclService name) {
-          description = "Grant cloud offload access to the ${name} Restic repository";
-          wantedBy = [ "multi-user.target" ];
-          after = [ "local-fs.target" ];
-          unitConfig.RequiresMountsFor = cfg.repositoryRoot;
-          serviceConfig = {
-            Type = "oneshot";
-            ExecStart = command (lib.getExe' backupServerTools "restic-repo-acl") [
-              "--config"
-              (aclConfig name)
-            ];
-          };
-        }
-      ) (lib.filterAttrs (name: _: builtins.hasAttr name sshRepositories) enabledOffloads)
-      // lib.mapAttrs' (
-        name: _:
-        lib.nameValuePair (offloadService name) (
-          cloudService name "Offload ${name} Restic repository to the cloud" (
-            lib.getExe' resticTools "restic-cloud-offload"
+    systemd.timers = lib.mkMerge (map (job: job.timers) scheduled);
+    systemd.services = lib.mkMerge (
+      map (job: job.services) scheduled
+      ++ [
+        (lib.mapAttrs' (
+          name: _:
+          lib.nameValuePair (aclService name) {
+            description = "Grant cloud offload access to the ${name} Restic repository";
+            wantedBy = [ "multi-user.target" ];
+            after = [ "local-fs.target" ];
+            unitConfig.RequiresMountsFor = cfg.repositoryRoot;
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = command (lib.getExe' backupServerTools "restic-repo-acl") [
+                "--config"
+                (aclConfig name)
+              ];
+            };
+          }
+        ) (lib.filterAttrs (name: _: builtins.hasAttr name sshRepositories) enabledOffloads))
+        (lib.mapAttrs' (
+          name: _:
+          lib.nameValuePair (offloadService name) (
+            cloudService name "Offload ${name} Restic repository to the cloud" (
+              lib.getExe' resticTools "restic-cloud-offload"
+            )
           )
-        )
-      ) enabledOffloads
-      // lib.mapAttrs' (
-        name: _:
-        lib.nameValuePair (pruneService name) (
-          cloudService name "Prune ${name} cloud Restic repository" (
-            lib.getExe' resticTools "restic-cloud-prune"
+        ) enabledOffloads)
+        (lib.mapAttrs' (
+          name: _:
+          lib.nameValuePair (pruneService name) (
+            cloudService name "Prune ${name} cloud Restic repository" (
+              lib.getExe' resticTools "restic-cloud-prune"
+            )
           )
-        )
-      ) enabledOffloads;
-
-    systemd.timers = lib.concatMapAttrs (
-      name: _:
-      timer (offloadService name) schedules."offload-${name}".start
-      // timer (pruneService name) schedules."prune-${name}".start
-    ) enabledOffloads;
+        ) enabledOffloads)
+      ]
+    );
   };
 }

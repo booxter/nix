@@ -50,6 +50,19 @@ def check_skipped():
     assert machine.succeed("readlink -f /run/current-system").strip() == original
 
 
+with subtest("the local Monday starts a new week across New Year and DST"):
+    for moment, due in (
+        ("2026-12-28 05:30", False),
+        ("2027-01-04 05:30", True),
+        ("2027-03-08 04:30", True),  # Still Sunday in New York.
+        ("2027-03-08 05:30", False),
+        ("2027-03-15 04:30", True),
+        ("2027-03-22 04:30", False),
+    ):
+        machine.succeed("rm -f /run/cycle-ran", f"date --utc --set '{moment}'")
+        machine.succeed("systemctl start cycle-test")
+        assert (machine.execute("test -e /run/cycle-ran")[0] == 0) == due, moment
+
 with subtest("a vacation or closed slot skips the build and guards"):
     for moment in ("2026-11-27 05:20:00", "2026-11-28 05:14:00"):
         machine.succeed(f"date --set '{moment}'")

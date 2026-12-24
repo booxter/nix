@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from uuid import uuid4
 
 import pytest
+from jellyfin_tools.models import Task
 from jellyfin_tools.polyglot import (
     Alternative,
     Configuration,
@@ -71,8 +72,8 @@ class Server:
         self.configuration = configuration
         self.writes += 1
 
-    def tasks(self) -> object:
-        return [{"Key": "PolyglotMirrorSync", "Id": "sync", "State": self.task_state}]
+    def tasks(self) -> list[Task]:
+        return [Task(Key="PolyglotMirrorSync", Id="sync", State=self.task_state)]
 
     def start_task(self, task_id: str) -> None:
         self.sync_requested = True

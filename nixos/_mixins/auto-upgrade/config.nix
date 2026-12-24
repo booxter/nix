@@ -17,14 +17,6 @@ let
   };
   inherit (config.host.maintenance) jobs schedules;
   withUpgrade = builtins.elem "reboot" (jobs.upgrade.actions or [ ]);
-  clock =
-    calendar: offset:
-    let
-      parts = lib.splitString ":" (lib.last (lib.splitString " " calendar));
-      minute = lib.toIntBase10 (builtins.head parts) * 60 + lib.toIntBase10 (lib.last parts) + offset;
-      pad = n: lib.fixedWidthNumber 2 n;
-    in
-    "${pad (builtins.div minute 60)}:${pad (lib.mod minute 60)}";
   json = pkgs.formats.json { };
   metricsEnabled = config.host.observability.enable;
   textfileDir = "/var/lib/prometheus-node-exporter-textfile/auto-upgrade";
@@ -32,27 +24,8 @@ let
     arguments: utils.escapeSystemdExecArgs ([ (lib.getExe autoUpgradeTools) ] ++ arguments);
   windowConfig =
     name:
-    let
-      reservation = schedules.${name};
-      calendar = reservation.start;
-    in
-    {
-      start = clock calendar 0;
-      end = clock calendar reservation.durationMinutes;
-      weekday =
-        if lib.hasInfix " " calendar then
-          {
-            Mon = 0;
-            Tue = 1;
-            Wed = 2;
-            Thu = 3;
-            Fri = 4;
-            Sat = 5;
-            Sun = 6;
-          }
-          .${builtins.substring 0 3 calendar}
-        else
-          null;
+    import ../maintenance/window.nix lib schedules.${name}
+    // {
       guards = maintenanceGuards;
     };
   upgradePlan = json.generate "upgrade-plan.json" (
@@ -97,7 +70,7 @@ in
     (lib.mkIf (upgradeJobs ? upgrade) {
       systemd.services.nixos-upgrade = {
         description = "Upgrade NixOS within the scheduled maintenance window";
-        startAt = schedules.upgrade.start;
+        startAt = schedules.upgrade.start.calendar;
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
 
@@ -140,7 +113,7 @@ in
     (lib.mkIf (upgradeJobs ? reboot) {
       systemd.services.nixos-reboot-if-needed = {
         description = "Reboot on schedule if the current NixOS profile needs it";
-        startAt = schedules.reboot.start;
+        startAt = schedules.reboot.start.calendar;
 
         # A timer-started job may still be waiting for playback during deployment.
         # Leave that invocation alone; the next timer run uses the new definition.

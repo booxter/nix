@@ -1,6 +1,19 @@
-{ config, inputs, ... }:
+{
+  config,
+  inputs,
+  ...
+}:
+let
+  start = config.host.maintenance.schedules.jellyfin-language-tags-incremental.start;
+in
 {
   imports = [ inputs.apinix.nixosModules.default ];
+
+  host.maintenance.jobs.jellyfin-language-tags-incremental = {
+    window = "overnight";
+    durationMinutes = 60;
+    resources.groups.jellyfin-language-tags = "exclusive";
+  };
 
   apinix.jellyfin = {
     enable = true;
@@ -10,7 +23,7 @@
     resources.scheduledTasks.LanguageTagsSetsRefreshLibraryTask.triggers = [
       {
         Type = "DailyTrigger";
-        TimeOfDayTicks = 2 * 60 * 60 * 10000000;
+        TimeOfDayTicks = start.seconds * 10000000;
       }
     ];
   };

@@ -24,12 +24,14 @@ let
           type = types.nonEmptyStr;
           description = "Fleet window containing the entire run.";
         };
-        cadence = mkOption {
-          type = types.enum [
-            "daily"
-            "weekly"
-          ];
-          default = "daily";
+        every = mkOption {
+          type = types.addCheck (types.attrsOf types.ints.positive) (
+            value: value == { days = 1; } || (builtins.attrNames value == [ "weeks" ] && value.weeks <= 2)
+          );
+          default = {
+            days = 1;
+          };
+          description = "Run daily, weekly or every other week.";
         };
         durationMinutes = mkOption {
           type = types.ints.positive;

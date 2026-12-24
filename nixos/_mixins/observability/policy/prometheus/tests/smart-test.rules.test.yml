@@ -1,0 +1,80 @@
+rule_files:
+  - ../rules/smart-test.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'host_observability_smart_test_result{scrape_profile="node",instance="beast",device="sda",serial="ABC",outcome="failed"}'
+        values: "1 stale"
+      - series: 'host_observability_disk_bay_info{scrape_profile="node",instance="beast",device="sda",serial="ABC",bay="7"}'
+        values: "1x2"
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: SmartShortTestFailed
+        exp_alerts:
+          - exp_labels:
+              category: storage
+              severity: critical
+              instance: beast
+              device: sda
+              serial: ABC
+              bay: "7"
+              outcome: failed
+              scrape_profile: node
+            exp_annotations:
+              summary: "SMART short test failed on beast sda (bay 7)"
+              description: "Drive ABC reported a self-test failure. Check its SMART log and backups."
+      - eval_time: 30s
+        alertname: SmartShortTestFailed
+
+  - interval: 30s
+    input_series:
+      - series: 'host_observability_smart_test_result{scrape_profile="node",instance="beast",device="nvme0",serial="XYZ",outcome="never"}'
+        values: "1x2"
+      - series: 'host_observability_smart_test_last_success_timestamp_seconds{scrape_profile="node",instance="beast",device="nvme0",serial="XYZ"}'
+        values: "0 0 60"
+      - series: 'host_observability_smart_test_monitored_since_timestamp_seconds{scrape_profile="node",instance="beast",device="nvme0",serial="XYZ"}'
+        values: "-864000x2"
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: SmartShortTestOverdue
+      - eval_time: 30s
+        alertname: SmartShortTestOverdue
+        exp_alerts:
+          - exp_labels:
+              category: storage
+              severity: warning
+              instance: beast
+              device: nvme0
+              serial: XYZ
+              outcome: never
+              scrape_profile: node
+            exp_annotations:
+              summary: "SMART short test overdue on beast nvme0"
+              description: "No successful short test for drive XYZ in 10 days. Last outcome was never."
+      - eval_time: 1m
+        alertname: SmartShortTestOverdue
+
+  - interval: 30s
+    input_series:
+      - series: 'nixos_systemd_unit_expected_active{scrape_profile="node",instance="beast",name="smart-test-metrics.timer"}'
+        values: "1x22"
+      - series: 'node_textfile_mtime_seconds{scrape_profile="node",instance="beast",file="/var/lib/prometheus-node-exporter-textfile/smart-test-metrics/smart-test.prom"}'
+        values: "-7200x20 630"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SmartShortTestTelemetryMissing
+        exp_alerts:
+          - exp_labels:
+              category: storage
+              severity: warning
+              instance: beast
+              name: smart-test-metrics.timer
+              scrape_profile: node
+            exp_annotations:
+              summary: "SMART short test metrics missing on beast"
+              description: "Check smart-test-metrics.service and its timer."
+      - eval_time: 10m30s
+        alertname: SmartShortTestTelemetryMissing

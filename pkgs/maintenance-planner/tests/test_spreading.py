@@ -1,4 +1,4 @@
-from maintenance_planner.models import Fleet, minutes
+from maintenance_planner.models import Fleet
 from maintenance_planner.solver import solve
 
 
@@ -10,7 +10,7 @@ def starts(end: str, names: list[str]) -> dict[str, int]:
             "hosts": {"a": dict.fromkeys(names, job)},
         }
     )
-    return {key: minutes(time) for key, time in solve(fleet)["a"].items()}
+    return {key: time.minutes for key, time in solve(fleet)["a"].items()}
 
 
 def test_spare_capacity_is_distributed_evenly() -> None:

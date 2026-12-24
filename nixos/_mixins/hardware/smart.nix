@@ -16,6 +16,8 @@ let
   ++ lib.optional observabilityEnabled "prometheus-smartctl-exporter.service";
 in
 {
+  imports = [ ./smart-test.nix ];
+
   config = lib.mkIf cfg.enable {
     services.smartd = {
       enable = true;

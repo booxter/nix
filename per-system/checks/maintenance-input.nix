@@ -61,6 +61,6 @@ assert
     "source"
     "storage"
   ];
-assert plans.home.hosts.source.backup.cadence == "daily";
+assert plans.home.hosts.source.backup.every.days == 1;
 assert plans.lab.hosts == { other = { }; };
 pkgs.writeText "maintenance-input.json" (builtins.toJSON plans.home)

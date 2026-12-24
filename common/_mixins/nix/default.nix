@@ -16,13 +16,9 @@ in
   ];
 
   nix = {
-    gc = {
-      automatic = true;
-      options = "--delete-older-than 14d";
-    };
+    gc.options = "--delete-older-than 14d";
     distributedBuilds = hasBuildMachines;
     nrBuildUsers = 4;
-    optimise.automatic = true;
     package = lib.mkForce pkgs.nix;
     settings = {
       experimental-features = [

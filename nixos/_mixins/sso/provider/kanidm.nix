@@ -2,7 +2,6 @@
   config,
   kanidmModel,
   lib,
-  pkgs,
   ssoPkgs,
   ...
 }:
@@ -24,13 +23,9 @@ let
   tlsSecretPrefix = config.host.web.services.id.internal.secretPrefix;
 in
 {
+  imports = [ ./kanidm-server.nix ];
+
   config = lib.mkIf enabled {
-    systemd.tmpfiles.rules = [
-      "d /var/lib/kanidm/backups 0700 kanidm kanidm - -"
-    ];
-
-    host.backups.sources.kanidm.paths = [ "/var/lib/kanidm/backups" ];
-
     assertions = [
       {
         assertion = unknownOidcGroups == [ ];
@@ -80,21 +75,9 @@ in
     ) confidentialOidcClients;
 
     services.kanidm = {
-      package = pkgs.kanidmWithSecretProvisioning_1_12;
-      server = {
-        enable = true;
-        settings = {
-          adminbindpath = "/run/kanidmd/kanidm.socket";
-          bindaddress = "127.0.0.1:${toString kanidmPort}";
-          domain = idPublicHost;
-          origin = "https://${idPublicHost}";
-          tls_chain = config.sops.secrets.kanidmServerCrt.path;
-          tls_key = config.sops.secrets.kanidmServerKey.path;
-          online_backup = {
-            schedule = "15 03 * * *";
-            versions = 14;
-          };
-        };
+      server.settings = {
+        tls_chain = config.sops.secrets.kanidmServerCrt.path;
+        tls_key = config.sops.secrets.kanidmServerKey.path;
       };
       client.settings.uri = kanidmLocalUrl;
       provision = {

@@ -5,186 +5,643 @@
         "backup"
       ],
       "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "00:20"
+      "start": {
+        "hour": 1,
+        "minute": 20
+      }
+    },
+    "jellyfin-language-tags-incremental": {
+      "actions": [
+        "jellyfin-language-tags-incremental"
+      ],
+      "durationMinutes": 60,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "jellyfin-language-tags-refresh": {
+      "actions": [
+        "jellyfin-language-tags-refresh"
+      ],
+      "durationMinutes": 150,
+      "every": {
+        "weeks": 2
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 1,
+        "minute": 0,
+        "week": 0,
+        "weekday": "Tue"
+      }
+    },
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 45
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 3,
+        "minute": 30
+      }
     },
     "offload-beast": {
       "actions": [
         "offload-beast"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "00:40"
+      "start": {
+        "hour": 2,
+        "minute": 39
+      }
     },
     "offload-org": {
       "actions": [
         "offload-org"
       ],
       "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "01:31"
+      "start": {
+        "hour": 1,
+        "minute": 10
+      }
     },
     "offload-pki": {
       "actions": [
         "offload-pki"
       ],
       "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "01:41"
+      "start": {
+        "hour": 3,
+        "minute": 50
+      }
     },
     "offload-srvarr": {
       "actions": [
         "offload-srvarr"
       ],
       "durationMinutes": 90,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "05:30"
+      "start": {
+        "hour": 5,
+        "minute": 30
+      }
     },
     "prune-beast": {
       "actions": [
         "prune-beast"
       ],
       "durationMinutes": 20,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 0,
-      "start": "Sun 01:11"
+      "start": {
+        "hour": 7,
+        "minute": 20,
+        "weekday": "Sun"
+      }
     },
     "prune-org": {
       "actions": [
         "prune-org"
       ],
       "durationMinutes": 20,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 0,
-      "start": "Sun 07:20"
+      "start": {
+        "hour": 1,
+        "minute": 50,
+        "weekday": "Sun"
+      }
     },
     "prune-pki": {
       "actions": [
         "prune-pki"
       ],
       "durationMinutes": 20,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 0,
-      "start": "Sun 07:40"
+      "start": {
+        "hour": 7,
+        "minute": 0,
+        "weekday": "Sun"
+      }
     },
     "prune-srvarr": {
       "actions": [
         "prune-srvarr"
       ],
       "durationMinutes": 20,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 0,
-      "start": "Sun 07:00"
+      "start": {
+        "hour": 7,
+        "minute": 40,
+        "weekday": "Sun"
+      }
     },
     "reboot": {
       "actions": [
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 10,
-      "start": "Sat 04:40"
+      "start": {
+        "hour": 4,
+        "minute": 35,
+        "weekday": "Sat"
+      }
+    },
+    "smart-test": {
+      "actions": [
+        "smart-test"
+      ],
+      "durationMinutes": 10,
+      "every": {
+        "weeks": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 1,
+        "minute": 50,
+        "weekday": "Mon"
+      }
     },
     "upgrade": {
       "actions": [
         "upgrade"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "04:06"
+      "start": {
+        "hour": 4,
+        "minute": 5
+      }
     }
   },
   "builder1": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 15
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Wed 04:45"
+      "start": {
+        "hour": 4,
+        "minute": 35,
+        "weekday": "Mon"
+      }
     }
   },
   "builder2": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 45
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Sun 04:36"
+      "start": {
+        "hour": 4,
+        "minute": 37,
+        "weekday": "Tue"
+      }
     }
   },
   "builder3": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 15
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Mon 04:39"
+      "start": {
+        "hour": 4,
+        "minute": 39,
+        "weekday": "Wed"
+      }
     }
   },
   "ci": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 45
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "03:31"
+      "start": {
+        "hour": 3,
+        "minute": 30
+      }
     }
   },
   "fana": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 2,
+        "minute": 49
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "05:20"
+      "start": {
+        "hour": 5,
+        "minute": 17
+      }
     }
   },
   "frame": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 15
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 0,
-      "start": "Tue 04:42"
+      "start": {
+        "hour": 4,
+        "minute": 41,
+        "weekday": "Thu"
+      }
     }
   },
   "gw": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 15
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "03:31"
+      "start": {
+        "hour": 5,
+        "minute": 50
+      }
     }
   },
   "nv": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "weeks": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 45,
+        "weekday": "Mon"
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "03:30"
+      "start": {
+        "hour": 3,
+        "minute": 30
+      }
     }
   },
   "nvws": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "weeks": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 45,
+        "weekday": "Tue"
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Mon 05:55"
+      "start": {
+        "hour": 5,
+        "minute": 55,
+        "weekday": "Mon"
+      }
     }
   },
   "org": {
@@ -193,8 +650,42 @@
         "backup"
       ],
       "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "00:10"
+      "start": {
+        "hour": 1,
+        "minute": 0
+      }
+    },
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 40
+      }
     },
     "upgrade": {
       "actions": [
@@ -202,8 +693,14 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "03:30"
+      "start": {
+        "hour": 5,
+        "minute": 52
+      }
     }
   },
   "pki": {
@@ -212,8 +709,70 @@
         "backup"
       ],
       "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "00:00"
+      "start": {
+        "hour": 1,
+        "minute": 40
+      }
+    },
+    "kanidm-backup": {
+      "actions": [
+        "kanidm-backup"
+      ],
+      "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 10
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 40
+      }
+    },
+    "pki-rotate": {
+      "actions": [
+        "pki-rotate"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 25
+      }
     },
     "upgrade": {
       "actions": [
@@ -221,41 +780,152 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "05:55"
+      "start": {
+        "hour": 5,
+        "minute": 15
+      }
     }
   },
   "prx1-lab": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 15
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Thu 04:36"
+      "start": {
+        "hour": 4,
+        "minute": 35,
+        "weekday": "Sun"
+      }
     }
   },
   "prx2-lab": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 40
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Fri 04:45"
+      "start": {
+        "hour": 4,
+        "minute": 40,
+        "weekday": "Fri"
+      }
     }
   },
   "prx3-lab": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 15
+      }
+    },
     "upgrade": {
       "actions": [
         "upgrade",
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "weeks": 1
+      },
       "recoveryMinutes": 5,
-      "start": "Tue 04:40"
+      "start": {
+        "hour": 4,
+        "minute": 35,
+        "weekday": "Thu"
+      }
     }
   },
   "srvarr": {
@@ -264,16 +934,56 @@
         "audiobookshelf-backup"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "04:15"
+      "start": {
+        "hour": 4,
+        "minute": 15
+      }
     },
     "backup": {
       "actions": [
         "backup"
       ],
       "durationMinutes": 10,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 0,
-      "start": "05:20"
+      "start": {
+        "hour": 5,
+        "minute": 15
+      }
+    },
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 45
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
+      }
     },
     "upgrade": {
       "actions": [
@@ -281,8 +991,14 @@
         "reboot"
       ],
       "durationMinutes": 30,
+      "every": {
+        "days": 1
+      },
       "recoveryMinutes": 5,
-      "start": "05:55"
+      "start": {
+        "hour": 5,
+        "minute": 54
+      }
     }
   }
 }

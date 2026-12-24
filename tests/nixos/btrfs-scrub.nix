@@ -3,9 +3,15 @@ pkgs.testers.runNixOSTest {
   name = "btrfs-scrub";
 
   nodes.machine =
-    { lib, ... }:
+    { config, lib, ... }:
     {
-      imports = [ ../../nixos/_mixins/storage/btrfs ];
+      imports = [
+        ../../nixos/_mixins/storage/btrfs
+        ../../common/_mixins/observability/textfiles.nix
+        ../../nixos/_mixins/observability/textfile-producers.nix
+        { options.host.observability.enable = lib.mkEnableOption "observability"; }
+      ];
+      host.observability.enable = true;
 
       # Keep the scrub active long enough to cancel.
       host.storage.btrfs.scrubLimitMiBPerSec."/bulk" = 8;
@@ -16,7 +22,18 @@ pkgs.testers.runNixOSTest {
         fsType = "btrfs";
         autoFormat = true;
       };
-      environment.systemPackages = [ pkgs.btrfs-progs ];
+      environment.systemPackages = [
+        pkgs.btrfs-progs
+        pkgs.curl
+      ];
+      services.prometheus.exporters.node = {
+        enable = true;
+        listenAddress = "127.0.0.1";
+        enabledCollectors = [ "textfile" ];
+        extraFlags = [
+          "--collector.textfile.directory=${config.host.observability.nodeExporter.textfile.directories.btrfs-scrub-metrics}"
+        ];
+      };
       services.timesyncd.enable = false;
 
       # Advance the guest clock to each monthly deadline without timer coalescing.
@@ -32,6 +49,21 @@ pkgs.testers.runNixOSTest {
         machine.start()
         machine.wait_for_unit("bulk.mount")
         machine.wait_for_unit("btrfs-scrub@bulk.timer")
+        machine.wait_for_unit("btrfs-scrub-metrics.timer")
+        machine.wait_for_open_port(9100)
+
+    def collect(status):
+        machine.succeed("systemctl start btrfs-scrub-metrics.service")
+        metrics = machine.succeed("curl -gfsS '127.0.0.1:9100/metrics?collect[]=textfile'")
+        assert "node_textfile_scrape_error 0" in metrics, metrics
+        prefix = "host_observability_btrfs_scrub_"
+        assert f'{prefix}status{{mountpoint="/bulk",status="{status}"}} 1' in metrics, metrics
+        (last,) = [
+            float(line.split()[-1])
+            for line in metrics.splitlines()
+            if line.startswith(prefix + "last_success_timestamp_seconds{")
+        ]
+        return last
 
     def wait_for_boot_check():
         machine.wait_until_succeeds(
@@ -58,12 +90,15 @@ pkgs.testers.runNixOSTest {
     def cancel():
         machine.succeed("systemctl stop btrfs-scrub@bulk.service", timeout=10)
         machine.succeed("btrfs scrub status /bulk | grep -E '^Status: +aborted'", timeout=10)
+        assert collect("aborted") == 0
 
     with subtest("monthly timer starts the first scrub"):
         boot()
         wait_for_boot_check()
-        machine.succeed("dd if=/dev/zero of=/bulk/data bs=1M count=128 conv=fsync")
+        assert collect("never") == 0
+        machine.succeed("dd if=/dev/zero of=/bulk/data bs=1M count=192 conv=fsync")
         next_month()
+        assert collect("running") == 0
         cancel()
 
     with subtest("next monthly timer resumes the canceled scrub"):
@@ -76,6 +111,7 @@ pkgs.testers.runNixOSTest {
         boot()
         wait_for_limited_scrub()
         machine.succeed("btrfs scrub status /bulk | grep '^Scrub resumed:'")
+        assert collect("running") == 0
 
     with subtest("switching limits stops the boot scrub and resumes from its checkpoint"):
         machine.succeed(
@@ -88,12 +124,21 @@ pkgs.testers.runNixOSTest {
         )
         finished = machine.succeed("btrfs scrub status /bulk")
         assert "Scrub resumed:" in finished, finished
+        completed = collect("finished")
+        assert completed > 0
 
     with subtest("boot leaves a completed scrub alone"):
         machine.shutdown()
         boot()
         wait_for_boot_check()
         assert machine.succeed("btrfs scrub status /bulk") == finished
+        assert collect("finished") == completed
+
+    with subtest("a new scrub retains the previous successful completion"):
+        next_month()
+        assert collect("running") == completed
+        machine.succeed("systemctl stop btrfs-scrub@bulk.service")
+        assert collect("aborted") == completed
 
     with subtest("a failed status query fails the boot check"):
         # /run is tmpfs, so Btrfs cannot read a scrub status from it.

@@ -1,0 +1,187 @@
+rule_files:
+  - ../rules/btrfs.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'host_observability_btrfs_scrub_status{scrape_profile="node",instance="beast",mountpoint="/volume2",status="aborted"}'
+        values: "1x60 stale"
+    alert_rule_test:
+      - eval_time: 29m30s
+        alertname: BtrfsScrubInterrupted
+      - eval_time: 30m
+        alertname: BtrfsScrubInterrupted
+        exp_alerts:
+          - exp_labels:
+              {
+                category: storage,
+                severity: warning,
+                instance: beast,
+                mountpoint: /volume2,
+                status: aborted,
+                scrape_profile: node,
+              }
+            exp_annotations:
+              summary: "Btrfs scrub interrupted on beast /volume2"
+              description: "The scrub has not resumed for 30 minutes. Check the boot resume service."
+      - eval_time: 30m30s
+        alertname: BtrfsScrubInterrupted
+
+  - interval: 30s
+    input_series:
+      - series: 'host_observability_btrfs_scrub_status{scrape_profile="node",instance="frame",mountpoint="/",status="running"}'
+        values: "1x123"
+      - series: 'host_observability_btrfs_scrub_bytes_scrubbed{scrape_profile="node",instance="frame",mountpoint="/"}'
+        values: "100x120 200x2"
+      - series: 'host_observability_btrfs_scrub_collected_timestamp_seconds{scrape_profile="node",instance="frame",mountpoint="/"}'
+        values: "0+30x121 0"
+    alert_rule_test:
+      - eval_time: 59m30s
+        alertname: BtrfsScrubStalled
+      - eval_time: 60m
+        alertname: BtrfsScrubStalled
+        exp_alerts:
+          - exp_labels:
+              {
+                category: storage,
+                severity: warning,
+                instance: frame,
+                mountpoint: /,
+                status: running,
+                scrape_profile: node,
+              }
+            exp_annotations:
+              summary: "Btrfs scrub stalled on frame /"
+              description: "The scrub is running but the checked byte count has not changed in an hour."
+      - eval_time: 60m30s
+        alertname: BtrfsScrubStalled
+
+  - interval: 30s
+    input_series:
+      - series: 'host_observability_btrfs_scrub_status{scrape_profile="node",instance="beast",mountpoint="/volume2",status="running"}'
+        values: "1x31"
+      - series: 'host_observability_btrfs_scrub_bytes_scrubbed{scrape_profile="node",instance="beast",mountpoint="/volume2"}'
+        values: "0x9 30000x9 60000x9 90000 100"
+      - series: 'host_observability_btrfs_scrub_collected_timestamp_seconds{scrape_profile="node",instance="beast",mountpoint="/volume2"}'
+        values: "0x9 300x9 600x9 900 930"
+    promql_expr_test:
+      - expr: btrfs_scrub:bytes_per_second
+        eval_time: 15m
+        exp_samples:
+          - labels: 'btrfs_scrub:bytes_per_second{scrape_profile="node",instance="beast",mountpoint="/volume2"}'
+            value: 100
+      - expr: btrfs_scrub:bytes_per_second
+        eval_time: 15m30s
+        exp_samples: []
+
+  - interval: 30s
+    input_series:
+      - series: 'host_observability_btrfs_scrub_last_success_timestamp_seconds{scrape_profile="node",instance="beast",mountpoint="/volume2"}'
+        values: "0 -3888000 -5184000 90"
+      - series: 'host_observability_btrfs_scrub_monitored_since_timestamp_seconds{scrape_profile="node",instance="beast",mountpoint="/volume2"}'
+        values: "0x3"
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: BtrfsScrubOverdue
+      - eval_time: 30s
+        alertname: BtrfsScrubOverdue
+        exp_alerts:
+          - exp_labels:
+              {
+                category: storage,
+                severity: warning,
+                instance: beast,
+                mountpoint: /volume2,
+                scrape_profile: node,
+              }
+            exp_annotations:
+              summary: "Btrfs scrub overdue on beast /volume2"
+              description: "No successful scrub has been observed for more than 45 days."
+      - eval_time: 1m
+        alertname: BtrfsScrubOverdue
+      - eval_time: 1m
+        alertname: BtrfsScrubOverdueCritical
+        exp_alerts:
+          - exp_labels:
+              {
+                category: storage,
+                severity: critical,
+                instance: beast,
+                mountpoint: /volume2,
+                scrape_profile: node,
+              }
+            exp_annotations:
+              summary: "Btrfs scrub overdue on beast /volume2"
+              description: "No successful scrub has been observed for more than 60 days."
+      - eval_time: 1m30s
+        alertname: BtrfsScrubOverdueCritical
+
+  - interval: 30s
+    input_series:
+      - series: 'host_observability_btrfs_scrub_errors{scrape_profile="node",instance="frame",mountpoint="/",type="corrected"}'
+        values: "2 0"
+      - series: 'host_observability_btrfs_scrub_errors{scrape_profile="node",instance="frame",mountpoint="/",type="uncorrectable"}'
+        values: "1 0"
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: BtrfsScrubCorrectedErrors
+        exp_alerts:
+          - exp_labels:
+              {
+                category: storage,
+                severity: warning,
+                instance: frame,
+                mountpoint: /,
+                type: corrected,
+                scrape_profile: node,
+              }
+            exp_annotations:
+              summary: "Btrfs repaired errors on frame /"
+              description: "The latest scrub corrected 2 errors. Check the underlying storage."
+      - eval_time: 0m
+        alertname: BtrfsScrubUncorrectableErrors
+        exp_alerts:
+          - exp_labels:
+              {
+                category: storage,
+                severity: critical,
+                instance: frame,
+                mountpoint: /,
+                type: uncorrectable,
+                scrape_profile: node,
+              }
+            exp_annotations:
+              summary: "Uncorrectable Btrfs errors on frame /"
+              description: "The latest scrub found 1 uncorrectable errors. Check affected files and backups."
+      - eval_time: 30s
+        alertname: BtrfsScrubCorrectedErrors
+      - eval_time: 30s
+        alertname: BtrfsScrubUncorrectableErrors
+
+  - interval: 30s
+    input_series:
+      - series: 'nixos_systemd_unit_expected_active{scrape_profile="node",instance="beast",name="btrfs-scrub-metrics.timer"}'
+        values: "1x42"
+      - series: 'host_observability_btrfs_scrub_collected_timestamp_seconds{scrape_profile="node",instance="beast",mountpoint="/volume2"}'
+        values: "0x40 1230"
+    alert_rule_test:
+      - eval_time: 19m30s
+        alertname: BtrfsScrubTelemetryMissing
+      - eval_time: 20m
+        alertname: BtrfsScrubTelemetryMissing
+        exp_alerts:
+          - exp_labels:
+              {
+                category: storage,
+                severity: warning,
+                instance: beast,
+                name: btrfs-scrub-metrics.timer,
+                scrape_profile: node,
+              }
+            exp_annotations:
+              summary: "Btrfs scrub metrics missing on beast"
+              description: "No fresh scrub status is available. Check btrfs-scrub-metrics.service and its timer."
+      - eval_time: 20m30s
+        alertname: BtrfsScrubTelemetryMissing

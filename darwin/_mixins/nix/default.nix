@@ -15,6 +15,7 @@ in
     ./open.nix
   ];
 
+  nix.gc.automatic = true;
   nix.gc.interval = [
     (
       {
@@ -24,6 +25,7 @@ in
       // lib.optionalAttrs (!hasAttic) { Weekday = 6; }
     )
   ];
+  nix.optimise.automatic = true;
   nix.optimise.interval = [
     {
       Hour = 4;

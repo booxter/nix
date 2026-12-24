@@ -55,14 +55,44 @@ pkgs.testers.runNixOSTest {
 
       _module.args.fleetInventory.maintenanceSchedules.${config.networking.hostName} = lib.mapAttrs (
         name: job: {
-          inherit (job) actions durationMinutes recoveryMinutes;
+          inherit (job)
+            actions
+            durationMinutes
+            recoveryMinutes
+            every
+            ;
           start =
             {
-              backup = "01:12";
-              offload-client = "01:37";
-              offload-server = "02:14";
-              prune-client = "Sun 03:23";
-              prune-server = "Sun 03:52";
+              pki-rotate = {
+                hour = 0;
+                minute = 40;
+              };
+              kanidm-backup = {
+                hour = 1;
+                minute = 2;
+              };
+              backup = {
+                hour = 1;
+                minute = 12;
+              };
+              offload-client = {
+                hour = 1;
+                minute = 37;
+              };
+              offload-server = {
+                hour = 2;
+                minute = 14;
+              };
+              prune-client = {
+                hour = 3;
+                minute = 23;
+                weekday = "Sun";
+              };
+              prune-server = {
+                hour = 3;
+                minute = 52;
+                weekday = "Sun";
+              };
             }
             .${name};
         }) config.host.maintenance.jobs;
@@ -139,6 +169,7 @@ pkgs.testers.runNixOSTest {
     client =
       { lib, ... }:
       let
+        certs = import (pkgs.path + "/nixos/tests/common/acme/server/snakeoil-certs.nix");
         preparation = pkgs.writeShellApplication {
           name = "prepare-backup-test";
           runtimeInputs = [ pkgs.coreutils ];
@@ -158,6 +189,34 @@ pkgs.testers.runNixOSTest {
         };
       in
       {
+        imports = [
+          ../../nixos/_mixins/pki/maintenance.nix
+          ../../nixos/_mixins/sso/provider/kanidm-server.nix
+          { options.host.pki.server = lib.mkOption { default = { }; }; }
+        ];
+
+        # Exercise the real schedule and guard without issuing certificates or opening a PR.
+        systemd.services.pki-rotate = {
+          serviceConfig.Type = "oneshot";
+          script = pauseJob;
+        };
+
+        _module.args.kanidmModel = {
+          enabled = true;
+          idPublicHost = certs.domain;
+          kanidmPort = 18085;
+        };
+
+        environment.etc."kanidm-test.crt".source = certs.${certs.domain}.cert;
+        environment.etc."kanidm-test.key".source = certs.${certs.domain}.key;
+        services.kanidm.server.settings = {
+          tls_chain = "/etc/kanidm-test.crt";
+          tls_key = "/etc/kanidm-test.key";
+        };
+        # Start Kanidm after setting the VM clock so its first scheduled wait is short.
+        services.timesyncd.enable = false;
+        systemd.services.kanidm.wantedBy = lib.mkForce [ ];
+
         programs.ssh.knownHosts.server = {
           hostNames = [ "server" ];
           publicKeyFile = fixtures + "/server-key.pub";

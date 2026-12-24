@@ -34,11 +34,7 @@ def test_unmatched_movies_do_not_block_later_batches(state, dry_run, capsys):
     assert "29/55 movies" in output
     assert "Warning: no Letterboxd match for 26 movies" in output
     assert destination.watched == (set() if dry_run else movies - unmatched)
-    assert set(state.pending(movies)) == (movies if dry_run else unmatched)
-
-    destination.unmatched.clear()
-    assert sync(movies, state, destination, dry_run=False) == (55 if dry_run else 26)
-    assert destination.watched == movies
+    assert set(state.pending(movies)) == (movies if dry_run else set())
 
 
 def test_all_unmatched_movies_are_a_successful_noop(state, capsys):
@@ -46,8 +42,41 @@ def test_all_unmatched_movies_are_a_successful_noop(state, capsys):
 
     assert sync({"tt1"}, state, destination, dry_run=False) == 0
     assert destination.watched == set()
-    assert state.pending({"tt1"}) == ("tt1",)
+    assert state.pending({"tt1"}) == ()
     assert "Warning: no Letterboxd match for 1 movies: tt1" in capsys.readouterr().out
+
+
+def test_unmatched_movies_retry_weekly_without_delaying_new_movies(tmp_path):
+    now = 0
+    week = 7 * 86400
+    state = State(tmp_path, "example", clock=lambda: now)
+    destination = Destination(unmatched={"tt1"})
+    try:
+        assert sync({"tt1"}, state, destination, dry_run=False) == 0
+        now = week
+        assert state.pending({"tt1"}) == ("tt1",)
+        assert sync({"tt1"}, state, destination, dry_run=False) == 0
+
+        destination.unmatched.clear()
+        now = 2 * week - 1
+        movies = {"tt1", "tt2"}
+        assert sync(movies, state, destination, dry_run=False) == 1
+        assert destination.watched == {"tt2"}
+        now += 1
+        assert sync(movies, state, destination, dry_run=False) == 1
+        assert destination.watched == movies
+        now += week
+        assert state.pending(movies) == ()
+    finally:
+        state.close()
+
+
+def test_failed_confirmation_does_not_checkpoint_the_batch(state):
+    destination = Destination(fail_after=0, unmatched={"tt1"})
+    movies = {"tt1", "tt2"}
+    with pytest.raises(SyncError):
+        sync(movies, state, destination, dry_run=False)
+    assert set(state.pending(movies)) == movies
 
 
 @pytest.fixture
@@ -95,13 +124,13 @@ def test_retry_resumes_after_last_successful_batch(state, fail_after):
 
 def test_checkpoint_survives_restart_and_is_account_scoped(tmp_path):
     first = State(tmp_path, "first")
-    first.record(["tt1"])
+    first.record(["tt1"], ["tt2"])
     first.close()
 
     reopened = State(tmp_path, "FIRST")
-    assert reopened.pending(["tt1"]) == ()
+    assert reopened.pending(["tt1", "tt2"]) == ()
     reopened.close()
 
     second = State(tmp_path, "second")
-    assert second.pending(["tt1"]) == ("tt1",)
+    assert second.pending(["tt1", "tt2"]) == ("tt1", "tt2")
     second.close()

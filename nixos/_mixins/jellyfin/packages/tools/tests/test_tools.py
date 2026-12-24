@@ -25,6 +25,7 @@ CHECKED_AT = datetime(2026, 11, 28, 2, 17, 31, tzinfo=UTC)
 @dataclass
 class ApiState:
     sessions: list[Response] = field(default_factory=lambda: [(200, [])])
+    tasks: Response = (200, [])
     backup_response: Response = (200, {})
     authorizations: list[str | None] = field(default_factory=list)
     backup_payloads: list[dict[str, object]] = field(default_factory=list)
@@ -41,6 +42,8 @@ def api_server(state: ApiState) -> Iterator[str]:
             state.authorizations.append(self.headers.get("Authorization"))
             if urlsplit(self.path).path == "/Sessions":
                 response = state.next_response(state.sessions)
+            elif urlsplit(self.path).path == "/ScheduledTasks":
+                response = state.tasks
             else:
                 response = (404, {"error": "not found"})
             self.respond(*response)
@@ -99,7 +102,14 @@ def api_key(tmp_path: Path) -> Path:
 
 def check(base_url: str, key: Path, stderr: io.StringIO, *, active: bool = True) -> bool:
     return run_check(
-        ["--url", base_url, "--api-key-file", str(key)],
+        [
+            "--url",
+            base_url,
+            "--api-key-file",
+            str(key),
+            "--task",
+            "LanguageTagsSetsRefreshLibraryTask",
+        ],
         JellyfinUnit(active),
         now=CHECKED_AT,
         stderr=stderr,
@@ -135,6 +145,28 @@ def test_playback_blocks_only_the_current_check(tmp_path: Path) -> None:
         authorization is not None and 'Token="jellyfin-key"' in authorization
         for authorization in state.authorizations
     )
+
+
+def test_only_active_guarded_tasks_hold_maintenance(tmp_path: Path) -> None:
+    key = api_key(tmp_path)
+    state = ApiState()
+    scan = {"Key": "LanguageTagsSetsRefreshLibraryTask", "Id": "scan"}
+    other = {"Key": "Other", "Id": "other", "State": "Running"}
+    with api_server(state) as url:
+        state.tasks = (200, [other])
+        assert check(url, key, io.StringIO())
+        for status in ("Running", "Cancelling", "Idle"):
+            state.tasks = (200, [other, scan | {"State": status}])
+            stderr = io.StringIO()
+            assert check(url, key, stderr) == (status == "Idle")
+            if status != "Idle":
+                assert scan["Key"] in stderr.getvalue()
+
+
+@pytest.mark.parametrize("response", [(503, {}), (200, [{"Key": "missing state"}])])
+def test_unavailable_task_state_blocks_maintenance(tmp_path: Path, response: Response) -> None:
+    with api_server(ApiState(tasks=response)) as url:
+        assert not check(url, api_key(tmp_path), io.StringIO())
 
 
 def test_invalid_sessions_block_maintenance(tmp_path: Path) -> None:

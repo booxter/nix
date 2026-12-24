@@ -16,6 +16,7 @@ let
     tags = [ ];
     is4k = false;
     isDefault = true;
+    syncEnabled = true;
     preventSearch = false;
     tagRequests = true;
   };
@@ -24,7 +25,6 @@ let
     baseUrl = "";
     activeProfileName = "Default HD";
     activeDirectory = libraryDirectory "movies";
-    syncEnabled = true;
     minimumAvailability = "released";
   };
   quota = {
@@ -73,7 +73,6 @@ in
         port = config.services.sonarr.settings.server.port;
         activeProfileName = "Default HD or Worse";
         activeDirectory = libraryDirectory "shows";
-        syncEnabled = false;
         animeTags = [ ];
         enableSeasonFolders = false;
         monitorNewItems = "all";
@@ -83,8 +82,6 @@ in
         activeProfileName = "Family HD";
         activeDirectory = libraryDirectory "family";
         isDefault = false;
-        # The Movies integration already syncs this Radarr instance.
-        syncEnabled = false;
       };
       jellyfin = {
         ip = fleetInventory.webServices.byOwner.${jellyfinHost}.jellyfin.declaration.public.hostName;

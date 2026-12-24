@@ -10,6 +10,8 @@ requires-python = ">=3.13"
 dependencies = ["atomic-file-writes", "prometheus-client", "pydantic"]
 
 [project.scripts]
+storage-smart-test = "storage_observability.smart_metrics:main"
+storage-btrfs-metrics = "storage_observability.scrub:main"
 storage-storcli-metrics = "storage_observability.cli:hba_main"
 storage-md-metrics = "storage_observability.cli:md_main"
 storage-md-maintenance = "storage_observability.cli:maintenance_main"

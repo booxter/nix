@@ -1,6 +1,6 @@
 from itertools import combinations, product
 
-from maintenance_planner.models import Fleet, minutes
+from maintenance_planner.models import Fleet
 from maintenance_planner.solver import Infeasible, solve
 
 
@@ -51,7 +51,7 @@ def test_small_fleets() -> None:
             assert expected is None, fleet
             continue
 
-        starts = [minutes(result[name]) for name in jobs]
+        starts = [result[name].minutes for name in jobs]
         collisions = sum(
             starts[a] < starts[b] + lengths[b] and starts[b] < starts[a] + lengths[a]
             for a, b in combinations(range(3), 2)

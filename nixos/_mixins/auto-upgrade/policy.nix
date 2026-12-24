@@ -21,7 +21,7 @@ let
       throw "${hostname}.${name} requires incompatible weekdays: ${lib.concatStringsSep ", " days}"
     else
       {
-        cadence = if weekly then "weekly" else "daily";
+        every = if weekly then { weeks = 1; } else { days = 1; };
         window = if weekly && days != [ ] then "maintenance-${builtins.head days}" else "maintenance";
       };
   upgrade = operation "switch";
@@ -49,6 +49,6 @@ lib.optionalAttrs (upgrade != null) {
 // lib.optionalAttrs (reboot != null && !withUpgrade) {
   reboot = job reboot [ "reboot" ] // {
     # Include that morning's kernel in the weekly reboot.
-    after = lib.optional (upgrade != null && upgrade.cadence == "daily") "upgrade";
+    after = lib.optional (upgrade != null && upgrade.every ? days) "upgrade";
   };
 }

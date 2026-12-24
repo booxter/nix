@@ -1,15 +1,21 @@
 import hashlib
 import sqlite3
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable, Sequence
 from http.cookiejar import MozillaCookieJar
 from pathlib import Path
 
 from atomic_file_writes import atomic_path, write_text_atomic
 
+UNMATCHED_RETRY_SECONDS = 7 * 24 * 60 * 60
+
 
 class State:
-    def __init__(self, directory: Path, account: str) -> None:
+    def __init__(
+        self, directory: Path, account: str, *, clock: Callable[[], float] = time.time
+    ) -> None:
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.clock = clock
         # Keep account names out of filenames and operational output.
         self.scope = hashlib.sha256(account.casefold().encode()).hexdigest()
         self.database = sqlite3.connect(directory / "state.sqlite")
@@ -17,21 +23,33 @@ class State:
             "CREATE TABLE IF NOT EXISTS imported "
             "(account TEXT, imdb TEXT, PRIMARY KEY (account, imdb))"
         )
+        self.database.execute(
+            "CREATE TABLE IF NOT EXISTS unmatched "
+            "(account TEXT, imdb TEXT, retry_after REAL NOT NULL, PRIMARY KEY (account, imdb))"
+        )
 
     def pending(self, movies: Iterable[str]) -> tuple[str, ...]:
-        done = {
+        excluded = {
             row[0]
             for row in self.database.execute(
-                "SELECT imdb FROM imported WHERE account = ?", (self.scope,)
+                "SELECT imdb FROM imported WHERE account = ? "
+                "UNION ALL SELECT imdb FROM unmatched WHERE account = ? AND retry_after > ?",
+                (self.scope, self.scope, self.clock()),
             )
         }
-        return tuple(sorted(set(movies) - done))
+        return tuple(sorted(set(movies) - excluded))
 
-    def record(self, movies: Iterable[str]) -> None:
+    def record(self, movies: Sequence[str], unmatched: Iterable[str]) -> None:
+        imported = [(self.scope, movie) for movie in movies]
+        retry_after = self.clock() + UNMATCHED_RETRY_SECONDS
         with self.database:
+            self.database.executemany("INSERT OR IGNORE INTO imported VALUES (?, ?)", imported)
             self.database.executemany(
-                "INSERT OR IGNORE INTO imported VALUES (?, ?)",
-                ((self.scope, movie) for movie in movies),
+                "DELETE FROM unmatched WHERE account = ? AND imdb = ?", imported
+            )
+            self.database.executemany(
+                "INSERT OR REPLACE INTO unmatched VALUES (?, ?, ?)",
+                ((self.scope, movie, retry_after) for movie in unmatched),
             )
 
     def close(self) -> None:
