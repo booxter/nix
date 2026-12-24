@@ -10,6 +10,7 @@ import (
 )
 
 type AuthorizedTrack struct {
+	PreviousFileID          int64
 	ArtifactID              string
 	ArtifactFingerprint     string
 	TrackID                 int64
@@ -116,7 +117,8 @@ func AuthorizeImport(
 			}
 		}
 		authorized.Tracks[index] = AuthorizedTrack{
-			ArtifactID: mapping.ArtifactID, ArtifactFingerprint: fingerprint,
+			PreviousFileID: binding.PreviousFileID,
+			ArtifactID:     mapping.ArtifactID, ArtifactFingerprint: fingerprint,
 			TrackID: mapping.TrackID, Path: binding.Path, Quality: binding.Quality,
 			IndexerFlags: binding.IndexerFlags, DownloadID: binding.DownloadID,
 			DisableReleaseSwitching: albumHasFiles,

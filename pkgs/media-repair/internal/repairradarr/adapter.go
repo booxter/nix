@@ -98,8 +98,9 @@ func (adapter *Adapter) importCommand(
 	if authorized.ManualImport != nil {
 		command := *authorized.ManualImport
 		if repair.profile != nil {
+			selected := repair.selectedFiles()[0]
 			for _, probe := range fresh.LocalSnapshot.Observation.Probes {
-				if probe.FileID == repair.selectedFiles()[0] && probe.Outcome.Evidence != nil {
+				if probe.FileID == selected && probe.Outcome.Evidence != nil {
 					return repair.verifyReplacement(command, probe.Outcome.Evidence.VideoEvidence())
 				}
 			}
@@ -163,9 +164,20 @@ func (adapter *Adapter) readImportEvidence(ctx context.Context, data json.RawMes
 	if err != nil {
 		return repair.ImportEvidence{}, err
 	}
+	var currentID int64
+	if request.PreviousFileID > 0 {
+		movie, err := adapter.Client.ReadMovie(ctx, request.File.MovieID)
+		if err != nil {
+			return repair.ImportEvidence{}, err
+		}
+		if movie.HasFile {
+			currentID = movie.File.ID
+		}
+	}
 	return repair.ImportEvidence{
 		History: history,
 		Targets: []repair.ImportTarget{{
+			PreviousFileID: request.PreviousFileID, CurrentFileID: currentID,
 			DroppedPath: request.File.Path,
 			Matches: func(imported servarr.ImportedFile) bool {
 				return imported.MovieID == request.File.MovieID && imported.DownloadID == request.File.DownloadID

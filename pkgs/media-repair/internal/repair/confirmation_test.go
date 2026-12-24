@@ -8,6 +8,20 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
+func TestReplacementWaitsForNewCatalogFile(t *testing.T) {
+	for _, file := range []servarr.ImportedFile{{MovieFileID: 8}, {TrackID: 1, TrackFileID: 8}} {
+		for _, id := range []int64{0, 7, 8, 9} {
+			target := ImportTarget{PreviousFileID: 7, CurrentFileID: id, Matches: func(servarr.ImportedFile) bool { return true }}
+			file.HistoryID = 1
+			evidence := ImportEvidence{Targets: []ImportTarget{target}, History: []servarr.ImportedFile{file}}
+			confirmed, err := evidence.confirmedFiles(jobs.Attempt{})
+			if err != nil || (len(confirmed) == 1) != (id == 8) {
+				t.Fatalf("catalog file %d, history %+v: %v, %v", id, file, confirmed, err)
+			}
+		}
+	}
+}
+
 func TestConfirmationRejectsUnrelatedAndOldHistory(t *testing.T) {
 	for _, service := range []jobs.Service{jobs.Radarr, jobs.Lidarr} {
 		for _, mismatch := range []string{"watermark", "timestamp", "path", "identity"} {
