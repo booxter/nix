@@ -1,0 +1,82 @@
+package servarr
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"golift.io/starr"
+)
+
+// The adapter verifies the selected media and any app-specific vetoes first.
+// A grab is evidence of intent, never proof of a particular file's quality.
+type Replacement struct {
+	Current            LibraryFile
+	Candidate          *starr.Quality
+	PreferredAudioGain int
+}
+
+func AutomaticGrab(source string) bool {
+	switch source {
+	case "Search", "UserInvokedSearch", "Rss":
+		return true
+	}
+	return false
+}
+
+func (r Replacement) Check(profile Profile) error {
+	old, next := r.Current.Quality, r.Candidate
+	if r.Current.ID <= 0 || old == nil || next == nil || old.Quality == nil || next.Quality == nil {
+		return fmt.Errorf("missing file identity or quality")
+	}
+	before, _ := profile.Rank(old.Quality.ID)
+	after, allowed := profile.Rank(next.Quality.ID)
+	switch {
+	case !profile.UpgradeAllowed:
+		return fmt.Errorf("profile disables upgrades")
+	case before == 0 || after == 0:
+		return fmt.Errorf("unknown quality in profile")
+	case !allowed:
+		return fmt.Errorf("candidate quality is disabled")
+	case after < before:
+		return fmt.Errorf("lower quality")
+	case after > before:
+		return nil
+	case old.Revision == nil || next.Revision == nil:
+		return fmt.Errorf("missing revision")
+	case next.Revision.Real < old.Revision.Real || next.Revision.Version < old.Revision.Version:
+		return fmt.Errorf("lower revision")
+	case next.Revision.Real > old.Revision.Real || next.Revision.Version > old.Revision.Version:
+		return nil
+	case r.PreferredAudioGain >= max(1, profile.MinUpgradeFormatScore):
+		return nil
+	default:
+		return fmt.Errorf("no verified improvement")
+	}
+}
+
+// Only the repository's language-only formats can be inferred from audio
+// streams. In particular, title markers are not evidence of a voice-over.
+func (p Profile) AudioGain(existing, candidate []string) (int, error) {
+	if len(existing) == 0 || len(candidate) == 0 || slices.Contains(existing, "Unknown") {
+		return 0, fmt.Errorf("audio languages are unknown")
+	}
+	gain := 0
+	for _, format := range p.FormatItems {
+		language, ok := strings.CutPrefix(format.Name, "Prefer with ")
+		if !ok {
+			language, ok = strings.CutPrefix(format.Name, "Prefer ")
+		}
+		if !ok || format.Score <= 0 {
+			continue
+		}
+		had, has := slices.Contains(existing, language), slices.Contains(candidate, language)
+		if had && !has {
+			return 0, fmt.Errorf("missing preferred %s audio", language)
+		}
+		if !had && has {
+			gain += format.Score
+		}
+	}
+	return gain, nil
+}
