@@ -85,13 +85,16 @@ func present(job jobs.Job) item {
 		view.Status = stateLabel(job.State)
 		view.Explanation = job.Reason
 	case strings.HasPrefix(job.Reason, "Replacement blocked: "):
+		view.Outcome = "replacement_blocked"
 		view.Status = "Kept existing file"
 		view.Explanation = strings.TrimPrefix(job.Reason, "Replacement blocked: ")
 	case strings.HasSuffix(job.Reason, "unproved_replacement"):
+		view.Outcome = "replacement_blocked"
 		view.Status = "Kept existing file"
 		view.Explanation = "Radarr could not verify an upgrade when this repair ran."
 		view.NextStep = "Request reconsideration to compare the current files."
 	case strings.HasSuffix(job.Reason, "superseded_replacement"):
+		view.Outcome = "replacement_blocked"
 		view.Status = "Kept existing file"
 		view.Explanation = "Radarr rejected the upgrade."
 	case view.Outcome == jobs.OutcomeEvidenceChanged:

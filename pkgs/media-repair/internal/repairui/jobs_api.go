@@ -83,11 +83,13 @@ func (app *Handler) listJobs(w http.ResponseWriter, r *http.Request) {
 	type listedJob struct {
 		jobSummary
 		*jobResponse
+		InboxGroup string `json:"inboxGroup,omitempty"`
 	}
 	summaries := make([]listedJob, 0, len(list.Items))
 	for _, entry := range list.Items {
 		row := listedJob{jobSummary: summarize(entry)}
 		if filter.View == "inbox" {
+			row.InboxGroup = entry.InboxGroup
 			actions := app.jobActions(entry.Job, entry.review)
 			row.jobResponse = &actions
 		}
@@ -96,7 +98,9 @@ func (app *Handler) listJobs(w http.ResponseWriter, r *http.Request) {
 	if filter.View == "inbox" {
 		app.setCSRFCookie(w)
 	}
-	w.Header().Set("X-Inbox-Count", strconv.Itoa(list.InboxCount))
+	w.Header().Set("X-Inbox-Count", strconv.Itoa(list.InputCount+list.ReviewCount))
+	w.Header().Set("X-Input-Count", strconv.Itoa(list.InputCount))
+	w.Header().Set("X-Review-Count", strconv.Itoa(list.ReviewCount))
 	w.Header().Set("X-Activity-Count", strconv.Itoa(list.ActivityCount))
 	writeJSON(w, summaries)
 }

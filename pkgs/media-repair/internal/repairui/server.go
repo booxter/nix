@@ -42,6 +42,7 @@ type Handler struct {
 
 type item struct {
 	review
+	InboxGroup  string
 	Job         jobs.Job
 	Subject     string
 	Status      string
@@ -143,7 +144,7 @@ func (app *Handler) list(w http.ResponseWriter, r *http.Request) {
 		view.Title, view.Activity = "Queue activity", true
 		filter.View = "activity"
 	default:
-		view.Title, view.Inbox = "Needs you", true
+		view.Title, view.Inbox = "Inbox", true
 		filter.View = "inbox"
 	}
 	if r.URL.Path == "/radarr" {

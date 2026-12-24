@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
+	"github.com/booxter/nix-config/media-repair/internal/planning"
 )
 
 type listFilter struct {
@@ -37,7 +38,8 @@ func (filter listFilter) validate() error {
 
 type jobListing struct {
 	Items         []item
-	InboxCount    int
+	InputCount    int
+	ReviewCount   int
 	ActivityCount int
 }
 
@@ -61,7 +63,12 @@ func (app *Handler) filteredJobs(ctx context.Context, filter listFilter) (jobLis
 				list.ActivityCount++
 			}
 			if inbox {
-				list.InboxCount++
+				entry.InboxGroup = inboxGroup(entry)
+				if entry.InboxGroup == "input" {
+					list.InputCount++
+				} else {
+					list.ReviewCount++
+				}
 			}
 			if filter.matches(entry, history, inbox) {
 				list.Items = append(list.Items, entry)
@@ -69,6 +76,30 @@ func (app *Handler) filteredJobs(ctx context.Context, filter listFilter) (jobLis
 		}
 	}
 	return list, nil
+}
+
+func inboxGroup(entry item) string {
+	// Retry buttons use the question API but need no new information.
+	if entry.Job.PendingAction == jobs.ConfirmRemoval {
+		return "input"
+	}
+	if entry.Attention != nil {
+		if entry.Attention.Kind == planning.Retry {
+			return "technical"
+		}
+		return "input"
+	}
+	if entry.Job.InspectionProblem() != "" || entry.Job.State == jobs.Failed {
+		return "technical"
+	}
+	switch entry.Outcome {
+	case "incomplete_release", "unsupported_repair", "unsafe_to_repair", "replacement_blocked":
+		return string(entry.Outcome)
+	case jobs.OutcomePlannerFailed, jobs.OutcomeInterrupted:
+		return "technical"
+	default:
+		return "other"
+	}
 }
 
 func needsReview(entry item) bool {
