@@ -67,6 +67,18 @@ let
     };
   };
   movieNode = node (import ./movie-fixture.nix { inherit pkgs video; });
+  movieUpgrade = {
+    imports = [ movieNode ];
+    systemd.services.repairr-fixture = {
+      environment.UPGRADE = "1";
+      preStart = lib.mkAfter ''
+        ${pkgs.ffmpeg-headless}/bin/ffmpeg -v error -y \
+          -f lavfi -i color=size=1280x720:rate=1 -f lavfi -i anullsrc \
+          -map 0:v -map 1:a -map 1:a -t 1 -c:v mpeg4 -c:a aac \
+          -metadata:s:a:0 language=eng -metadata:s:a:1 language=rus ${video}
+      '';
+    };
+  };
   albumNode = {
     imports = [
       (node (
@@ -97,6 +109,12 @@ let
   ];
   scenarios = {
     radarr-import = movieNode;
+    radarr-upgrade = movieUpgrade;
+    radarr-changed = movieUpgrade;
+    lidarr-upgrade = {
+      imports = [ albumNode ];
+      systemd.services.repairr-fixture.environment.UPGRADE = "1";
+    };
     radarr-workspace-recovery = {
       imports = [ movieNode ];
       systemd.services.repairr-fixture.environment.ARCHIVED_DOWNLOAD = "1";

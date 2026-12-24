@@ -27,11 +27,6 @@
     }
   ],
   "hasFile": true,
-  "movieFile": {
-    "id": 17, "movieId": 42, "size": 512,
-    "quality": {"quality": {"id": 7, "name": "Bluray-1080p"}, "revision": {"version": 2}},
-    "languages": [{"id": 1, "name": "English"}]
-  },
   "id": 42,
   "imdbId": "tt1234567",
   "keywords": [
@@ -39,6 +34,26 @@
     "no music",
     "silent film"
   ],
+  "movieFile": {
+    "id": 17,
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "movieId": 42,
+    "quality": {
+      "quality": {
+        "id": 7,
+        "name": "Bluray-1080p"
+      },
+      "revision": {
+        "version": 2
+      }
+    },
+    "size": 512
+  },
   "originalTitle": "Le film original",
   "overview": "Not retained by the repair controller",
   "path": "/movies/Example Movie (2026)",
