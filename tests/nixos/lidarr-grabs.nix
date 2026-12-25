@@ -1,22 +1,22 @@
 { pkgs, ... }:
 let
-  probe = pkgs.buildDotnetModule {
-    pname = "lidarr-grabs";
-    version = "1";
-    src = ./lidarr-grabs;
-    projectFile = "Probe.csproj";
-    nugetDeps = [ ];
-    dotnet-sdk = pkgs.dotnetCorePackages.sdk_8_0;
-    dotnet-runtime = pkgs.dotnetCorePackages.aspnetcore_8_0;
-    dotnetFlags = [ "-p:LidarrBin=${pkgs.lidarr}/lib/lidarr/bin" ];
-    executables = [ "Probe" ];
-  };
+  python = pkgs.python3.withPackages (ps: [ ps.bencode-py ]);
 in
 pkgs.testers.runNixOSTest {
   name = "lidarr-grabs";
-  containers.machine = { };
+  containers.machine = {
+    imports = [ (import ./lib/lidarr.nix { inherit pkgs; }) ];
+    services.lidarr.settings.auth.apiKey = "lidarr-grabs-test-key";
+    systemd.tmpfiles.rules = [ "d /srv/downloads 0777 root root -" ];
+  };
   testScript = ''
     machine.start()
-    machine.succeed("${probe}/bin/Probe")
+    machine.wait_for_unit("nginx.service")
+    machine.wait_for_open_port(8686)
+    try:
+        print(machine.succeed("PYTHONPATH=${./lib/servarr} ${python}/bin/python ${./lidarr-grabs.py}", timeout=180))
+    except Exception:
+        print(machine.succeed("journalctl -u lidarr -n 120 --no-pager"))
+        raise
   '';
 }
