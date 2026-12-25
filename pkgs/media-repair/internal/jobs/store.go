@@ -378,26 +378,48 @@ func (store *Store) updateAttempt(ctx context.Context, attempt Attempt, retryAt 
 	})
 }
 
+const maxInterruptionRetries = 3
+
 // Only a preparation stopped before durable import intent can be restarted.
 // Ready goes through the normal queue, source and authorization checks again.
 func resumeInterrupted(tx *gorm.DB, job *Job) error {
-	var last Attempt
-	err := tx.Where("job_id = ?", job.ID).Order("number DESC").First(&last).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil
-	}
+	attempts, err := readAttempts(tx, job.ID)
 	if err != nil {
 		return err
 	}
+	if len(attempts) == 0 {
+		return nil
+	}
+	last := attempts[len(attempts)-1]
 	if last.State != Failed || last.Outcome != OutcomeInterrupted ||
 		!last.ImportStartedAt.IsZero() || len(last.ImportRequest) != 0 || last.CommandID != 0 ||
 		len(job.Plan) == 0 || !bytes.Equal(last.Plan, job.Plan) {
 		return nil
 	}
+	// Attempts survive restarts. Transient read failures neither consume nor
+	// replenish the budget, and a different plan starts a new sequence.
+	interruptions := 0
+	for i := len(attempts) - 1; i >= 0 && bytes.Equal(attempts[i].Plan, job.Plan); i-- {
+		if attempts[i].Outcome == OutcomeInterrupted {
+			interruptions++
+		}
+	}
+	if interruptions > maxInterruptionRetries {
+		if last.Question == nil {
+			last.Question = planning.ResumeRepair()
+			last.Question.Text = fmt.Sprintf("All %d automatic retries were interrupted before import. Try again?", maxInterruptionRetries)
+			if err := tx.Save(&last).Error; err != nil {
+				return err
+			}
+		}
+		job.AttemptQuestion = last.Question
+		return nil
+	}
+
 	job.State = Ready
 	job.AttemptQuestion = nil
 	job.RetryAt = time.Time{}
-	job.Reason = "Preparation was interrupted. Repairr will recheck the files and try again."
+	job.Reason = fmt.Sprintf("Preparation was interrupted. Repairr will recheck the files before retry %d of %d.", interruptions, maxInterruptionRetries)
 	return nil
 }
 

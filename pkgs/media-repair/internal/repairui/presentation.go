@@ -131,7 +131,7 @@ func present(job jobs.Job) item {
 			if view.Outcome == jobs.OutcomePlannerFailed {
 				view.Explanation = "The previous planning attempt ended without a usable decision."
 			} else if view.Outcome == jobs.OutcomeInterrupted {
-				view.Explanation = "The repair was interrupted before an import was submitted."
+				view.Explanation = view.Attention.Text
 			}
 		default:
 			view.Explanation = view.Decision.Explanation

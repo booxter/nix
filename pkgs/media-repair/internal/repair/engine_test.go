@@ -11,6 +11,7 @@ import (
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/pipeline"
+	"github.com/booxter/nix-config/media-repair/internal/planning"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -211,6 +212,51 @@ func TestCanceledPreparationRetriesFromScratch(t *testing.T) {
 				t.Fatalf("prepared %d times, submitted %d times", adapter.repairs, adapter.submissions)
 			}
 		})
+	}
+}
+
+func TestInterruptionLimitSurvivesPollsAndResetsForNewPlan(t *testing.T) {
+	engine, adapter, job := fixture(t)
+	ctx := t.Context()
+	adapter.prepareError = context.Canceled
+	for i := 1; i <= 4; i++ {
+		if err := engine.Run(ctx, job.ID); !errors.Is(err, context.Canceled) {
+			t.Fatalf("attempt %d: %v", i, err)
+		}
+		current, err := engine.Store.Observe(ctx, job)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i <= 3 && (current.State != jobs.Ready || current.AttemptQuestion != nil) {
+			t.Fatalf("stopped early after %d interruptions: %+v", i, current)
+		}
+	}
+	stopped, err := engine.Store.Get(ctx, job.ID)
+	if err != nil || stopped.State != jobs.Failed || stopped.AttemptQuestion == nil ||
+		stopped.AttemptQuestion.Kind != planning.Retry || adapter.submissions != 0 {
+		t.Fatalf("expected operator review: %+v, %v", stopped, err)
+	}
+
+	// A different source may offer the same operations to the planner.
+	job.SourceFingerprint = "replacement"
+	current, err := engine.Store.Observe(ctx, job)
+	if err != nil || current.AttemptQuestion != nil {
+		t.Fatalf("replacement inherited the resume question: %+v, %v", current, err)
+	}
+	if err := engine.Store.RequestReconsideration(ctx, stopped, stopped.Answer, engine.Now()); !errors.Is(err, jobs.ErrConflict) {
+		t.Fatalf("stale resume request: %v", err)
+	}
+	current.Plan = json.RawMessage(`{"action":"join","files":["replacement"]}`)
+	current.State = jobs.Ready
+	if err := engine.Store.FinishPlanning(ctx, current); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.Run(ctx, job.ID); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	current, err = engine.Store.Get(ctx, job.ID)
+	if err != nil || current.State != jobs.Ready || current.AttemptQuestion != nil {
+		t.Fatalf("new plan inherited exhausted retries: %+v, %v", current, err)
 	}
 }
 
