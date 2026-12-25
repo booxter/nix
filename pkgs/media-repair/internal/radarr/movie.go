@@ -146,6 +146,12 @@ func mapMovie(movie *movieResource, requestedID int64) (controller.RadarrMovie, 
 		result.File = servarr.LibraryFile{
 			ID: file.ID, Size: file.Size, Added: file.DateAdded, Quality: file.Quality,
 		}
+		if info := file.MediaInfo; info != nil && info.AudioCodec != "" {
+			result.File.AudioFormat = info.AudioCodec
+			if info.AudioChannels > 0 {
+				result.File.AudioFormat += fmt.Sprintf(" %.1f", info.AudioChannels)
+			}
+		}
 		for _, language := range file.Languages {
 			if language != nil {
 				result.File.Languages = append(result.File.Languages, language.Name)

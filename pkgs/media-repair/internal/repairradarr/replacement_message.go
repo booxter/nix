@@ -22,9 +22,15 @@ func replacementMessage(
 	if existing == "" {
 		existing = "unknown language"
 	}
+	replacement := replacementAudio(video.Audio, names)
+	if current.AudioFormat != "" {
+		existing += " (" + current.AudioFormat + ")"
+	}
+	if len(video.AudioFormats) > 0 {
+		replacement += " (" + strings.Join(video.AudioFormats, ", ") + ")"
+	}
 	message := fmt.Sprintf("%s. Existing file — %s, %s. Replacement — %s, %s.",
-		strings.ToUpper(reason[:1])+reason[1:], current.QualityName(), existing,
-		quality, replacementAudio(video.Audio, names))
+		strings.ToUpper(reason[:1])+reason[1:], current.QualityName(), existing, quality, replacement)
 
 	grab := controller.LatestMatchingGrab(o.History, o.Movie.ID, o.Queue.DownloadID)
 	if grab == nil {

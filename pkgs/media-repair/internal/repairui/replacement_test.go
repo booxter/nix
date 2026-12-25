@@ -18,12 +18,16 @@ func TestSavedReplacementExplainsOnlySelectedFile(t *testing.T) {
 			"History":[{"MovieID":1,"EventType":"grabbed","DownloadID":"same","Languages":[{"Name":"Russian"}]}],
 			"Probes":[
 				{"FileID":"extra","Outcome":{"Evidence":{"Streams":[{"Kind":"audio"}]}}},
-				{"FileID":"movie","Outcome":{"Evidence":{"Streams":[{"Kind":"audio"},{"Kind":"audio"}]}}}
+				{"FileID":"movie","Outcome":{"Evidence":{"Streams":[
+					{"Kind":"audio","CodecName":"dts","Profile":"DTS-HD MA","Channels":6},
+					{"Kind":"audio","CodecName":"ac3","ChannelLayout":"stereo"}
+				]}}}
 			]
 		}}}`),
 	}
 	message := present(job).Explanation
 	if !strings.Contains(message, "2 tracks without language tags") ||
+		!strings.Contains(message, "DTS-HD MA (6 ch), AC3 stereo") ||
 		!strings.Contains(message, "Radarr expected Russian") || strings.Contains(message, "points") {
 		t.Fatalf("saved block: %s", message)
 	}

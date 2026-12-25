@@ -46,6 +46,7 @@ func TestReadMovie(t *testing.T) {
 	}
 	wantTitles := []string{"Le film", "The Motion Picture"}
 	if movie.File.ID != 17 || movie.File.Quality.Revision.Version != 2 ||
+		movie.File.AudioFormat != "DTS-HD MA 5.1" ||
 		!reflect.DeepEqual(movie.File.Languages, []string{"English"}) {
 		t.Fatalf("existing movie file = %#v", movie.File)
 	}

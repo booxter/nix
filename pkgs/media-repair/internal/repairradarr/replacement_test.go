@@ -70,12 +70,14 @@ func TestUnparseableMovieNeedsVerifiedImprovement(t *testing.T) {
 		}
 	}
 	audio := controller.ProbeStreamAudio
-	probe := controller.ProbeEvidence{Streams: []controller.ProbeStream{{Kind: &audio}, {Kind: &audio}}}
+	o.Movie.File.AudioFormat = "DTS-HD MA 5.1"
+	track := controller.ProbeStream{Kind: &audio, CodecName: new("ac3"), ChannelLayout: new("5.1(side)")}
+	probe := controller.ProbeEvidence{Streams: []controller.ProbeStream{track, track}}
 	video = probe.VideoEvidence()
 	video.Width, video.Height = 1920, 1080
 	_, err = r.verifyReplacement(cmd, video)
-	if err == nil || !strings.Contains(err.Error(), "Existing file — Remux-1080p, English") ||
-		!strings.Contains(err.Error(), "Replacement — Remux-1080p, 2 tracks without language tags") ||
+	if err == nil || !strings.Contains(err.Error(), "Existing file — Remux-1080p, English (DTS-HD MA 5.1)") ||
+		!strings.Contains(err.Error(), "Replacement — Remux-1080p, 2 tracks without language tags (AC3 5.1)") ||
 		!strings.Contains(err.Error(), "Radarr expected English, Russian at grab time (+17 language points") {
 		t.Fatalf("untagged replacement: %v", err)
 	}
