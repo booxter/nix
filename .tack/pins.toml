@@ -18,6 +18,12 @@ url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
 [inputs.nixos-hardware]
 url = "gh:NixOS/nixos-hardware/master"
 
+# v0.3.3 lacks memory.current, memory.peak and fixes for disappearing cgroups.
+# Follow main until the next tag includes those changes.
+[inputs.cgroup-exporter]
+url = "gh:arianvp/cgroup-exporter/main"
+type = "fetch"
+
 [inputs.nix-darwin]
 url = "gh:nix-darwin/nix-darwin/nix-darwin-26.11"
 patches = ["https://github.com/nix-darwin/nix-darwin/pull/1931"]
