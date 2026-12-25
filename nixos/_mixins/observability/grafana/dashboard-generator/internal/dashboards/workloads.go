@@ -36,9 +36,7 @@ func WorkloadsOverview(config Config) (dashboard.Dashboard, error) {
 	}
 	const workload = "{{instance}} / {{cgroup}}"
 	const device = workload + " / {{device}}"
-	series := []struct {
-		title, expression, unit, legend string
-	}{
+	series := []resourceSeries{
 		{"Writes by device", rate("io_write_bytes"), units.BytesPerSecondSI, device},
 		{"Reads by device", rate("io_read_bytes"), units.BytesPerSecondSI, device},
 		{"CPU cores used", rate("cpu_usage_seconds"), units.Short, workload},
@@ -52,7 +50,18 @@ func WorkloadsOverview(config Config) (dashboard.Dashboard, error) {
 		{"Write operations", rate("io_write_operations"), units.IOOpsPerSecond, device},
 		{"Retained anonymous VM memory", `memory_reclaim_bytes{kind="unmapped_anon",instance=~"$host",cgroup=~"$workload"}`, units.BytesIEC, workload},
 	}
-	layout := newPanelLayout()
+	for index := range series {
+		series[index].expression = "topk(10, " + series[index].expression + ")"
+	}
+	addResourceSeries(builder, config, newPanelLayout(), series)
+	return builder.Build()
+}
+
+type resourceSeries struct {
+	title, expression, unit, legend string
+}
+
+func addResourceSeries(builder *dashboard.DashboardBuilder, config Config, layout *panelLayout, series []resourceSeries) {
 	for offset := 0; offset < len(series); offset += 2 {
 		for index, placement := range layout.row(9, 12, 12) {
 			item := series[offset+index]
@@ -60,10 +69,9 @@ func WorkloadsOverview(config Config) (dashboard.Dashboard, error) {
 				ID: placement.ID, Grid: placement.Grid, Title: item.title,
 				Unit: item.unit, DataSource: config.DataSources.Prometheus.reference(), Min: ptr(0.0),
 				Targets: []PrometheusTarget{{
-					RefID: "A", Expression: "topk(10, " + item.expression + ")", Legend: item.legend,
+					RefID: "A", Expression: item.expression, Legend: item.legend,
 				}},
 			}))
 		}
 	}
-	return builder.Build()
 }
