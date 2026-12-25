@@ -72,6 +72,10 @@
         "status": {
           "const": "ok"
         },
+        "stream_directory": {
+          "pattern": "^(STREAM|stream)$",
+          "type": "string"
+        },
         "tracks": {
           "items": {
             "additionalProperties": false,
@@ -120,6 +124,7 @@
         "status",
         "duration_ms",
         "chapter_count",
+        "stream_directory",
         "clip_names",
         "tracks"
       ],

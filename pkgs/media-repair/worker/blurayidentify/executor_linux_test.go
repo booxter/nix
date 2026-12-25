@@ -39,6 +39,9 @@ func TestExecutorReturnsOnlyDiscLocalClipNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	clipPath := filepath.Join(root, "BDMV", "STREAM", "00000.m2ts")
+	if err := os.Mkdir(filepath.Dir(clipPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	tracks := []mkvmerge.Track{{Kind: "video", Codec: "AVC"}}
 	for len(tracks) < 64 {
 		tracks = append(tracks, mkvmerge.Track{Kind: "subtitles", Codec: "PGS"})

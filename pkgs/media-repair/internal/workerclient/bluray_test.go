@@ -34,8 +34,9 @@ func TestClientIdentifiesBluRayPlaylistThroughWorker(t *testing.T) {
 				Operation:     workercontracts.IdentifyBlurayV1,
 				RequestID:     identified.RequestID, Status: workercontracts.Ok,
 				DurationMS: 5_629_498, ChapterCount: 5,
-				ClipNames: []string{"00000.m2ts"},
-				Tracks:    []workercontracts.BlurayTrackV1{{Kind: "video", Codec: "AVC", Language: nil}},
+				StreamDirectory: "stream",
+				ClipNames:       []string{"00000.m2ts"},
+				Tracks:          []workercontracts.BlurayTrackV1{{Kind: "video", Codec: "AVC", Language: nil}},
 			},
 		}
 		data, err := workercontracts.EncodeBlurayIdentifyResponse(response)
@@ -57,7 +58,7 @@ func TestClientIdentifiesBluRayPlaylistThroughWorker(t *testing.T) {
 	}
 	if playlist.DurationMS != 5_629_498 || playlist.Chapters != 5 ||
 		!reflect.DeepEqual(playlist.ClipPaths, []string{
-			"/downloads/Movie/BDMV/STREAM/00000.m2ts",
+			"/downloads/Movie/BDMV/stream/00000.m2ts",
 		}) || len(playlist.Tracks) != 1 || playlist.Tracks[0].Kind != "video" {
 		t.Fatalf("playlist = %#v", playlist)
 	}

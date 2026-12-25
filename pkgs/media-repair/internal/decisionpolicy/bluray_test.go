@@ -27,6 +27,22 @@ func TestValidateRemuxAuthorizesCompleteMatchingDisc(t *testing.T) {
 	}
 }
 
+func TestValidateRemuxRequiresExactStreamSpelling(t *testing.T) {
+	t.Parallel()
+	assembly, decision := remuxCase()
+	observation := &assembly.LocalSnapshot.Observation
+	clip := "/media/movie/BDMV/stream/00000.m2ts"
+	observation.Inventory.Paths[1].AbsolutePath = clip
+	authorized, reason := ValidateRemux(assembly, decision, RuntimePolicy{})
+	assertRemuxRejection(t, authorized, reason, RemuxFileUnavailable)
+
+	observation.BluRayPlaylists[0].Details.ClipPaths[0] = clip
+	authorized, reason = ValidateRemux(assembly, decision, RuntimePolicy{})
+	if reason != "" || authorized == nil {
+		t.Fatalf("lowercase disc rejected: %q", reason)
+	}
+}
+
 func TestValidateRemuxRejectsRuntimeMismatch(t *testing.T) {
 	t.Parallel()
 	assembly, decision := remuxCase()
