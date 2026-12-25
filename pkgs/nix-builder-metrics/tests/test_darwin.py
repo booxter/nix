@@ -36,7 +36,6 @@ def test_samples_build_user_processes() -> None:
     assert sample.processes == 3
     assert sample.cpu_seconds == 74.75
     assert sample.memory_bytes == 150 * 1024
-    assert sample.memory_peak_bytes == 0
 
 
 def test_rejects_invalid_duration() -> None:

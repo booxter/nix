@@ -1,0 +1,132 @@
+rule_files:
+  - ../rules/nix-builders.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'host_observability_nix_builder_configured_slots{instance="active",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+        values: "4x2"
+      - series: 'host_observability_nix_builder_configured_slots{instance="idle",job="node-local",scrape_profile="node",host_builder="true",collector="cgroup"}'
+        values: "8x2"
+      - series: 'host_observability_nix_builder_configured_slots{instance="down",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+        values: "4x2"
+      - series: 'host_observability_nix_builder_configured_slots{instance="missing",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+        values: "4x2"
+      - series: 'host_observability_nix_builder_configured_slots{instance="partial",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+        values: "4x2"
+      - series: 'host_observability_nix_builder_configured_slots{instance="darwin",job="node-mtls",scrape_profile="node",host_builder="true"}'
+        values: "4x2"
+      - series: 'up{instance="active",job="node-mtls",scrape_profile="node",host_builder="true"}'
+        values: "1x2"
+      - series: 'up{instance="idle",job="node-local",scrape_profile="node",host_builder="true"}'
+        values: "1x2"
+      - series: 'up{instance="down",job="node-mtls",scrape_profile="node",host_builder="true"}'
+        values: "1x2"
+      - series: 'up{instance="missing",job="node-mtls",scrape_profile="node",host_builder="true"}'
+        values: "1x2"
+      - series: 'up{instance="partial",job="node-mtls",scrape_profile="node",host_builder="true"}'
+        values: "1x2"
+      - series: 'up{instance="active",job="cgroup",host_builder="true"}'
+        values: "1x2"
+      - series: 'up{instance="idle",job="cgroup",host_builder="true"}'
+        values: "1x2"
+      - series: 'up{instance="down",job="cgroup",host_builder="true"}'
+        values: "0x2"
+      - series: 'up{instance="missing",job="cgroup",host_builder="true"}'
+        values: "1x2"
+      - series: 'up{instance="partial",job="cgroup",host_builder="true"}'
+        values: "1x2"
+      - series: 'cgroup_cpu_usage_seconds_total{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}'
+        values: "10x2"
+      - series: 'cgroup_memory_current_bytes{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}'
+        values: "10000x2"
+      - series: 'cgroup_pids_current{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}'
+        values: "1x2"
+      - series: 'cgroup_cpu_usage_seconds_total{instance="idle",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}'
+        values: "10x2"
+      - series: 'cgroup_memory_current_bytes{instance="idle",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}'
+        values: "100x2"
+      - series: 'cgroup_pids_current{instance="idle",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}'
+        values: "1x2"
+      - series: 'cgroup_cpu_usage_seconds_total{instance="partial",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}'
+        values: "10x2"
+      - series: 'cgroup_pids_current{instance="partial",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}'
+        values: "1x2"
+      - series: 'cgroup_pids_current{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100"}'
+        values: "2 stale"
+      - series: 'cgroup_pids_current{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-pid-200-0"}'
+        values: "3 stale"
+      - series: 'cgroup_pids_current{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100/child"}'
+        values: "1 stale"
+      - series: 'cgroup_pids_current{instance="down",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100"}'
+        values: "2x2"
+      - series: 'cgroup_pids_current{instance="partial",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100"}'
+        values: "2x2"
+      - series: 'cgroup_memory_current_bytes{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100"}'
+        values: "100 stale"
+      - series: 'cgroup_memory_current_bytes{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-pid-200-0"}'
+        values: "50 stale"
+      - series: 'cgroup_memory_current_bytes{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100/child"}'
+        values: "80 stale"
+      - series: 'cgroup_memory_current_bytes{instance="active",job="cgroup",cgroup="system.slice/other.service/nix-build-uid-100"}'
+        values: "9999x2"
+      - series: 'cgroup_io_read_bytes_total{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100",device="8:0"}'
+        values: "100 stale"
+      - series: 'cgroup_io_read_bytes_total{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100",device="8:1"}'
+        values: "3 stale"
+      - series: 'cgroup_io_read_bytes_total{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-pid-200-0",device="8:0"}'
+        values: "7 stale"
+      - series: 'cgroup_io_write_bytes_total{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100",device="8:0"}'
+        values: "200 stale"
+      - series: 'cgroup_io_write_bytes_total{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100",device="8:1"}'
+        values: "4 stale"
+      - series: 'cgroup_io_write_bytes_total{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-pid-200-0",device="8:0"}'
+        values: "9 stale"
+      - series: 'cgroup_io_read_bytes_total{instance="active",job="cgroup",cgroup="system.slice/nix-daemon.service/nix-build-uid-100/child",device="8:0"}'
+        values: "9999 stale"
+    promql_expr_test:
+      - expr: host_observability_nix_builder_collect_success
+        eval_time: 0s
+        exp_samples:
+          - labels: 'host_observability_nix_builder_collect_success{instance="active",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 1
+          - labels: 'host_observability_nix_builder_collect_success{instance="idle",job="node-local",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 1
+          - labels: 'host_observability_nix_builder_collect_success{instance="down",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0
+          - labels: 'host_observability_nix_builder_collect_success{instance="missing",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0
+          - labels: 'host_observability_nix_builder_collect_success{instance="partial",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0
+      - expr: '{__name__=~"host_observability_nix_builder_(active_slots|memory_bytes|io_read_bytes|io_write_bytes)"}'
+        eval_time: 0s
+        exp_samples:
+          - labels: 'host_observability_nix_builder_active_slots{instance="active",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 2
+          - labels: 'host_observability_nix_builder_memory_bytes{instance="active",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 150
+          - labels: 'host_observability_nix_builder_io_read_bytes{instance="active",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 110
+          - labels: 'host_observability_nix_builder_io_write_bytes{instance="active",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 213
+          - labels: 'host_observability_nix_builder_active_slots{instance="idle",job="node-local",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0
+          - labels: 'host_observability_nix_builder_memory_bytes{instance="idle",job="node-local",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0
+          - labels: 'host_observability_nix_builder_io_read_bytes{instance="idle",job="node-local",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0
+          - labels: 'host_observability_nix_builder_io_write_bytes{instance="idle",job="node-local",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0
+      - expr: '{__name__=~"host_observability_nix_builder_(active_slots|memory_bytes|io_read_bytes|io_write_bytes)",instance="active"}'
+        eval_time: 30s
+        exp_samples:
+          - labels: 'host_observability_nix_builder_active_slots{instance="active",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0
+          - labels: 'host_observability_nix_builder_memory_bytes{instance="active",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0
+          - labels: 'host_observability_nix_builder_io_read_bytes{instance="active",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0
+          - labels: 'host_observability_nix_builder_io_write_bytes{instance="active",job="node-mtls",scrape_profile="node",host_builder="true",collector="cgroup"}'
+            value: 0

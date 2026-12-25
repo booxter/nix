@@ -14,9 +14,6 @@ class Sample:
     processes: int
     cpu_seconds: float
     memory_bytes: int
-    memory_peak_bytes: int
-    io_read_bytes: int
-    io_write_bytes: int
 
 
 class SampleSource(Protocol):

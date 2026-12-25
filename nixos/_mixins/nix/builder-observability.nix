@@ -6,24 +6,14 @@
 }:
 let
   cfg = config.host.nix.builder;
-  textfileDir =
-    config.host.observability.nodeExporter.textfile.periodicProducers.nix-builder-metrics.directory;
+  capacity = pkgs.writeTextDir "nix-builder.prom" ''
+    # HELP host_observability_nix_builder_configured_slots Configured concurrent Nix build slots.
+    # TYPE host_observability_nix_builder_configured_slots gauge
+    host_observability_nix_builder_configured_slots{collector="cgroup"} ${toString config.nix.settings.max-jobs}
+  '';
 in
 {
   config = lib.mkIf (cfg != null && config.host.observability.enable) {
-    host.observability.nodeExporter.textfile.periodicProducers.nix-builder-metrics = {
-      description = "Collect active Nix builder cgroup metrics";
-      command = [
-        (lib.getExe pkgs.nix-builder-metrics)
-        "--configured-slots"
-        (toString config.nix.settings.max-jobs)
-        "--cgroup-root"
-        "/sys/fs/cgroup/system.slice/nix-daemon.service"
-        "--output-file"
-        "${textfileDir}/nix-builder.prom"
-      ];
-      interval = "15s";
-      onBootSec = "15s";
-    };
+    host.observability.nodeExporter.textfile.directories.nix-builder-capacity = toString capacity;
   };
 }

@@ -69,7 +69,4 @@ class PsSource:
             processes=processes,
             cpu_seconds=cpu_seconds,
             memory_bytes=memory_bytes,
-            memory_peak_bytes=0,
-            io_read_bytes=0,
-            io_write_bytes=0,
         )

@@ -23,7 +23,7 @@ in
         (lib.getExe pkgs.nix-builder-metrics)
         "--configured-slots"
         (toString config.nix.settings.max-jobs)
-        "--darwin-ps"
+        "--ps"
         "/bin/ps"
         "--output-file"
         "${textfileDir}/nix-builder.prom"
