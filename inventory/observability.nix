@@ -2,6 +2,13 @@
 let
   realms.home.prometheusServer = "fana";
   linux = lib.filterAttrs (_: host: host.platform == "nixos" && realms ? ${host.realm}) hosts;
+  smartctl = {
+    port = 9633;
+    path = "/metrics";
+    jobName = "smartctl";
+    profile = "hardware";
+    component = "smartctl";
+  };
   cgroup = {
     port = 13232;
     path = "/metrics";
@@ -81,14 +88,12 @@ in
         component = "lolek";
         service = "lolek";
       };
-      smartctl = {
-        port = 9633;
-        path = "/metrics";
-        jobName = "smartctl";
-        profile = "hardware";
-        component = "smartctl";
-      };
+      inherit smartctl;
     };
+    frame = { inherit smartctl; };
+    prx1-lab = { inherit smartctl; };
+    prx2-lab = { inherit smartctl; };
+    prx3-lab = { inherit smartctl; };
     gw.wg-home = {
       port = 9586;
       path = "/metrics";

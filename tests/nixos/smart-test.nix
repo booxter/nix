@@ -44,6 +44,7 @@ pkgs.testers.runNixOSTest {
 
       config = {
         host.hardware.storage.smart.enable = true;
+        host.hardware.storage.smart.selfTests.enable = true;
         host.observability.enable = true;
         _module.args.fleetInventory.maintenanceSchedules.machine.smart-test = {
           actions = [ "smart-test" ];

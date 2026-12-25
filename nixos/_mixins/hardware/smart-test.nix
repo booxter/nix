@@ -19,7 +19,14 @@ let
   };
 in
 {
-  config = lib.mkIf config.host.hardware.storage.smart.enable {
+  config = lib.mkIf config.host.hardware.storage.smart.selfTests.enable {
+    assertions = [
+      {
+        assertion = config.host.hardware.storage.smart.enable;
+        message = "SMART self-tests require SMART monitoring.";
+      }
+    ];
+
     host.maintenance = {
       jobs.smart-test = {
         window = "overnight";
