@@ -48,7 +48,6 @@ def test_samples_live_nix_cgroups(tmp_path: Path) -> None:
     assert sample.memory_peak_bytes == 225
     assert sample.io_read_bytes == 110
     assert sample.io_write_bytes == 213
-    assert sample.oldest_slot_seconds >= 0
 
 
 def test_requires_nix_daemon_cgroup(tmp_path: Path) -> None:

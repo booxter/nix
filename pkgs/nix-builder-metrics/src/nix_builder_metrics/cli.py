@@ -13,7 +13,7 @@ from .linux import CgroupSource
 from .model import MetricsError, Sample, SampleSource
 
 BUILD_USER = re.compile(r"_?nixbld[0-9]+$")
-EMPTY_SAMPLE = Sample(0, 0, 0.0, 0, 0, 0, 0, 0.0)
+EMPTY_SAMPLE = Sample(0, 0, 0.0, 0, 0, 0, 0)
 
 
 def parser() -> argparse.ArgumentParser:

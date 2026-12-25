@@ -32,11 +32,6 @@ def write_metrics(
         ),
         ("io_read_bytes", "Bytes read by active Nix builds on Linux.", sample.io_read_bytes),
         ("io_write_bytes", "Bytes written by active Nix builds on Linux.", sample.io_write_bytes),
-        (
-            "oldest_active_slot_seconds",
-            "Age of the oldest active Nix build slot.",
-            sample.oldest_slot_seconds,
-        ),
         ("collect_success", "Whether collection succeeded.", int(success)),
         ("sample_timestamp_seconds", "Unix timestamp of this metrics sample.", time.time()),
     )

@@ -17,7 +17,6 @@ class Sample:
     memory_peak_bytes: int
     io_read_bytes: int
     io_write_bytes: int
-    oldest_slot_seconds: float
 
 
 class SampleSource(Protocol):

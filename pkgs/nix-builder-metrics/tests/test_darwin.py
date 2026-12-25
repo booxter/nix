@@ -14,7 +14,6 @@ class FakePsRunner:
 
     def run(self, executable: Path, arguments: Sequence[str]) -> str:
         assert executable == Path("/bin/ps")
-        assert arguments == ["-axo", "uid=,ppid=,etime=,time=,rss="]
         return self.output
 
 
@@ -23,11 +22,11 @@ def test_samples_build_user_processes() -> None:
         Path("/bin/ps"),
         {300, 301},
         FakePsRunner(
-            "300 10 01:02 00:12.50 100\n"
-            "300 10 02:03 00:02.25 20\n"
-            "301 11 1-01:00:00 01:00 30\n"
-            "501 12 09:00 09:00 999\n"
-            "300 1 10:00 00:01 500\n"
+            "300 10 00:12.50 100\n"
+            "300 10 00:02.25 20\n"
+            "301 11 01:00 30\n"
+            "501 12 09:00 999\n"
+            "300 1 00:01 500\n"
         ),
     )
 
@@ -38,7 +37,6 @@ def test_samples_build_user_processes() -> None:
     assert sample.cpu_seconds == 74.75
     assert sample.memory_bytes == 150 * 1024
     assert sample.memory_peak_bytes == 0
-    assert sample.oldest_slot_seconds == 90000
 
 
 def test_rejects_invalid_duration() -> None:

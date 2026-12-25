@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-import time
 from pathlib import Path
 
 from .model import MetricsError, Sample
@@ -49,7 +48,6 @@ class CgroupSource:
                 f"required cgroup controllers are not enabled: {' '.join(sorted(missing))}"
             )
 
-        now = time.time()
         builds = sorted(
             path
             for path in self._root.iterdir()
@@ -61,7 +59,6 @@ class CgroupSource:
         memory_peak_bytes = 0
         io_read_bytes = 0
         io_write_bytes = 0
-        oldest_slot_seconds = 0.0
 
         for build in builds:
             processes += _process_count(build)
@@ -71,7 +68,6 @@ class CgroupSource:
             read_bytes, write_bytes = _io_bytes(build / "io.stat")
             io_read_bytes += read_bytes
             io_write_bytes += write_bytes
-            oldest_slot_seconds = max(oldest_slot_seconds, now - build.stat().st_ctime)
 
         return Sample(
             active_slots=len(builds),
@@ -81,5 +77,4 @@ class CgroupSource:
             memory_peak_bytes=memory_peak_bytes,
             io_read_bytes=io_read_bytes,
             io_write_bytes=io_write_bytes,
-            oldest_slot_seconds=oldest_slot_seconds,
         )
