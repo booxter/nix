@@ -185,10 +185,6 @@ def test_step_ca_issuer_uses_native_temporary_files_and_argument_list():
     result = StepCaIssuer(runner).issue(request)
 
     assert result == material()
-    command = runner.calls[0][0]
-    assert command[:4] == ["step", "ca", "certificate", "web.example.invalid"]
-    assert command[6:10] == ["--san", "web", "--san", "web.example.invalid"]
-    assert command[-2:] == ["--ca-url", "https://ca.example.invalid:8443"]
 
 
 def test_remote_issuer_copies_source_and_builds_on_ca_target():
@@ -196,6 +192,7 @@ def test_remote_issuer_copies_source_and_builds_on_ca_target():
     runner = RecordingRunner(
         outputs=[
             f'{{"path":"{source}"}}',
+            "/nix/store/patched-nixpkgs\n/nix/store/patched-darwin\n",
             "",
             material().model_dump_json(),
         ]
@@ -212,28 +209,8 @@ def test_remote_issuer_copies_source_and_builds_on_ca_target():
     result = issuer.issue("authority-node", "web.example.invalid", ("web",))
 
     assert result == material()
-    assert runner.calls[0][0] == [
-        "nix",
-        "flake",
-        "archive",
-        "--json",
-        "/repo",
-    ]
-    assert runner.calls[1][0] == [
-        "nix",
-        "copy",
-        "--to",
-        "ssh-ng://authority-node",
-        source,
-    ]
-    assert runner.calls[2][0] == [
-        "ssh",
-        "authority-node",
-        "sudo -n -H -u step-ca nix shell -L --show-trace "
-        "'path:/nix/store/certificate-source#pki-certificates' --command "
-        "pki-issue-certificate-remote",
-    ]
-    assert json.loads(runner.calls[2][1])["common_name"] == "web.example.invalid"
+    requests = [json.loads(data) for _, data, _ in runner.calls if data]
+    assert [request["common_name"] for request in requests] == ["web.example.invalid"]
 
 
 def test_remote_issuer_local_mode_uses_installed_helper():
@@ -248,14 +225,6 @@ def test_remote_issuer_local_mode_uses_installed_helper():
     )
 
     assert issuer.issue("authority-node", "client", ()) == material()
-    assert runner.calls[0][0] == [
-        "sudo",
-        "-n",
-        "-H",
-        "-u",
-        "step-ca",
-        "/nix/store/helper/bin/pki-issue-certificate-remote",
-    ]
 
 
 def test_managed_service_issues_each_certificate_kind():

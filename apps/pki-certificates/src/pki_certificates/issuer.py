@@ -95,11 +95,7 @@ class RemoteCertificateIssuer:
                 input_text=request.model_dump_json(),
             )
         else:
-            source = self._archive_source()
-            self.runner.run(
-                ["nix", "copy", "--to", f"ssh-ng://{ca_host}", str(source)],
-                capture_output=False,
-            )
+            source = self._copy_source(ca_host)
             # OpenSSH has no remote argv protocol. This fixed command contains
             # no request data; the validated request travels over stdin.
             command = shlex.join(
@@ -126,5 +122,15 @@ class RemoteCertificateIssuer:
         except ValidationError as error:
             raise ToolError(f"invalid certificate response from {ca_host}: {error}") from error
 
-    def _archive_source(self) -> Path:
-        return archive_flake_source(self.runner, self.repo_root)
+    def _copy_source(self, ca_host: str) -> Path:
+        source = archive_flake_source(self.runner, self.repo_root)
+        # Tack's patched trees are store paths outside the flake source closure.
+        # Resolve them from this exact archive before the CA evaluates it.
+        patched = self.runner.run(
+            ["nix-build", str(source / ".tack"), "-A", "_patched", "--no-out-link"]
+        )
+        self.runner.run(
+            ["nix", "copy", "--to", f"ssh-ng://{ca_host}", str(source), *patched.splitlines()],
+            capture_output=False,
+        )
+        return source
