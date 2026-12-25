@@ -6,6 +6,27 @@ evaluation_interval: 30s
 tests:
   - interval: 30s
     input_series:
+      - series: 'up{job="cgroup",instance="frame"}'
+        values: "1x20 0 1"
+      - series: 'cgroup_memory_current_bytes{job="cgroup",instance="frame",cgroup="system.slice/cgroup-exporter.service"}'
+        values: "_x22 123"
+    alert_rule_test:
+      - eval_time: 10m30s
+        alertname: CgroupTelemetryMissing
+        exp_alerts:
+          - exp_labels:
+              instance: frame
+              job: cgroup
+              category: observability
+              severity: warning
+            exp_annotations:
+              summary: "Workload accounting unavailable on frame"
+              description: "Check the cgroup exporter and memory controller on frame."
+      - eval_time: 11m
+        alertname: CgroupTelemetryMissing
+
+  - interval: 30s
+    input_series:
       - series: 'up{job="node-mtls",instance="beast",scrape_profile="node",availability="always"}'
         values: "1x22"
     alert_rule_test:
@@ -160,39 +181,3 @@ tests:
     alert_rule_test:
       - eval_time: 15m
         alertname: BeastHDDTemperatureTelemetryMissing
-
-  - interval: 30s
-    input_series:
-      - series: 'up{job="node-mtls",instance="beast"}'
-        values: "1x32"
-    alert_rule_test:
-      - eval_time: 15m
-        alertname: BeastDiskBayMappingMissing
-        exp_alerts:
-          - exp_labels:
-              alertname: BeastDiskBayMappingMissing
-              category: storage
-              instance: beast
-              job: node-mtls
-              severity: warning
-            exp_annotations:
-              summary: "Beast disk bay mapping missing"
-              description: "The beast disk bay mapping metric is missing even though node telemetry is reachable."
-
-  - interval: 30s
-    input_series:
-      - series: 'up{job="node-mtls",instance="beast"}'
-        values: "0x32"
-    alert_rule_test:
-      - eval_time: 15m
-        alertname: BeastDiskBayMappingMissing
-
-  - interval: 30s
-    input_series:
-      - series: 'up{job="node-mtls",instance="beast"}'
-        values: "1x32"
-      - series: 'host_observability_disk_bay_info{job="node-mtls",instance="beast",bay="3",device="sda"}'
-        values: "1x32"
-    alert_rule_test:
-      - eval_time: 15m
-        alertname: BeastDiskBayMappingMissing

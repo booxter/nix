@@ -2,6 +2,7 @@ package dashboards
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/grafana/grafana-foundation-sdk/go/common"
 	"github.com/grafana/grafana-foundation-sdk/go/dashboard"
@@ -109,18 +110,32 @@ func StorageOverview(config Config) (dashboard.Dashboard, error) {
 			bay := column*bayLayout.Rows + row + 1
 			bayMatcher := fmt.Sprintf("bay=%q", fmt.Sprint(bay))
 			bayJoin := node("host_observability_disk_bay_info", bayMatcher)
-			joinBay := func(metric string) string {
-				return metric + " * on(instance,device) group_left(bay) max by(instance,device,bay) (" + bayJoin + ")"
+			bayValue := func(metric string) string {
+				if !slices.Contains(bayLayout.Occupied, bay) {
+					return "vector(-1)"
+				}
+
+				// Without a SMART reading, diskstats distinguishes present (-2)
+				// from missing (-3). A failed node scrape leaves status unknown.
+				present := fmt.Sprintf("max(disk:present{instance=%q,%s})", storageHost.Name, bayMatcher)
+				reading := metric + " * on(instance,device) group_left(bay) max by(instance,device,bay) (" + bayJoin + ")"
+				return "max(" + reading + ") or (" + present + " - 3) or vector(-4)"
 			}
+			unavailable := exactValueMapping(map[string]dashboard.ValueMappingResult{
+				"-1": mappedValue("Empty", "gray", 0),
+				"-2": mappedValue("No SMART", "orange", 1),
+				"-3": mappedValue("Missing", "red", 2),
+				"-4": mappedValue("Unknown", "gray", 3),
+			})
 			y := uint32(1 + row*2)
 			temperature := layout.place(uint32(column)*bayWidth, y, bayWidth, 2)
 			status := layout.place(12+uint32(column)*bayWidth, y, bayWidth, 2)
 			builder.
 				WithPanel(valueStat(ValueStatOptions{
 					ID: temperature.ID, Grid: temperature.Grid, Title: fmt.Sprint(bay),
-					Expression: "max(" + joinBay(smart(
+					Expression: bayValue(smart(
 						"smartctl_device_temperature", `temperature_type="current"`, `device=~"sd[a-z]+"`,
-					)) + ") or vector(-1)",
+					)),
 					Unit: units.Celsius, DataSource: datasource, Background: true,
 					Thresholds: absoluteThresholds(
 						dashboard.Threshold{Color: "gray", Value: nil},
@@ -128,25 +143,22 @@ func StorageOverview(config Config) (dashboard.Dashboard, error) {
 						dashboard.Threshold{Color: "orange", Value: ptr(45.0)},
 						dashboard.Threshold{Color: "red", Value: ptr(50.0)},
 					),
-					Mappings: []dashboard.ValueMapping{exactValueMapping(map[string]dashboard.ValueMappingResult{
-						"-1": mappedValue("Empty", "gray", 0),
-					})},
+					Mappings: []dashboard.ValueMapping{unavailable},
 				})).
 				WithPanel(valueStat(ValueStatOptions{
 					ID: status.ID, Grid: status.Grid, Title: fmt.Sprint(bay),
-					Expression: "max(" + joinBay(smart(
+					Expression: bayValue(smart(
 						"smartctl_device_smart_status", `device=~"sd[a-z]+"`,
-					)) + ") or vector(-1)",
+					)),
 					Unit: units.Short, DataSource: datasource, Background: true,
 					Thresholds: absoluteThresholds(
 						dashboard.Threshold{Color: "gray", Value: nil},
 						dashboard.Threshold{Color: "red", Value: ptr(0.0)},
 						dashboard.Threshold{Color: "green", Value: ptr(1.0)},
 					),
-					Mappings: []dashboard.ValueMapping{exactValueMapping(map[string]dashboard.ValueMappingResult{
-						"-1": mappedValue("Empty", "gray", 0),
-						"0":  mappedValue("Fail", "red", 1),
-						"1":  mappedValue("OK", "green", 2),
+					Mappings: []dashboard.ValueMapping{unavailable, exactValueMapping(map[string]dashboard.ValueMappingResult{
+						"0": mappedValue("Fail", "red", 1),
+						"1": mappedValue("OK", "green", 2),
 					})},
 				}))
 		}
@@ -328,6 +340,18 @@ func StorageOverview(config Config) (dashboard.Dashboard, error) {
 		ID: tests[1].ID, Grid: tests[1].Grid, Title: "SMART Short Test Result and Duration",
 		Expression: withResult(node("host_observability_smart_test_duration_seconds")),
 		Unit:       units.DurationInDaysHoursMinutesSeconds, DataSource: datasource,
+	}))
+	inventory := layout.row(10, 24)[0]
+	builder.WithPanel(metricTable(MetricTableOptions{
+		ID: inventory.ID, Grid: inventory.Grid, Title: "Fleet Disk Inventory",
+		Expression: "disk:present or (disk:expected * -1) or (disk:unexpected * 2)",
+		DataSource: datasource, DisplayMode: common.TableCellDisplayModeColorText,
+		Mappings: []dashboard.ValueMapping{exactValueMapping(map[string]dashboard.ValueMappingResult{
+			"-1": mappedValue("Unknown", "gray", 0),
+			"0":  mappedValue("Missing", "red", 1),
+			"1":  mappedValue("Present", "green", 2),
+			"2":  mappedValue("Unexpected", "orange", 3),
+		})},
 	}))
 	return builder.Build()
 }

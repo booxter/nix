@@ -1,0 +1,173 @@
+rule_files:
+  - ../rules/disks.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'host_observability_disk_expected_info{instance="beast",scrape_profile="node",serial="A",model="HDD",bay="7",bay_row="2",bay_col="2"}'
+        values: "1x3"
+      - series: 'node_disk_info{instance="beast",job="node-mtls",scrape_profile="node",device="sda",serial="A",model="HDD"}'
+        values: "1 stale _ _"
+      - series: 'node_disk_info{instance="beast",job="node-mtls",scrape_profile="node",device="sdb",serial="A",model="HDD"}'
+        values: "_ 1 stale _"
+      - series: 'node_disk_info{instance="other",job="node-mtls",scrape_profile="node",device="sda",serial="A",model="HDD"}'
+        values: "1x3"
+      - series: 'node_disk_info{instance="beast",job="node-mtls",scrape_profile="node",device="sda",serial="B",model="HDD"}'
+        values: "_ 1x2"
+    promql_expr_test:
+      - expr: host_observability_disk_bay_info
+        eval_time: 0s
+        exp_samples:
+          - labels: 'host_observability_disk_bay_info{instance="beast",job="node-mtls",scrape_profile="node",device="sda",serial="A",model="HDD",bay="7",bay_row="2",bay_col="2"}'
+            value: 1
+      - expr: host_observability_disk_bay_info
+        eval_time: 30s
+        exp_samples:
+          - labels: 'host_observability_disk_bay_info{instance="beast",job="node-mtls",scrape_profile="node",device="sdb",serial="A",model="HDD",bay="7",bay_row="2",bay_col="2"}'
+            value: 1
+      - expr: host_observability_disk_bay_info
+        eval_time: 1m
+        exp_samples: []
+
+  - interval: 1m
+    input_series:
+      - series: 'up{instance="nas",scrape_profile="node"}'
+        values: "1x20"
+      - series: 'node_scrape_collector_success{instance="nas",scrape_profile="node",collector="diskstats"}'
+        values: "1x20"
+      - series: 'host_observability_disk_expected_info{instance="nas",scrape_profile="node",bay="3",serial="A",model="HDD"}'
+        values: "1x20"
+      - series: 'node_disk_info{instance="nas",scrape_profile="node",device="sda",serial="B",model="HDD"}'
+        values: "1x15 stale"
+      - series: 'node_disk_info{instance="nas",scrape_profile="node",device="sdb",serial="A",model="HDD"}'
+        values: "_x16 1x4"
+      - series: 'node_disk_info{instance="guest",scrape_profile="node",device="sda",serial="C"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ExpectedDiskMissing
+      - eval_time: 10m
+        alertname: ExpectedDiskMissing
+        exp_alerts:
+          - exp_labels:
+              {
+                instance: nas,
+                bay: "3",
+                serial: A,
+                model: HDD,
+                category: storage,
+                severity: critical,
+              }
+            exp_annotations:
+              summary: "Expected disk missing on nas in bay 3"
+              description: "Disk A (HDD) has been absent from diskstats for 10 minutes."
+      - eval_time: 15m
+        alertname: UnexpectedDiskPresent
+        exp_alerts:
+          - exp_labels:
+              {
+                instance: nas,
+                device: sda,
+                serial: B,
+                model: HDD,
+                category: storage,
+                severity: warning,
+              }
+            exp_annotations:
+              summary: "Unregistered disk on nas (sda)"
+              description: "Check disk B (HDD) and update the inventory if this change was intentional."
+      - eval_time: 17m
+        alertname: ExpectedDiskMissing
+      - eval_time: 17m
+        alertname: UnexpectedDiskPresent
+
+  # Multiple namespaces represent one physical controller. A report for a
+  # previous serial cannot establish health for the replacement.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="smartctl",instance="frame"}'
+        values: "1x20"
+      - series: 'host_observability_disk_expected_info{instance="frame",scrape_profile="node",serial="A",model="Expected"}'
+        values: "1x20"
+      - series: 'node_disk_info{instance="frame",scrape_profile="node",device="nvme0n1",serial="A",model="Other"}'
+        values: "1x20"
+      - series: 'node_disk_info{instance="frame",scrape_profile="node",device="nvme0n2",serial="A",model="Other"}'
+        values: "1x20"
+      - series: 'smartctl_device{job="smartctl",instance="frame",device="nvme0",serial_number="OLD"}'
+        values: "1x15 stale"
+      - series: 'smartctl_device{job="smartctl",instance="frame",device="nvme0",serial_number="A"}'
+        values: "_x16 1x4"
+      - series: 'smartctl_device_smart_status{job="smartctl",instance="frame",device="nvme0"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: DiskModelMismatch
+        exp_alerts:
+          - exp_labels:
+              {
+                instance: frame,
+                device: nvme0,
+                serial: A,
+                model: Other,
+                category: storage,
+                severity: warning,
+              }
+            exp_annotations:
+              summary: "Disk model mismatch on frame (nvme0)"
+              description: "Disk A reports model Other. Verify the model and its endurance rating."
+      - eval_time: 15m
+        alertname: DiskSMARTTelemetryMissing
+        exp_alerts:
+          - exp_labels:
+              {
+                instance: frame,
+                device: nvme0,
+                serial: A,
+                model: Other,
+                category: storage,
+                severity: warning,
+              }
+            exp_annotations:
+              summary: "SMART telemetry missing on frame (nvme0)"
+              description: "Disk A is present but the exporter has no matching SMART health report."
+      - eval_time: 17m
+        alertname: DiskSMARTTelemetryMissing
+      - eval_time: 17m
+        alertname: UnexpectedDiskPresent
+
+  - interval: 1m
+    input_series:
+      - series: 'up{instance="nas",scrape_profile="node"}'
+        values: "1x31"
+      - series: 'up{instance="nas",job="smartctl"}'
+        values: "1x31"
+      - series: 'node_scrape_collector_success{instance="nas",scrape_profile="node",collector="diskstats"}'
+        values: "0x31"
+      - series: 'host_observability_disk_expected_info{instance="nas",scrape_profile="node",serial="A",model="HDD"}'
+        values: "_x16 1x15"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: DiskInventoryMissing
+        exp_alerts:
+          - exp_labels: { instance: nas, category: storage, severity: warning }
+            exp_annotations:
+              summary: "Disk inventory missing on nas"
+              description: "Node telemetry is reachable but no expected drives are reported. Check the inventory textfile."
+      - eval_time: 30m
+        alertname: DiskInventoryMissing
+      - eval_time: 30m
+        alertname: ExpectedDiskMissing
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="smartctl",instance="nas"}'
+        values: "0x20"
+      - series: 'host_observability_disk_expected_info{instance="nas",scrape_profile="node",serial="A",model="HDD",bay="3"}'
+        values: "1x20"
+      - series: 'node_disk_info{instance="nas",scrape_profile="node",device="sda",serial="A",model="HDD"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: DiskSMARTTelemetryMissing

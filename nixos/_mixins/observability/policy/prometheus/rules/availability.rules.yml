@@ -11,6 +11,15 @@ groups:
         annotations:
           summary: "Node telemetry down: {{ $labels.instance }}"
           description: "Prometheus has been unable to scrape {{ $labels.job }} on {{ $labels.instance }} for 10 minutes."
+      - alert: CgroupTelemetryMissing
+        expr: up{job="cgroup"} unless on(instance) (cgroup_memory_current_bytes{job="cgroup",cgroup="system.slice/cgroup-exporter.service"} and on(instance) up{job="cgroup"} == 1)
+        for: 10m
+        labels:
+          severity: warning
+          category: observability
+        annotations:
+          summary: "Workload accounting unavailable on {{ $labels.instance }}"
+          description: "Check the cgroup exporter and memory controller on {{ $labels.instance }}."
       - alert: ProbeScrapeDown
         expr: up{scrape_profile="probe"} < 1
         for: 5m
@@ -38,12 +47,3 @@ groups:
         annotations:
           summary: "Beast HDD temperature telemetry missing"
           description: "The SMART exporter on beast is reachable, but it has not been exporting HDD temperature metrics for /dev/sdX for 15 minutes."
-      - alert: BeastDiskBayMappingMissing
-        expr: absent(host_observability_disk_bay_info{job="node-mtls",instance="beast"}) and on(instance) up{job="node-mtls",instance="beast"} == 1
-        for: 15m
-        labels:
-          severity: warning
-          category: storage
-        annotations:
-          summary: "Beast disk bay mapping missing"
-          description: "The beast disk bay mapping metric is missing even though node telemetry is reachable."

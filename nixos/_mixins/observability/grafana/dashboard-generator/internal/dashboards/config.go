@@ -88,8 +88,9 @@ type LinkDirection struct {
 }
 
 type DiskBayLayout struct {
-	Rows    int `json:"rows"`
-	Columns int `json:"columns"`
+	Rows     int   `json:"rows"`
+	Columns  int   `json:"columns"`
+	Occupied []int `json:"occupied"`
 }
 
 type Host struct {

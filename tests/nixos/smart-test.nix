@@ -35,6 +35,7 @@ pkgs.testers.runNixOSTest {
     {
       imports = [
         ../../nixos/_mixins/hardware/storage.nix
+        ../../nixos/_mixins/hardware/disk-inventory.nix
         ../../nixos/_mixins/hardware/smart-test.nix
         ../../nixos/_mixins/maintenance
         ../../common/_mixins/observability/textfiles.nix
@@ -43,7 +44,22 @@ pkgs.testers.runNixOSTest {
       options.host.observability.enable = lib.mkEnableOption "observability";
 
       config = {
-        host.hardware.storage.smart.enable = true;
+        _module.args.fleetInventory.disks.machine.drives = [
+          {
+            serial = "TEST";
+            model = "Fixture";
+            bay = 7;
+            row = 2;
+            column = 2;
+          }
+          {
+            serial = "ABSENT";
+            model = "Test SSD";
+            enduranceTB = 600;
+            lifetimeYears = 5;
+          }
+        ];
+        host.hardware.storage.smart.selfTests.enable = true;
         host.observability.enable = true;
         _module.args.fleetInventory.maintenanceSchedules.machine.smart-test = {
           actions = [ "smart-test" ];
@@ -66,9 +82,9 @@ pkgs.testers.runNixOSTest {
           enable = true;
           listenAddress = "127.0.0.1";
           enabledCollectors = [ "textfile" ];
-          extraFlags = [
-            "--collector.textfile.directory=${config.host.observability.nodeExporter.textfile.directories.smart-test-metrics}"
-          ];
+          extraFlags = map (directory: "--collector.textfile.directory=${directory}") (
+            builtins.attrValues config.host.observability.nodeExporter.textfile.directories
+          );
         };
       };
     };
@@ -103,6 +119,24 @@ pkgs.testers.runNixOSTest {
     machine.start()
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_open_port(9100)
+
+    with subtest("expected drives and budgets are independent of detection"):
+        metrics = machine.succeed("curl -gfsS '127.0.0.1:9100/metrics?collect[]=textfile'")
+        assert "node_textfile_scrape_error 0" in metrics
+        bay, = [line for line in metrics.splitlines()
+                if line.startswith("host_observability_disk_expected_info{") and 'serial="TEST"' in line]
+        assert all(label in bay for label in ('bay="7"', 'bay_col="2"', 'bay_row="2"', 'model="Fixture"'))
+        assert 'serial="ABSENT"' in metrics
+        values = {
+            line.split("{")[0]: float(line.split()[-1])
+            for line in metrics.splitlines()
+            if line.startswith("host_observability_disk_") and 'serial_number="ABSENT"' in line
+        }
+        assert values == {
+            "host_observability_disk_rated_bytes": 600_000_000_000_000,
+            "host_observability_disk_daily_write_budget_bytes": 328_767_123_287,
+        }, values
+
     disk(0, 100)
     (timer,) = machine.succeed("systemctl show smart-test.service -p TriggeredBy --value").split()
     machine.wait_for_unit(timer)

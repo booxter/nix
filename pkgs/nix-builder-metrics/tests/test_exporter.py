@@ -9,7 +9,7 @@ from prometheus_client.parser import text_string_to_metric_families
 
 def test_writes_prometheus_metrics(tmp_path: Path) -> None:
     output = tmp_path / "metrics.prom"
-    sample = Sample(2, 3, 4.5, 6, 7, 8, 9, 10.5)
+    sample = Sample(2, 3, 4.5, 6)
 
     write_metrics(output, 4, sample, success=True)
 

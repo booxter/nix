@@ -58,7 +58,7 @@ let
       hypervisor = isHypervisor name;
       gpuVendor = override.gpuVendor or null;
       services = builtins.attrNames (webServices.byOwner.${name} or { });
-      diskBays = override.diskBays or null;
+      diskBays = fleetInventory.disks.${name}.layout or null;
       backupServer = override.backupServer or false;
     };
   dashboards = lib.mapAttrs dashboardFor observedHosts;
@@ -107,6 +107,9 @@ let
       instance = owner;
       realm = hosts.${owner}.realm;
       scrape_profile = endpoint.profile;
+    }
+    // lib.optionalAttrs (name == "cgroup") {
+      inherit (nodes.${owner}.labels) host_builder;
     }
     // lib.optionalAttrs (endpoint ? service) {
       inherit (endpoint) service;

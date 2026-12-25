@@ -37,7 +37,7 @@ func NixBuildersOverview(config Config) (dashboard.Dashboard, error) {
 			DataSource: prometheusDatasource, Min: ptr(0.0), Thresholds: redToGreenThreshold(1),
 		}))
 
-	capacity := layout.row(5, 6, 6, 6, 6)
+	capacity := layout.row(5, 8, 8, 8)
 	model.
 		WithPanel(valueStat(ValueStatOptions{
 			ID: capacity[0].ID, Grid: capacity[0].Grid, Title: "Active Build Slots",
@@ -57,12 +57,6 @@ func NixBuildersOverview(config Config) (dashboard.Dashboard, error) {
 				builder("host_observability_nix_builder_configured_slots") + `)`,
 			Legend: "saturation", Unit: units.Percent, DataSource: prometheusDatasource,
 			Min: ptr(0.0), Thresholds: warningCriticalThresholds(75, 95),
-		})).
-		WithPanel(valueStat(ValueStatOptions{
-			ID: capacity[3].ID, Grid: capacity[3].Grid, Title: "Oldest Active Build",
-			Expression: `max(` + builder("host_observability_nix_builder_oldest_active_slot_seconds") + `)`,
-			Legend:     "oldest", Unit: units.DurationInDaysHoursMinutesSeconds,
-			DataSource: prometheusDatasource, Min: ptr(0.0),
 		}))
 
 	buildActivity := layout.row(8, 8, 8, 8)

@@ -27,11 +27,6 @@ in
 
   opentelemetry-dotnet-instrumentation = pkgs.callPackage ./opentelemetry-dotnet-instrumentation { };
 
-  memory-reclaim-metrics = pkgs.callPackage ./memory-reclaim-metrics {
-    inherit atomicFileWrites;
-    inherit (pkgs) pythonRuffCheckHook;
-  };
-
   atomic-file-writes = atomicFileWrites;
 
   auth-request = pkgs.callPackage ./auth-request { };

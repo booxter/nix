@@ -1,0 +1,91 @@
+groups:
+  - name: disk-inventory
+    interval: 30s
+    rules:
+      - record: disk:expected
+        expr: |
+          max by(instance,serial,model,bay) (
+            host_observability_disk_expected_info{scrape_profile="node"}
+          )
+      # Normalize namespaces to the controller used by smartctl. Retain the
+      # original label until aggregation so multiple namespaces don't collide.
+      - record: disk:observed
+        expr: |
+          max by(instance,device,serial,model) (
+            label_replace(
+              label_replace(node_disk_info{scrape_profile="node",device=~"sd[a-z]+|nvme[0-9]+n[0-9]+"},
+                "namespace", "$1", "device", "(.+)"),
+              "device", "$1", "device", "(nvme[0-9]+)n[0-9]+"
+            )
+          ) and on(instance) disk:expected
+      # Missing telemetry must not look like a whole chassis disappearing.
+      - record: disk:present
+        expr: |
+          ((disk:expected and on(instance,serial) disk:observed) or 0 * disk:expected)
+          and on(instance) (node_scrape_collector_success{scrape_profile="node",collector="diskstats"} == 1)
+          and on(instance) (up{scrape_profile="node"} == 1)
+      - record: disk:unexpected
+        expr: disk:observed unless on(instance,serial) disk:expected
+      # Kernel device names can change at boot. Resolve bays by host and serial.
+      - record: host_observability_disk_bay_info
+        expr: |
+          max by(instance,job,scrape_profile,device,serial) (
+            node_disk_info{scrape_profile="node",device=~"sd[a-z]+",serial!=""}
+          )
+          * on(instance,serial) group_left(bay,bay_row,bay_col,model)
+            host_observability_disk_expected_info{scrape_profile="node",bay!=""}
+      - alert: DiskInventoryMissing
+        expr: |
+          max by(instance) (up{job="smartctl"} == 1)
+          and on(instance) (up{scrape_profile="node"} == 1)
+          unless on(instance) disk:expected
+        for: 15m
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "Disk inventory missing on {{ $labels.instance }}"
+          description: "Node telemetry is reachable but no expected drives are reported. Check the inventory textfile."
+      - alert: ExpectedDiskMissing
+        expr: disk:present == 0
+        for: 10m
+        labels:
+          severity: critical
+          category: storage
+        annotations:
+          summary: "Expected disk missing on {{ $labels.instance }}{{ with $labels.bay }} in bay {{ . }}{{ end }}"
+          description: "Disk {{ $labels.serial }} ({{ $labels.model }}) has been absent from diskstats for 10 minutes."
+      - alert: UnexpectedDiskPresent
+        expr: disk:unexpected
+        for: 15m
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "Unregistered disk on {{ $labels.instance }} ({{ $labels.device }})"
+          description: "Check disk {{ $labels.serial }} ({{ $labels.model }}) and update the inventory if this change was intentional."
+      - alert: DiskModelMismatch
+        expr: |
+          (disk:observed and on(instance,serial) disk:expected)
+          unless on(instance,serial,model) disk:expected
+        for: 15m
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "Disk model mismatch on {{ $labels.instance }} ({{ $labels.device }})"
+          description: "Disk {{ $labels.serial }} reports model {{ $labels.model }}. Verify the model and its endurance rating."
+      - alert: DiskSMARTTelemetryMissing
+        expr: |
+          disk:observed and on(instance) (up{job="smartctl"} == 1)
+          unless on(instance,device,serial) label_replace(
+            smartctl_device{job="smartctl"} and on(instance,device) smartctl_device_smart_status{job="smartctl"},
+            "serial", "$1", "serial_number", "(.+)"
+          )
+        for: 15m
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "SMART telemetry missing on {{ $labels.instance }} ({{ $labels.device }})"
+          description: "Disk {{ $labels.serial }} is present but the exporter has no matching SMART health report."

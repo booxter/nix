@@ -25,18 +25,6 @@ def write_metrics(
         ("processes", "Processes in active Nix builds.", sample.processes),
         ("cpu_seconds", "CPU seconds consumed by active Nix builds.", sample.cpu_seconds),
         ("memory_bytes", "Current memory used by active Nix builds.", sample.memory_bytes),
-        (
-            "memory_peak_bytes",
-            "Peak memory used by active Nix builds on Linux.",
-            sample.memory_peak_bytes,
-        ),
-        ("io_read_bytes", "Bytes read by active Nix builds on Linux.", sample.io_read_bytes),
-        ("io_write_bytes", "Bytes written by active Nix builds on Linux.", sample.io_write_bytes),
-        (
-            "oldest_active_slot_seconds",
-            "Age of the oldest active Nix build slot.",
-            sample.oldest_slot_seconds,
-        ),
         ("collect_success", "Whether collection succeeded.", int(success)),
         ("sample_timestamp_seconds", "Unix timestamp of this metrics sample.", time.time()),
     )

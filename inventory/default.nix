@@ -5,6 +5,7 @@
 let
   ssh = import ./ssh { inherit lib; };
   hosts = import ./hosts.nix { inherit fleetHosts lib ssh; };
+  disks = import ./disks.nix { inherit lib; };
   webIngress = import ./web-ingress.nix;
   webServices = import ./web-services-model.nix {
     entriesByOwner = import ./web-services.nix;
@@ -22,9 +23,9 @@ in
   builders = import ./builders.nix { inherit lib; };
   builderSigningKeys = import ./builders/signing-keys { inherit lib; };
   dashboard = import ./dashboard.nix;
-  inherit hosts;
+  inherit disks hosts;
   inherit ssh;
-  observability = import ./observability.nix;
+  observability = import ./observability.nix { inherit disks hosts lib; };
   proxmox = import ./proxmox.nix;
   ups = import ./ups.nix;
   inherit webIngress;

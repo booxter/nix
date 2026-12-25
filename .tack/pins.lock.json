@@ -2,6 +2,7 @@
   "$declared": {
     "apinix": "github:booxter/apinix/v0.1.2",
     "brew-src": "github:Homebrew/brew/7.0.15",
+    "cgroup-exporter": "github:arianvp/cgroup-exporter/main",
     "cldr": "github:unicode-org/cldr/release-48",
     "cocoa-way-homebrew-tap": "github:J-x-Z/homebrew-tap",
     "disko": "github:nix-community/disko/latest",
@@ -43,6 +44,19 @@
     "rev": "3e47189a707c739ee1278a28a3b845f5834574e6",
     "narHash": "sha256-8qp8StbMuOtXNqnfLa2ABjB+pIdHJBax5LJCs2eMhKQ=",
     "lastModified": 1795051546
+  },
+  "cgroup-exporter": {
+    "type": "github",
+    "owner": "arianvp",
+    "repo": "cgroup-exporter",
+    "rev": "fb3489ce9ec6981921f5ba751f16acaccce51a64",
+    "narHash": "sha256-1b2bIp0WZo3h3bYXXc2UsihUCgZFTZl/m63YOQtlWdE=",
+    "lastModified": 1793624660,
+    "archive": {
+      "hash": "sha256-6+PcSbWUNEXkWQVwbSvKHi/Tzq30ATMmmVHOjnPAh9k=",
+      "outHash": "sha256-V3r6iwpacfCpM+71AWShxsrTevWlRE3+zbXO/sk4iZo="
+    },
+    "public": true
   },
   "cldr": {
     "type": "github",

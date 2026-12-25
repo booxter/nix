@@ -1,0 +1,80 @@
+groups:
+  - name: nix-builders
+    interval: 30s
+    rules:
+      # Keep the node scrape labels used by the fleet dashboard. The daemon
+      # subgroup must exist even when no build cgroups are active.
+      - record: host_observability_nix_builder_collect_success
+        expr: |
+          (
+            max by(instance) (
+              up{job="cgroup",host_builder="true"} == 1
+              and on(instance)
+              up{scrape_profile="node",host_builder="true"} == 1
+              and on(instance)
+              cgroup_cpu_usage_seconds_total{job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}
+              and on(instance)
+              cgroup_memory_current_bytes{job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}
+              and on(instance)
+              cgroup_pids_current{job="cgroup",cgroup="system.slice/nix-daemon.service/nix-daemon"}
+            )
+            + on(instance) group_right()
+            (0 * host_observability_nix_builder_configured_slots{scrape_profile="node",collector="cgroup"})
+          )
+          or
+          (0 * host_observability_nix_builder_configured_slots{scrape_profile="node",collector="cgroup"})
+      # Only direct build children count. Their resource counters already
+      # include descendants, so summing nested cgroups would double count.
+      # An idle, healthy collector produces zero; failed collection is absent.
+      - record: host_observability_nix_builder_active_slots
+        expr: |
+          (
+            (
+              count by(instance) (
+                cgroup_pids_current{job="cgroup",cgroup=~"system.slice/nix-daemon.service/nix-build-(uid|pid)-[0-9]+(-[0-9]+)?"}
+              )
+              + on(instance) group_right()
+              (0 * host_observability_nix_builder_collect_success{collector="cgroup"})
+            )
+            or (0 * host_observability_nix_builder_collect_success{collector="cgroup"})
+          )
+          and on(instance) host_observability_nix_builder_collect_success{collector="cgroup"} == 1
+      - record: host_observability_nix_builder_memory_bytes
+        expr: |
+          (
+            (
+              sum by(instance) (
+                cgroup_memory_current_bytes{job="cgroup",cgroup=~"system.slice/nix-daemon.service/nix-build-(uid|pid)-[0-9]+(-[0-9]+)?"}
+              )
+              + on(instance) group_right()
+              (0 * host_observability_nix_builder_collect_success{collector="cgroup"})
+            )
+            or (0 * host_observability_nix_builder_collect_success{collector="cgroup"})
+          )
+          and on(instance) host_observability_nix_builder_collect_success{collector="cgroup"} == 1
+      - record: host_observability_nix_builder_io_read_bytes
+        expr: |
+          (
+            (
+              sum by(instance) (
+                cgroup_io_read_bytes_total{job="cgroup",cgroup=~"system.slice/nix-daemon.service/nix-build-(uid|pid)-[0-9]+(-[0-9]+)?"}
+              )
+              + on(instance) group_right()
+              (0 * host_observability_nix_builder_collect_success{collector="cgroup"})
+            )
+            or (0 * host_observability_nix_builder_collect_success{collector="cgroup"})
+          )
+          and on(instance) host_observability_nix_builder_collect_success{collector="cgroup"} == 1
+      - record: host_observability_nix_builder_io_write_bytes
+        expr: |
+          (
+            (
+              sum by(instance) (
+                cgroup_io_write_bytes_total{job="cgroup",cgroup=~"system.slice/nix-daemon.service/nix-build-(uid|pid)-[0-9]+(-[0-9]+)?"}
+              )
+              + on(instance) group_right()
+              (0 * host_observability_nix_builder_collect_success{collector="cgroup"})
+            )
+            or (0 * host_observability_nix_builder_collect_success{collector="cgroup"})
+          )
+          and on(instance) host_observability_nix_builder_collect_success{collector="cgroup"} == 1

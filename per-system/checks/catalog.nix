@@ -102,6 +102,7 @@ let
       nixpkgs-runners = pkgs.callPackage ../../hm/_mixins/remote-control/pkgs { };
     }
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+      inherit (pkgs) nix-builder-metrics;
       home-split-dns = pkgs.callPackage ../../darwin/_mixins/networking/pkgs/home-split-dns { };
       launchd-certificates = import ./launchd-certificates { inherit inputs lib pkgs; };
       sudo-agent = import ./sudo-agent { inherit pkgs; };
@@ -109,7 +110,7 @@ let
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
       pinepods-config-package = pkgs.callPackage ../../nixos/_mixins/pinepods/package { };
       aurral-config-package = pkgs.callPackage ../../nixos/_mixins/aurral/package { };
-      inherit (pkgs) media-repair-planner memory-reclaim-metrics oomd;
+      inherit (pkgs) media-repair-planner oomd;
       repairr-package = pkgs.repairr;
       nv-gpconnect = pkgs.callPackage ../../nixos/nv/pkgs/gpconnect {
         interface = "lo";

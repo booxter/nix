@@ -50,11 +50,10 @@ class PsSource:
         processes = 0
         cpu_seconds = 0.0
         memory_bytes = 0
-        oldest_slot_seconds = 0.0
-        arguments = ["-axo", "uid=,ppid=,etime=,time=,rss="]
+        arguments = ["-axo", "uid=,ppid=,time=,rss="]
         for line in self._runner.run(self._executable, arguments).splitlines():
             fields = line.split()
-            if len(fields) != 5:
+            if len(fields) != 4:
                 raise MetricsError(f"invalid ps output line: {line}")
             uid = int(fields[0])
             parent_pid = int(fields[1])
@@ -62,17 +61,12 @@ class PsSource:
                 continue
             active_uids.add(uid)
             processes += 1
-            oldest_slot_seconds = max(oldest_slot_seconds, parse_duration(fields[2]))
-            cpu_seconds += parse_duration(fields[3])
-            memory_bytes += int(fields[4]) * 1024
+            cpu_seconds += parse_duration(fields[2])
+            memory_bytes += int(fields[3]) * 1024
 
         return Sample(
             active_slots=len(active_uids),
             processes=processes,
             cpu_seconds=cpu_seconds,
             memory_bytes=memory_bytes,
-            memory_peak_bytes=0,
-            io_read_bytes=0,
-            io_write_bytes=0,
-            oldest_slot_seconds=oldest_slot_seconds,
         )

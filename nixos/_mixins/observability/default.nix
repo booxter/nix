@@ -15,6 +15,7 @@ in
     ./alertmanager
     ./alertmanager-watchdog.nix
     ./blackbox.nix
+    ./cgroup.nix
     ./grafana
     ./loki
     ./machine-checks.nix

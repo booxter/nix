@@ -34,9 +34,9 @@ pythonPackages.buildPythonApplication {
   pythonImportsCheck = [ "nix_builder_metrics" ];
 
   meta = {
-    description = "Prometheus textfile metrics for active Nix builder slots";
+    description = "Prometheus textfile metrics for active Darwin Nix builder slots";
     license = lib.licenses.mit;
     mainProgram = "nix-builder-metrics";
-    platforms = lib.platforms.unix;
+    platforms = lib.platforms.darwin;
   };
 }

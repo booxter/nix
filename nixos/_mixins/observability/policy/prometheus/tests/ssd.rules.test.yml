@@ -1,0 +1,201 @@
+rule_files:
+  - ../rules/ssd.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  # Host writes come from SMART rather than summing diskstats layers. A busy
+  # RAID HDD must never inherit NVMe endurance or excessive-write alerts.
+  - interval: 1m
+    input_series:
+      - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0",protocol="NVMe",serial_number="SSD",model_name="Test SSD"}'
+        values: "1x1440"
+      - series: 'smartctl_device_percentage_used{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0"}'
+        values: "100x1440"
+      - series: 'smartctl_device_bytes_written{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0"}'
+        values: "0+3600000000x1440"
+      - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="beast",device="sda",protocol="SCSI",serial_number="HDD",model_name="RAID HDD"}'
+        values: "1x1440"
+      - series: 'smartctl_device_percentage_used{scrape_profile="hardware",component="smartctl",instance="beast",device="sda"}'
+        values: "120x1440"
+      - series: 'smartctl_device_bytes_written{scrape_profile="hardware",component="smartctl",instance="beast",device="sda"}'
+        values: "0+6000000000x1440"
+    promql_expr_test:
+      - expr: ssd:info
+        eval_time: 5m
+        exp_samples:
+          - labels: 'ssd:info{instance="frame",device="nvme0",serial_number="SSD",model_name="Test SSD"}'
+            value: 1
+      - expr: ssd:write_bytes_per_second:rate15m > bool 50 * 1024 * 1024
+        eval_time: 30m
+        exp_samples:
+          - labels: '{instance="frame",device="nvme0",serial_number="SSD",model_name="Test SSD"}'
+            value: 1
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: SSDWearExhausted
+      - eval_time: 15m
+        alertname: SSDWearExhausted
+        exp_alerts:
+          - exp_labels:
+              instance: frame
+              device: nvme0
+              serial_number: SSD
+              model_name: Test SSD
+              severity: critical
+              category: storage
+            exp_annotations:
+              summary: "SSD endurance consumed on frame nvme0"
+              description: "Drive SSD reports at least 100% of its estimated endurance consumed. Check backups and arrange replacement."
+      - eval_time: 59m
+        alertname: SSDWearHigh
+      - eval_time: 1h
+        alertname: SSDWearHigh
+        exp_alerts:
+          - exp_labels:
+              instance: frame
+              device: nvme0
+              serial_number: SSD
+              model_name: Test SSD
+              severity: warning
+              category: storage
+            exp_annotations:
+              summary: "SSD wear high on frame nvme0"
+              description: "Drive SSD reports at least 80% of its estimated endurance consumed. Plan replacement."
+      - eval_time: 59m
+        alertname: SSDWriteRateHigh
+      - eval_time: 75m
+        alertname: SSDWriteRateHigh
+        exp_alerts:
+          - exp_labels:
+              instance: frame
+              device: nvme0
+              serial_number: SSD
+              model_name: Test SSD
+              severity: warning
+              category: storage
+            exp_annotations:
+              summary: "Sustained SSD writes on frame nvme0"
+              description: "Drive SSD has exceeded 50 MiB/s of host writes for one hour. Check disk and process I/O for the writer."
+      - eval_time: 4h
+        alertname: SSDDailyWritesHigh
+      - eval_time: 6h
+        alertname: SSDDailyWritesHigh
+        exp_alerts:
+          - exp_labels:
+              instance: frame
+              device: nvme0
+              serial_number: SSD
+              model_name: Test SSD
+              severity: warning
+              category: storage
+            exp_annotations:
+              summary: "Daily SSD writes high on frame nvme0"
+              description: "Drive SSD has received more than 1 TB of host writes in the last day. Investigate the workload."
+      - eval_time: 24h
+        alertname: SSDDailyWriteBudgetExceeded
+      - eval_time: 24h
+        alertname: SSDRatedEnduranceConsumed
+
+  # Counter resets and short bursts do not imply sustained excessive writes.
+  - interval: 1m
+    input_series:
+      - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0",protocol="NVMe",serial_number="SSD",model_name="Test SSD"}'
+        values: "1x180"
+      - series: 'smartctl_device_percentage_used{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0"}'
+        values: "79x180"
+      - series: 'smartctl_device_bytes_written{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0"}'
+        values: "100000000000x29 0+6000000000x10 60000000000x140"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: SSDWriteRateHigh
+      - eval_time: 90m
+        alertname: SSDWriteRateHigh
+      - eval_time: 180m
+        alertname: SSDDailyWritesHigh
+      - eval_time: 180m
+        alertname: SSDWearHigh
+
+  # A different serial in the same slot must not inherit the old budget.
+  - interval: 1m
+    input_series:
+      - series: 'host_observability_disk_rated_bytes{scrape_profile="node",instance="frame",serial_number="SSD",model_name="WD_BLACK SN7100 1TB"}'
+        values: "600000000000000x240"
+      - series: 'host_observability_disk_daily_write_budget_bytes{scrape_profile="node",instance="frame",serial_number="SSD",model_name="WD_BLACK SN7100 1TB"}'
+        values: "328767123287x240"
+      - series: 'host_observability_disk_daily_write_budget_bytes{scrape_profile="node",instance="beast",serial_number="B",model_name="Samsung SSD 990 EVO Plus 1TB"}'
+        values: "200000000000x240"
+      - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0",protocol="NVMe",serial_number="SSD",model_name="WD_BLACK SN7100 1TB"}'
+        values: "1x180 stale"
+      - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0",protocol="NVMe",serial_number="NEW",model_name="WD_BLACK SN7100 1TB"}'
+        values: "_x181 1x60"
+      - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="beast",device="nvme0",protocol="NVMe",serial_number="B",model_name="Samsung SSD 990 EVO Plus 1TB"}'
+        values: "1x240"
+      - series: 'smartctl_device_bytes_written{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0"}'
+        values: "600000000000000+3000000000x180 0+1000000000x60"
+    promql_expr_test:
+      - eval_time: 4h
+        expr: floor(ssd:daily_write_budget_bytes)
+        exp_samples:
+          - labels: '{instance="beast",device="nvme0",serial_number="B",model_name="Samsung SSD 990 EVO Plus 1TB"}'
+            value: 200000000000
+    alert_rule_test:
+      - eval_time: 59m
+        alertname: SSDRatedEnduranceConsumed
+      - eval_time: 1h
+        alertname: SSDRatedEnduranceConsumed
+        exp_alerts:
+          - exp_labels:
+              instance: frame
+              device: nvme0
+              serial_number: SSD
+              model_name: WD_BLACK SN7100 1TB
+              severity: warning
+              category: storage
+            exp_annotations:
+              summary: "SSD rated host writes consumed on frame nvme0"
+              description: "Drive SSD has reached its configured manufacturer TBW rating. Review its health and replacement plan."
+      - eval_time: 2h
+        alertname: SSDDailyWriteBudgetExceeded
+      - eval_time: 3h
+        alertname: SSDDailyWriteBudgetExceeded
+        exp_alerts:
+          - exp_labels:
+              instance: frame
+              device: nvme0
+              serial_number: SSD
+              model_name: WD_BLACK SN7100 1TB
+              severity: warning
+              category: storage
+            exp_annotations:
+              summary: "SSD daily endurance budget exceeded on frame nvme0"
+              description: "Drive SSD has exceeded its configured daily write budget for one hour. The budget uses its verified TBW rating and desired service life."
+      - eval_time: 4h
+        alertname: SSDDailyWriteBudgetExceeded
+      - eval_time: 4h
+        alertname: SSDRatedEnduranceConsumed
+
+  - interval: 1m
+    input_series:
+      - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0",protocol="NVMe",serial_number="SSD",model_name="Test SSD"}'
+        values: "1x20"
+      - series: 'smartctl_device_critical_warning{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0"}'
+        values: "4x9 0x10"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: SSDCriticalWarning
+      - eval_time: 5m
+        alertname: SSDCriticalWarning
+        exp_alerts:
+          - exp_labels:
+              instance: frame
+              device: nvme0
+              serial_number: SSD
+              model_name: Test SSD
+              severity: critical
+              category: storage
+            exp_annotations:
+              summary: "SSD critical warning on frame nvme0"
+              description: "Drive SSD reports an NVMe critical warning. Inspect its SMART health log."
+      - eval_time: 10m
+        alertname: SSDCriticalWarning
