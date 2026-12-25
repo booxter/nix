@@ -1,5 +1,6 @@
 {
   config,
+  fleetInventory,
   lib,
   pkgs,
   utils,
@@ -22,8 +23,8 @@ in
   config = lib.mkIf config.host.hardware.storage.smart.selfTests.enable {
     assertions = [
       {
-        assertion = config.host.hardware.storage.smart.enable;
-        message = "SMART self-tests require SMART monitoring.";
+        assertion = fleetInventory.disks ? ${config.networking.hostName};
+        message = "SMART self-tests require inventoried disks.";
       }
     ];
 

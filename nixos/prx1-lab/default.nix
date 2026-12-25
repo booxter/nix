@@ -10,7 +10,6 @@
 
   host.realm = "home";
   host.disko.layout = "plain";
-  host.hardware.storage.smart.enable = true;
   host.proxmox.node = {
     apiServerName = "proxmox.${config.host.network.lanDomain}";
   };

@@ -43,7 +43,12 @@ pkgs.testers.runNixOSTest {
       options.host.observability.enable = lib.mkEnableOption "observability";
 
       config = {
-        host.hardware.storage.smart.enable = true;
+        _module.args.fleetInventory.disks.machine.drives = [
+          {
+            serial = "TEST";
+            model = "Fixture";
+          }
+        ];
         host.hardware.storage.smart.selfTests.enable = true;
         host.observability.enable = true;
         _module.args.fleetInventory.maintenanceSchedules.machine.smart-test = {

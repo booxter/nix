@@ -31,7 +31,6 @@
     desktop = { };
     nix.builderClient = { };
     hardware = {
-      storage.smart.enable = true;
       drmCard = "card1";
       displayMode = {
         width = 3840;

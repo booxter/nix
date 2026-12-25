@@ -6,7 +6,6 @@
   ...
 }:
 let
-  cfg = config.host.hardware.storage.smart;
   observabilityEnabled = config.host.observability.enable;
   exporterInternalPort = 19633;
   metricsEndpoint = fleetInventory.observability.endpoints.${config.networking.hostName}.smartctl;
@@ -18,7 +17,7 @@ in
 {
   imports = [ ./smart-test.nix ];
 
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (fleetInventory.disks ? ${config.networking.hostName}) {
     services.smartd = {
       enable = true;
       autodetect = true;
@@ -54,7 +53,8 @@ in
       listenAddress = "127.0.0.1";
       extraFlags = [
         "--smartctl.path=${pkgs.smartmontools}/bin/smartctl"
-        "--smartctl.device-include=${cfg.devicePattern}"
+        # Discover replacements even before their serials enter inventory.
+        "--smartctl.device-include=^(sd[a-z]+|nvme[0-9]+)$"
       ];
     };
 

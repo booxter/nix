@@ -55,4 +55,7 @@ let
   serials = lib.concatMap (host: map (drive: drive.serial) host.drives) (builtins.attrValues hosts);
 in
 assert lib.assertMsg (lib.allUnique serials) "Disk serials must be unique across hosts";
+assert lib.assertMsg (lib.all (host: host.drives != [ ]) (
+  builtins.attrValues hosts
+)) "Empty disk inventory";
 hosts

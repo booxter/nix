@@ -11,17 +11,7 @@
       };
     };
 
-    smart = {
-      enable = lib.mkEnableOption "SMART monitoring for local disks";
-
-      selfTests.enable = lib.mkEnableOption "scheduled SMART short self-tests";
-
-      devicePattern = lib.mkOption {
-        type = lib.types.nonEmptyStr;
-        default = "^(sd[a-z]+|nvme[0-9]+)$";
-        description = "Regular expression selecting devices for SMART metrics.";
-      };
-    };
+    smart.selfTests.enable = lib.mkEnableOption "scheduled SMART short self-tests";
 
     hba.enable = lib.mkEnableOption "StorCLI-managed host bus adapter";
 

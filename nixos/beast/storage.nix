@@ -101,12 +101,7 @@
       recoverySpeedLimitMax = 20000;
     };
 
-    smart = {
-      enable = true;
-      selfTests.enable = true;
-    };
-
+    smart.selfTests.enable = true;
     hba.enable = true;
-
   };
 }

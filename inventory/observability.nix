@@ -1,4 +1,8 @@
-{ hosts, lib }:
+{
+  disks,
+  hosts,
+  lib,
+}:
 let
   realms.home.prometheusServer = "fana";
   linux = lib.filterAttrs (_: host: host.platform == "nixos" && realms ? ${host.realm}) hosts;
@@ -71,36 +75,34 @@ in
     mair.laptop = true;
   };
 
-  endpoints = lib.recursiveUpdate (lib.mapAttrs (_: _: { inherit cgroup; }) linux) {
-    srvarr.alloy = {
-      port = 12346;
-      path = "/metrics";
-      jobName = "alloy";
-      profile = "infrastructure";
-      component = "alloy";
-    };
-    beast = {
-      lolek = {
-        port = 9568;
-        path = "/metrics";
-        jobName = "lolek";
-        profile = "application";
-        component = "lolek";
-        service = "lolek";
+  endpoints =
+    lib.recursiveUpdate
+      (lib.mapAttrs (
+        name: _: { inherit cgroup; } // lib.optionalAttrs (disks ? ${name}) { inherit smartctl; }
+      ) linux)
+      {
+        srvarr.alloy = {
+          port = 12346;
+          path = "/metrics";
+          jobName = "alloy";
+          profile = "infrastructure";
+          component = "alloy";
+        };
+        beast.lolek = {
+          port = 9568;
+          path = "/metrics";
+          jobName = "lolek";
+          profile = "application";
+          component = "lolek";
+          service = "lolek";
+        };
+        gw.wg-home = {
+          port = 9586;
+          path = "/metrics";
+          jobName = "wireguard";
+          profile = "network";
+          component = "wireguard";
+          wireguardNetwork = "home";
+        };
       };
-      inherit smartctl;
-    };
-    frame = { inherit smartctl; };
-    prx1-lab = { inherit smartctl; };
-    prx2-lab = { inherit smartctl; };
-    prx3-lab = { inherit smartctl; };
-    gw.wg-home = {
-      port = 9586;
-      path = "/metrics";
-      jobName = "wireguard";
-      profile = "network";
-      component = "wireguard";
-      wireguardNetwork = "home";
-    };
-  };
 }

@@ -2,6 +2,7 @@
 let
   inherit (pkgs) lib;
   inventory = import ../../inventory/observability.nix {
+    disks = { };
     inherit lib;
     hosts.machine = {
       platform = "nixos";
