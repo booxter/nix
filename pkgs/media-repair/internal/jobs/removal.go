@@ -10,6 +10,10 @@ import (
 	"gorm.io/gorm"
 )
 
+const OutcomeRemovalAbsent Outcome = "removal_absent"
+
+var ErrRemovalAbsent = errors.New("download absent from queue, waiting for a second check")
+
 type InspectedCase struct {
 	Fingerprint string
 	Evidence    json.RawMessage
@@ -97,6 +101,9 @@ func (store *Store) FinishRemoval(ctx context.Context, requested Job, failure er
 			job.RetryAt = time.Time{}
 			job.Reason = notice.Error()
 		default:
+			if errors.Is(failure, ErrRemovalAbsent) {
+				job.Outcome = OutcomeRemovalAbsent
+			}
 			var accepted *RemovalAcceptedError
 			if errors.As(failure, &accepted) {
 				job.RemovalAccepted = true

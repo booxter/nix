@@ -17,8 +17,16 @@ type QueueRemover interface {
 
 func RemoveTracking(ctx context.Context, client QueueRemover, job jobs.Job) error {
 	selected, err := client.RemovalEntry(ctx, job.QueueKey())
-	if err == errQueueItemAbsent && (job.AutomaticCleanup || job.RemovalAccepted) {
-		return nil
+	if err == errQueueItemAbsent {
+		if job.AutomaticCleanup || job.RemovalAccepted {
+			return nil
+		}
+		// Require two successful queue reads separated by the removal retry
+		// interval. A poll that sees the row again resets the wait.
+		if job.Outcome == jobs.OutcomeRemovalAbsent && !job.RemovalBlocklist {
+			return nil
+		}
+		return jobs.ErrRemovalAbsent
 	}
 	if err != nil {
 		return err

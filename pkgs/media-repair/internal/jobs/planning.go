@@ -112,7 +112,10 @@ func (store *Store) ReconcileQueue(ctx context.Context, service Service, present
 				return err
 			}
 			if matched >= 0 {
-				if job.QueueID == present[matched].QueueID && job.InQueue && job.State != Removed {
+				if job.Outcome == OutcomeRemovalAbsent {
+					job.Outcome = ""
+					job.Reason = ""
+				} else if job.QueueID == present[matched].QueueID && job.InQueue && job.State != Removed {
 					continue
 				}
 				job.QueueID = present[matched].QueueID
