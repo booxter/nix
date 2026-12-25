@@ -11,8 +11,10 @@ import (
 )
 
 const OutcomeRemovalAbsent Outcome = "removal_absent"
+const OutcomeBlocklistUnconfirmed Outcome = "blocklist_unconfirmed"
 
 var ErrRemovalAbsent = errors.New("download absent from queue, waiting for a second check")
+var ErrBlocklistUnconfirmed = errors.New("the download left the queue, but Repairr could not verify a matching blocklist entry")
 
 type InspectedCase struct {
 	Fingerprint string
@@ -86,6 +88,15 @@ func (store *Store) FinishRemoval(ctx context.Context, requested Job, failure er
 			job.RemovalAccepted = false
 			job.RemovalBlocklist = false
 			job.Reason = "queue removal completed"
+		case errors.Is(failure, ErrBlocklistUnconfirmed):
+			job.State = Failed
+			job.InQueue = false
+			job.PendingAction = ""
+			job.RemovalFingerprint = nil
+			job.RemovalAccepted = false
+			job.RetryAt = time.Time{}
+			job.Outcome = OutcomeBlocklistUnconfirmed
+			job.Reason = failure.Error()
 		case errors.As(failure, &notice):
 			if notice.Current != nil {
 				if err := store.replaceRemovalCase(&job, *notice.Current, at); err != nil {
@@ -115,6 +126,21 @@ func (store *Store) FinishRemoval(ctx context.Context, requested Job, failure er
 
 		return tx.Save(&job).Error
 	})
+}
+
+// Acknowledging a warning does not certify that the release was blocked.
+func (store *Store) DismissBlocklistWarning(ctx context.Context, expected Job, at time.Time) error {
+	result := store.db.WithContext(ctx).Model(&Job{}).
+		Where("id = ? AND revision = ? AND state = ? AND outcome = ? AND NOT in_queue",
+			expected.ID, expected.Revision, Failed, OutcomeBlocklistUnconfirmed).
+		Updates(map[string]any{"outcome": OutcomeOther, "revision": expected.Revision + 1, "updated_at": at})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrConflict
+	}
+	return nil
 }
 
 // The inbox must show the evidence found by the removal worker. The old

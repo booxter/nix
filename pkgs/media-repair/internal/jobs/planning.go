@@ -120,7 +120,12 @@ func (store *Store) ReconcileQueue(ctx context.Context, service Service, present
 				}
 				job.QueueID = present[matched].QueueID
 				job.InQueue = true
-				if job.State == Removed {
+				if job.Outcome == OutcomeBlocklistUnconfirmed {
+					job.State = Blocked
+					job.PendingAction = ConfirmRemoval
+					job.Reason = "queue entry returned before blocklisting could be verified"
+					job.Outcome = ""
+				} else if job.State == Removed {
 					job.State = Blocked
 					job.Reason = "queue entry is present again"
 					job.Outcome = ""

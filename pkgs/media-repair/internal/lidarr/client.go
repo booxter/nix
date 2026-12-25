@@ -89,6 +89,10 @@ func (client *Client) ReadQueue(ctx context.Context) ([]QueueRecord, error) {
 	return records, nil
 }
 
+func (client *Client) Blocklisted(ctx context.Context, downloadID string) (bool, error) {
+	return servarr.Blocklisted(ctx, client.api, "Lidarr", starrLidarr.APIver, downloadID)
+}
+
 func (client *Client) FinalizeQueue(ctx context.Context, queueID int64, options servarr.QueueRemovalOptions) error {
 	return servarr.RemoveQueueTracking(ctx, "Lidarr", queueID, options, client.api.DeleteQueueContext)
 }

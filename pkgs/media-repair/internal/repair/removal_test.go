@@ -24,6 +24,10 @@ type removalQueue struct {
 	removals          int
 }
 
+func (queue *removalQueue) Blocklisted(context.Context, string) (bool, error) {
+	return queue.blocklisted, nil
+}
+
 func (queue *removalQueue) InspectRemoval(context.Context, jobs.QueueKey) (jobs.InspectedCase, error) {
 	return jobs.InspectedCase{Fingerprint: queue.fingerprint}, nil
 }

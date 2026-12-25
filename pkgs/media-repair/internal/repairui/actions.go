@@ -96,10 +96,13 @@ func (app *Handler) action(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if action == "remove" {
+	switch action {
+	case "dismiss":
+		err = app.config.Store.DismissBlocklistWarning(r.Context(), job, time.Now().UTC())
+	case "remove":
 		blocklist := input.Blocklist != nil && *input.Blocklist
 		err = app.config.Store.RequestRemoval(r.Context(), job, blocklist, time.Now().UTC())
-	} else {
+	default:
 		err = app.config.Store.RequestReconsideration(r.Context(), job, answer, time.Now().UTC())
 	}
 	if errors.Is(err, jobs.ErrConflict) {
@@ -142,9 +145,9 @@ func (input actionRequest) forAction(action string, job jobs.Job, question *plan
 		}
 		guidance, limit, err := checkGuidance(input.Guidance, input.RuntimeMinutes, job.Service)
 		return planning.Answer{Guidance: guidance, RuntimeToleranceMS: limit}, err
-	case "remove":
+	case "remove", "dismiss":
 		if input.Choice != "" || input.Guidance != "" || input.RuntimeMinutes != nil {
-			return planning.Answer{}, fmt.Errorf("removal does not accept planning instructions")
+			return planning.Answer{}, fmt.Errorf("this action does not accept planning instructions")
 		}
 		return planning.Answer{}, nil
 	default:

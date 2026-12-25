@@ -57,7 +57,8 @@ func (app *Handler) filteredJobs(ctx context.Context, filter listFilter) (jobLis
 		}
 		for _, job := range records {
 			entry := present(job)
-			history := !job.InQueue || job.State == jobs.Removed || job.State == jobs.Imported
+			history := (!job.InQueue && job.Outcome != jobs.OutcomeBlocklistUnconfirmed) ||
+				job.State == jobs.Removed || job.State == jobs.Imported
 			inbox := !history && needsReview(entry)
 			if !history {
 				list.ActivityCount++

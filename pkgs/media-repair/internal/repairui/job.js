@@ -78,6 +78,9 @@ function showJob(container, job) {
       job.retryAt ? timestamp(job.retryAt) : job.nextStep));
   }
   container.append(technicalDetails(job));
+  if (job.actions.dismiss) {
+    container.append(actionForm(job, "dismiss", element("button", { type: "submit" }, "Dismiss warning")));
+  }
   if (removing) container.append(confirmRemoval(job));
   else if (job.actions.reconsider) container.append(reconsiderForm(job));
   for (const attempt of job.attempts) container.append(attemptDetails(attempt));

@@ -10,6 +10,7 @@ import (
 )
 
 type QueueRemover interface {
+	Blocklisted(context.Context, string) (bool, error)
 	RemovalEntry(context.Context, jobs.QueueKey) (queuefinalize.Entry, error)
 	InspectRemoval(context.Context, jobs.QueueKey) (jobs.InspectedCase, error)
 	FinalizeQueue(context.Context, int64, servarr.QueueRemovalOptions) error
@@ -18,15 +19,12 @@ type QueueRemover interface {
 func RemoveTracking(ctx context.Context, client QueueRemover, job jobs.Job) error {
 	selected, err := client.RemovalEntry(ctx, job.QueueKey())
 	if err == errQueueItemAbsent {
-		if job.AutomaticCleanup || job.RemovalAccepted {
-			return nil
-		}
 		// Require two successful queue reads separated by the removal retry
 		// interval. A poll that sees the row again resets the wait.
-		if job.Outcome == jobs.OutcomeRemovalAbsent && !job.RemovalBlocklist {
-			return nil
+		if !job.AutomaticCleanup && !job.RemovalAccepted && job.Outcome != jobs.OutcomeRemovalAbsent {
+			return jobs.ErrRemovalAbsent
 		}
-		return jobs.ErrRemovalAbsent
+		return verifyBlocklist(ctx, client, job)
 	}
 	if err != nil {
 		return err
@@ -50,12 +48,28 @@ func RemoveTracking(ctx context.Context, client QueueRemover, job jobs.Job) erro
 	}
 	_, err = client.RemovalEntry(ctx, key)
 	if err == errQueueItemAbsent {
-		return nil
-	}
-	if err == nil {
+		err = verifyBlocklist(ctx, client, job)
+		if err == nil {
+			return nil
+		}
+	} else if err == nil {
 		err = fmt.Errorf("queue removal accepted but the item is still present")
 	}
 	return &jobs.RemovalAcceptedError{Err: err}
+}
+
+func verifyBlocklist(ctx context.Context, client QueueRemover, job jobs.Job) error {
+	if !job.RemovalBlocklist {
+		return nil
+	}
+	found, err := client.Blocklisted(ctx, job.DownloadID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return jobs.ErrBlocklistUnconfirmed
+	}
+	return nil
 }
 
 // Run on every attempt, including retries after restart. A read failure can

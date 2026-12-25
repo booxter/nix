@@ -14,6 +14,10 @@ func (adapter *Adapter) Remove(ctx context.Context, job jobs.Job) error {
 	return repair.RemoveTracking(ctx, adapter, job)
 }
 
+func (adapter *Adapter) Blocklisted(ctx context.Context, downloadID string) (bool, error) {
+	return adapter.Client.Blocklisted(ctx, downloadID)
+}
+
 func (adapter *Adapter) FinalizeQueue(ctx context.Context, id int64, options servarr.QueueRemovalOptions) error {
 	return adapter.Client.FinalizeQueue(ctx, id, options)
 }

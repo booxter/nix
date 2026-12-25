@@ -19,6 +19,7 @@ type Client interface {
 	ReadQueue(context.Context) ([]controller.RadarrQueueRecord, error)
 	ReadMovie(context.Context, int64) (controller.RadarrMovie, error)
 	RecoverMovieID(context.Context, string) (int64, bool, error)
+	Blocklisted(context.Context, string) (bool, error)
 	FinalizeQueue(context.Context, int64, servarr.QueueRemovalOptions) error
 	RequestManualImport(context.Context, controller.RadarrManualImportCommand) (servarr.Command, error)
 	ReadManualImportCommand(context.Context, int64) (servarr.Command, error)

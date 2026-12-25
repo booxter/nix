@@ -60,6 +60,10 @@ func present(job jobs.Job) item {
 	}
 
 	switch {
+	case job.Outcome == jobs.OutcomeBlocklistUnconfirmed:
+		view.Status = "Blocklist unconfirmed"
+		view.Explanation = job.Reason
+		view.NextStep = "Check the release in " + string(job.Service) + " and block it if needed. Dismissing this warning only moves it to history."
 	case job.State == jobs.Imported || job.State == jobs.Removed || job.State == jobs.Running || job.State == jobs.Importing:
 		view.Status = stateLabel(job.State)
 		view.Explanation = job.Reason
