@@ -11,7 +11,6 @@ import (
 
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/pipeline"
-	"github.com/booxter/nix-config/media-repair/internal/planning"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -162,41 +161,56 @@ func TestUncertainSubmissionIsReconciledAfterRestartWithoutResubmission(t *testi
 	}
 }
 
-func TestInterruptedRepairDoesNotImportPartialOutput(t *testing.T) {
-	engine, adapter, job := fixture(t)
-	ctx := context.Background()
-	if _, err := engine.Store.Start(ctx, job.ID, engine.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if err := engine.Run(ctx, job.ID); err != nil {
-		t.Fatal(err)
-	}
-	assertState(t, engine, job.ID, jobs.Failed)
-	if adapter.repairs != 0 || adapter.submissions != 0 {
-		t.Fatal("used interrupted output")
+func TestInterruptedRepairRechecksBeforeSubmitting(t *testing.T) {
+	for _, service := range []jobs.Service{jobs.Radarr, jobs.Lidarr} {
+		t.Run(string(service), func(t *testing.T) {
+			engine, adapter, job := readyJobFixture(t, service)
+			ctx := t.Context()
+			if _, err := engine.Store.Start(ctx, job.ID, engine.Now()); err != nil {
+				t.Fatal(err)
+			}
+			// A crashed worker may have left a partial output.
+			if err := engine.Run(ctx, job.ID); err != nil {
+				t.Fatal(err)
+			}
+			retry, err := engine.Store.Get(ctx, job.ID)
+			if err != nil || retry.State != jobs.Ready || retry.AttemptQuestion != nil {
+				t.Fatalf("recovered job = %+v, error = %v", retry, err)
+			}
+			adapter.authorizeError = &BlockedError{Reason: "source changed"}
+			if err := engine.Run(ctx, job.ID); err == nil {
+				t.Fatal("retried without checking the changed source")
+			}
+			assertState(t, engine, job.ID, jobs.Blocked)
+			if adapter.repairs != 0 || adapter.submissions != 0 {
+				t.Fatal("used interrupted output")
+			}
+		})
 	}
 }
 
-func TestReplacingTheSourceClosesTheResumeQuestion(t *testing.T) {
-	engine, adapter, job := fixture(t)
-	ctx := context.Background()
-	adapter.prepareError = context.Canceled
-	if err := engine.Run(ctx, job.ID); !errors.Is(err, context.Canceled) {
-		t.Fatal("expected preparation to stop on cancellation", err)
-	}
-
-	stopped, err := engine.Store.Get(ctx, job.ID)
-	if err != nil || stopped.AttemptQuestion == nil || stopped.AttemptQuestion.Kind != planning.Retry {
-		t.Fatalf("missing resume question: %+v, %v", stopped.AttemptQuestion, err)
-	}
-	// A different source may offer exactly the same operations to the planner.
-	job.SourceFingerprint = "replacement"
-	current, err := engine.Store.Observe(ctx, job)
-	if err != nil || current.AttemptQuestion != nil {
-		t.Fatalf("replacement inherited the resume question: %+v, %v", current.AttemptQuestion, err)
-	}
-	if err := engine.Store.RequestReconsideration(ctx, stopped, stopped.Answer, engine.Now()); !errors.Is(err, jobs.ErrConflict) {
-		t.Fatalf("stale resume request: %v", err)
+func TestCanceledPreparationRetriesFromScratch(t *testing.T) {
+	for _, phase := range []string{"authorization", "transform", "history"} {
+		t.Run(phase, func(t *testing.T) {
+			engine, adapter, job := fixture(t)
+			failure := map[string]*error{
+				"authorization": &adapter.authorizeError,
+				"transform":     &adapter.prepareError,
+				"history":       &adapter.preparationHistoryError,
+			}[phase]
+			*failure = context.Canceled
+			if err := engine.Run(t.Context(), job.ID); !errors.Is(err, context.Canceled) {
+				t.Fatal("expected cancellation", err)
+			}
+			*failure = nil
+			if err := engine.Run(t.Context(), job.ID); err != nil {
+				t.Fatal(err)
+			}
+			assertState(t, engine, job.ID, jobs.Importing)
+			if adapter.submissions != 1 || (phase != "authorization" && adapter.repairs != 2) {
+				t.Fatalf("prepared %d times, submitted %d times", adapter.repairs, adapter.submissions)
+			}
+		})
 	}
 }
 
@@ -211,9 +225,7 @@ func TestRepairRejectionAndFailureNeverSubmitImports(t *testing.T) {
 		{name: "incompatible sources", authorizeError: &BlockedError{Reason: "mixed time bases"}, state: jobs.Blocked},
 		{name: "media command failed", prepareError: errors.New("ffmpeg failed"), state: jobs.Failed},
 		{name: "media command timed out", prepareError: context.DeadlineExceeded, state: jobs.Failed},
-		{name: "authorization canceled", authorizeError: context.Canceled, state: jobs.Failed},
 		{name: "authorization rejected", authorizeError: &servarr.HTTPError{StatusCode: http.StatusBadRequest}, state: jobs.Failed},
-		{name: "history canceled", preparationHistoryError: context.Canceled, state: jobs.Failed},
 		{name: "history rejected", preparationHistoryError: &servarr.HTTPError{StatusCode: http.StatusBadRequest}, state: jobs.Failed},
 	} {
 		t.Run(test.name, func(t *testing.T) {

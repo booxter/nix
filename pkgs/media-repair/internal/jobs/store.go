@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -225,6 +226,12 @@ func (store *Store) Observe(ctx context.Context, observed Job) (Job, error) {
 				changes = append(changes, "source changed since the repair stopped")
 			}
 			terminal := job.State == Removed || (job.State == Imported && job.Service != Lidarr)
+			// Older daemons left interrupted preparations waiting for an answer.
+			if !changed && job.PendingAction == "" && job.State == Failed && job.Outcome == OutcomeInterrupted {
+				if err := resumeInterrupted(tx, &job); err != nil {
+					return err
+				}
+			}
 			if changed && !terminal && !removalPending {
 				job.Plan = nil
 				job.PlanResult = nil
@@ -331,6 +338,7 @@ func (store *Store) updateAttempt(ctx context.Context, attempt Attempt, retryAt 
 			return ErrConflict
 		}
 
+		wasPreparing := previous.State == Running
 		previous.State = attempt.State
 		previous.Reason = attempt.Reason
 		previous.Outcome = attempt.Outcome
@@ -356,6 +364,11 @@ func (store *Store) updateAttempt(ctx context.Context, attempt Attempt, retryAt 
 		job.Outcome = attempt.Outcome
 		job.AttemptQuestion = attempt.Question
 		job.UpdatedAt = attempt.UpdatedAt
+		if wasPreparing && attempt.State == Failed && attempt.Outcome == OutcomeInterrupted {
+			if err := resumeInterrupted(tx, &job); err != nil {
+				return err
+			}
+		}
 		if !retryAt.IsZero() {
 			job.State = Ready
 			job.Reason = "retry scheduled: " + attempt.Reason
@@ -363,6 +376,29 @@ func (store *Store) updateAttempt(ctx context.Context, attempt Attempt, retryAt 
 		}
 		return tx.Save(&job).Error
 	})
+}
+
+// Only a preparation stopped before durable import intent can be restarted.
+// Ready goes through the normal queue, source and authorization checks again.
+func resumeInterrupted(tx *gorm.DB, job *Job) error {
+	var last Attempt
+	err := tx.Where("job_id = ?", job.ID).Order("number DESC").First(&last).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if last.State != Failed || last.Outcome != OutcomeInterrupted ||
+		!last.ImportStartedAt.IsZero() || len(last.ImportRequest) != 0 || last.CommandID != 0 ||
+		len(job.Plan) == 0 || !bytes.Equal(last.Plan, job.Plan) {
+		return nil
+	}
+	job.State = Ready
+	job.AttemptQuestion = nil
+	job.RetryAt = time.Time{}
+	job.Reason = "Preparation was interrupted. Repairr will recheck the files and try again."
+	return nil
 }
 
 func (store *Store) Attempts(ctx context.Context, id int64) ([]Attempt, error) {
