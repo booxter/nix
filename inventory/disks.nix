@@ -44,7 +44,9 @@ let
   ];
   hosts = {
     beast = {
-      layout = chassis;
+      layout = chassis // {
+        occupied = bayNumbers;
+      };
       drives = bays ++ [ (ssd samsung "S7U5NJ0YA30791L") ];
     };
     frame.drives = [ (ssd wd "25141J800238") ];

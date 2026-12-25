@@ -65,10 +65,6 @@ in
   dashboardOverrides = {
     beast = {
       gpuVendor = "intel";
-      diskBays = {
-        rows = 5;
-        columns = 3;
-      };
       backupServer = true;
     };
     frame.gpuVendor = "amd";

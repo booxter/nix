@@ -9,7 +9,7 @@ func SSDOverview(config Config) (dashboard.Dashboard, error) {
 	builder := newDashboard(DashboardOptions{
 		Title: "SSD endurance", UID: "fana-ssd", Tags: []string{"storage", "nvme"},
 		From: "now-7d", Refresh: "5m",
-	}).WithVariable(workloadFilter(config, "host", "Host", "label_values(ssd:info, instance)"))
+	}).WithVariable(workloadFilter(config, "host", "Host", `label_values({__name__=~"ssd:info|host_observability_disk_rated_bytes"}, instance)`))
 
 	// Estimate time to rated TBW only for drives with a known manufacturer
 	// rating. A zero write rate gives no finite estimate.
@@ -30,7 +30,7 @@ func SSDOverview(config Config) (dashboard.Dashboard, error) {
 		{"Lifetime host writes", lifetime, units.BytesSI, drive},
 		{"Writes in the last 24 hours", "ssd:written_bytes:increase1d" + host, units.BytesSI, drive},
 		{"Write rate over 15 minutes", "ssd:write_bytes_per_second:rate15m" + host, units.BytesPerSecondSI, drive},
-		{"Daily write budget (rated drives)", "ssd:daily_write_budget_bytes" + host, units.BytesSI, drive},
+		{"Daily write budget (inventory)", "host_observability_disk_daily_write_budget_bytes" + host, units.BytesSI, "{{instance}} · {{serial}}"},
 		{"Days to rated TBW at the 7-day rate", days, units.Days, drive},
 	}
 	layout := newPanelLayout()
