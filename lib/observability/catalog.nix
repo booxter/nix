@@ -108,6 +108,9 @@ let
       realm = hosts.${owner}.realm;
       scrape_profile = endpoint.profile;
     }
+    // lib.optionalAttrs (name == "cgroup") {
+      inherit (nodes.${owner}.labels) host_builder;
+    }
     // lib.optionalAttrs (endpoint ? service) {
       inherit (endpoint) service;
     }

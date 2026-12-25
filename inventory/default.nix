@@ -24,7 +24,7 @@ in
   dashboard = import ./dashboard.nix;
   inherit hosts;
   inherit ssh;
-  observability = import ./observability.nix;
+  observability = import ./observability.nix { inherit hosts lib; };
   proxmox = import ./proxmox.nix;
   ups = import ./ups.nix;
   inherit webIngress;
