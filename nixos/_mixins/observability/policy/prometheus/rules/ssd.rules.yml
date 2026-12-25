@@ -1,0 +1,104 @@
+groups:
+  - name: ssd-health
+    interval: 30s
+    rules:
+      # NVMe supplies standardized wear and host-write units. ATA vendor
+      # attributes and absent rotation rates cannot safely identify an SSD.
+      - record: ssd:info
+        expr: max by(instance,device,serial_number,model_name) (smartctl_device{scrape_profile="hardware",component="smartctl",protocol="NVMe"})
+      - record: ssd:percentage_used
+        expr: max by(instance,device) (smartctl_device_percentage_used{scrape_profile="hardware",component="smartctl"}) * on(instance,device) group_left(serial_number,model_name) ssd:info
+      - record: ssd:bytes_written_total
+        expr: max by(instance,device) (smartctl_device_bytes_written{scrape_profile="hardware",component="smartctl"}) * on(instance,device) group_left(serial_number,model_name) ssd:info
+      - record: ssd:write_bytes_per_second:rate15m
+        expr: rate(ssd:bytes_written_total[15m])
+      - record: ssd:written_bytes:increase1d
+        expr: increase(ssd:bytes_written_total[1d])
+      # Both 1 TB models have a five-year, 600 TBW warranty. Match capacity
+      # as well as model so replacements never inherit a slot's old budget.
+      - record: ssd:rated_bytes
+        expr: ssd:info{model_name=~"Samsung SSD 990 EVO Plus 1TB|WD_BLACK SN7100 1TB"} * 600e12
+      - record: ssd:daily_write_budget_bytes
+        expr: ssd:rated_bytes / (5 * 365)
+      - alert: SSDWearHigh
+        expr: ssd:percentage_used >= 80
+        for: 1h
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "SSD wear high on {{ $labels.instance }} {{ $labels.device }}"
+          description: "Drive {{ $labels.serial_number }} reports at least 80% of its estimated endurance consumed. Plan replacement."
+      - alert: SSDWearExhausted
+        expr: ssd:percentage_used >= 100
+        for: 15m
+        labels:
+          severity: critical
+          category: storage
+        annotations:
+          summary: "SSD endurance consumed on {{ $labels.instance }} {{ $labels.device }}"
+          description: "Drive {{ $labels.serial_number }} reports at least 100% of its estimated endurance consumed. Check backups and arrange replacement."
+      - alert: SSDCriticalWarning
+        expr: (max by(instance,device) (smartctl_device_critical_warning{scrape_profile="hardware",component="smartctl"}) > 0) * on(instance,device) group_left(serial_number,model_name) ssd:info
+        for: 5m
+        labels:
+          severity: critical
+          category: storage
+        annotations:
+          summary: "SSD critical warning on {{ $labels.instance }} {{ $labels.device }}"
+          description: "Drive {{ $labels.serial_number }} reports an NVMe critical warning. Inspect its SMART health log."
+      - alert: SSDWriteRateHigh
+        expr: ssd:write_bytes_per_second:rate15m > 50 * 1024 * 1024
+        for: 1h
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "Sustained SSD writes on {{ $labels.instance }} {{ $labels.device }}"
+          description: "Drive {{ $labels.serial_number }} has exceeded 50 MiB/s of host writes for one hour. Check disk and process I/O for the writer."
+      - alert: SSDDailyWritesHigh
+        expr: ssd:written_bytes:increase1d > 1000000000000
+        for: 30m
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "Daily SSD writes high on {{ $labels.instance }} {{ $labels.device }}"
+          description: "Drive {{ $labels.serial_number }} has received more than 1 TB of host writes in the last day. Investigate the workload."
+      - alert: SSDDailyWriteBudgetExceeded
+        expr: ssd:written_bytes:increase1d > ssd:daily_write_budget_bytes
+        for: 1h
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "SSD daily endurance budget exceeded on {{ $labels.instance }} {{ $labels.device }}"
+          description: "Drive {{ $labels.serial_number }} has exceeded its configured daily write budget for one hour. The budget uses its verified TBW rating and desired service life."
+      - alert: SSDRatedEnduranceConsumed
+        expr: ssd:bytes_written_total >= ssd:rated_bytes
+        for: 1h
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "SSD rated host writes consumed on {{ $labels.instance }} {{ $labels.device }}"
+          description: "Drive {{ $labels.serial_number }} has reached its configured manufacturer TBW rating. Review its health and replacement plan."
+      - alert: SSDTelemetryMissing
+        # Diskstats sees namespaces; SMART reports their shared controller.
+        # One controller record avoids duplicate alerts for multiple namespaces.
+        expr: |
+          max by(instance,device) (
+            label_replace(
+              label_replace(node_disk_info{scrape_profile="node",device=~"nvme[0-9]+n[0-9]+"}, "namespace", "$1", "device", "(.+)"),
+              "device", "$1", "device", "(nvme[0-9]+)n[0-9]+"
+            )
+          )
+          and on(instance) nixos_systemd_unit_expected_active{scrape_profile="node",name="prometheus-smartctl-exporter.service"}
+          unless on(instance,device) ssd:info
+        for: 15m
+        labels:
+          severity: warning
+          category: storage
+        annotations:
+          summary: "SSD SMART telemetry missing on {{ $labels.instance }} {{ $labels.device }}"
+          description: "A local NVMe namespace is visible to diskstats, but its controller has no SMART metrics. Check the SMART exporter and device access."
