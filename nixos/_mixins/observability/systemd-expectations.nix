@@ -85,14 +85,8 @@ let
     );
   expectedUnits = builtins.sort builtins.lessThan (builtins.filter isExpected activatedNames);
   unitLabels = cfg.systemd.unitLabels;
-  escapeLabel = value: lib.replaceStrings [ "\\" "\"" "\n" ] [ "\\\\" "\\\"" "\\n" ] value;
-  formatLabels =
-    name:
-    lib.concatStringsSep "," (
-      lib.mapAttrsToList (label: value: ''${label}="${escapeLabel value}"'') (
-        { inherit name; } // (unitLabels.${name} or { })
-      )
-    );
+  metricLabels = import ./metric-labels.nix lib;
+  formatLabels = name: metricLabels ({ inherit name; } // (unitLabels.${name} or { }));
   metricsFile = pkgs.writeText "systemd-unit-expectations.prom" (
     ''
       # HELP nixos_systemd_unit_expected_active Whether NixOS expects a persistent systemd unit to be active.
