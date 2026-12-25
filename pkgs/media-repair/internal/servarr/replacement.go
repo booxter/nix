@@ -56,14 +56,21 @@ func (r Replacement) Check(profile Profile) error {
 	}
 }
 
+func CheckAudioLanguages(existing, candidate []string) error {
+	if len(existing) == 0 || slices.Contains(existing, "Unknown") {
+		return fmt.Errorf("Radarr has incomplete audio language information for the existing file")
+	}
+	if len(candidate) == 0 {
+		return fmt.Errorf("cannot verify any audio language in the replacement")
+	}
+	return nil
+}
+
 // Only the repository's language-only formats can be inferred from audio
 // streams. In particular, title markers are not evidence of a voice-over.
 func (p Profile) AudioGain(existing, candidate []string) (int, error) {
-	if len(existing) == 0 || slices.Contains(existing, "Unknown") {
-		return 0, fmt.Errorf("Radarr has incomplete audio language information for the existing file")
-	}
-	if len(candidate) == 0 {
-		return 0, fmt.Errorf("cannot verify any audio language in the replacement")
+	if err := CheckAudioLanguages(existing, candidate); err != nil {
+		return 0, err
 	}
 	gain := 0
 	for _, format := range p.FormatItems {
@@ -76,7 +83,7 @@ func (p Profile) AudioGain(existing, candidate []string) (int, error) {
 		}
 		had, has := slices.Contains(existing, language), slices.Contains(candidate, language)
 		if had && !has {
-			return 0, fmt.Errorf("missing preferred %s audio", language)
+			return 0, fmt.Errorf("cannot verify preferred %s audio in the replacement", language)
 		}
 		if !had && has {
 			gain += format.Score

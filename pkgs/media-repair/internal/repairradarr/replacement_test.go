@@ -28,14 +28,19 @@ func TestUnparseableMovieNeedsVerifiedImprovement(t *testing.T) {
 	o := &assembly.LocalSnapshot.Observation
 	o.Movie.HasFile = true
 	o.Movie.File = servarr.LibraryFile{ID: 5, Added: o.History[0].OccurredAt.Add(-time.Hour), Languages: []string{"English"},
-		Quality: &starr.Quality{Quality: &starr.BaseQuality{ID: 30}, Revision: &starr.QualityRevision{Version: 1}}}
+		Quality: &starr.Quality{Quality: &starr.BaseQuality{ID: 30, Name: "Remux-1080p"}, Revision: &starr.QualityRevision{Version: 1}}}
 	o.History[0].ReleaseSource = "Search"
+	o.History[0].Languages = []controller.RadarrLanguage{{Name: "English"}, {Name: "Russian"}}
 	quality := controller.RadarrQualityModel{Quality: controller.RadarrQuality{ID: 30, Name: "Remux-1080p", Resolution: 1080}, Revision: &controller.RadarrQualityRevision{Version: 1}}
 	o.History[0].Quality = &quality
 	item := &o.ManualImports[0]
 	item.Rejections = []controller.RadarrManualImportRejection{{Code: controller.RejectionUnableToParse}}
 	var client profileClient
-	if err := json.Unmarshal([]byte(`{"upgradeAllowed":true,"items":[{"quality":{"id":30},"allowed":true}],"formatItems":[{"name":"Prefer with Russian","score":17}]}`), &client.profile); err != nil {
+	if err := json.Unmarshal([]byte(`{
+		"upgradeAllowed":true,
+		"items":[{"quality":{"id":30},"allowed":true}],
+		"formatItems":[{"name":"Prefer with English","score":50},{"name":"Prefer with Russian","score":17}]
+	}`), &client.profile); err != nil {
 		t.Fatal(err)
 	}
 	adapter := Adapter{Client: client}
@@ -54,7 +59,8 @@ func TestUnparseableMovieNeedsVerifiedImprovement(t *testing.T) {
 		want  string
 	}{
 		{nil, "no audio tracks detected"},
-		{[]string{"eng"}, "no verified improvement"},
+		{[]string{"eng"}, "No verified improvement"},
+		{[]string{"rus"}, "Cannot verify preferred English audio in the replacement"},
 		{[]string{"und"}, "1 track without language tags"},
 		{[]string{"xyz"}, "1 track with unrecognized language tags"},
 	} {
@@ -67,7 +73,10 @@ func TestUnparseableMovieNeedsVerifiedImprovement(t *testing.T) {
 	probe := controller.ProbeEvidence{Streams: []controller.ProbeStream{{Kind: &audio}, {Kind: &audio}}}
 	video = probe.VideoEvidence()
 	video.Width, video.Height = 1920, 1080
-	if _, err := r.verifyReplacement(cmd, video); err == nil || !strings.Contains(err.Error(), "2 tracks without language tags") {
+	_, err = r.verifyReplacement(cmd, video)
+	if err == nil || !strings.Contains(err.Error(), "Existing file — Remux-1080p, English") ||
+		!strings.Contains(err.Error(), "Replacement — Remux-1080p, 2 tracks without language tags") ||
+		!strings.Contains(err.Error(), "Radarr expected English, Russian at grab time (+17 language points") {
 		t.Fatalf("untagged replacement: %v", err)
 	}
 	o.Movie.File.Languages = []string{"Unknown"}

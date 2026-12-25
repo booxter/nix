@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/repair"
@@ -115,62 +114,39 @@ func (r authorizedRepair) verifyReplacement(command controller.RadarrManualImpor
 	if rev := quality.Revision; rev != nil {
 		next.Revision = &starr.QualityRevision{Version: rev.Version, Real: rev.Real, IsRepack: rev.IsRepack}
 	}
+	names, languages := verifiedLanguages(video.Audio)
 	blocked := func(reason string) (controller.RadarrManualImportCommand, error) {
-		message := fmt.Sprintf("Replacement blocked: %s → %s: %s", movie.File.QualityName(), next.Quality.Name, reason)
-		return controller.RadarrManualImportCommand{}, &repair.BlockedError{Reason: message}
+		message := replacementMessage(r.source.LocalSnapshot.Observation, next.Quality.Name, video, names, r.profile, reason)
+		return controller.RadarrManualImportCommand{}, &repair.BlockedError{Reason: "Replacement blocked: " + message}
 	}
 	// Cropped widescreen encodes can retain the full width but fewer lines.
 	resolution := int64(quality.Quality.Resolution)
 	if resolution <= 0 || video.Height <= 0 || (video.Height < resolution && video.Width < resolution*16/9) {
 		return blocked("cannot verify video resolution")
 	}
-	var names []string
-	command.File.Languages = nil
-	for _, code := range video.Audio {
-		language, ok := audioLanguages[code]
-		if ok && !slices.Contains(names, language.Name) {
-			names = append(names, language.Name)
-			command.File.Languages = append(command.File.Languages, language)
-		}
-	}
 	gain, err := r.profile.AudioGain(movie.File.Languages, names)
 	if err != nil {
-		return blocked(err.Error() + ". Replacement audio: " + replacementAudio(video.Audio, names))
+		return blocked(err.Error())
 	}
 	change := servarr.Replacement{Current: movie.File, Candidate: next, PreferredAudioGain: gain}
 	if err := change.Check(*r.profile); err != nil {
 		return blocked(err.Error())
 	}
+	command.File.Languages = languages
 	return command, nil
 }
 
-func replacementAudio(codes, languages []string) string {
-	if len(codes) == 0 {
-		return "no audio tracks detected"
-	}
-	var untagged, unsupported int
+func verifiedLanguages(codes []string) ([]string, []controller.RadarrLanguage) {
+	var names []string
+	var languages []controller.RadarrLanguage
 	for _, code := range codes {
-		if code == "" || code == "und" {
-			untagged++
-		} else if _, ok := audioLanguages[code]; !ok {
-			unsupported++
+		language, ok := audioLanguages[code]
+		if ok && !slices.Contains(names, language.Name) {
+			names = append(names, language.Name)
+			languages = append(languages, language)
 		}
 	}
-	parts := slices.Clone(languages)
-	if untagged > 0 {
-		parts = append(parts, trackCount(untagged)+" without language tags")
-	}
-	if unsupported > 0 {
-		parts = append(parts, trackCount(unsupported)+" with unrecognized language tags")
-	}
-	return strings.Join(parts, ", ")
-}
-
-func trackCount(count int) string {
-	if count == 1 {
-		return "1 track"
-	}
-	return fmt.Sprintf("%d tracks", count)
+	return names, languages
 }
 
 // Only stream tags count. A release title can list subtitle languages as audio.
