@@ -117,6 +117,7 @@ with subtest("a DELETE acknowledgement survives a confirmation outage and restar
 
     machine.succeed(
         f"rm {FIXTURE}/queue-unavailable",
+        f"touch {FIXTURE}/blocked",
         shlex.join(["date", "-s", pending["retryAt"]]),
     )
     assert find_job(machine, "radarr", "Example Movie", state="removed", view="history") == job
@@ -124,3 +125,11 @@ with subtest("a DELETE acknowledgement survives a confirmation outage and restar
     assert [row["id"] for row in json.loads(machine.succeed(queue))["records"]] == [
         UNFINISHED_QUEUE_ID
     ]
+
+with subtest("Radarr reconciles missing downloads across restarts"):
+    machine.succeed(
+        f"rm {FIXTURE}/removed {FIXTURE}/blocked",
+        "systemctl restart repairr.service",
+    )
+    check_removal_recovery(machine, "radarr", "Example Movie", job)
+    assert submitted_removals(machine) == [keep_release, block_release, block_release]

@@ -320,13 +320,22 @@ class Lidarr(BaseHTTPRequestHandler):
                 payload = album.library_tracks(int(query["albumReleaseId"][0]))
             case "/api/v1/manualimport" if query.get("artistId") == ["7"]:
                 payload = album.manual_imports(query["folder"][0])
+            case "/api/v1/blocklist":
+                entry = {
+                    "artistId": ARTIST["id"],
+                    "albumIds": [ALBUM["id"]],
+                    "sourceTitle": "Example Artist - Example Album [CD]",
+                    "indexer": "fixture",
+                    "date": "2026-11-03T12:00:00Z",
+                }
+                payload = page([entry] if Path("/run/lidarr-fixture/blocked").exists() else [])
             case "/api/v1/history" if query.get("eventType") == ["1"]:
                 payload = page(
                     [
                         {
                             "id": 89,
                             "eventType": "grabbed",
-                            "data": {"releaseSource": "Search"},
+                            "data": {"releaseSource": "Search", "indexer": "fixture"},
                             "date": "2026-09-22T12:00:00Z",
                             "albumId": ALBUM["id"],
                             "artistId": ARTIST["id"],
