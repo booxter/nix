@@ -476,6 +476,15 @@ def test_unifi_service_writes_secure_import_files(tmp_path: Path):
         validate_basename("../console")
 
 
+def test_observability_issues_once_per_selected_host():
+    managed, _, store = managed_service()
+    application = Application(managed, UnifiCertificateService(RecordingIssuer()))
+    args = ["--endpoint", "node", "--host", "a", "--host", "b", "--host", "a"]
+
+    assert run_observability(args, application=application) == 0
+    assert [host for host, *_ in store.calls] == ["a", "b"]
+
+
 def test_cli_routes_internal_and_observability_modes(capsys):
     managed, _, _ = managed_service()
     application = Application(

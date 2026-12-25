@@ -95,7 +95,9 @@ def observability_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Issue observability endpoint and client mTLS certificates."
     )
-    parser.add_argument("--host", required=True, help="inventory host name")
+    parser.add_argument(
+        "--host", required=True, action="append", help="inventory host (repeatable)"
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--endpoint", help="Prometheus mTLS endpoint name")
     mode.add_argument("--client", help="observability mTLS client identity")
@@ -165,7 +167,12 @@ def run_observability(
 ) -> int:
     arguments = observability_parser().parse_args(argv)
     current = application or Application.discover()
-    host = str(arguments.host)
+    for host in dict.fromkeys(arguments.host):
+        issue_observability(current, host, arguments)
+    return 0
+
+
+def issue_observability(current: Application, host: str, arguments: argparse.Namespace) -> None:
     ca_host = str(arguments.ca_host) if arguments.ca_host is not None else None
     if arguments.endpoint is not None:
         results = [
@@ -188,7 +195,6 @@ def run_observability(
         )
     for result in results:
         print(result.model_dump_json())
-    return 0
 
 
 def internal_main() -> int:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import shlex
 import tempfile
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import Protocol
 
@@ -123,7 +124,7 @@ class RemoteCertificateIssuer:
             raise ToolError(f"invalid certificate response from {ca_host}: {error}") from error
 
     def _copy_source(self, ca_host: str) -> Path:
-        source = archive_flake_source(self.runner, self.repo_root)
+        source = self._source
         # Tack's patched trees are store paths outside the flake source closure.
         # Resolve them from this exact archive before the CA evaluates it.
         patched = self.runner.run(
@@ -134,3 +135,8 @@ class RemoteCertificateIssuer:
             capture_output=False,
         )
         return source
+
+    @cached_property
+    def _source(self) -> Path:
+        # Use the same revision for every host even as encrypted files change.
+        return archive_flake_source(self.runner, self.repo_root)
