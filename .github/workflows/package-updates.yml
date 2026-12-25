@@ -16,7 +16,7 @@ on:
         required: false
         type: string
   schedule:
-    - cron: "30 7 * * *"
+    - cron: "30 7 * * 5"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
