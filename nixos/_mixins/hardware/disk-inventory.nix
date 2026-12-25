@@ -17,6 +17,11 @@ let
         bay_row = drive.row;
         bay_col = drive.column;
       };
+      # Match node_disk_info for presence and smartctl_device for endurance.
+      smartLabels = metricLabels {
+        serial_number = drive.serial;
+        model_name = drive.model;
+      };
       rating = drive.enduranceTB * 1000000000000;
       daily = builtins.div rating (365 * drive.lifetimeYears);
     in
@@ -24,8 +29,8 @@ let
       host_observability_disk_expected_info{${metricLabels (identity // location)}} 1
     ''
     + lib.optionalString (drive ? enduranceTB) ''
-      host_observability_disk_rated_bytes{${metricLabels identity}} ${toString rating}
-      host_observability_disk_daily_write_budget_bytes{${metricLabels identity}} ${toString daily}
+      host_observability_disk_rated_bytes{${smartLabels}} ${toString rating}
+      host_observability_disk_daily_write_budget_bytes{${smartLabels}} ${toString daily}
     '';
 
   # Expectations must survive the disappearance of the corresponding device.

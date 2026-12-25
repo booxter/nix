@@ -116,12 +116,18 @@ tests:
       - eval_time: 180m
         alertname: SSDWearHigh
 
-  # Replacing a rated drive with an unknown capacity retires its budget.
+  # A different serial in the same slot must not inherit the old budget.
   - interval: 1m
     input_series:
+      - series: 'host_observability_disk_rated_bytes{scrape_profile="node",instance="frame",serial_number="SSD",model_name="WD_BLACK SN7100 1TB"}'
+        values: "600000000000000x240"
+      - series: 'host_observability_disk_daily_write_budget_bytes{scrape_profile="node",instance="frame",serial_number="SSD",model_name="WD_BLACK SN7100 1TB"}'
+        values: "328767123287x240"
+      - series: 'host_observability_disk_daily_write_budget_bytes{scrape_profile="node",instance="beast",serial_number="B",model_name="Samsung SSD 990 EVO Plus 1TB"}'
+        values: "200000000000x240"
       - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0",protocol="NVMe",serial_number="SSD",model_name="WD_BLACK SN7100 1TB"}'
         values: "1x180 stale"
-      - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0",protocol="NVMe",serial_number="NEW",model_name="WD_BLACK SN7100 2TB"}'
+      - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="frame",device="nvme0",protocol="NVMe",serial_number="NEW",model_name="WD_BLACK SN7100 1TB"}'
         values: "_x181 1x60"
       - series: 'smartctl_device{scrape_profile="hardware",component="smartctl",instance="beast",device="nvme0",protocol="NVMe",serial_number="B",model_name="Samsung SSD 990 EVO Plus 1TB"}'
         values: "1x240"
@@ -132,7 +138,7 @@ tests:
         expr: floor(ssd:daily_write_budget_bytes)
         exp_samples:
           - labels: '{instance="beast",device="nvme0",serial_number="B",model_name="Samsung SSD 990 EVO Plus 1TB"}'
-            value: 328767123287
+            value: 200000000000
     alert_rule_test:
       - eval_time: 59m
         alertname: SSDRatedEnduranceConsumed

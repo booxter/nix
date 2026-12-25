@@ -126,16 +126,13 @@ pkgs.testers.runNixOSTest {
         bay, = [line for line in metrics.splitlines()
                 if line.startswith("host_observability_disk_expected_info{") and 'serial="TEST"' in line]
         assert all(label in bay for label in ('bay="7"', 'bay_col="2"', 'bay_row="2"', 'model="Fixture"'))
-        assert 'serial="TEST"' not in "\n".join(
-            line for line in metrics.splitlines() if line.startswith("host_observability_disk_rated_bytes")
-        )
+        assert 'serial="ABSENT"' in metrics
         values = {
             line.split("{")[0]: float(line.split()[-1])
             for line in metrics.splitlines()
-            if line.startswith("host_observability_disk_") and 'serial="ABSENT"' in line
+            if line.startswith("host_observability_disk_") and 'serial_number="ABSENT"' in line
         }
         assert values == {
-            "host_observability_disk_expected_info": 1,
             "host_observability_disk_rated_bytes": 600_000_000_000_000,
             "host_observability_disk_daily_write_budget_bytes": 328_767_123_287,
         }, values

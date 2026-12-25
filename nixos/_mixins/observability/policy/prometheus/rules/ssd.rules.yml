@@ -14,12 +14,15 @@ groups:
         expr: rate(ssd:bytes_written_total[15m])
       - record: ssd:written_bytes:increase1d
         expr: increase(ssd:bytes_written_total[1d])
-      # Both 1 TB models have a five-year, 600 TBW warranty. Match capacity
-      # as well as model so replacements never inherit a slot's old budget.
+      # A replacement retains generic monitoring but must have its own rating.
       - record: ssd:rated_bytes
-        expr: ssd:info{model_name=~"Samsung SSD 990 EVO Plus 1TB|WD_BLACK SN7100 1TB"} * 600e12
+        expr: |
+          ssd:info * on(instance,serial_number,model_name) group_left
+            host_observability_disk_rated_bytes{scrape_profile="node"}
       - record: ssd:daily_write_budget_bytes
-        expr: ssd:rated_bytes / (5 * 365)
+        expr: |
+          ssd:info * on(instance,serial_number,model_name) group_left
+            host_observability_disk_daily_write_budget_bytes{scrape_profile="node"}
       - alert: SSDWearHigh
         expr: ssd:percentage_used >= 80
         for: 1h
