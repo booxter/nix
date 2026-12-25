@@ -1,10 +1,12 @@
 {
   config,
+  fleetInventory,
   lib,
   pkgs,
   ...
 }:
 let
+  disks = fleetInventory.disks.${config.networking.hostName} or { };
   cfg = config.host.hardware.storage.diskBays;
   textfileDir =
     config.host.observability.nodeExporter.textfile.periodicProducers.disk-bay-exporter.directory;
@@ -25,7 +27,11 @@ let
   }) cfg.mapping;
 in
 {
-  config = lib.mkIf (cfg != null) {
+  config = lib.mkIf (disks ? layout) {
+    host.hardware.storage.diskBays = disks.layout // {
+      mapping = builtins.filter (drive: drive ? bay) disks.drives;
+    };
+
     assertions = [
       {
         assertion = cfg.mapping != [ ];

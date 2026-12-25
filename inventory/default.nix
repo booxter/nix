@@ -22,6 +22,7 @@ in
   builders = import ./builders.nix { inherit lib; };
   builderSigningKeys = import ./builders/signing-keys { inherit lib; };
   dashboard = import ./dashboard.nix;
+  disks = import ./disks.nix { inherit lib; };
   inherit hosts;
   inherit ssh;
   observability = import ./observability.nix { inherit hosts lib; };
