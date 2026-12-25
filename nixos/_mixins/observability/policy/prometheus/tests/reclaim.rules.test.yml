@@ -1,0 +1,35 @@
+rule_files:
+  - ../rules/reclaim.rules.yml
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'cgroup_memory_active_anon_bytes{instance="prx1-lab",cgroup="qemu.slice/100.scope"}'
+        values: "90 90 10 stale"
+      - series: 'cgroup_memory_inactive_anon_bytes{instance="prx1-lab",cgroup="qemu.slice/100.scope"}'
+        values: "10 10 10 stale"
+      - series: 'cgroup_memory_anon_bytes{instance="prx1-lab",cgroup="qemu.slice/100.scope"}'
+        values: "40 40 40 stale"
+      - series: 'cgroup_memory_shmem_bytes{instance="prx1-lab",cgroup="qemu.slice/100.scope"}'
+        values: "5 5 5 stale"
+      - series: 'cgroup_memory_swapcached_bytes{instance="prx1-lab",cgroup="qemu.slice/100.scope"}'
+        values: "15 stale _ _"
+    promql_expr_test:
+      - expr: memory_reclaim_bytes
+        eval_time: 0s
+        exp_samples:
+          - labels: 'memory_reclaim_bytes{instance="prx1-lab",cgroup="qemu.slice/100.scope",kind="unmapped_anon"}'
+            value: 40
+      - expr: memory_reclaim_bytes
+        eval_time: 15s
+        exp_samples:
+          - labels: 'memory_reclaim_bytes{instance="prx1-lab",cgroup="qemu.slice/100.scope",kind="unmapped_anon"}'
+            value: 55
+      - expr: memory_reclaim_bytes
+        eval_time: 30s
+        exp_samples:
+          - labels: 'memory_reclaim_bytes{instance="prx1-lab",cgroup="qemu.slice/100.scope",kind="unmapped_anon"}'
+            value: 0
+      - expr: memory_reclaim_bytes
+        eval_time: 45s
+        exp_samples: []

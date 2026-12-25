@@ -1,0 +1,18 @@
+groups:
+  - name: vm-memory-reclaim
+    interval: 15s
+    rules:
+      # Match Senpai's retained anonymous memory estimate. Older kernels
+      # omit swapcached. Never fill in absent guests with zeroes.
+      - record: memory_reclaim_bytes
+        labels:
+          kind: unmapped_anon
+        expr: |
+          clamp_min(
+            cgroup_memory_active_anon_bytes{cgroup=~"qemu[.]slice/[^/]+[.]scope"}
+            + cgroup_memory_inactive_anon_bytes
+            - cgroup_memory_anon_bytes
+            - cgroup_memory_shmem_bytes
+            - (cgroup_memory_swapcached_bytes or 0 * cgroup_memory_anon_bytes),
+            0
+          )
