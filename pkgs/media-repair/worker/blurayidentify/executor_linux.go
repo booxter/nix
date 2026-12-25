@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/booxter/nix-config/media-repair/internal/mkvmerge"
+	"github.com/booxter/nix-config/media-repair/worker/blurayview"
 	workercontracts "github.com/booxter/nix-config/media-repair/worker/contracts"
 	"github.com/booxter/nix-config/media-repair/worker/mediafile"
 )
@@ -54,8 +55,13 @@ func (executor *Executor) Execute(
 	if err != nil {
 		return failure(request.RequestID, reasonForError(err))
 	}
+	view, err := blurayview.Open(path)
+	if err != nil {
+		return failure(request.RequestID, workercontracts.BlurayIdentifyFailureResponseV1Reason("invalid_path"))
+	}
+	defer view.Close()
 	details, identifyErr := executor.identifier.Identify(ctx, mkvmerge.Target{
-		Path: path, ExpectedFingerprint: request.ExpectedFingerprint,
+		Path: view.Playlist, ExpectedFingerprint: request.ExpectedFingerprint,
 	})
 	if err := executor.files.Verify(media, request.ExpectedFingerprint); err != nil {
 		return failure(request.RequestID, reasonForError(err))
@@ -73,28 +79,29 @@ func (executor *Executor) Execute(
 		}
 		return failure(request.RequestID, workercontracts.BlurayIdentifyFailureResponseV1Reason("identification_error"))
 	}
-	clipNames, tracks, err := wireDetails(path, details)
+	clipNames, tracks, err := wireDetails(view.Playlist, details)
 	if err != nil {
 		return failure(request.RequestID, workercontracts.BlurayIdentifyFailureResponseV1Reason("invalid_output"))
 	}
 	return workercontracts.BlurayIdentifyResponseV1{
 		Kind: workercontracts.ProbeResponseSucceeded,
 		Success: &workercontracts.BlurayIdentifySuccessV1{
-			SchemaVersion: workercontracts.RadarrRepairWorkerV1,
-			Operation:     workercontracts.IdentifyBlurayV1,
-			RequestID:     request.RequestID,
-			Status:        workercontracts.Ok,
-			DurationMS:    details.DurationMS,
-			ChapterCount:  int64(details.Chapters),
-			ClipNames:     clipNames,
-			Tracks:        tracks,
+			SchemaVersion:   workercontracts.RadarrRepairWorkerV1,
+			Operation:       workercontracts.IdentifyBlurayV1,
+			RequestID:       request.RequestID,
+			Status:          workercontracts.Ok,
+			DurationMS:      details.DurationMS,
+			ChapterCount:    int64(details.Chapters),
+			StreamDirectory: view.StreamDirectory,
+			ClipNames:       clipNames,
+			Tracks:          tracks,
 		},
 	}
 }
 
 func wireDetails(path string, details mkvmerge.Playlist) ([]string, []workercontracts.BlurayTrackV1, error) {
 	streamDir := filepath.Join(filepath.Dir(filepath.Dir(path)), "STREAM")
-	if len(details.ClipPaths) == 0 || len(details.Tracks) == 0 || len(details.Tracks) > 32 {
+	if len(details.ClipPaths) == 0 || len(details.Tracks) == 0 || len(details.Tracks) > mkvmerge.MaxTracks {
 		return nil, nil, fmt.Errorf("Blu-ray identification is incomplete")
 	}
 	clipNames := make([]string, 0, len(details.ClipPaths))

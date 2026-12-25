@@ -42,6 +42,10 @@
         "name": "English"
       }
     ],
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "DTS-HD MA"
+    },
     "movieId": 42,
     "quality": {
       "quality": {

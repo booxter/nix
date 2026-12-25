@@ -55,7 +55,7 @@ func (client *Client) Identify(
 	if response.Success == nil {
 		return mkvmerge.Playlist{}, &Failure{Kind: FailureInvalidResponse}
 	}
-	streamDir := filepath.Join(filepath.Dir(filepath.Dir(target.Path)), "STREAM")
+	streamDir := filepath.Join(filepath.Dir(filepath.Dir(target.Path)), response.Success.StreamDirectory)
 	playlist := mkvmerge.Playlist{
 		DurationMS: response.Success.DurationMS,
 		Chapters:   int(response.Success.ChapterCount),

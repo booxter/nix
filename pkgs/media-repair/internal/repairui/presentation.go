@@ -8,6 +8,7 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/planning"
+	"github.com/booxter/nix-config/media-repair/internal/repairradarr"
 )
 
 const plannerFallback = "The planner could not produce a valid decision within its attempt limit."
@@ -59,6 +60,10 @@ func present(job jobs.Job) item {
 	}
 
 	switch {
+	case job.Outcome == jobs.OutcomeBlocklistUnconfirmed:
+		view.Status = "Blocklist unconfirmed"
+		view.Explanation = job.Reason
+		view.NextStep = "Check the release in " + string(job.Service) + " and block it if needed. Dismissing this warning only moves it to history."
 	case job.State == jobs.Imported || job.State == jobs.Removed || job.State == jobs.Running || job.State == jobs.Importing:
 		view.Status = stateLabel(job.State)
 		view.Explanation = job.Reason
@@ -85,13 +90,16 @@ func present(job jobs.Job) item {
 		view.Status = stateLabel(job.State)
 		view.Explanation = job.Reason
 	case strings.HasPrefix(job.Reason, "Replacement blocked: "):
+		view.Outcome = "replacement_blocked"
 		view.Status = "Kept existing file"
-		view.Explanation = strings.TrimPrefix(job.Reason, "Replacement blocked: ")
+		view.Explanation = repairradarr.ReplacementExplanation(job)
 	case strings.HasSuffix(job.Reason, "unproved_replacement"):
+		view.Outcome = "replacement_blocked"
 		view.Status = "Kept existing file"
 		view.Explanation = "Radarr could not verify an upgrade when this repair ran."
 		view.NextStep = "Request reconsideration to compare the current files."
 	case strings.HasSuffix(job.Reason, "superseded_replacement"):
+		view.Outcome = "replacement_blocked"
 		view.Status = "Kept existing file"
 		view.Explanation = "Radarr rejected the upgrade."
 	case view.Outcome == jobs.OutcomeEvidenceChanged:
@@ -127,7 +135,7 @@ func present(job jobs.Job) item {
 			if view.Outcome == jobs.OutcomePlannerFailed {
 				view.Explanation = "The previous planning attempt ended without a usable decision."
 			} else if view.Outcome == jobs.OutcomeInterrupted {
-				view.Explanation = "The repair was interrupted before an import was submitted."
+				view.Explanation = view.Attention.Text
 			}
 		default:
 			view.Explanation = view.Decision.Explanation

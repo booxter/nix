@@ -14,6 +14,43 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
+func TestObserveRecoversPreviouslyInterruptedPreparation(t *testing.T) {
+	ctx := t.Context()
+	store := openStore(t, filepath.Join(t.TempDir(), "jobs.db"))
+	for _, submitted := range []bool{false, true} {
+		// Restore the state written by a daemon that asked before every retry.
+		job := Job{
+			Service: Radarr, QueueID: 10, DownloadID: "movie", InQueue: true,
+			State: Failed, Outcome: OutcomeInterrupted, AttemptQuestion: planning.ResumeRepair(),
+			Evidence: json.RawMessage(`{"files":["movie"]}`), Plan: json.RawMessage(`{"action":"remux_bluray_v1"}`),
+		}
+		if submitted {
+			job.QueueID++
+		}
+		if err := store.db.Create(&job).Error; err != nil {
+			t.Fatal(err)
+		}
+		attempt := Attempt{JobID: job.ID, Number: 1, State: Failed, Outcome: OutcomeInterrupted, Plan: job.Plan}
+		if submitted {
+			attempt.ImportStartedAt = time.Now().UTC()
+		}
+		if err := store.db.Create(&attempt).Error; err != nil {
+			t.Fatal(err)
+		}
+		got, err := store.Observe(ctx, job)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if submitted {
+			if got.State != Failed {
+				t.Fatal("restarted a possible import")
+			}
+		} else if got.State != Ready || got.AttemptQuestion != nil {
+			t.Fatalf("did not recover interrupted remux: %+v", got)
+		}
+	}
+}
+
 func TestAttemptsSurviveRestartAndKeepJobStateInSync(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "jobs.db")

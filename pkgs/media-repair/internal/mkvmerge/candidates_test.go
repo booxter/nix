@@ -61,6 +61,23 @@ func TestFeatureCandidatesPreservePlaylistAlternatives(t *testing.T) {
 	}
 }
 
+func TestLowercaseStreamKeepsOriginalClipIdentity(t *testing.T) {
+	t.Parallel()
+	const clip = "BDMV/stream/00000.m2ts"
+	const playlist = "BDMV/PLAYLIST/00000.mpls"
+	inventory := testInventory("/disc", playlist, clip)
+	if !HasBluRayStructure(inventory) {
+		t.Fatal("missed a disc with a lowercase stream directory")
+	}
+	identifier := fixtureIdentifier{
+		"/disc/" + playlist: {DurationMS: 90 * 60 * 1000, ClipPaths: []string{"/disc/" + clip}},
+	}
+	candidates, err := ListFeaturePlaylists(context.Background(), inventory, identifier)
+	if err != nil || len(candidates) != 1 || candidates[0].ClipFileIDs[0] != clip {
+		t.Fatalf("lowercase disc candidates = %v, error = %v", candidates, err)
+	}
+}
+
 func TestRejectsClipOutsideDownload(t *testing.T) {
 	t.Parallel()
 	root := "/disc"

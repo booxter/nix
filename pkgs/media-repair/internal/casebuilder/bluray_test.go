@@ -28,6 +28,13 @@ func TestBluRayCapabilitiesKeepDistinctChapterPlaylists(t *testing.T) {
 			{Kind: "audio", Codec: "DTS-HD Master Audio", Language: "eng"},
 		},
 	}
+	// A feature with 13 audio streams and 30 subtitle streams has 44 tracks.
+	for len(main.Tracks) < 14 {
+		main.Tracks = append(main.Tracks, mkvmerge.Track{Kind: "audio", Codec: "AC-3"})
+	}
+	for len(main.Tracks) < 44 {
+		main.Tracks = append(main.Tracks, mkvmerge.Track{Kind: "subtitles", Codec: "PGS"})
+	}
 	plain := main
 	plain.Chapters = 1
 	chaptered := main
@@ -49,7 +56,7 @@ func TestBluRayCapabilitiesKeepDistinctChapterPlaylists(t *testing.T) {
 			capability.PlaylistFileID == nil ||
 			*capability.PlaylistFileID != string(candidates[index].PlaylistFileID) ||
 			len(capability.ClipFileIDS) != 1 || capability.ClipFileIDS[0] != string(clipID) ||
-			len(capability.Tracks) != 2 {
+			len(capability.Tracks) != 44 {
 			t.Fatalf("playlist capability %d = %v", index, capability)
 		}
 	}

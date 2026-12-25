@@ -232,6 +232,9 @@ func (scheduler *Scheduler) removeRequested(ctx context.Context) error {
 
 		removeErr := scheduler.Service.Remove(ctx, requested)
 		storeErr := scheduler.Store.FinishRemoval(context.WithoutCancel(ctx), requested, removeErr, scheduler.Now())
+		if errors.Is(removeErr, jobs.ErrRemovalAbsent) {
+			removeErr = nil
+		}
 		if err := errors.Join(removeErr, storeErr); err != nil {
 			failures = append(failures, fmt.Errorf("job %d: %w", id, err))
 		}

@@ -17,6 +17,7 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/ffprobe"
 	"github.com/booxter/nix-config/media-repair/internal/mkvmerge"
 	"github.com/booxter/nix-config/media-repair/internal/remuxverification"
+	"github.com/booxter/nix-config/media-repair/worker/blurayview"
 	"github.com/booxter/nix-config/media-repair/worker/mediafile"
 	"github.com/booxter/nix-config/media-repair/worker/mediaremux"
 	"github.com/gowebpki/jcs"
@@ -122,13 +123,42 @@ func (executor *Executor) Stage(
 	if err != nil {
 		return Result{}, err
 	}
-	inputs, playlistPath, err := executor.openAndIdentify(ctx, spec)
+	inputs, paths, err := executor.openInputs(spec)
 	if err != nil {
 		return Result{}, err
 	}
 	defer closeFiles(inputs)
 
-	return executor.stage(ctx, spec, artifactID, playlistPath, inputs)
+	view, err := blurayview.Open(paths[0])
+	if err != nil {
+		return Result{}, err
+	}
+	defer view.Close()
+
+	// Compare the exact paths mkvmerge sees while retaining the original
+	// descriptors and fingerprints for all source verification.
+	for i, path := range paths[1:] {
+		if filepath.Base(filepath.Dir(path)) != view.StreamDirectory {
+			return Result{}, fmt.Errorf("Blu-ray stream directory changed")
+		}
+		paths[i+1] = filepath.Join(filepath.Dir(filepath.Dir(view.Playlist)), "STREAM", filepath.Base(path))
+	}
+	details, err := executor.identifier.Identify(ctx, mkvmerge.Target{
+		Path: view.Playlist, ExpectedFingerprint: spec.Playlist.ExpectedFingerprint,
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	if details.DurationMS != spec.ExpectedDurationMS ||
+		details.Chapters != spec.ExpectedChapterCount ||
+		!reflect.DeepEqual(details.Tracks, spec.ExpectedTracks) ||
+		!slices.Equal(details.ClipPaths, paths[1:]) {
+		return Result{}, fmt.Errorf("Blu-ray playlist metadata changed")
+	}
+	if err := executor.verifyInputs(spec, inputs); err != nil {
+		return Result{}, err
+	}
+	return executor.stage(ctx, spec, artifactID, view.Playlist, inputs)
 }
 
 func (executor *Executor) stage(
@@ -160,10 +190,7 @@ func (executor *Executor) stage(
 	}, nil
 }
 
-func (executor *Executor) openAndIdentify(
-	ctx context.Context,
-	spec Specification,
-) ([]*os.File, string, error) {
+func (executor *Executor) openInputs(spec Specification) ([]*os.File, []string, error) {
 	sources := append([]Source{spec.Playlist}, spec.Clips...)
 	opened := make([]*os.File, 0, len(sources))
 	paths := make([]string, 0, len(sources))
@@ -173,38 +200,22 @@ func (executor *Executor) openAndIdentify(
 		)
 		if err != nil {
 			closeFiles(opened)
-			return nil, "", err
+			return nil, nil, err
 		}
 		opened = append(opened, media)
 		info, err := media.Stat()
 		if err != nil || info.Size() != source.SizeBytes {
 			closeFiles(opened)
-			return nil, "", fmt.Errorf("Blu-ray source size changed")
+			return nil, nil, fmt.Errorf("Blu-ray source size changed")
 		}
 		path, err := executor.files.AbsolutePath(spec.RootID, source.PathComponents)
 		if err != nil {
 			closeFiles(opened)
-			return nil, "", err
+			return nil, nil, err
 		}
 		paths = append(paths, path)
 	}
-	details, err := executor.identifier.Identify(ctx, mkvmerge.Target{
-		Path: paths[0], ExpectedFingerprint: spec.Playlist.ExpectedFingerprint,
-	})
-	if err == nil && (details.DurationMS != spec.ExpectedDurationMS ||
-		details.Chapters != spec.ExpectedChapterCount ||
-		!reflect.DeepEqual(details.Tracks, spec.ExpectedTracks) ||
-		!slices.Equal(details.ClipPaths, paths[1:])) {
-		err = fmt.Errorf("Blu-ray playlist metadata changed")
-	}
-	if err == nil {
-		err = executor.verifyInputs(spec, opened)
-	}
-	if err != nil {
-		closeFiles(opened)
-		return nil, "", err
-	}
-	return opened, paths[0], nil
+	return opened, paths, nil
 }
 
 func (executor *Executor) verifyInputs(spec Specification, opened []*os.File) error {
@@ -235,7 +246,7 @@ func validateSpecification(spec Specification) error {
 		spec.ExpectedDurationMS > 7*24*60*60*1_000 ||
 		spec.ExpectedChapterCount < 0 || spec.ExpectedChapterCount > 4096 ||
 		len(spec.Clips) == 0 || len(spec.Clips) > 1024 ||
-		len(spec.ExpectedTracks) == 0 || len(spec.ExpectedTracks) > 32 {
+		len(spec.ExpectedTracks) == 0 || len(spec.ExpectedTracks) > mkvmerge.MaxTracks {
 		return fmt.Errorf("invalid Blu-ray remux specification")
 	}
 	parts := spec.Playlist.PathComponents
@@ -250,7 +261,7 @@ func validateSpecification(spec Specification) error {
 	for _, clip := range spec.Clips {
 		path := clip.PathComponents
 		if len(path) != len(parts) || !slices.Equal(path[:len(disc)], disc) ||
-			path[len(path)-3] != "BDMV" || path[len(path)-2] != "STREAM" ||
+			path[len(path)-3] != "BDMV" || !mkvmerge.StreamDirectory(path[len(path)-2]) ||
 			!mkvmerge.NumberedClip(path[len(path)-1]) || !validSource(clip) ||
 			clip.SizeBytes > math.MaxInt64-sourceBytes {
 			return fmt.Errorf("invalid Blu-ray clip input")

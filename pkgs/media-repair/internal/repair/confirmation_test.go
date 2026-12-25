@@ -8,6 +8,42 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
+func TestConfirmationAtHistoryPrecision(t *testing.T) {
+	second := time.Date(2026, 12, 24, 21, 18, 14, 0, time.UTC)
+	attempt := jobs.Attempt{
+		ImportStartedAt: second.Add(491 * time.Millisecond),
+		HistoryIDBefore: 10,
+	}
+	target := ImportTarget{
+		PreviousFileID: 7, CurrentFileID: 8,
+		Matches: func(servarr.ImportedFile) bool { return true },
+	}
+	for _, test := range []struct {
+		name string
+		when time.Time
+		id   int64
+		want bool
+	}{
+		{"whole second", second, 11, true},
+		{"previous second", second.Add(-time.Second), 11, false},
+		{"earlier precise event", attempt.ImportStartedAt.Add(-time.Millisecond), 11, false},
+		{"already seen", second, 10, false},
+		{"later precise event", attempt.ImportStartedAt.Add(time.Millisecond), 11, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, file := range []servarr.ImportedFile{{MovieFileID: 8}, {TrackID: 1, TrackFileID: 8}} {
+				file.HistoryID = test.id
+				file.OccurredAt = test.when
+				evidence := ImportEvidence{Targets: []ImportTarget{target}, History: []servarr.ImportedFile{file}}
+				files, err := evidence.confirmedFiles(attempt)
+				if err != nil || (len(files) == 1) != test.want {
+					t.Errorf("history %+v: confirmed %v, error %v", file, files, err)
+				}
+			}
+		})
+	}
+}
+
 func TestReplacementWaitsForNewCatalogFile(t *testing.T) {
 	for _, file := range []servarr.ImportedFile{{MovieFileID: 8}, {TrackID: 1, TrackFileID: 8}} {
 		for _, id := range []int64{0, 7, 8, 9} {

@@ -149,7 +149,7 @@ def import_record(
 def import_history() -> dict[str, object]:
     # The older entry matches the movie, download and path but predates this repair.
     records = [import_record(50, 7, str(VIDEO), "2026-11-01T09:00:00Z")]
-    if UPGRADE:
+    if UPGRADE or (FIXTURE / "queue-hidden").exists() or (FIXTURE / "removed").exists():
         records.append(
             {
                 "id": 49,
@@ -159,7 +159,7 @@ def import_history() -> dict[str, object]:
                 "sourceTitle": VIDEO.parent.name,
                 "downloadId": COMPLETED_ID,
                 "quality": QUALITY,
-                "data": {"releaseSource": "Search"},
+                "data": {"releaseSource": "Search", "indexer": "fixture"},
             }
         )
     if IMPORTS:
@@ -205,6 +205,19 @@ def library_movie() -> dict[str, object]:
     }
 
 
+def blocklist() -> dict[str, object]:
+    if not (FIXTURE / "blocked").exists():
+        return page()
+    return page(
+        {
+            "movieId": 42,
+            "sourceTitle": VIDEO.parent.name,
+            "indexer": "fixture",
+            "date": "2026-11-03T12:00:00Z",
+        }
+    )
+
+
 def response_for(path: str, query: dict[str, list[str]]) -> object | None:
     if path == "/fixture/removals":
         return REMOVALS
@@ -223,6 +236,8 @@ def response_for(path: str, query: dict[str, list[str]]) -> object | None:
             "items": [{**QUALITY, "allowed": True}],
             "formatItems": [{"name": "Prefer with Russian", "score": 17}],
         }
+    if path == "/api/v3/blocklist":
+        return blocklist()
     if path == "/api/v3/movie/42":
         return library_movie()
     # When a queue entry loses its movie ID, Repairr searches by download ID alone.
@@ -286,7 +301,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        IMPORTS.append(SubmittedImport(request, datetime.now(UTC).isoformat()))
+        IMPORTS.append(SubmittedImport(request, datetime.now(UTC).isoformat(timespec="seconds")))
         if (FIXTURE / "drop-reply").exists():
             # The command is already recorded. Close without sending HTTP headers.
             self.close_connection = True

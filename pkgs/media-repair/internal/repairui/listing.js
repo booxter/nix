@@ -1,5 +1,5 @@
 /* global document, window, URL, fetch */
-import { answerForm } from "./actions.js";
+import { answerForm, reconsiderForm } from "./actions.js";
 import { element, timestamp } from "./dom.js";
 
 function jobLink(job, label) {
@@ -18,6 +18,7 @@ function inboxItem(job) {
     article.append(element("details", {}, element("summary", {}, "Inspection problem"),
       element("p", {}, job.inspectionError)));
   }
+  if (job.actions.reconsider && !job.pendingAction) article.append(reconsiderForm(job));
 
   const links = element("div", { class: "item-links" }, jobLink(job, "Details"));
   if (job.actions.remove) {
@@ -29,6 +30,40 @@ function inboxItem(job) {
       element("summary", {}, "Download name"), element("p", {}, job.title)));
   }
   return article;
+}
+
+const reviewGroups = [
+  ["technical", "Technical failures", "Inspection, planning or import stopped. Check the error before retrying."],
+  ["incomplete_release", "Incomplete releases", "The download is missing some or all of the required tracks."],
+  ["unsupported_repair", "Unsupported repairs", "Repairr could not find a supported way to import these files."],
+  ["unsafe_to_repair", "Unsafe mappings", "The files could not be matched safely to the library."],
+  ["replacement_blocked", "Unverified replacements", "Repairr kept the existing files because it could not confirm an upgrade."],
+  ["other", "Other stops", "Review the reason for each stop before trying again."],
+];
+
+function inboxSection(id, title, count) {
+  return element("section", { id }, element("h2", {}, title, element("span", { class: "count" }, count)));
+}
+
+function showInbox(inbox, jobs, searching) {
+  const questions = jobs.filter(job => job.inboxGroup === "input");
+  const input = inboxSection("input", "Needs your input", questions.length);
+  input.append(...questions.map(inboxItem));
+  const review = inboxSection("review", "Needs review", jobs.length - questions.length);
+  for (const [key, title, description] of reviewGroups) {
+    const items = jobs.filter(job => job.inboxGroup === key);
+    if (!items.length) continue;
+    const group = element("details", { class: "review-group" },
+      element("summary", {}, title, element("span", { class: "count" }, items.length)),
+      element("p", { class: "view-description" }, description),
+      ...items.map(inboxItem));
+    group.open = key === "technical" || searching;
+    review.append(group);
+  }
+  inbox.append(input, review);
+  // The browser may have tried to follow the fragment before the API returned.
+  if (window.location.hash === "#review") review.scrollIntoView();
+  if (window.location.hash === "#input") input.scrollIntoView();
 }
 
 function activityRow(job) {
@@ -48,8 +83,8 @@ async function loadListing(list) {
     if (!response.ok) throw new Error();
     const jobs = await response.json();
     const inbox = list.querySelector(".action-inbox");
-    const inboxCount = document.querySelector('[data-count="inbox"]');
-    if (inboxCount) inboxCount.textContent = response.headers.get("X-Inbox-Count");
+    document.querySelector('[data-count="input"]').textContent = response.headers.get("X-Input-Count");
+    document.querySelector('[data-count="review"]').textContent = response.headers.get("X-Review-Count");
 
     const query = url.searchParams.get("q")?.trim();
     status.className = "result-count";
@@ -64,7 +99,7 @@ async function loadListing(list) {
         list.append(element("p", { class: "empty" }, "No entries match this view."));
       }
     } else if (inbox) {
-      inbox.append(...jobs.map(inboxItem));
+      showInbox(inbox, jobs, Boolean(query));
     } else {
       list.querySelector("tbody").append(...jobs.map(activityRow));
       list.querySelector(".table-wrap").hidden = false;

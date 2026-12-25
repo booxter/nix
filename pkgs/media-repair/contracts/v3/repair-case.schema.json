@@ -42,7 +42,7 @@
           "items": {
             "$ref": "#/$defs/blurayTrack"
           },
-          "maxItems": 32,
+          "maxItems": 64,
           "minItems": 1,
           "type": "array"
         }
@@ -1265,7 +1265,7 @@
           "items": {
             "$ref": "#/$defs/mediaStream"
           },
-          "maxItems": 32,
+          "maxItems": 64,
           "minItems": 1,
           "type": "array"
         }

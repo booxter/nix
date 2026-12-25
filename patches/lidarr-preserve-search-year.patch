@@ -1,0 +1,21 @@
+The criteria regex only captures artist and album. Keep the normal parser's
+date so searches for identically named albums (such as Violin Concertos)
+still pass through Lidarr's usual year matching rules.
+
+--- a/src/NzbDrone.Core/Parser/Parser.cs
++++ b/src/NzbDrone.Core/Parser/Parser.cs
+@@ -378,6 +378,14 @@
+ 
+                         if (result != null)
+                         {
++                            var original = ParseAlbumTitle(title);
++                            if (original?.ReleaseYear != null)
++                            {
++                                result.ReleaseYear = original.ReleaseYear;
++                                result.ReleaseDate = original.ReleaseDate;
++                                result.YearConfidence = original.YearConfidence;
++                            }
++
+                             result.Quality = QualityParser.ParseQuality(title, null, 0);
+                             Logger.Debug("Quality parsed: {0}", result.Quality);
+ 

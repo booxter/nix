@@ -65,7 +65,7 @@ func bindBluRayCapabilities(
 }
 
 func mapBluRayTracks(tracks []mkvmerge.Track) ([]contracts.TrackElement, error) {
-	if len(tracks) == 0 || len(tracks) > 32 {
+	if len(tracks) == 0 || len(tracks) > mkvmerge.MaxTracks {
 		return nil, fmt.Errorf("Blu-ray playlist has an invalid track count")
 	}
 	mapped := make([]contracts.TrackElement, 0, len(tracks))

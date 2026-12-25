@@ -24,6 +24,10 @@ type removalQueue struct {
 	removals          int
 }
 
+func (queue *removalQueue) Blocklisted(context.Context, string) (bool, error) {
+	return queue.blocklisted, nil
+}
+
 func (queue *removalQueue) InspectRemoval(context.Context, jobs.QueueKey) (jobs.InspectedCase, error) {
 	return jobs.InspectedCase{Fingerprint: queue.fingerprint}, nil
 }
@@ -158,7 +162,7 @@ func TestCompleteLibraryKeepsUpgradeUntilImportConfirmed(t *testing.T) {
 	}
 }
 
-func TestAbsentDownloadCompletesOnlyAutomaticCleanup(t *testing.T) {
+func TestAbsentDownloadCompletesOnlyAutomaticCleanupImmediately(t *testing.T) {
 	ctx := t.Context()
 	engine, adapter, ready := readyJobFixture(t, jobs.Radarr)
 	queue := &removalQueue{}
@@ -180,8 +184,8 @@ func TestAbsentDownloadCompletesOnlyAutomaticCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := scheduler.removeRequested(ctx); !errors.Is(err, errQueueItemAbsent) {
-		t.Fatalf("expected an absent operator target, got %v", err)
+	if err := scheduler.removeRequested(ctx); err != nil {
+		t.Fatal(err)
 	}
 	waiting := readRemovalJob(t, scheduler, job.ID)
 	if waiting.State != jobs.Blocked || waiting.PendingAction != jobs.Delete {
@@ -190,6 +194,15 @@ func TestAbsentDownloadCompletesOnlyAutomaticCleanup(t *testing.T) {
 	removed := readRemovalJob(t, scheduler, cleanup.ID)
 	if removed.State != jobs.Removed || removed.PendingAction != "" || removed.InQueue || queue.removals != 0 {
 		t.Fatalf("unexpected cleanup result: %+v", removed)
+	}
+
+	scheduler.Now = func() time.Time { return waiting.RetryAt }
+	if err := scheduler.removeRequested(ctx); err != nil {
+		t.Fatal(err)
+	}
+	confirmed := readRemovalJob(t, scheduler, job.ID)
+	if confirmed.State != jobs.Removed || confirmed.PendingAction != "" || queue.removals != 0 {
+		t.Fatalf("sustained absence did not complete removal: %+v", confirmed)
 	}
 }
 
@@ -250,16 +263,21 @@ func TestUnacknowledgedRemovalWaitsForReturn(t *testing.T) {
 				entries := append([]queuefinalize.Entry(nil), queue.entries...)
 				queue.hidden = failure == "hidden queue"
 				queue.loseReply = failure == "lost reply"
-				for range 2 {
-					if err := scheduler.removeRequested(t.Context()); err == nil {
-						t.Fatal("absence completed an unacknowledged removal")
+				if queue.loseReply {
+					if err := scheduler.removeRequested(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
+						t.Fatalf("lost reply: %v", err)
 					}
 					waiting := readRemovalJob(t, scheduler, job.ID)
-					if waiting.State != jobs.Blocked || waiting.PendingAction != jobs.Delete {
-						t.Fatalf("lost removal request: %+v", waiting)
-					}
 					scheduler.Now = func() time.Time { return waiting.RetryAt }
 				}
+				if err := scheduler.removeRequested(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+				waiting := readRemovalJob(t, scheduler, job.ID)
+				if waiting.State != jobs.Blocked || waiting.PendingAction != jobs.Delete {
+					t.Fatalf("lost removal request: %+v", waiting)
+				}
+				scheduler.Now = func() time.Time { return waiting.RetryAt }
 				previousRemovals := queue.removals
 				queue.hidden, queue.loseReply = false, false
 				queue.entries = entries

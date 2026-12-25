@@ -18,6 +18,9 @@ func reviewFor(job jobs.Job) review {
 	_ = json.Unmarshal(job.Plan, &plan)
 	outcome := classifyOutcome(job, plan)
 	question := attentionFor(job, plan, outcome)
+	if outcome == jobs.OutcomeBlocklistUnconfirmed {
+		return review{Outcome: outcome, Actions: availableActions{"dismiss": true}}
+	}
 	canAct := job.AcceptsActions()
 	return review{
 		Decision: plan, Outcome: outcome, Attention: question,

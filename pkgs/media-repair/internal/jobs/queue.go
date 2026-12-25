@@ -1,6 +1,9 @@
 package jobs
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 type QueueKey struct {
 	QueueID    int64
@@ -26,24 +29,35 @@ func MatchSavedJobs(saved []Job, present []QueueKey) (map[QueueKey]Job, error) {
 	previous := QueueKeys(saved)
 	matches := make(map[QueueKey]Job)
 	for i := range previous {
-		row, owned, err := matchSavedJob(i, previous, present)
+		row, err := matchSavedJob(i, previous, present)
 		if err != nil {
 			return nil, err
 		}
-		if owned {
+		if row >= 0 {
 			matches[present[row]] = saved[i]
 		}
 	}
 	return matches, nil
 }
 
-func matchSavedJob(index int, previous, present []QueueKey) (row int, owned bool, err error) {
-	row, err = MatchQueue(previous[index], present)
-	if err != nil || row < 0 {
-		return row, false, err
+func matchSavedJob(index int, previous, present []QueueKey) (int, error) {
+	wanted := previous[index]
+	if row := slices.Index(present, wanted); row >= 0 || wanted.DownloadID == "" {
+		return row, nil
 	}
-	owner, err := MatchQueue(present[row], previous)
-	return row, owner == index, err
+
+	// A multi-album download can shrink to one or more surviving rows.
+	// Only a row without an exact owner could represent a changed ID.
+	for _, key := range present {
+		if key.DownloadID != wanted.DownloadID || slices.Contains(previous, key) {
+			continue
+		}
+		if _, err := MatchQueue(key, previous); err != nil {
+			return -1, err
+		}
+		return MatchQueue(wanted, present)
+	}
+	return -1, nil
 }
 
 // MatchQueue prefers the current row, but follows a changed row ID only when

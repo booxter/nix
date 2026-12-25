@@ -107,7 +107,6 @@ func ValidateRemux(
 		filepath.Base(filepath.Dir(filepath.Dir(playlistPath))) != "BDMV" {
 		return nil, RemuxPlaylistMismatch
 	}
-	streamDirectory := filepath.Join(filepath.Dir(filepath.Dir(playlistPath)), "STREAM")
 	authorized := &AuthorizedRemux{
 		CaseID:             assembly.Request.CaseID,
 		CapabilityID:       capability.CapabilityID,
@@ -121,8 +120,7 @@ func ValidateRemux(
 		clip, ok := availableRemuxFile(files, paths, clipID)
 		path := paths[clipID]
 		if !ok || path != playlist.Details.ClipPaths[position] ||
-			filepath.Dir(path) != streamDirectory ||
-			!mkvmerge.NumberedClip(filepath.Base(path)) ||
+			!mkvmerge.DiscClip(playlistPath, path) ||
 			clip.Fingerprint.SizeBytes > math.MaxInt64-authorized.SourceBytes {
 			return nil, RemuxFileUnavailable
 		}

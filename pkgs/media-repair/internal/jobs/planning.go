@@ -107,20 +107,25 @@ func (store *Store) ReconcileQueue(ctx context.Context, service Service, present
 		previous := QueueKeys(jobs)
 
 		for index, job := range jobs {
-			matched, owned, err := matchSavedJob(index, previous, present)
+			matched, err := matchSavedJob(index, previous, present)
 			if err != nil {
 				return err
 			}
 			if matched >= 0 {
-				if !owned {
-					continue
-				}
-				if job.QueueID == present[matched].QueueID && job.InQueue && job.State != Removed {
+				if job.Outcome == OutcomeRemovalAbsent {
+					job.Outcome = ""
+					job.Reason = ""
+				} else if job.QueueID == present[matched].QueueID && job.InQueue && job.State != Removed {
 					continue
 				}
 				job.QueueID = present[matched].QueueID
 				job.InQueue = true
-				if job.State == Removed {
+				if job.Outcome == OutcomeBlocklistUnconfirmed {
+					job.State = Blocked
+					job.PendingAction = ConfirmRemoval
+					job.Reason = "queue entry returned before blocklisting could be verified"
+					job.Outcome = ""
+				} else if job.State == Removed {
 					job.State = Blocked
 					job.Reason = "queue entry is present again"
 					job.Outcome = ""

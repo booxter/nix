@@ -51,7 +51,7 @@ pkgs.testers.runNixOSTest {
     ]:
         with subtest(description):
             try:
-                print(machine.succeed(f"python3 /etc/radarr-download-identity/probe.py {case}", timeout=180))
+                print(machine.succeed(f"PYTHONPATH=${./lib/servarr} python3 /etc/radarr-download-identity/probe.py {case}", timeout=180))
             except Exception:
                 print(machine.succeed("journalctl -u radarr -n 150 --no-pager"))
                 print(machine.succeed("cat /var/lib/radarr/.config/Radarr/logs/radarr.trace.txt"))

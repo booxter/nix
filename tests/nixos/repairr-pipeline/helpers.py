@@ -55,6 +55,46 @@ def plan_with_repairs_paused(vm, service="radarr", title="Example Movie"):
         raise
 
 
+def check_removal_recovery(vm, service, title, job):
+    fixture = f"/run/{service}-fixture"
+
+    def request_while_hidden(blocklist):
+        assert find_job(vm, service, title, view="activity") == job
+        case = read_job(vm, job)
+        vm.succeed(f"touch {fixture}/queue-hidden")
+        request = action_request(job + "/remove", case["csrfToken"], case, blocklist=blocklist)
+        assert vm.succeed(request) == "204"
+        waiting = wait_for_json(vm, job, '.reasonCode == "removal_absent" and .retryAt')
+        vm.succeed("systemctl restart repairr.service")
+        assert find_job(vm, service, title, view="history") == job
+        assert read_job(vm, job)["pendingAction"] == "delete"
+        vm.succeed(shlex.join(["date", "-s", waiting["retryAt"]]))
+
+    def restore_row():
+        vm.succeed(f"rm {fixture}/queue-hidden", "systemctl restart repairr.service")
+
+    request_while_hidden(False)
+    wait_for_json(vm, job, '.state == "removed" and .pendingAction == null')
+    restore_row()
+
+    request_while_hidden(True)
+    assert find_job(vm, service, title, view="inbox") == job
+    warning = read_job(vm, job)
+    assert warning["reasonCode"] == "blocklist_unconfirmed" and "retryAt" not in warning, warning
+    assert warning["actions"] == {"dismiss": True}, warning
+    vm.succeed("systemctl restart repairr.service")
+    assert find_job(vm, service, title, view="inbox") == job
+    warning = read_job(vm, job)
+    dismiss = action_request(job + "/dismiss", warning["csrfToken"], warning)
+    assert vm.succeed(dismiss) == "204"
+    assert find_job(vm, service, title, view="history", state="failed") == job
+    restore_row()
+
+    vm.succeed(f"touch {fixture}/blocked")
+    request_while_hidden(True)
+    wait_for_json(vm, job, '.state == "removed" and .pendingAction == null')
+
+
 def read_job(vm, url):
     return json.loads(vm.succeed(f"curl -fsS -c {COOKIES} {shlex.quote(url)}"))
 

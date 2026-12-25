@@ -1,135 +1,17 @@
 """Exercise Radarr's import history, upgrade decisions and release parsing."""
 
 import argparse
-import base64
-import json
 import socket
 import subprocess
 import threading
-import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
+from downloads import DOWNLOAD_ID, SOURCE, Api, Transmission, wait_for
 from torznab import BASE_URL, OTHER_TORRENT, TITLE, TORRENT, Indexer, info_hash
 
-DOWNLOAD_ID = info_hash(TORRENT)
-SOURCE = Path("/srv/downloads/opaque-download.mkv")
 
-
-class Api:
-    def request(self, path, payload=None, *, method=None):
-        request = Request(
-            "http://127.0.0.1:7878/api/v3/" + path,
-            data=None if payload is None else json.dumps(payload).encode(),
-            method=method,
-            headers={
-                "X-Api-Key": "radarr-identity-test-key",
-                "Content-Type": "application/json",
-            },
-        )
-        try:
-            with urlopen(request, timeout=30) as response:
-                return json.load(response)
-        except HTTPError as error:
-            raise AssertionError(f"{path}: {error.code}: {error.read().decode()}") from error
-
-    def command(self, name, **fields):
-        command = self.request("command", {"name": name, **fields})
-        result = wait_for(
-            lambda: self.finished_command(command["id"]),
-            f"{name} to finish",
-        )
-        assert result["status"] == "completed", result
-
-    def finished_command(self, command_id):
-        command = self.request(f"command/{command_id}")
-        if command["status"] in {"completed", "failed", "aborted"}:
-            return command
-        return None
-
-
-def wait_for(predicate, description, timeout=60):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        value = predicate()
-        if value:
-            return value
-        time.sleep(0.2)
-    raise AssertionError(f"Timed out waiting for {description}")
-
-
-class Transmission:
-    """A download client whose completion we control independently of its files."""
-
-    def __init__(self):
-        self.added = []
-        self.complete = False
-
-    def reply(self, method, arguments):
-        if method == "session-get":
-            return {"version": "4.0.6", "rpc-version": 17, "download-dir": "/srv/downloads"}
-        if method == "torrent-get":
-            torrents = []
-            if DOWNLOAD_ID in self.added:
-                torrents.append(
-                    {
-                        "id": 1,
-                        "hashString": DOWNLOAD_ID.lower(),
-                        "name": SOURCE.name,
-                        "downloadDir": str(SOURCE.parent),
-                        "totalSize": SOURCE.stat().st_size,
-                        "leftUntilDone": 0 if self.complete else 1,
-                        "status": 6 if self.complete else 4,
-                        "labels": ["radarr"],
-                        "seedRatioMode": 2,
-                        "seedIdleMode": 2,
-                    }
-                )
-            return {"torrents": torrents}
-        if method == "torrent-add":
-            if "metainfo" in arguments:
-                download_id = info_hash(base64.b64decode(arguments["metainfo"]))
-            else:
-                download_id = arguments["filename"].split("btih:")[1]
-            self.added.append(download_id)
-            return {"torrent-added": {"id": len(self.added), "hashString": download_id.lower()}}
-        if method in {"torrent-set", "queue-move-top"}:
-            return {}
-        raise AssertionError(f"Unexpected Transmission request: {method}")
-
-    def server(self):
-        client = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def end_headers(self):
-                # This server closes every connection; keep clients from pooling it.
-                self.send_header("Connection", "close")
-                super().end_headers()
-
-            def do_GET(self):
-                self.send_response(409)
-                self.send_header("X-Transmission-Session-Id", "test-session")
-                self.end_headers()
-
-            def do_POST(self):
-                request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                self.log_message("RPC request: %s", request)
-                reply = client.reply(request["method"], request.get("arguments"))
-                body = json.dumps({"result": "success", "arguments": reply}).encode()
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                self.log_message("RPC response: %s", body.decode())
-
-            def log_message(self, message, *args):
-                print(f"Transmission {self.client_address}: {message % args}", flush=True)
-
-        return ThreadingHTTPServer(("127.0.0.1", 9091), Handler)
+def radarr():
+    return Api("http://127.0.0.1:7878/api/v3/", "radarr-identity-test-key")
 
 
 def add_movie(api):
@@ -183,7 +65,7 @@ def queue(api):
 
 
 def check_history(client):
-    api = Api()
+    api = radarr()
     movie_id = add_movie(api)
     grab_movie(api)
     print("Recorded the grab through Radarr's release API", flush=True)
@@ -252,7 +134,7 @@ def configure_upgrades(api, movie):
 
 
 def check_upgrades(client, indexer):
-    api = Api()
+    api = radarr()
     (movie,) = api.request("movie")
     movie_id = movie["id"]
     assert movie["hasFile"], movie
@@ -292,7 +174,7 @@ def parse_movie(api, title):
 
 
 def check_parser():
-    api = Api()
+    api = radarr()
     for title in [
         "Taxi.1998.BDRemux.mkv",
         "Taxi 1998.mkv",
@@ -340,7 +222,7 @@ def check_parser():
 
 
 def check_languages():
-    api = Api()
+    api = radarr()
     for tags, expected in [
         ("[eng] + sub [rus, eng]", {"English"}),
         ("[fre] + sub[rus, eng]", {"French"}),
@@ -370,7 +252,7 @@ def main():
     if args.case == "history":
         create_source()
 
-    client = Transmission()
+    client = Transmission("radarr")
     with client.server() as server, Indexer() as indexer:
         threads = [threading.Thread(target=s.serve_forever) for s in (server, indexer)]
         for thread in threads:

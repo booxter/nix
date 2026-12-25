@@ -73,7 +73,7 @@ func (engine *Engine) Run(ctx context.Context, id int64) error {
 	}
 	if attempt.State == jobs.Running {
 		attempt.Outcome = jobs.OutcomeInterrupted
-		return engine.finish(ctx, attempt, jobs.Failed, "repair interrupted before import; reconsider to retry")
+		return engine.finish(ctx, attempt, jobs.Failed, "repair interrupted before import")
 	}
 
 	return engine.reconcile(ctx, attempt)
@@ -182,9 +182,6 @@ func (engine *Engine) finish(ctx context.Context, attempt jobs.Attempt, state jo
 	attempt.Reason = reason
 	if attempt.Outcome == "" {
 		attempt.Outcome = jobs.OutcomeOther
-	}
-	if attempt.Outcome == jobs.OutcomeInterrupted {
-		attempt.Question = planning.ResumeRepair()
 	}
 	attempt.UpdatedAt = engine.Now().UTC()
 	return engine.Store.UpdateAttempt(ctx, attempt)

@@ -3,7 +3,9 @@
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
 header { min-height: 64px; padding: 12px max(24px, calc((100% - 1240px)/2)); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); background: #15181a; }
 .brand { color: var(--text); font-size: 21px; font-weight: 750; text-decoration: none; letter-spacing: .02em; }
-nav { display: flex; gap: 8px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.count, nav [data-count]:not(:empty) { margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: #293036; color: var(--text); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+nav [data-count="input"]:not(:empty), #input .count { background: #1c4037; color: var(--accent); }
 nav a, .filters a { color: var(--muted); text-decoration: none; padding: 7px 11px; border-radius: 7px; }
 nav a:hover, nav a[aria-current="page"], .filters a:hover, .filters a[aria-current="page"] { color: var(--text); background: #272d31; }
 main { max-width: 1240px; margin: 0 auto; padding: 32px 24px 64px; }
@@ -56,6 +58,14 @@ button { margin-top: 10px; border: 0; border-radius: 7px; padding: 9px 13px; bac
 .search button { margin: 0; }
 .result-count, .release-name, .input-hint { color: var(--muted); }
 .action-inbox { display: grid; gap: 24px; max-width: 980px; }
+.action-inbox section { min-width: 0; scroll-margin-top: 20px; }
+.action-inbox h2 { margin-bottom: 16px; }
+.review-group { border-top: 1px solid var(--line); padding: 14px 0; }
+.review-group > summary { font-size: 17px; font-weight: 650; }
+.review-group > summary::marker { color: var(--warn); }
+.review-group .action-item { border-left-color: var(--warn); }
+.action-item + .action-item { margin-top: 16px; }
+.action-item { overflow-wrap: anywhere; }
 .action-item { padding: 24px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 9px; background: var(--panel); }
 .item-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .action-item h3 { margin: 12px 0; font-size: 22px; overflow-wrap: anywhere; }

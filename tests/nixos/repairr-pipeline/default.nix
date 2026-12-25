@@ -104,6 +104,7 @@ let
   # Only a VM can advance the guest clock to the next retry deadline.
   advancesClock = builtins.elem scenario [
     "lidarr-import"
+    "lidarr-removal"
     "radarr-import"
     "radarr-removal"
   ];
@@ -130,6 +131,7 @@ let
       '';
     };
     lidarr-import = albumNode;
+    lidarr-removal = albumNode;
     lidarr-rejected-cue = {
       imports = [ albumNode ];
       systemd.services.repairr-fixture.preStart = lib.mkAfter ''

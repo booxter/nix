@@ -33,7 +33,7 @@ func HasBluRayStructure(inventory controller.FileInventory) bool {
 		for _, file := range inventory.Files {
 			path := file.PathComponents
 			if len(path) == len(parts) && slices.Equal(path[:len(path)-2], parts[:len(parts)-2]) &&
-				path[len(path)-2] == "STREAM" && NumberedClip(path[len(path)-1]) {
+				StreamDirectory(path[len(path)-2]) && NumberedClip(path[len(path)-1]) {
 				return true
 			}
 		}
@@ -143,6 +143,16 @@ func NumberedPlaylist(name string) bool {
 	return numberedFile(name, ".mpls")
 }
 
+func StreamDirectory(name string) bool {
+	return name == "STREAM" || name == "stream"
+}
+
+func DiscClip(playlistPath, path string) bool {
+	dir := filepath.Dir(path)
+	return cleanAbsolute(path) && filepath.Dir(dir) == filepath.Dir(filepath.Dir(playlistPath)) &&
+		StreamDirectory(filepath.Base(dir)) && NumberedClip(filepath.Base(path))
+}
+
 func NumberedClip(name string) bool {
 	return numberedFile(name, ".m2ts")
 }
@@ -164,11 +174,9 @@ func inventoryClips(
 	clipPaths []string,
 	files map[string]controller.InventoryFile,
 ) ([]controller.FileID, bool) {
-	streamDir := filepath.Join(filepath.Dir(filepath.Dir(playlistPath)), "STREAM")
 	clipIDs := make([]controller.FileID, 0, len(clipPaths))
 	for _, path := range clipPaths {
-		if !cleanAbsolute(path) || filepath.Dir(path) != streamDir ||
-			!NumberedClip(filepath.Base(path)) {
+		if !DiscClip(playlistPath, path) || filepath.Dir(path) != filepath.Dir(clipPaths[0]) {
 			return nil, false
 		}
 		file, exists := files[path]

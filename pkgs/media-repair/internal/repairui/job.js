@@ -1,5 +1,5 @@
 /* global document, window, URL, fetch */
-import { actionForm, answerForm, guidance, runtimeLimit } from "./actions.js";
+import { actionForm, answerForm, reconsiderForm } from "./actions.js";
 import { element, timestamp } from "./dom.js";
 
 function row(list, label, value) {
@@ -42,13 +42,6 @@ function attemptDetails(attempt) {
   return section;
 }
 
-function reconsiderForm(job) {
-  const controls = [guidance("Guidance", job)];
-  if (job.service === "radarr") controls.push(runtimeLimit(false, "15"));
-  return element("details", { class: "nudge" }, element("summary", {}, "Advanced: request a new review"),
-    actionForm(job, "reconsider", ...controls, element("button", { type: "submit" }, "Reconsider")));
-}
-
 function confirmRemoval(job) {
   const blocklist = element("input", { type: "checkbox", name: "blocklist" });
   blocklist.checked = job.blocklist;
@@ -85,6 +78,9 @@ function showJob(container, job) {
       job.retryAt ? timestamp(job.retryAt) : job.nextStep));
   }
   container.append(technicalDetails(job));
+  if (job.actions.dismiss) {
+    container.append(actionForm(job, "dismiss", element("button", { type: "submit" }, "Dismiss warning")));
+  }
   if (removing) container.append(confirmRemoval(job));
   else if (job.actions.reconsider) container.append(reconsiderForm(job));
   for (const attempt of job.attempts) container.append(attemptDetails(attempt));

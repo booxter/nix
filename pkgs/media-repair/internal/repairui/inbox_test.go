@@ -83,6 +83,54 @@ func TestInboxIncludesTechnicalStopsAndDeclinedRepairs(t *testing.T) {
 	}
 }
 
+func TestInboxSeparatesQuestionsFromReview(t *testing.T) {
+	fixture := newFixture(t)
+	addInboxJob(t, fixture, 100, "Edition", jobs.Blocked, "ambiguous_release", "")
+	addInboxJob(t, fixture, 101, "Bad cue", jobs.Blocked, "ambiguous_release", "invalid_cue_sheet")
+	addInboxJob(t, fixture, 102, "Missing song", jobs.Blocked, "incomplete_release", "")
+	addInboxJob(t, fixture, 103, "Wrong album", jobs.Blocked, "unsafe_to_repair", "")
+	addInboxJob(t, fixture, 104, "Whole LP", jobs.Blocked, "unsupported_repair", "")
+	retry := addInboxJob(t, fixture, 105, "Changed", jobs.Blocked, "", "")
+	retry.Outcome = jobs.OutcomeEvidenceChanged
+	if err := fixture.store.FinishPlanning(t.Context(), retry); err != nil {
+		t.Fatal(err)
+	}
+
+	response := fixture.get("/api/jobs?view=inbox")
+	var rows []struct {
+		Title      string
+		InboxGroup string
+		Actions    availableActions
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &rows); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"Edition": "input", "Bad cue": "technical", "Changed": "technical",
+		"Missing song": "incomplete_release", "Wrong album": "unsafe_to_repair", "Whole LP": "unsupported_repair",
+	}
+	for _, row := range rows {
+		if row.InboxGroup == "" || row.InboxGroup != want[row.Title] {
+			t.Fatalf("unexpected inbox group: %+v", row)
+		}
+		delete(want, row.Title)
+		answer := row.Title == "Edition" || row.Title == "Changed"
+		if !row.Actions["remove"] || row.Actions["answer"] != answer || row.Actions["reconsider"] == answer {
+			t.Fatalf("unexpected actions: %+v", row)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing jobs: %v", want)
+	}
+
+	for _, query := range []string{"view=inbox&q=Missing", "view=activity&state=ready", "view=history"} {
+		headers := fixture.get("/api/jobs?" + query).Header()
+		if headers.Get("X-Input-Count") != "1" || headers.Get("X-Review-Count") != "5" || headers.Get("X-Inbox-Count") != "6" {
+			t.Fatalf("incorrect inbox counts for %s: %v", query, headers)
+		}
+	}
+}
+
 func TestInboxIncludesMissingDownloadsButWaitsForQueueProgress(t *testing.T) {
 	for _, scenario := range []struct {
 		findings []string

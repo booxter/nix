@@ -192,6 +192,36 @@ func TestMissingQueueEntryStillCompletesPendingRemoval(t *testing.T) {
 	}
 }
 
+func TestSharedDownloadKeepsOnlySurvivingRowsActive(t *testing.T) {
+	for _, service := range []Service{Radarr, Lidarr} {
+		t.Run(string(service), func(t *testing.T) {
+			ctx := t.Context()
+			store := openStore(t, filepath.Join(t.TempDir(), "jobs.db"))
+			var saved []Job
+			for _, id := range []int64{10, 20, 30, 40} {
+				job, err := store.Observe(ctx, Job{Service: service, QueueID: id, DownloadID: "shared"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				saved = append(saved, job)
+			}
+
+			for _, remaining := range []int{2, 1, 4} {
+				present := QueueKeys(saved[:remaining])
+				if err := store.ReconcileQueue(ctx, service, present, time.Now()); err != nil {
+					t.Fatal(err)
+				}
+				for i, original := range saved {
+					job, err := store.Get(ctx, original.ID)
+					if err != nil || job.InQueue != (i < remaining) || job.QueueKey() != original.QueueKey() {
+						t.Fatalf("%d rows left, original row %d: %+v, %v", remaining, original.QueueID, job, err)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestQueueReconciliationDoesNotMergeAlbumJobs(t *testing.T) {
 	ctx := context.Background()
 	store := openStore(t, filepath.Join(t.TempDir(), "jobs.db"))

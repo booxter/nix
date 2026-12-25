@@ -161,7 +161,29 @@ class AlbumImport:
             return page([UNFINISHED])
         if Path("/run/lidarr-fixture/downloading").exists():
             return page([{**QUEUE_ENTRY, "status": "downloading"}, UNFINISHED])
-        return page([QUEUE_ENTRY, UNFINISHED])
+        entries = [QUEUE_ENTRY, UNFINISHED]
+        if Path("/run/lidarr-fixture/shared-download").exists():
+            entries.extend(
+                {
+                    **QUEUE_ENTRY,
+                    "id": row,
+                    "title": f"Earlier recording {row}",
+                    "outputPath": str(DOWNLOAD.parent / "Missing"),
+                }
+                for row in (45, 46, 47)
+            )
+        if os.environ.get("OFFER_REISSUE"):
+            # Keep a technical stop alongside the operator's edition choice.
+            entries.append(
+                {
+                    **QUEUE_ENTRY,
+                    "id": 44,
+                    "downloadId": "SABnzbd_nzo_missing",
+                    "title": "Missing download",
+                    "outputPath": str(DOWNLOAD.parent / "Missing"),
+                }
+            )
+        return page(entries)
 
     def library_tracks(self, release_id):
         tracks = TRACKS_BY_RELEASE[release_id]
@@ -219,7 +241,7 @@ class AlbumImport:
             target.parent.mkdir(exist_ok=True)
             shutil.copyfile(source, target)
         self.commands.append(command)
-        self.imported_at = datetime.now(UTC).isoformat()
+        self.imported_at = datetime.now(UTC).isoformat(timespec="seconds")
 
     def history(self):
         if not self.commands:
@@ -298,13 +320,22 @@ class Lidarr(BaseHTTPRequestHandler):
                 payload = album.library_tracks(int(query["albumReleaseId"][0]))
             case "/api/v1/manualimport" if query.get("artistId") == ["7"]:
                 payload = album.manual_imports(query["folder"][0])
+            case "/api/v1/blocklist":
+                entry = {
+                    "artistId": ARTIST["id"],
+                    "albumIds": [ALBUM["id"]],
+                    "sourceTitle": "Example Artist - Example Album [CD]",
+                    "indexer": "fixture",
+                    "date": "2026-11-03T12:00:00Z",
+                }
+                payload = page([entry] if Path("/run/lidarr-fixture/blocked").exists() else [])
             case "/api/v1/history" if query.get("eventType") == ["1"]:
                 payload = page(
                     [
                         {
                             "id": 89,
                             "eventType": "grabbed",
-                            "data": {"releaseSource": "Search"},
+                            "data": {"releaseSource": "Search", "indexer": "fixture"},
                             "date": "2026-09-22T12:00:00Z",
                             "albumId": ALBUM["id"],
                             "artistId": ARTIST["id"],
