@@ -1,15 +1,12 @@
 package controller
 
-import (
-	"slices"
-	"strings"
-)
+import "strings"
 
 // Keep just the streams from the actual output. A join or disc selection
 // can omit streams present on individual source files.
 type VideoEvidence struct {
 	Width, Height int64
-	Audio         []string
+	Audio         []string // One language code per audio track, including empty tags.
 }
 
 func (probe ProbeEvidence) VideoEvidence() VideoEvidence {
@@ -24,10 +21,7 @@ func (probe ProbeEvidence) VideoEvidence() VideoEvidence {
 				video.Width, video.Height = *stream.Width, *stream.Height
 			}
 		case ProbeStreamAudio:
-			code := strings.ToLower(streamTag(stream, "language"))
-			if code != "" && !slices.Contains(video.Audio, code) {
-				video.Audio = append(video.Audio, code)
-			}
+			video.Audio = append(video.Audio, strings.ToLower(streamTag(stream, "language")))
 		}
 	}
 	return video

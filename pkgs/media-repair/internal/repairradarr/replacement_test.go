@@ -3,6 +3,7 @@ package repairradarr
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -48,11 +49,31 @@ func TestUnparseableMovieNeedsVerifiedImprovement(t *testing.T) {
 	if err != nil || len(verified.File.Languages) != 2 || verified.File.Languages[1].ID != 11 {
 		t.Fatalf("verified import = %+v, %v", verified, err)
 	}
-	for _, audio := range [][]string{nil, {"eng"}, {"und"}} {
-		video.Audio = audio
-		if _, err := r.verifyReplacement(cmd, video); err == nil {
-			t.Fatalf("allowed audio %v", audio)
+	for _, test := range []struct {
+		audio []string
+		want  string
+	}{
+		{nil, "no audio tracks detected"},
+		{[]string{"eng"}, "no verified improvement"},
+		{[]string{"und"}, "1 track without language tags"},
+		{[]string{"xyz"}, "1 track with unrecognized language tags"},
+	} {
+		video.Audio = test.audio
+		if _, err := r.verifyReplacement(cmd, video); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Fatalf("audio %v: got %v, want %q", test.audio, err, test.want)
 		}
+	}
+	audio := controller.ProbeStreamAudio
+	probe := controller.ProbeEvidence{Streams: []controller.ProbeStream{{Kind: &audio}, {Kind: &audio}}}
+	video = probe.VideoEvidence()
+	video.Width, video.Height = 1920, 1080
+	if _, err := r.verifyReplacement(cmd, video); err == nil || !strings.Contains(err.Error(), "2 tracks without language tags") {
+		t.Fatalf("untagged replacement: %v", err)
+	}
+	o.Movie.File.Languages = []string{"Unknown"}
+	video.Audio = []string{"eng"}
+	if _, err := r.verifyReplacement(cmd, video); err == nil || !strings.Contains(err.Error(), "existing file") {
+		t.Fatalf("unknown library languages: %v", err)
 	}
 	item.Rejections[0].Code = controller.RejectionNotQualityUpgrade
 	if err := adapter.checkReplacement(t.Context(), &r); err == nil {

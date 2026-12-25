@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/repair"
@@ -134,13 +135,42 @@ func (r authorizedRepair) verifyReplacement(command controller.RadarrManualImpor
 	}
 	gain, err := r.profile.AudioGain(movie.File.Languages, names)
 	if err != nil {
-		return blocked(err.Error())
+		return blocked(err.Error() + ". Replacement audio: " + replacementAudio(video.Audio, names))
 	}
 	change := servarr.Replacement{Current: movie.File, Candidate: next, PreferredAudioGain: gain}
 	if err := change.Check(*r.profile); err != nil {
 		return blocked(err.Error())
 	}
 	return command, nil
+}
+
+func replacementAudio(codes, languages []string) string {
+	if len(codes) == 0 {
+		return "no audio tracks detected"
+	}
+	var untagged, unsupported int
+	for _, code := range codes {
+		if code == "" || code == "und" {
+			untagged++
+		} else if _, ok := audioLanguages[code]; !ok {
+			unsupported++
+		}
+	}
+	parts := slices.Clone(languages)
+	if untagged > 0 {
+		parts = append(parts, trackCount(untagged)+" without language tags")
+	}
+	if unsupported > 0 {
+		parts = append(parts, trackCount(unsupported)+" with unrecognized language tags")
+	}
+	return strings.Join(parts, ", ")
+}
+
+func trackCount(count int) string {
+	if count == 1 {
+		return "1 track"
+	}
+	return fmt.Sprintf("%d tracks", count)
 }
 
 // Only stream tags count. A release title can list subtitle languages as audio.

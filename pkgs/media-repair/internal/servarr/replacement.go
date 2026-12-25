@@ -59,8 +59,11 @@ func (r Replacement) Check(profile Profile) error {
 // Only the repository's language-only formats can be inferred from audio
 // streams. In particular, title markers are not evidence of a voice-over.
 func (p Profile) AudioGain(existing, candidate []string) (int, error) {
-	if len(existing) == 0 || len(candidate) == 0 || slices.Contains(existing, "Unknown") {
-		return 0, fmt.Errorf("audio languages are unknown")
+	if len(existing) == 0 || slices.Contains(existing, "Unknown") {
+		return 0, fmt.Errorf("Radarr has incomplete audio language information for the existing file")
+	}
+	if len(candidate) == 0 {
+		return 0, fmt.Errorf("cannot verify any audio language in the replacement")
 	}
 	gain := 0
 	for _, format := range p.FormatItems {
