@@ -104,7 +104,7 @@ index 01b4454..f2c80de 100644
              }
              ServerNotification::ThreadNameUpdated(notification) => {
                  match ThreadId::from_string(&notification.thread_id) {
-@@ -136,6 +145,16 @@ impl ChatWidget {
+@@ -223,6 +232,16 @@ impl ChatWidget {
                  {
                      self.session_generation_rate
                          .record(usage.output_tokens, duration_ms);
@@ -307,12 +307,17 @@ index a6ed333..5f575c6 100644
  use codex_utils_sleep_inhibitor::SleepInhibitor;
  
  /// State of the interrupt-and-send hint in the last terminal frame.
-@@ -21,13 +24,16 @@ pub(super) struct TurnLifecycleState {
+@@ -20,18 +23,21 @@ pub(super) struct TurnLifecycleState {
      /// Tracks whether codex-core currently considers an agent turn to be in progress.
      pub(super) agent_turn_running: bool,
+     /// Pin the running turn's behavior even if the next turn's settings change.
+     pub(super) persistent_turn: bool,
+     pub(super) sleep_item_id: Option<String>,
      pub(super) running_from_history: bool,
      pub(super) elapsed_at_idle: Option<(String, std::time::Duration)>,
      pub(super) last_turn_id: Option<String>,
+     /// A delayed turn/completed can arrive after another turn has started.
+     pub(super) completing_turn_id: Option<String>,
 +    pub(super) token_usage_start: Option<TokenUsage>,
 +    pub(super) token_usage: Option<TurnTokenUsage>,
 +    pub(super) generation_rate: GenerationRate,
@@ -324,12 +329,15 @@ index a6ed333..5f575c6 100644
      pub(super) budget_limited_turn_ids: HashSet<String>,
      /// False records an untimed turn boundary that may still receive a completion label.
      pub(super) rendered_completion_turn_ids: HashMap<String, bool>,
-@@ -41,12 +47,15 @@ impl TurnLifecycleState {
+@@ -45,15 +51,18 @@ impl TurnLifecycleState {
              sleep_inhibitor: SleepInhibitor::new(prevent_idle_sleep),
              agent_turn_running: false,
+             persistent_turn: false,
+             sleep_item_id: None,
              running_from_history: false,
              elapsed_at_idle: None,
              last_turn_id: None,
+             completing_turn_id: None,
 +            token_usage_start: None,
 +            token_usage: None,
 +            generation_rate: GenerationRate::default(),
@@ -340,11 +348,13 @@ index a6ed333..5f575c6 100644
              rendered_completion_turn_ids: HashMap::new(),
              generated_images: Default::default(),
              goal_status_active_turn_started_at: None,
-@@ -64,10 +73,13 @@ impl TurnLifecycleState {
+@@ -71,12 +80,15 @@ impl TurnLifecycleState {
  
      pub(super) fn finish(&mut self) {
          self.steer_hint = SteerHint::Hidden;
          self.agent_turn_running = false;
+         self.persistent_turn = false;
+         self.sleep_item_id = None;
          self.running_from_history = false;
 +        self.token_usage_start = None;
 +        self.token_usage = None;
