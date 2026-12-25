@@ -53,7 +53,12 @@ let
     prx3-lab.drives = [ (ssd samsung "S7U5NJ0Y513723N") ];
   };
   serials = lib.concatMap (host: map (drive: drive.serial) host.drives) (builtins.attrValues hosts);
+  bayNumbers = map (drive: drive.bay) bays;
 in
+assert lib.assertMsg (lib.allUnique bayNumbers) "Duplicate disk bay";
+assert lib.assertMsg (lib.all (
+  bay: bay > 0 && bay <= chassis.rows * chassis.columns
+) bayNumbers) "Disk bay outside the chassis";
 assert lib.assertMsg (lib.allUnique serials) "Disk serials must be unique across hosts";
 assert lib.assertMsg (lib.all (host: host.drives != [ ]) (
   builtins.attrValues hosts

@@ -1,0 +1,12 @@
+groups:
+  - name: disk-inventory
+    interval: 30s
+    rules:
+      # Kernel device names can change at boot. Resolve bays by host and serial.
+      - record: host_observability_disk_bay_info
+        expr: |
+          max by(instance,job,scrape_profile,device,serial) (
+            node_disk_info{scrape_profile="node",device=~"sd[a-z]+",serial!=""}
+          )
+          * on(instance,serial) group_left(bay,bay_row,bay_col,model)
+            host_observability_disk_expected_info{scrape_profile="node",bay!=""}

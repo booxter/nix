@@ -1,7 +1,6 @@
 { pkgs, ... }:
 {
   imports = [
-    ./disk-bays.nix
     ./disk-inventory.nix
     ./firmware.nix
     ./gpu

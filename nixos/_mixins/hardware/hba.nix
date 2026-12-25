@@ -1,20 +1,27 @@
 {
   config,
+  fleetInventory,
   lib,
   pkgs,
   ...
 }:
 let
   cfg = config.host.hardware.storage.hba;
-  diskBays = config.host.hardware.storage.diskBays;
+  drives = fleetInventory.disks.${config.networking.hostName}.drives or [ ];
   observabilityEnabled = config.host.observability.enable;
   textfileDir =
     config.host.observability.nodeExporter.textfile.periodicProducers.hba-metrics.directory;
-  bayMapFile =
-    if diskBays == null then
-      pkgs.writeText "empty-disk-bay-map.json" "[]"
-    else
-      "/etc/disk-bay-map.json";
+  bayMapFile = (pkgs.formats.json { }).generate "disk-bay-map.json" (
+    map (drive: {
+      inherit (drive)
+        bay
+        row
+        serial
+        model
+        ;
+      col = drive.column;
+    }) (builtins.filter (drive: drive ? bay) drives)
+  );
 in
 {
   config = lib.mkIf cfg.enable {
@@ -27,7 +34,7 @@ in
         command = [
           (lib.getExe pkgs.storage-observability)
           "--bay-map"
-          bayMapFile
+          (toString bayMapFile)
           "--output-file"
           "${textfileDir}/hba.prom"
         ];

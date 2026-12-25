@@ -1,0 +1,32 @@
+rule_files:
+  - ../rules/disks.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'host_observability_disk_expected_info{instance="beast",scrape_profile="node",serial="A",model="HDD",bay="7",bay_row="2",bay_col="2"}'
+        values: "1x3"
+      - series: 'node_disk_info{instance="beast",job="node-mtls",scrape_profile="node",device="sda",serial="A",model="HDD"}'
+        values: "1 stale _ _"
+      - series: 'node_disk_info{instance="beast",job="node-mtls",scrape_profile="node",device="sdb",serial="A",model="HDD"}'
+        values: "_ 1 stale _"
+      - series: 'node_disk_info{instance="other",job="node-mtls",scrape_profile="node",device="sda",serial="A",model="HDD"}'
+        values: "1x3"
+      - series: 'node_disk_info{instance="beast",job="node-mtls",scrape_profile="node",device="sda",serial="B",model="HDD"}'
+        values: "_ 1x2"
+    promql_expr_test:
+      - expr: host_observability_disk_bay_info
+        eval_time: 0s
+        exp_samples:
+          - labels: 'host_observability_disk_bay_info{instance="beast",job="node-mtls",scrape_profile="node",device="sda",serial="A",model="HDD",bay="7",bay_row="2",bay_col="2"}'
+            value: 1
+      - expr: host_observability_disk_bay_info
+        eval_time: 30s
+        exp_samples:
+          - labels: 'host_observability_disk_bay_info{instance="beast",job="node-mtls",scrape_profile="node",device="sdb",serial="A",model="HDD",bay="7",bay_row="2",bay_col="2"}'
+            value: 1
+      - expr: host_observability_disk_bay_info
+        eval_time: 1m
+        exp_samples: []
