@@ -26,7 +26,7 @@
     "proxmox-nixos": "github:SaumonNet/proxmox-nixos/main",
     "sops-nix": "github:Mic92/sops-nix",
     "spicetify-nix": "github:Gerg-L/spicetify-nix",
-    "stylix": "github:nix-community/stylix/master",
+    "stylix": "github:nix-community/stylix/release-26.11",
     "vpnconfinement": "github:Maroka-chan/VPN-Confinement"
   },
   "apinix": {
@@ -316,9 +316,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "stylix",
-    "rev": "cb2396d1b555ba79fe91dcb09b9710e3a9439b60",
-    "narHash": "sha256-q9+qlkuZjCX4sjnFcOPgBmlKtfjplWV8+YOpXrqM230=",
-    "lastModified": 1798169277,
+    "rev": "e481a31c2b1ce7206535213b4891647f9ee8fdbd",
+    "narHash": "sha256-YMMuLY44dFk0d58FZ21oJWSL85omsyTzpogMYmHPD6M=",
+    "lastModified": 1798165824,
     "public": true
   },
   "systems": {

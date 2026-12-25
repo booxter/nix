@@ -72,7 +72,7 @@ type = "fetch"
 url = "gh:nix-community/home-manager/release-26.11"
 
 [inputs.stylix]
-url = "gh:nix-community/stylix/master"
+url = "gh:nix-community/stylix/release-26.11"
 follows = { base16 = "base16" }
 
 # Drop once Tack handles the implicit nixpkgs input used by base16's formatter.
