@@ -1,8 +1,19 @@
 # ruff: noqa: F821
 # The test driver supplies machine and subtest; Nix prepends helpers.py.
-with subtest("an album that resumes downloading blocks the saved plan before import"):
+with subtest("only the surviving row of a shared download stays active"):
     machine.start()
+    machine.wait_for_open_port(7878)
+    machine.succeed("touch /run/lidarr-fixture/shared-download")
     job = plan_with_repairs_paused(machine, "lidarr", "Example Album")
+    earlier = f"{REPAIRR}/api/jobs?service=lidarr&q=Earlier&view="
+    blocked = wait_for_json(machine, earlier + "inbox", "length == 3")
+    machine.succeed("rm /run/lidarr-fixture/shared-download", "systemctl restart repairr.service")
+    history = wait_for_json(machine, earlier + "history", "length == 3")
+    assert {row["id"] for row in history} == {row["id"] for row in blocked}
+    assert read_job(machine, earlier + "inbox") == []
+    assert find_job(machine, "lidarr", "Example Album", view="activity") == job
+
+with subtest("an album that resumes downloading blocks the saved plan before import"):
     machine.succeed("touch /run/lidarr-fixture/downloading", "rm /run/pause-lidarr-repairs")
 
     detail = wait_for_json(

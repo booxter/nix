@@ -107,14 +107,11 @@ func (store *Store) ReconcileQueue(ctx context.Context, service Service, present
 		previous := QueueKeys(jobs)
 
 		for index, job := range jobs {
-			matched, owned, err := matchSavedJob(index, previous, present)
+			matched, err := matchSavedJob(index, previous, present)
 			if err != nil {
 				return err
 			}
 			if matched >= 0 {
-				if !owned {
-					continue
-				}
 				if job.QueueID == present[matched].QueueID && job.InQueue && job.State != Removed {
 					continue
 				}

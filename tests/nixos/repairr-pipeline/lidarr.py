@@ -162,6 +162,16 @@ class AlbumImport:
         if Path("/run/lidarr-fixture/downloading").exists():
             return page([{**QUEUE_ENTRY, "status": "downloading"}, UNFINISHED])
         entries = [QUEUE_ENTRY, UNFINISHED]
+        if Path("/run/lidarr-fixture/shared-download").exists():
+            entries.extend(
+                {
+                    **QUEUE_ENTRY,
+                    "id": row,
+                    "title": f"Earlier recording {row}",
+                    "outputPath": str(DOWNLOAD.parent / "Missing"),
+                }
+                for row in (45, 46, 47)
+            )
         if os.environ.get("OFFER_REISSUE"):
             # Keep a technical stop alongside the operator's edition choice.
             entries.append(
