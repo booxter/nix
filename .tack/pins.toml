@@ -73,6 +73,11 @@ url = "gh:nix-community/home-manager/release-26.11"
 
 [inputs.stylix]
 url = "gh:nix-community/stylix/master"
+follows = { base16 = "base16" }
+
+# Drop once Tack handles the implicit nixpkgs input used by base16's formatter.
+[inputs.base16]
+url = "gh:SenchoPens/base16.nix/75ed5e5e3fce37df22e49125181fa37899c3ccd6"
 
 [inputs.spicetify-nix]
 url = "gh:Gerg-L/spicetify-nix"

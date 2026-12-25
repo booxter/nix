@@ -1,6 +1,7 @@
 {
   "$declared": {
     "apinix": "github:booxter/apinix/v0.1.2",
+    "base16": "github:SenchoPens/base16.nix/75ed5e5e3fce37df22e49125181fa37899c3ccd6",
     "brew-src": "github:Homebrew/brew/7.0.15",
     "cgroup-exporter": "github:arianvp/cgroup-exporter/main",
     "cldr": "github:unicode-org/cldr/release-48",
@@ -35,6 +36,15 @@
     "rev": "8c4701c6da98e4d2884c4607873ddbc188f2498a",
     "narHash": "sha256-pKT4yYox279WlDT0zHNfQjkw8bttQGjMkMQfpJ2ySM8=",
     "lastModified": 1797837564,
+    "public": true
+  },
+  "base16": {
+    "type": "github",
+    "owner": "SenchoPens",
+    "repo": "base16.nix",
+    "rev": "75ed5e5e3fce37df22e49125181fa37899c3ccd6",
+    "narHash": "sha256-qcMhnL7aGAuFuutH4rq9fvAhCpJWVHLcHVZLtPctPlo=",
+    "lastModified": 1755819240,
     "public": true
   },
   "brew-src": {
