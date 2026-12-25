@@ -86,22 +86,3 @@ groups:
         annotations:
           summary: "SSD rated host writes consumed on {{ $labels.instance }} {{ $labels.device }}"
           description: "Drive {{ $labels.serial_number }} has reached its configured manufacturer TBW rating. Review its health and replacement plan."
-      - alert: SSDTelemetryMissing
-        # Diskstats sees namespaces; SMART reports their shared controller.
-        # One controller record avoids duplicate alerts for multiple namespaces.
-        expr: |
-          max by(instance,device) (
-            label_replace(
-              label_replace(node_disk_info{scrape_profile="node",device=~"nvme[0-9]+n[0-9]+"}, "namespace", "$1", "device", "(.+)"),
-              "device", "$1", "device", "(nvme[0-9]+)n[0-9]+"
-            )
-          )
-          and on(instance) nixos_systemd_unit_expected_active{scrape_profile="node",name="prometheus-smartctl-exporter.service"}
-          unless on(instance,device) ssd:info
-        for: 15m
-        labels:
-          severity: warning
-          category: storage
-        annotations:
-          summary: "SSD SMART telemetry missing on {{ $labels.instance }} {{ $labels.device }}"
-          description: "A local NVMe namespace is visible to diskstats, but its controller has no SMART metrics. Check the SMART exporter and device access."
