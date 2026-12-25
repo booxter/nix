@@ -94,7 +94,7 @@ func (executor *Executor) Execute(
 
 func wireDetails(path string, details mkvmerge.Playlist) ([]string, []workercontracts.BlurayTrackV1, error) {
 	streamDir := filepath.Join(filepath.Dir(filepath.Dir(path)), "STREAM")
-	if len(details.ClipPaths) == 0 || len(details.Tracks) == 0 || len(details.Tracks) > 32 {
+	if len(details.ClipPaths) == 0 || len(details.Tracks) == 0 || len(details.Tracks) > mkvmerge.MaxTracks {
 		return nil, nil, fmt.Errorf("Blu-ray identification is incomplete")
 	}
 	clipNames := make([]string, 0, len(details.ClipPaths))

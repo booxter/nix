@@ -14,6 +14,9 @@ import (
 
 const maximumOutputBytes = 1 << 20
 
+// Multilingual discs can carry dozens of PGS subtitle tracks alongside audio and video.
+const MaxTracks = 64
+
 type Track struct {
 	Kind     string
 	Codec    string

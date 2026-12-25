@@ -235,7 +235,7 @@ func validateSpecification(spec Specification) error {
 		spec.ExpectedDurationMS > 7*24*60*60*1_000 ||
 		spec.ExpectedChapterCount < 0 || spec.ExpectedChapterCount > 4096 ||
 		len(spec.Clips) == 0 || len(spec.Clips) > 1024 ||
-		len(spec.ExpectedTracks) == 0 || len(spec.ExpectedTracks) > 32 {
+		len(spec.ExpectedTracks) == 0 || len(spec.ExpectedTracks) > mkvmerge.MaxTracks {
 		return fmt.Errorf("invalid Blu-ray remux specification")
 	}
 	parts := spec.Playlist.PathComponents
