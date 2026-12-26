@@ -109,10 +109,6 @@ in
     systemd.services.apinix-jellyfin = {
       wants = [ "sops-install-secrets.service" ];
       after = [ "sops-install-secrets.service" ];
-      serviceConfig = {
-        Restart = "on-failure";
-        RestartSec = "30s";
-      };
     };
     systemd.timers.apinix-jellyfin = {
       wantedBy = [ "timers.target" ];
