@@ -92,7 +92,6 @@ let
       darwin-tmpfiles = import ./darwin-tmpfiles.nix { inherit lib pkgs; };
       ssh-agent-pin = import ./ssh-agent-pin { inherit pkgs; };
       shelfmark-config-package = pkgs.callPackage ../../nixos/_mixins/shelfmark/applier { };
-      jellyfin-config-package = pkgs.callPackage ../../nixos/_mixins/jellyfin/applier { };
       servarr-config-package = pkgs.callPackage ../../nixos/_mixins/servarr/applier { };
       bazarr-config-package = pkgs.callPackage ../../nixos/_mixins/bazarr/package { };
       seerr-config-package = pkgs.callPackage ../../nixos/_mixins/seerr/applier { };

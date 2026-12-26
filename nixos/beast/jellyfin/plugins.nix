@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -23,7 +24,15 @@ in
     }
   ];
 
-  services.jellyfin.declarative = {
-    plugins = builtins.attrValues enabledPlugins;
-  };
+  services.jellyfin.apinix.resources.plugins = lib.mapAttrs' (
+    _: plugin:
+    lib.nameValuePair (lib.replaceStrings [ "-" ] [ "" ] plugin.id) (
+      {
+        inherit (plugin) name;
+      }
+      // lib.optionalAttrs (plugin ? configuration) {
+        configurationFile = toString ((pkgs.formats.json { }).generate "plugin.json" plugin.configuration);
+      }
+    )
+  ) enabledPlugins;
 }

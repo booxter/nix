@@ -45,7 +45,8 @@ url = "gh:Mic92/sops-nix"
 
 # TODO: Extend Apinix to other services with bespoke API reconcilers.
 [inputs.apinix]
-url = "gh:booxter/apinix/v0.1.2"
+# Pick up unreleased changes with each scheduled pin update.
+url = "gh:booxter/apinix/main"
 
 [inputs.nix-homebrew]
 url = "gh:zhaofengli/nix-homebrew"

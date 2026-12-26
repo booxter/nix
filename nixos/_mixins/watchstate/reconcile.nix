@@ -29,7 +29,7 @@ in
       partOf = [ "watchstate.service" ];
       after = [
         "watchstate.service"
-        "jellyfin-config.service"
+        "apinix-jellyfin.service"
         "jellyfin.service"
       ];
       serviceConfig = {

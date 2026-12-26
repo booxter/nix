@@ -8,7 +8,7 @@ pkgs.testers.runNixOSTest {
     imports = [
       inputs.sops-nix.nixosModules.sops
       ./lib/sops.nix
-      ../../nixos/_mixins/jellyfin/declarative.nix
+      inputs.apinix.nixosModules.default
       module
     ];
     options.host =
@@ -67,12 +67,13 @@ pkgs.testers.runNixOSTest {
   testScript =
     { nodes, ... }:
     let
-      plugin = builtins.head nodes.machine.services.jellyfin.declarative.plugins;
-      webhook = builtins.head plugin.configuration.GenericOptions;
+      plugin =
+        nodes.machine.services.jellyfin.apinix.resources.plugins."71552a5a5c5c4350a2aeebe451a30173";
     in
+    builtins.readFile ./lib/jellyfin.py
+    + ''
+      with open("${plugin.configurationFile}") as settings:
+          WEBHOOK = json.load(settings)["GenericOptions"][0]["WebhookUri"]
     ''
-      WEBHOOK = ${builtins.toJSON webhook.WebhookUri}
-    ''
-    + builtins.readFile ./lib/jellyfin.py
     + builtins.readFile ./watchstate.py;
 }

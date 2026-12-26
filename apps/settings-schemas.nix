@@ -23,9 +23,7 @@ let
         else
           generated;
       check =
-        if service == "jellyfin" then
-          pkgs.callPackage (directory + "/schema/check.nix") { }
-        else if service == "seerr" then
+        if service == "seerr" then
           generated.tests.freshness
         else
           pkgs.runCommand "${name}-current" { } ''

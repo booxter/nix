@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 let
   fixture =
     localRevision:
@@ -7,6 +7,7 @@ let
       inherit (pkgs) jellyfin;
     };
   original = fixture 1;
+  pluginId = pkgs.lib.replaceStrings [ "-" ] [ "" ] original.pluginId;
   updated = fixture 2;
   buildCatalogue = pkgs.callPackage ../../nixos/beast/pkgs/jellyfin-plugins/catalogue.nix { };
   catalogue = plugin: buildCatalogue { plugins = [ plugin ]; };
@@ -30,6 +31,7 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "jellyfin-plugin-updates";
+  node.specialArgs = { inherit inputs; };
   containers.machine = {
     services.jellyfin = {
       enable = true;
@@ -37,13 +39,14 @@ pkgs.testers.runNixOSTest {
     };
     services.nginx.virtualHosts.jellyfin-plugins.root = pkgs.lib.mkForce "/run/catalogue";
     imports = [ ./lib/jellyfin-config.nix ];
-    services.jellyfin.declarative.plugins = [
-      {
-        name = original.pluginName;
-        id = original.pluginId;
-        configuration.ManagedSetting = "declarative";
-      }
-    ];
+    services.jellyfin.apinix.resources.plugins.${pluginId} = {
+      name = original.pluginName;
+      configurationFile = toString (
+        (pkgs.formats.json { }).generate "fixture.json" {
+          ManagedSetting = "declarative";
+        }
+      );
+    };
     environment.systemPackages = [ pkgs.curl ];
   };
   testScript = ''

@@ -1,39 +1,37 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 pkgs.testers.runNixOSTest {
   name = "jellyfin-catalogue";
+  node.specialArgs = { inherit inputs; };
   containers.machine = {
     imports = [ ./lib/jellyfin-config.nix ];
     services.jellyfin = {
       enable = true;
       package = pkgs.jellyfin;
-      declarative.users.viewer = {
+      apinix.resources.users.viewer = {
         passwordFile = "/run/viewer-password";
         policy = {
           EnableAllFolders = false;
-          EnabledFolders = [ "Фильмы" ];
+          enabledFolderNames = [ "Фильмы" ];
         };
         configuration = {
           SubtitleMode = "Smart";
-          OrderedViews = [ "Фильмы" ];
+          orderedViewNames = [ "Фильмы" ];
         };
       };
-      declarative.libraries = [
-        {
-          name = "Фильмы";
-          collectionType = "movies";
-          libraryOptions = {
-            PathInfos = [ { Path = "/srv/movies"; } ];
-            TypeOptions = [
-              {
-                Type = "Movie";
-                MetadataFetchers = [ ];
-              }
-            ];
-            EnableRealtimeMonitor = false;
-          };
-        }
-      ];
-      declarative.settings = {
+      apinix.resources.libraries."Фильмы" = {
+        collectionType = "movies";
+        libraryOptions = {
+          PathInfos = [ { Path = "/srv/movies"; } ];
+          TypeOptions = [
+            {
+              Type = "Movie";
+              MetadataFetchers = [ ];
+            }
+          ];
+          EnableRealtimeMonitor = false;
+        };
+      };
+      apinix.settings = {
         system = {
           ServerName = "catalogue-test";
           PluginRepositories = [

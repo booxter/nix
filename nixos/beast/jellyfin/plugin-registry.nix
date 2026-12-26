@@ -5,7 +5,7 @@
       id = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
     };
     language-tags = {
-      name = "Language Tags";
+      name = "LanguageTags";
       id = "e6ee25c2-d12c-4382-a48c-66ee9c1c33cb";
       configuration = {
         # Parallel episode updates can time out on Jellyfin's SQLite write lock.

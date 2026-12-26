@@ -1,6 +1,6 @@
 {
   "$declared": {
-    "apinix": "github:booxter/apinix/v0.1.2",
+    "apinix": "github:booxter/apinix/main",
     "base16": "github:SenchoPens/base16.nix/75ed5e5e3fce37df22e49125181fa37899c3ccd6",
     "brew-src": "github:Homebrew/brew/7.0.15",
     "cgroup-exporter": "github:arianvp/cgroup-exporter/main",
@@ -33,9 +33,9 @@
     "type": "github",
     "owner": "booxter",
     "repo": "apinix",
-    "rev": "8c4701c6da98e4d2884c4607873ddbc188f2498a",
-    "narHash": "sha256-pKT4yYox279WlDT0zHNfQjkw8bttQGjMkMQfpJ2ySM8=",
-    "lastModified": 1797837564,
+    "rev": "fe8c00af9b8b0c6405cc5cffe6cd2e11a997bf1f",
+    "narHash": "sha256-ren5YK199+Y7ITMpPjXmAZPTS4+Zrpk/bGYlB5yuX8M=",
+    "lastModified": 1798244725,
     "public": true
   },
   "base16": {

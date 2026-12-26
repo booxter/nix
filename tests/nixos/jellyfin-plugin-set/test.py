@@ -30,7 +30,8 @@ with subtest("a fresh server installs every external plugin from our catalogue")
         "AccessToken"
     ]
     machine.succeed("printf '%s\\n' " + shlex.quote(token) + " > /run/jellyfin-key")
-    machine.succeed("systemctl start jellyfin-config.service")
+    # The installed plugins need a restart before Apinix can verify them.
+    machine.fail("systemctl start apinix-jellyfin.service")
     packages = api("Packages")
     assert {package["guid"].replace("-", "") for package in packages} == set(EXPECTED), packages
     assert all(
@@ -53,8 +54,6 @@ with subtest("all rebuilt plugins load together and remain active after reconcil
         )
     )
     assert_plugins_active()
-    machine.succeed("systemctl start jellyfin-config.service")
-    assert_plugins_active()
 
 with subtest("Apinix applies the planned 03:07 start and preserves other task triggers"):
     expected = schedules()
@@ -62,5 +61,6 @@ with subtest("Apinix applies the planned 03:07 start and preserves other task tr
         {"Type": "DailyTrigger", "TimeOfDayTicks": 112_200_000_000}
     ]
     machine.succeed("systemctl start apinix-jellyfin.service")
-    machine.succeed("systemctl start jellyfin-config.service")
+    assert_plugins_active()
     assert schedules() == expected
+    assert machine.succeed("apinix-jellyfin-preview").strip() == "No changes"

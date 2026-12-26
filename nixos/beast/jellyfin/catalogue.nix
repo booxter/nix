@@ -22,7 +22,7 @@ in
     };
   };
 
-  services.jellyfin.declarative.settings.system.PluginRepositories = [
+  services.jellyfin.apinix.settings.system.PluginRepositories = [
     {
       Name = "Local builds";
       Url = "${url}/manifest.json";
@@ -30,7 +30,7 @@ in
     }
   ];
 
-  systemd.services.jellyfin-config = {
+  systemd.services.apinix-jellyfin = {
     requires = [ "nginx.service" ];
     after = [ "nginx.service" ];
   };

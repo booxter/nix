@@ -42,7 +42,7 @@ in
   # Populate only after Jellyfin has installed the plugin, created the empty
   # libraries, and restricted every account to its explicit library list.
   # The first installation needs a Jellyfin restart to load the plugin.
-  systemd.services.jellyfin-config.serviceConfig.ExecStartPost = [
+  systemd.services.apinix-jellyfin.serviceConfig.ExecStartPost = [
     "${tools}/bin/jellyfin-polyglot --url http://127.0.0.1:8096 --config ${settings}"
   ];
 }

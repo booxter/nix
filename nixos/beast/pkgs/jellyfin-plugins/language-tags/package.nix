@@ -20,7 +20,7 @@ buildPlugin {
   nugetDeps = ./deps.json;
 
   pluginId = "e6ee25c2-d12c-4382-a48c-66ee9c1c33cb";
-  pluginName = "Language Tags";
+  pluginName = "LanguageTags";
   targetAbi = "10.11.0.0";
   pluginFiles = [ "Jellyfin.Plugin.LanguageTags.dll" ];
 
