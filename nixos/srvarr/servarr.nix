@@ -88,15 +88,10 @@ let
   track = "{Artist Name} - {Album Title} - {track:00} - {Track Title}";
 in
 {
+  imports = [ (import ./radarr-movie-profiles.nix { root = "${library}/family"; }) ];
+
   services.radarr.declarative = manager "radarr" "movieCategory" {
     resources.importlist = import ./radarr-lists.nix { inherit lib library; };
-    movieProfiles = {
-      root = "${library}/family";
-      variants = {
-        "Default HD" = "Family HD";
-        "Default HD or Worse" = "Family HD or Worse";
-      };
-    };
     settings.naming = {
       renameMovies = true;
       colonReplacementFormat = "smart";

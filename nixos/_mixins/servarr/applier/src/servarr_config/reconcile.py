@@ -4,37 +4,10 @@ from dataclasses import dataclass, field, replace
 from config_reconcile import Object, difference, overlay
 from pydantic import JsonValue
 
-from .api import Api, MovieApi, identifier, indexed, record, rows
-from .model import Manifest, MovieProfiles, Schema, Target, identity
+from .api import Api, indexed, record, rows
+from .model import Manifest, Schema, Target, identity
 from .profiles import Profiles
 from .providers import provider_template, update_fields, update_scores
-
-
-def reconcile_movies(api: MovieApi, policy: MovieProfiles, *, check: bool) -> int:
-    profiles = indexed(api.get("qualityprofile"), "name")
-    variants = {
-        identifier(profiles[src]["id"]): identifier(profiles[dst]["id"])
-        for src, dst in policy.variants.items()
-    }
-    defaults = {dst: src for src, dst in variants.items()}
-    if len(defaults) != len(variants) or defaults.keys() & variants.keys():
-        raise ValueError("Movie profile variants must form distinct pairs")
-
-    # Only change paired profiles. Leave explicit choices such as Russian Audio alone.
-    changes: dict[int, list[JsonValue]] = {}
-    for movie in api.movies():
-        inside = movie.path.is_relative_to(policy.root)
-        profile = (variants if inside else defaults).get(movie.qualityProfileId)
-        if profile is not None:
-            changes.setdefault(profile, []).append(movie.id)
-
-    # Finish validating the entire stream before applying any assignments.
-    if not check:
-        for profile_id, ids in changes.items():
-            api.save("movie/editor", {"movieIds": ids, "qualityProfileId": profile_id})
-        if changes and reconcile_movies(api, policy, check=True):
-            raise ValueError("Movie profile assignments did not converge")
-    return sum(map(len, changes.values()))
 
 
 @dataclass

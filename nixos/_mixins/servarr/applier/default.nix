@@ -16,7 +16,6 @@ python3.pkgs.buildPythonApplication {
   dependencies = with python3.pkgs; [
     (callPackage ../../../../pkgs/config-reconcile { })
     httpx
-    ijson
     jsonschema
     pydantic
   ];

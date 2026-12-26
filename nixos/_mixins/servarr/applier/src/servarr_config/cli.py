@@ -9,7 +9,7 @@ from pydantic import TypeAdapter, ValidationError
 from .api import Client
 from .export import export_config
 from .model import Manifest, Schema
-from .reconcile import reconcile, reconcile_movies
+from .reconcile import reconcile
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -37,9 +37,7 @@ def main(argv: list[str] | None = None) -> int:
             api = Client(http)
             if args.export:
                 exported = export_config(api, schema, omit=frozenset(config.resourceFiles))
-                print(
-                    exported.model_dump_json(indent=2, exclude={"resourceFiles", "movieProfiles"})
-                )
+                print(exported.model_dump_json(indent=2, exclude={"resourceFiles"}))
                 return 0
 
             state: Path = args.state
@@ -50,18 +48,13 @@ def main(argv: list[str] | None = None) -> int:
             plan = reconcile(
                 api, schema, config, check=args.check, previous=previous, key=key.encode()
             )
-            movies = 0
-            if config.movieProfiles and not (args.check and plan.writes):
-                movies = reconcile_movies(api, config.movieProfiles, check=args.check)
-                if movies:
-                    print(f"{movies} movie profile changes")
             for target, _ in plan.writes:
                 if args.check and target.private:
                     print(f"{target.route}/{target.name}")
                 else:
                     print(target.label)
             if args.check:
-                return 2 if plan.writes or movies else 0
+                return 2 if plan.writes else 0
             if previous != plan.fingerprints:
                 temp = state.with_suffix(".tmp")
                 temp.write_text(json.dumps(plan.fingerprints))

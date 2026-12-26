@@ -33,6 +33,7 @@ pkgs.testers.runNixOSTest {
         };
       }
       ../../nixos/srvarr/servarr-profiles.nix
+      (import ../../nixos/srvarr/radarr-movie-profiles.nix { root = "/srv/family"; })
     ]
     ++ map (name: import ../../nixos/_mixins/servarr/declarative.nix { inherit name; }) apps;
     systemd.tmpfiles.rules = [
@@ -87,15 +88,6 @@ pkgs.testers.runNixOSTest {
           // lib.optionalAttrs (name == "lidarr") {
             metadataprovider.writeAudioTags = "sync";
           };
-      }
-      // lib.optionalAttrs (name == "radarr") {
-        movieProfiles = {
-          root = "/srv/family";
-          variants = {
-            "Default HD" = "Family HD";
-            "Default HD or Worse" = "Family HD or Worse";
-          };
-        };
       };
     });
     environment.systemPackages = [ pkgs.curl ];
