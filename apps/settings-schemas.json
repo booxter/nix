@@ -29,12 +29,6 @@
       "nixos/_mixins/pinepods/schema.json"
     ]
   },
-  "seerr": {
-    "description": "Refresh Seerr settings from the packaged server.",
-    "files": [
-      "nixos/_mixins/seerr/schema/settings.json"
-    ]
-  },
   "shelfmark": {
     "description": "Regenerate Shelfmark's settings schema from the packaged source.",
     "files": [

@@ -28,10 +28,10 @@ def mutations():
 
 
 def reconcile():
-    status, output = machine.execute("systemctl start seerr-config.service")
+    status, output = machine.execute("systemctl start apinix-seerr.service")
     if status:
         journal = machine.succeed(
-            "journalctl --no-pager -u seerr-config.service -u seerr.service "
+            "journalctl --no-pager -u apinix-seerr.service -u seerr.service "
             "-u fixture-proxy.service -u fixture-jellyfin.service -u fixture-tvdb.service"
         )
         raise RuntimeError(f"Reconciliation failed:\n{output}\n{journal}")
@@ -65,7 +65,7 @@ machine.wait_for_unit("seerr.service")
 machine.wait_for_unit("fixture-jellyfin.service")
 machine.wait_for_unit("fixture-proxy.service")
 machine.wait_for_unit("fixture-tvdb.service")
-machine.succeed("systemctl stop seerr-config.timer")
+machine.succeed("systemctl stop apinix-seerr.timer")
 machine.wait_for_open_port(5055)
 machine.wait_until_succeeds("curl --fail -sS http://127.0.0.1:5055/api/v1/status")
 api_key = "fixture-seerr-key"
@@ -91,7 +91,7 @@ with subtest("the first administrator is created through Jellyfin sign-in"):
     assert {library["id"] for library in libraries} == {"movies", "television"}
 
     for resource in ("sonarr", "radarr"):
-        existing = arr_instance("Existing managed instance", 1)
+        existing = arr_instance("Movies" if resource == "radarr" else "Shows", 1)
         existing["port"] = 7878 if resource == "radarr" else 8989
         assert settings(resource, existing)["id"] == 0
         assert settings(resource, arr_instance("Unmanaged instance", 2))["id"] == 1
@@ -102,8 +102,8 @@ with subtest("the first administrator is created through Jellyfin sign-in"):
 
 with subtest("preview detects drift without mutating the real API"):
     before = mutations()
-    status, output = machine.execute("seerr-config-preview")
-    assert status == 2, output
+    status, output = machine.execute("apinix-seerr-preview")
+    assert status == 0 and "Would update" in output, output
     assert mutations() == before
     assert "initial-telegram-token" not in output
     assert "managed-jellyfin-key" not in output
@@ -160,7 +160,7 @@ with subtest("the oneshot reconciles each supported resource through HTTP"):
 
 with subtest("a converged preview and apply issue no mutating requests"):
     before = mutations()
-    machine.succeed("seerr-config-preview")
+    assert machine.succeed("apinix-seerr-preview").strip() == "No changes"
     reconcile()
     assert mutations() == before
 
@@ -197,7 +197,7 @@ with subtest("an adopted configuration repairs only the field that drifted"):
 with subtest("omitted nested settings remain unmanaged without causing writes"):
     settings("network", {"proxy": {"hostname": "changed-through-ui.example.test"}})
     before = mutations()
-    machine.succeed("seerr-config-preview")
+    assert machine.succeed("apinix-seerr-preview").strip() == "No changes"
     reconcile()
     assert mutations() == before
     assert settings("network")["proxy"]["hostname"] == "changed-through-ui.example.test"
@@ -210,15 +210,15 @@ with subtest("the timer repairs drift and reads rotated runtime credentials"):
     machine.succeed("printf %s rotated-telegram-token > /run/telegram-token")
     machine.succeed("printf %s rotated-jellyfin-key > /run/jellyfin-key")
     before = mutations()
-    status, output = machine.execute("seerr-config-preview")
-    assert status == 2, output
+    status, output = machine.execute("apinix-seerr-preview")
+    assert status == 0 and "Would update" in output, output
     assert mutations() == before
     assert "rotated-telegram-token" not in output
     assert "rotated-jellyfin-key" not in output
 
-    machine.succeed("systemctl start seerr-config.timer")
-    machine.wait_until_succeeds("seerr-config-preview")
-    machine.succeed("systemctl stop seerr-config.timer")
+    machine.succeed("systemctl start apinix-seerr.timer")
+    machine.wait_until_succeeds("apinix-seerr-preview | grep -Fx 'No changes'")
+    machine.succeed("systemctl stop apinix-seerr.timer")
     reconcile()
     assert settings("main")["applicationTitle"] == "Declarative requests"
     assert settings("network")["proxy"]["user"] == "managed-proxy-user"
@@ -241,7 +241,7 @@ with subtest("API changes survive a Seerr restart and remain converged"):
     machine.succeed("systemctl restart seerr.service")
     machine.wait_until_succeeds("curl --fail -sS http://127.0.0.1:5055/api/v1/status")
     before = mutations()
-    machine.succeed("seerr-config-preview")
+    assert machine.succeed("apinix-seerr-preview").strip() == "No changes"
     reconcile()
     assert mutations() == before
     assert settings("main")["apiKey"] == api_key
@@ -255,7 +255,7 @@ with subtest("A rotated key overrides the saved key on an existing server"):
     )
     machine.wait_until_succeeds("curl --fail -sS http://127.0.0.1:5055/api/v1/status")
     assert settings("main")["apiKey"] == api_key
-    machine.fail("seerr-config-preview")
+    machine.fail("apinix-seerr-preview")
     machine.succeed(f"echo {api_key} > /run/seerr-key")
-    machine.succeed("seerr-config-preview")
+    assert machine.succeed("apinix-seerr-preview").strip() == "No changes"
     reconcile()

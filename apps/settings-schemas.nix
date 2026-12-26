@@ -11,14 +11,10 @@ let
       generated = pkgs.callPackage (directory + "/${generator}") { };
       name = "${service}-schema";
       source = file: if service == "shelfmark" then "${generated}/${baseNameOf file}" else generated;
-      check =
-        if service == "seerr" then
-          generated.tests.freshness
-        else
-          pkgs.runCommand "${name}-current" { } ''
-            ${lib.concatMapStringsSep "\n" (file: "diff -u ${../. + "/${file}"} ${source file}") files}
-            touch "$out"
-          '';
+      check = pkgs.runCommand "${name}-current" { } ''
+        ${lib.concatMapStringsSep "\n" (file: "diff -u ${../. + "/${file}"} ${source file}") files}
+        touch "$out"
+      '';
       package = pkgs.writeShellApplication {
         name = "update-${name}";
         runtimeInputs = [

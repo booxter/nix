@@ -14,6 +14,7 @@ let
     };
   };
   integration = {
+    apiKeyFile = keyFile;
     hostname = "127.0.0.1";
     port = 7878;
     useSsl = false;
@@ -87,7 +88,6 @@ pkgs.testers.runNixOSTest {
 
   containers.machine = {
     imports = [
-      ../../nixos/_mixins/seerr/declarative.nix
       inputs.apinix.nixosModules.default
     ];
     services.radarr = pkgs.lib.recursiveUpdate (manager "radarr") {
@@ -142,7 +142,7 @@ pkgs.testers.runNixOSTest {
       ];
 
       # Bootstrap the first administrator through Seerr before reconciliation.
-      seerr-config.unitConfig.ConditionPathExists = "/run/seerr-test-ready";
+      apinix-seerr.unitConfig.ConditionPathExists = "/run/seerr-test-ready";
       seerr.environment.NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-certificates.crt";
       seerr.serviceConfig.EnvironmentFile = "/run/seerr.env";
     };
@@ -150,19 +150,11 @@ pkgs.testers.runNixOSTest {
     services.seerr = {
       enable = true;
       stateRevision = 1;
-      declarative = {
+      apinix = {
         enable = true;
-        interval = "3s";
+        reconcileInterval = "3s";
         apiKeyFile = "/run/seerr-key";
         url = "http://127.0.0.1:5056";
-        secretFiles = {
-          "radarr.Movies.apiKey" = keyFile;
-          "radarr.Family.apiKey" = keyFile;
-          "sonarr.Shows.apiKey" = keyFile;
-          "jellyfin.apiKey" = "/run/jellyfin-key";
-          "telegram.options.botAPI" = "/run/telegram-token";
-          "telegram.options.chatId" = "/run/telegram-chat-id";
-        };
         settings = {
           main.applicationTitle = "Declarative requests";
           network = {
@@ -170,6 +162,20 @@ pkgs.testers.runNixOSTest {
             apiRequestTimeout = 17000;
             proxy.user = "managed-proxy-user";
           };
+          notificationsTelegram = {
+            options.botAPIFile = "/run/telegram-token";
+            options.chatIdFile = "/run/telegram-chat-id";
+            enabled = true;
+            types = 2;
+          };
+          jellyfin.apiKeyFile = "/run/jellyfin-key";
+          jellyfin.externalHostname = "https://watch.example.test";
+          metadata = {
+            tv = "tvdb";
+            anime = "tvdb";
+          };
+        };
+        resources = {
           sonarr.Shows = integration // {
             port = 8989;
             tags = [ ];
@@ -186,17 +192,8 @@ pkgs.testers.runNixOSTest {
             preventSearch = false;
             tagRequests = false;
           };
-          telegram = {
-            enabled = true;
-            types = 2;
-          };
-          jellyfin.externalHostname = "https://watch.example.test";
-          libraries.movies.enabled = true;
+          jellyfinLibraries.movies.enabled = true;
           jobs.jellyfin-full-scan.schedule = "0 17 3 * * *";
-          metadata = {
-            tv = "tvdb";
-            anime = "tvdb";
-          };
         };
       };
     };

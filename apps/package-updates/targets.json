@@ -186,16 +186,6 @@
       "system": "x86_64-linux"
     },
     {
-      "attr": "ts-json-schema-generator",
-      "files": [
-        "nixos/_mixins/seerr/schema/generator.nix"
-      ],
-      "nixUpdateArgs": [
-        "--use-github-releases"
-      ],
-      "system": "x86_64-linux"
-    },
-    {
       "attr": "watchstate",
       "files": [
         "nixos/_mixins/watchstate/packages/server/default.nix"

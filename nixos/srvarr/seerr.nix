@@ -21,6 +21,7 @@ let
     tagRequests = true;
   };
   movies = arr // {
+    apiKeyFile = secrets."radarr/apiKey".path;
     port = config.services.radarr.settings.server.port;
     baseUrl = "";
     activeProfileName = "Default HD";
@@ -40,22 +41,23 @@ in
     "seerr/telegram/chatId" = { };
   };
 
-  systemd.services.seerr-config.after = [
-    "apinix-radarr.service"
-    "apinix-sonarr.service"
-  ];
+  systemd.services.apinix-seerr = {
+    after = [
+      "apinix-radarr.service"
+      "apinix-sonarr.service"
+    ];
+    serviceConfig = {
+      UMask = "0077";
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+      NoNewPrivileges = true;
+    };
+  };
 
-  services.seerr.declarative = {
+  services.seerr.apinix = {
     enable = true;
     apiKeyFile = secrets."seerr/apiKey".path;
-    secretFiles = {
-      "jellyfin.apiKey" = secrets."seerr/jellyfin/apiKey".path;
-      "sonarr.Shows.apiKey" = secrets."sonarr/apiKey".path;
-      "radarr.Movies.apiKey" = secrets."radarr/apiKey".path;
-      "radarr.Family.apiKey" = secrets."radarr/apiKey".path;
-      "telegram.options.botAPI" = secrets."seerr/telegram/botToken".path;
-      "telegram.options.chatId" = secrets."seerr/telegram/chatId".path;
-    };
     settings = {
       main = {
         applicationTitle = "Jellyseerr";
@@ -70,7 +72,35 @@ in
         };
       };
       network.apiRequestTimeout = 60000;
+      jellyfin = {
+        apiKeyFile = secrets."seerr/jellyfin/apiKey".path;
+        ip = fleetInventory.webServices.byOwner.${jellyfinHost}.jellyfin.declaration.public.hostName;
+        port = 443;
+        useSsl = true;
+        urlBase = "";
+        externalHostname = "";
+        jellyfinForgotPasswordUrl = "";
+      };
+      metadata = {
+        tv = "tvdb";
+        anime = "tmdb";
+      };
+      notificationsTelegram = {
+        enabled = true;
+        embedPoster = true;
+        types = 4062;
+        options = {
+          botAPIFile = secrets."seerr/telegram/botToken".path;
+          chatIdFile = secrets."seerr/telegram/chatId".path;
+          botUsername = "jseernotifierbot";
+          messageThreadId = "";
+          sendSilently = true;
+        };
+      };
+    };
+    resources = {
       sonarr.Shows = arr // {
+        apiKeyFile = secrets."sonarr/apiKey".path;
         port = config.services.sonarr.settings.server.port;
         activeProfileName = "Default HD or Worse";
         activeDirectory = libraryDirectory "shows";
@@ -84,15 +114,7 @@ in
         activeDirectory = libraryDirectory "family";
         isDefault = false;
       };
-      jellyfin = {
-        ip = fleetInventory.webServices.byOwner.${jellyfinHost}.jellyfin.declaration.public.hostName;
-        port = 443;
-        useSsl = true;
-        urlBase = "";
-        externalHostname = "";
-        jellyfinForgotPasswordUrl = "";
-      };
-      libraries = {
+      jellyfinLibraries = {
         "0c41907140d802bb58430fed7e2cd79e".enabled = true; # Anime
         "bf421aec7d5cf9bd006e9e3a694465b7".enabled = true; # Attic
         "550bb0ea1221a6ff8ab072d02562d2f7".enabled = true; # Docu
@@ -104,20 +126,6 @@ in
       jobs = {
         download-sync.schedule = "*/60 * * * * *";
         jellyfin-recently-added-scan.schedule = "0 */15 * * * *";
-      };
-      metadata = {
-        tv = "tvdb";
-        anime = "tmdb";
-      };
-      telegram = {
-        enabled = true;
-        embedPoster = true;
-        types = 4062;
-        options = {
-          botUsername = "jseernotifierbot";
-          messageThreadId = "";
-          sendSilently = true;
-        };
       };
     };
   };
