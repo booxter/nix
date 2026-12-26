@@ -1,6 +1,7 @@
 {
   config,
   fleetInventory,
+  lib,
   outputs,
   ...
 }:
@@ -64,8 +65,11 @@ in
         streamingRegion = "US";
         cacheImages = true;
         enableSpecialEpisodes = true;
-        # Request, auto-approve, and advanced request options.
-        defaultPermissions = 8352;
+        defaultPermissions = [
+          "REQUEST"
+          "AUTO_APPROVE"
+          "REQUEST_ADVANCED"
+        ];
         defaultQuotas = {
           movie = quota;
           tv = quota;
@@ -88,7 +92,18 @@ in
       notificationsTelegram = {
         enabled = true;
         embedPoster = true;
-        types = 4062;
+        types = [
+          "MEDIA_PENDING"
+          "MEDIA_APPROVED"
+          "MEDIA_AVAILABLE"
+          "MEDIA_FAILED"
+          "MEDIA_DECLINED"
+          "MEDIA_AUTO_APPROVED"
+          "ISSUE_CREATED"
+          "ISSUE_COMMENT"
+          "ISSUE_RESOLVED"
+          "ISSUE_REOPENED"
+        ];
         options = {
           botAPIFile = secrets."seerr/telegram/botToken".path;
           chatIdFile = secrets."seerr/telegram/chatId".path;
@@ -114,15 +129,21 @@ in
         activeDirectory = libraryDirectory "family";
         isDefault = false;
       };
-      jellyfinLibraries = {
-        "0c41907140d802bb58430fed7e2cd79e".enabled = true; # Anime
-        "bf421aec7d5cf9bd006e9e3a694465b7".enabled = true; # Attic
-        "550bb0ea1221a6ff8ab072d02562d2f7".enabled = true; # Docu
-        "3bcbbbf26f53673c3ec077525d9140b7".enabled = true; # Family
-        "011a3c3709d0bbd6ab8bbb7a1e4d478d".enabled = true; # Fruit
-        "f137a2dd21bbc1b99aa5c0f6bf02a805".enabled = true; # Movies
-        "a656b907eb3a73532e40e44b968d0225".enabled = true; # Shows
-      };
+      jellyfinLibraries =
+        lib.genAttrs
+          [
+            "anime"
+            "attic"
+            "docu"
+            "family"
+            "fruit"
+            "movies"
+            "shows"
+          ]
+          (key: {
+            inherit (jellyfinLibraries.${key}) name;
+            enabled = true;
+          });
       jobs = {
         download-sync.schedule = "*/60 * * * * *";
         jellyfin-recently-added-scan.schedule = "0 */15 * * * *";

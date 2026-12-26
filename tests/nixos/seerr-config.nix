@@ -156,7 +156,14 @@ pkgs.testers.runNixOSTest {
         apiKeyFile = "/run/seerr-key";
         url = "http://127.0.0.1:5056";
         settings = {
-          main.applicationTitle = "Declarative requests";
+          main = {
+            applicationTitle = "Declarative requests";
+            defaultPermissions = [
+              "REQUEST"
+              "AUTO_APPROVE"
+              "REQUEST_ADVANCED"
+            ];
+          };
           network = {
             forceIpv4First = true;
             apiRequestTimeout = 17000;
@@ -166,7 +173,7 @@ pkgs.testers.runNixOSTest {
             options.botAPIFile = "/run/telegram-token";
             options.chatIdFile = "/run/telegram-chat-id";
             enabled = true;
-            types = 2;
+            types = [ "MEDIA_PENDING" ];
           };
           jellyfin.apiKeyFile = "/run/jellyfin-key";
           jellyfin.externalHostname = "https://watch.example.test";
@@ -192,7 +199,10 @@ pkgs.testers.runNixOSTest {
             preventSearch = false;
             tagRequests = false;
           };
-          jellyfinLibraries.movies.enabled = true;
+          jellyfinLibraries.films = {
+            name = "Movies";
+            enabled = true;
+          };
           jobs.jellyfin-full-scan.schedule = "0 17 3 * * *";
         };
       };
