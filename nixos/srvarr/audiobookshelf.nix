@@ -28,11 +28,6 @@
   host.audiobookshelf = {
     stateDir = "/data/.state/nixarr/audiobookshelf";
     publicHostName = "au.${config.host.network.publicDomain}";
-    settings = {
-      backupSchedule = config.host.maintenance.schedules.audiobookshelf-backup.start.dailyCron;
-      backupsToKeep = 2;
-      maxBackupSize = 1;
-    };
     libraries = {
       audiobooks = {
         displayName = "Audiobooks";
@@ -40,6 +35,20 @@
       books = {
         displayName = "Books";
       };
+    };
+  };
+
+  services.audiobookshelf.apinix.settings = {
+    server = {
+      backupSchedule = config.host.maintenance.schedules.audiobookshelf-backup.start.dailyCron;
+      backupsToKeep = 2;
+      maxBackupSize = 1;
+    };
+    email = {
+      host = config.host.mailer.relayHost;
+      port = 465;
+      secure = true;
+      rejectUnauthorized = true;
     };
   };
 }

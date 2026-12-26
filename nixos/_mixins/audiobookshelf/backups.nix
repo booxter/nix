@@ -7,7 +7,7 @@ in
     title = "Audiobookshelf";
     paths = [
       "${cfg.stateDir}/metadata/backups"
-      "/var/lib/audiobookshelf-reconcile"
+      "/var/lib/apinix-audiobookshelf-setup"
     ];
   };
 }

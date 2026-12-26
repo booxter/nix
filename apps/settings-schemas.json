@@ -1,10 +1,4 @@
 {
-  "audiobookshelf": {
-    "description": "Refresh Audiobookshelf settings from the packaged server and OpenAPI document.",
-    "files": [
-      "nixos/_mixins/audiobookshelf/schema.json"
-    ]
-  },
   "aurral": {
     "description": "Refresh Aurral settings from the pinned server and Lidarr plugin.",
     "files": [

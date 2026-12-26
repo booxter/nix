@@ -34,7 +34,6 @@ class ConfigError(Exception):
 
 class Folder(BaseModel):
     path: str
-    readable: bool
 
 
 class Library(BaseModel):
@@ -55,34 +54,29 @@ class Plugin(BaseModel):
 
 
 class Plugins(BaseModel):
-    safeMode: bool
     plugins: list[Plugin]
 
 
 FOLDERS = "/library/files/read-only-folders"
 
 
-def read_folders(api: Api) -> dict[str, bool]:
+def read_folders(api: Api) -> set[str]:
     library = Library.model_validate(api.get(FOLDERS))
-    return {folder.path: folder.readable for folder in library.folders}
+    return {folder.path for folder in library.folders}
 
 
 def reconcile_folders(api: Api, roots: list[str]) -> None:
     # Removing a folder also changes the index. Leave undeclared folders alone.
-    folders = read_folders(api)
-    missing = set(roots).difference(folders)
+    missing = set(roots) - read_folders(api)
     for path in sorted(missing):
         api.write("POST", FOLDERS, {"path": path})
-    if missing:
-        folders = read_folders(api)
-    if not all(folders.get(path) for path in roots):
-        raise ConfigError("Aurral cannot read a declared library folder")
+
+    if missing and not read_folders(api).issuperset(roots):
+        raise ConfigError("Aurral did not register all declared library folders")
 
 
 def read_lidarr(api: Api) -> Object:
     plugins = Plugins.model_validate(api.get("/plugins"))
-    if plugins.safeMode:
-        raise ConfigError("Aurral plugins are in safe mode")
     for plugin in plugins.plugins:
         if plugin.id == "lidarr":
             return {

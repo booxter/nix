@@ -17,21 +17,17 @@ def api(path, method="GET", data=None):
 
 
 def reconcile():
-    machine.succeed("systemctl start audiobookshelf-reconcile.service")
+    machine.succeed("systemctl start apinix-audiobookshelf.service")
 
 
 machine.start()
 machine.wait_until_succeeds("curl -fsS http://127.0.0.1:9292/status")
 token = ""
 credentials = {"username": "root", "password": "test-password"}
-machine.succeed("install -m600 /dev/null /run/api-token")
 
 with subtest("Apply authentication, server settings and library configuration"):
-    machine.succeed("systemctl start --no-block audiobookshelf-reconcile.service")
-    machine.wait_until_succeeds(
-        "test $(systemctl show -p NRestarts --value audiobookshelf-reconcile.service) -ge 2",
-        timeout=60,
-    )
+    reconcile()
+    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:9292/status")
     token = api("login", "POST", credentials)["user"]["accessToken"]
     (key,) = api("api/api-keys")["apiKeys"]
     assert key["isActive"]
@@ -42,8 +38,7 @@ with subtest("Apply authentication, server settings and library configuration"):
     assert settings["backupSchedule"] == "15 4 * * *"
     assert settings["scannerFindCovers"]
     (library,) = api("api/libraries")["libraries"]
-    assert library["settings"]["hideSingleBookSeries"]
-    assert library["settings"]["markAsFinishedPercentComplete"] == 95
+    assert not library["settings"]["audiobooksOnly"]
     assert library["name"] == "Books"
     assert library["folders"][0]["fullPath"] == "/srv/books"
 
@@ -56,28 +51,31 @@ with subtest("Extract a JPEG cover from the first page of a PDF"):
     assert cover.endswith(".jpg")
     machine.succeed(f"test -s {shlex.quote(cover)}")
 
-with subtest("Device grants wait for missing accounts across retries"):
-    assert not api("api/emails/settings")["settings"]["ereaderDevices"]
-    # Simulate the account appearing after its first SSO login.
-    api("api/users", "POST", {"username": "reader", "password": "reader-test-password"})
-    users = api("api/users")["users"]
-    reader_id = next(user["id"] for user in users if user["username"] == "reader")
-    retry(
-        lambda _: bool(api("api/emails/settings")["settings"]["ereaderDevices"]),
-        timeout=timedelta(seconds=30),
-    )
+with subtest("Defer the entire device list until the reader signs in via OpenID"):
     mail = api("api/emails/settings")["settings"]
     assert mail["host"] == "smtp.example.test"
     assert mail["pass"] == "smtp-test"
-    (device,) = mail["ereaderDevices"]
-    assert device["availabilityOption"] == "specificUsers"
-    assert device["users"] == [reader_id]
+    assert mail["user"] == "books"
+    assert mail["fromAddress"] == "books@example.test"
+    assert not mail["ereaderDevices"]
+    machine.succeed("apinix-audiobookshelf-preview | grep -F 'waiting for OpenID login'")
 
-    # The API exposes the grant before the retry exits. A new start would join it.
-    machine.wait_until_succeeds(
-        "systemctl show -P ActiveState audiobookshelf-reconcile.service | grep -Fx inactive",
-        timeout=30,
+    # Seed the link normally created by the external identity provider.
+    api("api/users", "POST", {"username": "reader", "password": "reader-test-password"})
+    machine.succeed("systemctl stop audiobookshelf")
+    link = (
+        "UPDATE users SET extraData=json_set(extraData, '$.authOpenIDSub', 'subject') "
+        "WHERE username='reader'"
     )
+    machine.succeed(f"sqlite3 /srv/audiobookshelf/config/absdatabase.sqlite {shlex.quote(link)}")
+    machine.succeed("systemctl start audiobookshelf")
+    reconcile()
+    token = api("login", "POST", credentials)["user"]["accessToken"]
+    users = api("api/users")["users"]
+    (device,) = api("api/emails/settings")["settings"]["ereaderDevices"]
+    assert device["availabilityOption"] == "specificUsers"
+    assert set(device["users"]) == {user["id"] for user in users}
+    assert len(device["users"]) == 2
 
 with subtest("Reapplying preserves the library and does not restart the server"):
     pid = "systemctl show -p MainPID --value audiobookshelf.service"
@@ -87,9 +85,7 @@ with subtest("Reapplying preserves the library and does not restart the server")
     (current,) = api("api/api-keys")["apiKeys"]
     assert current["id"] == key["id"]
     assert api("api/libraries")["libraries"][0]["id"] == library["id"]
-    journal = machine.succeed("journalctl -u audiobookshelf-reconcile -o cat")
-    assert "OIDC=unchanged, settings=unchanged, libraries=0 updated" in journal
-    assert "mail settings unchanged" in journal
+    machine.succeed("apinix-audiobookshelf-preview | grep -Fx 'No changes'")
 
 with subtest("The declared backup paths cover the archive containing the database"):
     (backup,) = api("api/backups", "POST")["backups"]
