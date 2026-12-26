@@ -152,6 +152,10 @@ for name, port, version in [
             configure_indexer("rotated-fixture-token")
             machine.succeed("systemctl start apinix-prowlarr")
             check_indexer(base)
+        if name == "sonarr":
+            naming = request(base + "/config/naming")
+            assert naming["colonReplacementFormat"] == 4
+            assert naming["multiEpisodeStyle"] == 5
         if name == "lidarr":
             assert request(base + "/config/metadataprovider")["writeAudioTags"] == "sync"
         assert machine.succeed(f"apinix-{name}-preview").strip() == "No changes"

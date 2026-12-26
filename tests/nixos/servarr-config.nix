@@ -96,7 +96,13 @@ pkgs.testers.runNixOSTest {
         settings =
           lib.optionalAttrs (name != "prowlarr") {
             mediamanagement.copyUsingHardlinks = name != "lidarr";
-            naming.replaceIllegalCharacters = true;
+            naming = {
+              replaceIllegalCharacters = true;
+            }
+            // lib.optionalAttrs (name == "sonarr") {
+              colonReplacementFormat = "Smart";
+              multiEpisodeStyle = "PrefixedRange";
+            };
           }
           // lib.optionalAttrs (name == "lidarr") {
             metadataprovider.writeAudioTags = "sync";

@@ -118,8 +118,8 @@ in
     apiVersion = 3;
     settings.naming = {
       renameEpisodes = true;
-      colonReplacementFormat = 4;
-      multiEpisodeStyle = 5;
+      colonReplacementFormat = "Smart";
+      multiEpisodeStyle = "PrefixedRange";
       standardEpisodeFormat = "${episode} - ${title}";
       dailyEpisodeFormat = "{Series TitleYear} - {Air-Date} - ${title}";
       animeEpisodeFormat =
