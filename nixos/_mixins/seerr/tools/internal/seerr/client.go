@@ -69,13 +69,12 @@ func (request Request) ServiceID() (int, bool) {
 }
 
 type Service struct {
-	ID          int    `json:"id"`
-	Name        string `json:"name"`
-	Hostname    string `json:"hostname"`
-	Port        int    `json:"port"`
-	APIKey      string `json:"apiKey"`
-	UseSSL      bool   `json:"useSsl"`
-	TagRequests bool   `json:"tagRequests"`
+	ID       int    `json:"id"`
+	Name     string `json:"name"`
+	Hostname string `json:"hostname"`
+	Port     int    `json:"port"`
+	APIKey   string `json:"apiKey"`
+	UseSSL   bool   `json:"useSsl"`
 }
 
 func (service Service) URL() string {

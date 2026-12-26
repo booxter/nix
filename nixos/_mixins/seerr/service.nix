@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.host.seerr;
-  tools = pkgs.callPackage ./tools { };
+  requestStorage = pkgs.callPackage ./tools { };
   user = "seerr";
 in
 {
@@ -17,9 +17,9 @@ in
       configDir = cfg.stateDir;
     };
 
-    environment.systemPackages = [ tools.package ];
+    environment.systemPackages = [ requestStorage ];
 
-    # The local maintenance tools run as seerr.
+    # The storage report runs as seerr.
     sops.secrets."seerr/apiKey".owner = user;
     sops.templates."seerr.env" = {
       content = ''

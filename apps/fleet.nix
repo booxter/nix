@@ -99,7 +99,6 @@ let
   issueObservabilityCertPackage = appPackages.issue-observability-cert;
   issueProxmoxExporterTokenPackage = appPackages.issue-proxmox-exporter-token;
   seerrRequestStoragePackage = appPackages.seerr-request-storage;
-  seerrUpdateUserTagsPackage = appPackages.seerr-update-user-tags;
   pkiRotationPackage = pkgs.callPackage ../pkgs/pki-rotation {
     atomicFileWrites = pkgs.atomic-file-writes;
     gitCommandRunner = pkgs.git-command-runner;
@@ -119,7 +118,6 @@ in
     issue-internal-service-cert = issueInternalServiceCertPackage;
     issue-proxmox-exporter-token = issueProxmoxExporterTokenPackage;
     seerr-request-storage = seerrRequestStoragePackage;
-    seerr-update-user-tags = seerrUpdateUserTagsPackage;
     pki-rotation = pkiRotationPackage;
     reset-oidc = resetOidc;
     hba-flash = hbaFlash;
