@@ -105,14 +105,11 @@ in
     services.jellyfin.apinix = {
       enable = true;
       apiKeyFile = config.sops.secrets."jellyfin/apiKey".path;
+      reconcileInterval = "15min";
     };
     systemd.services.apinix-jellyfin = {
       wants = [ "sops-install-secrets.service" ];
       after = [ "sops-install-secrets.service" ];
-    };
-    systemd.timers.apinix-jellyfin = {
-      wantedBy = [ "timers.target" ];
-      timerConfig.OnUnitInactiveSec = "15min";
     };
 
     host.autoUpgrade.claims.jellyfin.reboot = {
