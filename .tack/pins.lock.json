@@ -33,9 +33,9 @@
     "type": "github",
     "owner": "booxter",
     "repo": "apinix",
-    "rev": "044293a66b191bb7c80941e2b56ef7b213778e1e",
-    "narHash": "sha256-+esVOQgp6r7mflBdI1iY9N/WhNVUezbBEjZLCm+CWrU=",
-    "lastModified": 1798266979,
+    "rev": "886ed4f353a6e5627eb9dff0bcddfa61f250f3e2",
+    "narHash": "sha256-PsTTxv6oh9Gg+RE9VlBpBFhdQ9FJD6eGUDXZYqz3i0s=",
+    "lastModified": 1798272389,
     "public": true
   },
   "base16": {
