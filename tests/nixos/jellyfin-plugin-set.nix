@@ -24,11 +24,34 @@ pkgs.testers.runNixOSTest {
     };
     imports = [
       ./lib/jellyfin-config.nix
+      ../../nixos/_mixins/watchstate/webhook.nix
       ../../nixos/_mixins/maintenance
       ../../common/_mixins/observability/textfiles.nix
       { options.host.observability.enable = lib.mkEnableOption "observability"; }
       ../../nixos/beast/jellyfin/scheduled-tasks.nix
+      ../../nixos/beast/jellyfin/plugins.nix
+      {
+        options.host.jellyfin.libraries = lib.mkOption { type = lib.types.attrs; };
+      }
     ];
+    _module.args.watchstateModel = {
+      cfg = { };
+      localUrl = "http://127.0.0.1:8080";
+    };
+    host.jellyfin.libraries = {
+      movies = {
+        kind = "movies";
+        audience = "adult";
+      };
+      shows = {
+        kind = "series";
+        audience = "general";
+      };
+      music = {
+        kind = "music";
+        audience = "general";
+      };
+    };
     _module.args.fleetInventory.maintenanceSchedules.machine.jellyfin-language-tags-incremental = {
       start = {
         hour = 3;
@@ -39,12 +62,7 @@ pkgs.testers.runNixOSTest {
       recoveryMinutes = 0;
       actions = [ "jellyfin-language-tags-incremental" ];
     };
-    systemd.services.apinix-jellyfin.wantedBy = lib.mkForce [ ];
-    systemd.timers.apinix-jellyfin.wantedBy = lib.mkForce [ ];
-    services.jellyfin.declarative.plugins = map (plugin: {
-      name = plugin.pluginName;
-      id = plugin.pluginId;
-    }) plugins;
+    services.jellyfin.apinix.resources.plugins."974395dbb31d46a2bc86ef9aa5ac04dd".name = "Meilisearch";
     environment.systemPackages = [ pkgs.curl ];
   };
   testScript = ''

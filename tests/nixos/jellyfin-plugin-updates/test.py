@@ -52,11 +52,11 @@ with subtest("fresh Jellyfin installs a Nix-built plugin through the catalogue")
         "AccessToken"
     ]
     machine.succeed("printf '%s\\n' " + shlex.quote(token) + " > /run/jellyfin-key")
-    machine.succeed("systemctl start jellyfin-config.service")
+    machine.fail("systemctl start apinix-jellyfin.service")
     assert ORIGINAL_VERSION in installed_versions()
-    machine.succeed("systemctl start jellyfin-config.service")
+    machine.fail("systemctl start apinix-jellyfin.service")
     restart_and_check(ORIGINAL_VERSION)
-    machine.succeed("systemctl start jellyfin-config.service")
+    machine.succeed("systemctl start apinix-jellyfin.service")
     assert api("CatalogueFixture")["ManagedSetting"] == "declarative"
     api(
         f"Plugins/{PLUGIN_ID}/Configuration",
@@ -93,7 +93,7 @@ with subtest("the updater installs a higher local build and preserves configurat
     state = restart_and_check(UPDATED_VERSION)
     assert state["ManagedSetting"] == "declarative", state
     assert state["UserSetting"] == "retained", state
-    machine.succeed("systemctl start jellyfin-config.service")
+    machine.succeed("systemctl start apinix-jellyfin.service")
     assert restart_and_check(UPDATED_VERSION) == state
 
 with subtest("an older catalogue does not downgrade the installed plugin"):

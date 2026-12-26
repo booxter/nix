@@ -38,31 +38,38 @@ let
     };
 in
 {
-  services.jellyfin.declarative.libraries =
-    map (library: {
-      inherit (library) name collectionType;
-      libraryOptions = getLibraryOptions {
-        inherit (library) path kind typeOptions;
-      };
-    }) model.libraries
-    ++ map (library: {
-      inherit (library) name collectionType;
-      libraryOptions =
-        (getLibraryOptions {
+  services.jellyfin.apinix.resources.libraries = builtins.listToAttrs (
+    map (
+      library:
+      lib.nameValuePair library.name {
+        inherit (library) collectionType;
+        libraryOptions = getLibraryOptions {
           inherit (library) path kind typeOptions;
-          root = "${config.host.jellyfin.media.mountPoint}/localized/ru";
-        })
-        // {
-          PreferredMetadataLanguage = "ru";
-          MetadataCountryCode = "RU";
-          # Metadata belongs to this library; media and sidecars are hardlinked.
-          MetadataSavers = [ ];
-          SaveLocalMetadata = false;
-          SaveSubtitlesWithMedia = false;
-          SaveTrickplayWithMedia = false;
-          EnableTrickplayImageExtraction = false;
-          AutomaticallyAddToCollection = false;
-          EnableEmbeddedEpisodeInfos = false;
         };
-    }) model.localizedLibraries;
+      }
+    ) model.libraries
+    ++ map (
+      library:
+      lib.nameValuePair library.name {
+        inherit (library) collectionType;
+        libraryOptions =
+          (getLibraryOptions {
+            inherit (library) path kind typeOptions;
+            root = "${config.host.jellyfin.media.mountPoint}/localized/ru";
+          })
+          // {
+            PreferredMetadataLanguage = "ru";
+            MetadataCountryCode = "RU";
+            # Metadata belongs to this library; media and sidecars are hardlinked.
+            MetadataSavers = [ ];
+            SaveLocalMetadata = false;
+            SaveSubtitlesWithMedia = false;
+            SaveTrickplayWithMedia = false;
+            EnableTrickplayImageExtraction = false;
+            AutomaticallyAddToCollection = false;
+            EnableEmbeddedEpisodeInfos = false;
+          };
+      }
+    ) model.localizedLibraries
+  );
 }

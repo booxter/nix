@@ -146,8 +146,8 @@ let
     in
     lib.nameValuePair name {
       passwordFile = config.sops.secrets.${passwordSecret name}.path;
-      policy = {
-        EnabledFolders = enabledLibraries;
+      policy = lib.filterAttrs (_: value: value != null) {
+        enabledFolderNames = enabledLibraries;
         IsAdministrator = isAdmin;
         EnableAllFolders = false;
         EnableCollectionManagement = allowWrite || isAdmin;
@@ -158,13 +158,13 @@ let
         AllowedTags = allowedTags;
         MaxActiveSessions = if isGuest then 4 else null;
       };
-      configuration = {
+      configuration = lib.filterAttrs (_: value: value != null) {
         DisplayMissingEpisodes = true;
         SubtitleLanguagePreference = subtitleLanguagePreference;
         SubtitleMode = subtitleMode;
         AudioLanguagePreference = audioLanguagePreference;
         PlayDefaultAudioTrack = if audioLanguagePreference != null then false else null;
-        OrderedViews =
+        orderedViewNames =
           if orderedLibraries == null then
             null
           else
@@ -174,5 +174,5 @@ let
 in
 {
   sops.secrets = lib.genAttrs (map (user: passwordSecret user.name) definitions) (_: { });
-  services.jellyfin.declarative.users = builtins.listToAttrs (map getUser definitions);
+  services.jellyfin.apinix.resources.users = builtins.listToAttrs (map getUser definitions);
 }

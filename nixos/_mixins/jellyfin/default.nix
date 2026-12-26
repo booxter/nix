@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   ...
 }:
@@ -49,7 +50,7 @@ in
   imports = [
     ./assertions.nix
     ./backups.nix
-    ./declarative.nix
+    inputs.apinix.nixosModules.default
     ./maintenance.nix
     ./media.nix
     ./meilisearch.nix
@@ -101,13 +102,21 @@ in
   };
 
   config = lib.mkIf (cfg != null) {
-    services.jellyfin.declarative = {
+    services.jellyfin.apinix = {
       enable = true;
       apiKeyFile = config.sops.secrets."jellyfin/apiKey".path;
     };
-    systemd.services.jellyfin-config = {
+    systemd.services.apinix-jellyfin = {
       wants = [ "sops-install-secrets.service" ];
       after = [ "sops-install-secrets.service" ];
+      serviceConfig = {
+        Restart = "on-failure";
+        RestartSec = "30s";
+      };
+    };
+    systemd.timers.apinix-jellyfin = {
+      wantedBy = [ "timers.target" ];
+      timerConfig.OnUnitInactiveSec = "15min";
     };
 
     host.autoUpgrade.claims.jellyfin.reboot = {

@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -30,17 +31,14 @@ in
       };
     };
 
-    services.jellyfin.declarative = {
-      plugins = [
-        {
-          name = "Meilisearch";
-          id = "974395db-b31d-46a2-bc86-ef9aa5ac04dd";
-          configuration = {
-            Url = url;
-            MatchingStrategy = "all";
-          };
+    services.jellyfin.apinix.resources.plugins."974395dbb31d46a2bc86ef9aa5ac04dd" = {
+      name = "Meilisearch";
+      configurationFile = toString (
+        (pkgs.formats.json { }).generate "meilisearch.json" {
+          Url = url;
+          MatchingStrategy = "all";
         }
-      ];
+      );
     };
 
     services.meilisearch = {

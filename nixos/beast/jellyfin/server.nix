@@ -8,7 +8,7 @@ in
   systemd.services.jellyfin.environment.JELLYFIN_TRANSLITERATOR_ID =
     "NFC; Russian-Latin/BGN; Any-Latin; Latin-Ascii; Lower; NFD; [:Nonspacing Mark:] Remove; [:Punctuation:] Remove;";
 
-  services.jellyfin.declarative.settings = {
+  services.jellyfin.apinix.settings = {
     system = {
       ServerName = "main";
       LibraryScanFanoutConcurrency = 4;

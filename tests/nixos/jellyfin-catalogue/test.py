@@ -1,7 +1,7 @@
 # ruff: noqa: F821
 # The NixOS test driver supplies machine, retry, and subtest.
 def reconcile():
-    machine.succeed("systemctl restart jellyfin-config.service")
+    machine.succeed("systemctl restart apinix-jellyfin.service")
     configuration = api("System/Configuration")
     assert configuration["ServerName"] == "catalogue-test", configuration
     repositories = configuration["PluginRepositories"]
@@ -35,13 +35,13 @@ with subtest("Jellyfin registers the empty catalogue alongside existing reposito
     token = session["AccessToken"]
     machine.succeed("printf '%s\\n' " + shlex.quote(token) + " > /run/jellyfin-key")
     machine.succeed("echo first-password > /run/viewer-password")
-    machine.fail("jellyfin-config-preview")
+    assert "Would create" in machine.succeed("apinix-jellyfin-preview")
     assert api("System/Configuration")["ServerName"] != "catalogue-test"
     reconcile()
     assert api("System/Configuration/encoding")["EncodingThreadCount"] == 3
     assert api("System/Configuration/network")["KnownProxies"] == ["127.0.0.1"]
     assert not api("System/Configuration/metadata")["UseFileCreationTimeForDateAdded"]
-    machine.succeed("jellyfin-config-preview")
+    assert machine.succeed("apinix-jellyfin-preview").strip() == "No changes"
 
 with subtest("user access is restricted to the named library and passwords are creation-only"):
     viewer = next(user for user in api("Users") if user["Name"] == "viewer")
@@ -73,7 +73,7 @@ with subtest("library options converge without losing unmanaged fields"):
     options = api("Library/VirtualFolders")[0]["LibraryOptions"]
     assert not options["EnableRealtimeMonitor"]
     assert options["AutomaticRefreshIntervalDays"] == 18
-    machine.succeed("jellyfin-config-preview")
+    assert machine.succeed("apinix-jellyfin-preview").strip() == "No changes"
 
 with subtest("one reconciliation replaces a larger existing repository list"):
     configuration = api("System/Configuration")

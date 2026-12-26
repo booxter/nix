@@ -17,7 +17,6 @@
   fleet-tools = appSet.packages.deploy;
   pki-certificates = appSet.packages.issue-internal-service-cert;
   shelfmark-config = pkgs.callPackage ../nixos/_mixins/shelfmark/applier { };
-  jellyfin-config = pkgs.callPackage ../nixos/_mixins/jellyfin/applier { };
   servarr-config = pkgs.callPackage ../nixos/_mixins/servarr/applier { };
   seerr-config = pkgs.callPackage ../nixos/_mixins/seerr/applier { };
   seerr-settings-schema = pkgs.callPackage ../nixos/_mixins/seerr/schema { };

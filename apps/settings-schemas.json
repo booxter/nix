@@ -23,12 +23,6 @@
       "nixos/_mixins/houndarr/schema.json"
     ]
   },
-  "jellyfin": {
-    "description": "Regenerate settings from the packaged Jellyfin version's OpenAPI specification.",
-    "files": [
-      "nixos/_mixins/jellyfin/schema/settings.json"
-    ]
-  },
   "pinepods": {
     "description": "Refresh PinePods models from the OpenAPI document in the pinned release.",
     "files": [

@@ -99,7 +99,6 @@ test("a partial nixpkgs update bundles only changed schemas", async (t) => {
   });
   await writeSchemas(options.root, {
     "bazarr/schema.json": { version: "1.6.2" },
-    "jellyfin/schema/settings.json": {},
     "seerr/schema/settings.json": {},
     "servarr/schema/sonarr.json": { version: "5" },
   });
