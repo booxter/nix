@@ -91,8 +91,6 @@ in
 {
   imports = [ (import ./radarr-movie-profiles.nix { root = "${library}/family"; }) ];
 
-  apinix.reconcileInterval = "15min";
-
   services.radarr.apinix = manager "radarr" "movieCategory" {
     resources.importlist = lists;
     resources.tag = lib.genAttrs (lib.concatMap (list: list.tagNames) (builtins.attrValues lists)) (
