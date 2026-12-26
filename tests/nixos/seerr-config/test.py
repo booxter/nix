@@ -112,7 +112,9 @@ with subtest("preview detects drift without mutating the real API"):
 
 with subtest("the oneshot reconciles each supported resource through HTTP"):
     reconcile()
-    assert settings("main")["applicationTitle"] == "Declarative requests"
+    main = settings("main")
+    assert main["applicationTitle"] == "Declarative requests"
+    assert main["defaultPermissions"] == 8352
     network = settings("network")
     assert network["forceIpv4First"] is True
     assert network["apiRequestTimeout"] == 17000
@@ -147,6 +149,7 @@ with subtest("the oneshot reconciles each supported resource through HTTP"):
 
     telegram = settings("notifications/telegram")
     assert telegram["enabled"] is True
+    assert telegram["types"] == 2
     assert telegram["options"]["botAPI"] == "initial-telegram-token"
     assert telegram["options"]["chatId"] == "12345"
     assert settings("jellyfin")["externalHostname"] == "https://watch.example.test"
