@@ -52,12 +52,11 @@ with subtest("fresh Jellyfin installs a Nix-built plugin through the catalogue")
         "AccessToken"
     ]
     machine.succeed("printf '%s\\n' " + shlex.quote(token) + " > /run/jellyfin-key")
-    machine.fail("systemctl start apinix-jellyfin.service")
-    assert ORIGINAL_VERSION in installed_versions()
-    machine.fail("systemctl start apinix-jellyfin.service")
-    restart_and_check(ORIGINAL_VERSION)
     machine.succeed("systemctl start apinix-jellyfin.service")
-    assert api("CatalogueFixture")["ManagedSetting"] == "declarative"
+    assert installed_versions() == {ORIGINAL_VERSION}
+    state = api("CatalogueFixture")
+    assert state["Version"] == ORIGINAL_VERSION
+    assert state["ManagedSetting"] == "declarative"
     api(
         f"Plugins/{PLUGIN_ID}/Configuration",
         method="POST",

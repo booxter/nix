@@ -30,8 +30,9 @@ with subtest("a fresh server installs every external plugin from our catalogue")
         "AccessToken"
     ]
     machine.succeed("printf '%s\\n' " + shlex.quote(token) + " > /run/jellyfin-key")
-    # The installed plugins need a restart before Apinix can verify them.
-    machine.fail("systemctl start apinix-jellyfin.service")
+    original = schedules()
+    machine.succeed("systemctl start apinix-jellyfin.service")
+    assert_plugins_active()
     packages = api("Packages")
     assert {package["guid"].replace("-", "") for package in packages} == set(EXPECTED), packages
     assert all(
@@ -40,27 +41,16 @@ with subtest("a fresh server installs every external plugin from our catalogue")
         for version in package["versions"]
     ), packages
 
-with subtest("all rebuilt plugins load together and remain active after reconciliation"):
-    machine.succeed("systemctl restart jellyfin.service")
-    machine.wait_until_succeeds(
-        shlex.join(
-            [
-                "curl",
-                "-fsS",
-                "-H",
-                f'Authorization: MediaBrowser Token="{token}"',
-                "http://127.0.0.1:8096/Plugins",
-            ]
-        )
-    )
-    assert_plugins_active()
-
-with subtest("Apinix applies the planned 03:07 start and preserves other task triggers"):
-    expected = schedules()
-    expected["LanguageTagsSetsRefreshLibraryTask"] = [
+with subtest("the first apply schedules Language Tags at 03:07 and preserves existing triggers"):
+    applied = schedules()
+    assert applied["LanguageTagsSetsRefreshLibraryTask"] == [
         {"Type": "DailyTrigger", "TimeOfDayTicks": 112_200_000_000}
     ]
+    for key, triggers in original.items():
+        assert applied[key] == triggers, key
+
+with subtest("a second apply leaves plugins and schedules unchanged"):
     machine.succeed("systemctl start apinix-jellyfin.service")
     assert_plugins_active()
-    assert schedules() == expected
+    assert schedules() == applied
     assert machine.succeed("apinix-jellyfin-preview").strip() == "No changes"

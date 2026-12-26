@@ -1,23 +1,7 @@
-{
-  config,
-  apinixRuntimes,
-  lib,
-  pkgs,
-  utils,
-  ...
-}:
+{ config, lib, ... }:
 let
   start = config.host.maintenance.schedules.jellyfin-language-tags-incremental.start;
-  jellyfin = config.services.jellyfin;
-  schedule = (pkgs.formats.json { }).generate "jellyfin-schedule.json" {
-    # Incremental refresh only. The fortnightly full refresh uses the plugin API.
-    resources.scheduledTasks.LanguageTagsSetsRefreshLibraryTask.triggers = [
-      {
-        Type = "DailyTrigger";
-        TimeOfDayTicks = start.seconds * 10000000;
-      }
-    ];
-  };
+  languageTags = (import ./plugin-registry.nix).plugins.language-tags;
 in
 {
   host.maintenance.jobs.jellyfin-language-tags-incremental = {
@@ -26,25 +10,14 @@ in
     resources.groups.jellyfin-language-tags = "exclusive";
   };
 
-  # Apinix validates all tasks before installing plugins. Language Tags only
-  # registers its task after Jellyfin restarts, so apply its schedule last.
-  systemd.services.apinix-jellyfin.serviceConfig.ExecStartPost = lib.mkAfter [
-    (
-      utils.escapeSystemdExecArgs [
-        (lib.getExe apinixRuntimes.jellyfin)
-        "apply"
-        "jellyfin"
-        "--package-version"
-        jellyfin.package.version
-        "--url"
-        jellyfin.apinix.url
-        "--config"
-        schedule
-        "--state-dir"
-        "/var/lib/apinix-jellyfin"
-        "--api-key-file"
-      ]
-      + " %d/api-key"
-    )
-  ];
+  # Incremental refresh only. The fortnightly full refresh uses the plugin API.
+  services.jellyfin.apinix.resources.scheduledTasks.LanguageTagsSetsRefreshLibraryTask = {
+    providedByPlugin = lib.replaceStrings [ "-" ] [ "" ] languageTags.id;
+    triggers = [
+      {
+        Type = "DailyTrigger";
+        TimeOfDayTicks = start.seconds * 10000000;
+      }
+    ];
+  };
 }
