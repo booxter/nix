@@ -2,7 +2,6 @@ package seerr
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
 	"net/url"
@@ -70,13 +69,12 @@ func (request Request) ServiceID() (int, bool) {
 }
 
 type Service struct {
-	ID          int    `json:"id"`
-	Name        string `json:"name"`
-	Hostname    string `json:"hostname"`
-	Port        int    `json:"port"`
-	APIKey      string `json:"apiKey"`
-	UseSSL      bool   `json:"useSsl"`
-	TagRequests bool   `json:"tagRequests"`
+	ID       int    `json:"id"`
+	Name     string `json:"name"`
+	Hostname string `json:"hostname"`
+	Port     int    `json:"port"`
+	APIKey   string `json:"apiKey"`
+	UseSSL   bool   `json:"useSsl"`
 }
 
 func (service Service) URL() string {
@@ -168,16 +166,5 @@ func ReadAPIKey(path string) (string, error) {
 	if text == "" {
 		return "", fmt.Errorf("Seerr API key file is empty: %s", path)
 	}
-	var settings struct {
-		Main struct {
-			APIKey string `json:"apiKey"`
-		} `json:"main"`
-	}
-	if err := json.Unmarshal(payload, &settings); err != nil {
-		return text, nil
-	}
-	if key := strings.TrimSpace(settings.Main.APIKey); key != "" {
-		return key, nil
-	}
-	return "", fmt.Errorf("no non-empty main.apiKey found in %s", path)
+	return text, nil
 }

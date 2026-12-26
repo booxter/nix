@@ -5,31 +5,16 @@ let
   schema =
     service: entry:
     let
-      inherit (entry) description;
-      files =
-        entry.files or (map (app: "nixos/_mixins/${service}/schema/${app}.json") (
-          builtins.attrNames entry.apiVersions
-        ));
+      inherit (entry) description files;
       directory = ../nixos/_mixins + "/${service}";
       generator = if builtins.pathExists (directory + "/schema.nix") then "schema.nix" else "schema";
-      generated = pkgs.callPackage (directory + "/${generator}") (
-        lib.optionalAttrs (entry ? apiVersions) { inherit (entry) apiVersions; }
-      );
-      name = "${service}-schema" + lib.optionalString (service == "servarr") "s";
-      source =
-        file:
-        if service == "servarr" || service == "shelfmark" then
-          "${generated}/${baseNameOf file}"
-        else
-          generated;
-      check =
-        if service == "seerr" then
-          generated.tests.freshness
-        else
-          pkgs.runCommand "${name}-current" { } ''
-            ${lib.concatMapStringsSep "\n" (file: "diff -u ${../. + "/${file}"} ${source file}") files}
-            touch "$out"
-          '';
+      generated = pkgs.callPackage (directory + "/${generator}") { };
+      name = "${service}-schema";
+      source = file: if service == "shelfmark" then "${generated}/${baseNameOf file}" else generated;
+      check = pkgs.runCommand "${name}-current" { } ''
+        ${lib.concatMapStringsSep "\n" (file: "diff -u ${../. + "/${file}"} ${source file}") files}
+        touch "$out"
+      '';
       package = pkgs.writeShellApplication {
         name = "update-${name}";
         runtimeInputs = [

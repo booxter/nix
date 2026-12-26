@@ -15,7 +15,6 @@ let
     inherit fleetHosts sopsTools;
   };
   getFfCookie = pkgs.callPackage ./get-ff-cookie { };
-  seerrTools = pkgs.callPackage ../nixos/_mixins/seerr/tools { };
 in
 {
   sops-tools = sopsTools;
@@ -32,7 +31,5 @@ in
     inherit sopsTools;
   };
 
-  seerr-request-storage = seerrTools.requestStorage;
-
-  seerr-update-user-tags = seerrTools.updateUserTags;
+  seerr-request-storage = pkgs.callPackage ../nixos/_mixins/seerr/tools { };
 }

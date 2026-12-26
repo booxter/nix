@@ -108,7 +108,7 @@ test("a fresh publisher restores pins, regenerated schemas and PR text", async (
   const files = {
     ".tack/pins.lock.json": '{"nixpkgs":{}}',
     "nixos/_mixins/bazarr/schema.json": '{"version":"1.6.3"}',
-    "nixos/_mixins/servarr/schema/sonarr.json": "{}",
+    "nixos/_mixins/shelfmark/schema.json": "{}",
   };
   for (const name of Object.keys(files)) {
     await f.original(name);

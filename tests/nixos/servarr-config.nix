@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 let
   inherit (pkgs) lib;
   apps = [
@@ -32,9 +32,10 @@ pkgs.testers.runNixOSTest {
           };
         };
       }
+      inputs.apinix.nixosModules.default
       ../../nixos/srvarr/servarr-profiles.nix
-    ]
-    ++ map (name: import ../../nixos/_mixins/servarr/declarative.nix { inherit name; }) apps;
+      (import ../../nixos/srvarr/radarr-movie-profiles.nix { root = "/srv/family"; })
+    ];
     systemd.tmpfiles.rules = [
       "d /srv/family 0755 radarr radarr -"
       "d /srv/movies 0755 radarr radarr -"
@@ -43,14 +44,27 @@ pkgs.testers.runNixOSTest {
       enable = true;
       package = pkgs.${name};
       settings.auth.apiKey = key;
-      declarative = {
+      apinix = {
+        apiVersion =
+          if
+            builtins.elem name [
+              "radarr"
+              "sonarr"
+            ]
+          then
+            3
+          else
+            1;
         enable = true;
         apiKeyFile = toString (pkgs.writeText "test-key" key);
         resourceFiles = lib.optionalAttrs (name == "prowlarr") {
-          indexer = "/run/private-indexers";
+          indexer = {
+            path = "/run/private-indexers";
+            format = "json";
+          };
         };
         resources = {
-          tag.managed = { };
+          tag = lib.genAttrs ([ "managed" ] ++ lib.optional (name == "radarr") "shorts") (_: { });
         }
         // lib.optionalAttrs (name == "radarr") {
           importlist.Shorts = lists."alegna94/pixar-shorts" // {
@@ -87,19 +101,10 @@ pkgs.testers.runNixOSTest {
           // lib.optionalAttrs (name == "lidarr") {
             metadataprovider.writeAudioTags = "sync";
           };
-      }
-      // lib.optionalAttrs (name == "radarr") {
-        movieProfiles = {
-          root = "/srv/family";
-          variants = {
-            "Default HD" = "Family HD";
-            "Default HD or Worse" = "Family HD or Worse";
-          };
-        };
       };
     });
     environment.systemPackages = [ pkgs.curl ];
-    systemd.services = lib.genAttrs (map (name: "${name}-config") apps) (_: {
+    systemd.services = lib.genAttrs (map (name: "apinix-${name}") apps) (_: {
       wantedBy = lib.mkForce [ ];
     });
   };

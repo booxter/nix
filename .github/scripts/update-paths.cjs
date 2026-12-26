@@ -5,16 +5,7 @@ const go = require("../../apps/package-updates/go-targets.json");
 const rust = require("../../apps/package-updates/rust-targets.json");
 
 const schemas = require("../../apps/settings-schemas.json");
-function schemaFiles(service) {
-  const { files, apiVersions } = schemas[service];
-  return (
-    files ??
-    Object.keys(apiVersions).map(
-      (app) => `nixos/_mixins/${service}/schema/${app}.json`,
-    )
-  );
-}
-const schemaPaths = Object.keys(schemas).flatMap(schemaFiles);
+const schemaPaths = Object.values(schemas).flatMap(({ files }) => files);
 
 function allowedPaths(app, target) {
   const matches = (entry) => entry.attr === target;

@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.host.seerr;
-  tools = pkgs.callPackage ./tools { };
+  requestStorage = pkgs.callPackage ./tools { };
   user = "seerr";
 in
 {
@@ -17,7 +17,16 @@ in
       configDir = cfg.stateDir;
     };
 
-    environment.systemPackages = [ tools.package ];
+    environment.systemPackages = [ requestStorage ];
+
+    # The storage report runs as seerr.
+    sops.secrets."seerr/apiKey".owner = user;
+    sops.templates."seerr.env" = {
+      content = ''
+        API_KEY=${config.sops.placeholder."seerr/apiKey"}
+      '';
+      restartUnits = [ "seerr.service" ];
+    };
 
     users.groups.${user} = { };
     users.users.${user} = {
@@ -33,6 +42,7 @@ in
     ];
 
     systemd.services.seerr.serviceConfig = {
+      EnvironmentFile = config.sops.templates."seerr.env".path;
       Group = user;
       ReadWritePaths = [ cfg.stateDir ];
       StateDirectory = lib.mkForce null;

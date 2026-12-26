@@ -4,62 +4,43 @@
   makeWrapper,
   openssh,
 }:
-let
-  application = buildGoModule {
-    pname = "seerr-tools";
-    version = "0.1.0";
+buildGoModule {
+  pname = "seerr-tools";
+  version = "0.1.0";
 
-    src = ./.;
+  src = ./.;
 
-    vendorHash = "sha256-AwNTnvvesVMcHO5kv0mChWzWXRQgHGFI0QeLBojBkx4=";
+  vendorHash = "sha256-xtkRFRgyd0Owyy+UT+Gqy9ql4WN+z54hrDCZMXQd2Gc=";
 
-    subPackages = [
-      "cmd/seerr-request-storage"
-      "cmd/seerr-update-user-tags"
-    ];
+  subPackages = [ "cmd/seerr-request-storage" ];
 
-    nativeBuildInputs = [ makeWrapper ];
+  nativeBuildInputs = [ makeWrapper ];
 
-    postInstall = ''
-      wrapProgram $out/bin/seerr-request-storage \
-        --prefix PATH : ${lib.makeBinPath [ openssh ]}
-      wrapProgram $out/bin/seerr-update-user-tags \
-        --prefix PATH : ${lib.makeBinPath [ openssh ]}
-    '';
+  postInstall = ''
+    wrapProgram $out/bin/seerr-request-storage \
+      --prefix PATH : ${lib.makeBinPath [ openssh ]}
+  '';
 
-    preCheck = ''
-      unformatted="$(gofmt -l .)"
-      if test -n "$unformatted"; then
-        gofmt -d . >&2
-        exit 1
-      fi
-      go vet ./...
-    '';
-    checkPhase = ''
-      runHook preCheck
-      go test ./... -cover
-      runHook postCheck
-    '';
+  preCheck = ''
+    unformatted="$(gofmt -l .)"
+    if test -n "$unformatted"; then
+      gofmt -d . >&2
+      exit 1
+    fi
+    go vet ./...
+  '';
+  checkPhase = ''
+    runHook preCheck
+    go test ./... -cover
+    runHook postCheck
+  '';
 
-    __darwinAllowLocalNetworking = true;
+  __darwinAllowLocalNetworking = true;
 
-    meta = {
-      description = "Seerr storage reporting and maintenance tools";
-      license = lib.licenses.mit;
-      platforms = lib.platforms.linux ++ lib.platforms.darwin;
-    };
+  meta = {
+    mainProgram = "seerr-request-storage";
+    description = "Report storage used by Seerr requests";
+    license = lib.licenses.mit;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
-  withMainProgram =
-    mainProgram:
-    application
-    // {
-      meta = application.meta // {
-        inherit mainProgram;
-      };
-    };
-in
-{
-  package = application;
-  requestStorage = withMainProgram "seerr-request-storage";
-  updateUserTags = withMainProgram "seerr-update-user-tags";
 }

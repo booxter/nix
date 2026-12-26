@@ -6,6 +6,7 @@
 }:
 let
   library = "${config.host.storage.claims.media.mountPoint}/library";
+  lists = import ./radarr-lists.nix { inherit lib library; };
   folders = names: lib.genAttrs (map (name: "${library}/${name}") names) (_: { });
   localUrl = name: "http://localhost:${toString config.services.${name}.settings.server.port}";
   apiKeyFile = name: config.sops.secrets."${name}/apiKey".path;
@@ -88,15 +89,13 @@ let
   track = "{Artist Name} - {Album Title} - {track:00} - {Track Title}";
 in
 {
-  services.radarr.declarative = manager "radarr" "movieCategory" {
-    resources.importlist = import ./radarr-lists.nix { inherit lib library; };
-    movieProfiles = {
-      root = "${library}/family";
-      variants = {
-        "Default HD" = "Family HD";
-        "Default HD or Worse" = "Family HD or Worse";
-      };
-    };
+  imports = [ (import ./radarr-movie-profiles.nix { root = "${library}/family"; }) ];
+
+  services.radarr.apinix = manager "radarr" "movieCategory" {
+    resources.importlist = lists;
+    resources.tag = lib.genAttrs (lib.concatMap (list: list.tagNames) (builtins.attrValues lists)) (
+      _: { }
+    );
     settings.naming = {
       renameMovies = true;
       colonReplacementFormat = "smart";
@@ -114,7 +113,9 @@ in
     ];
   };
 
-  services.sonarr.declarative = manager "sonarr" "tvCategory" {
+  services.sonarr.apinix = manager "sonarr" "tvCategory" {
+    # API v5 replaces notifications with connections.
+    apiVersion = 3;
     settings.naming = {
       renameEpisodes = true;
       colonReplacementFormat = 4;
@@ -135,7 +136,7 @@ in
     ];
   };
 
-  services.lidarr.declarative = manager "lidarr" "musicCategory" {
+  services.lidarr.apinix = manager "lidarr" "musicCategory" {
     settings = {
       metadataprovider = {
         writeAudioTags = "sync";
@@ -159,10 +160,14 @@ in
   sops.secrets."prowlarr/indexers" = { };
 
   # Prowlarr owns the downstream indexers through full sync.
-  services.prowlarr.declarative = {
+  services.prowlarr.apinix = {
     enable = true;
-    resourceFiles.indexer = config.sops.secrets."prowlarr/indexers".path;
+    resourceFiles.indexer = {
+      path = config.sops.secrets."prowlarr/indexers".path;
+      format = "json";
+    };
     resources = {
+      tag.flaresolverr = { };
       indexerproxy.FlareSolverr = {
         implementation = "FlareSolverr";
         tagNames = [ "flaresolverr" ];

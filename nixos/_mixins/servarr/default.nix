@@ -16,7 +16,6 @@ let
 in
 {
   imports = [
-    (import ./declarative.nix { inherit name; })
     (import ./options.nix { inherit name extraOptions; })
     (import ./tracing.nix { inherit name; })
   ];
@@ -27,7 +26,7 @@ in
         services.${name} = {
           enable = true;
           dataDir = cfg.stateDir;
-          declarative.apiKeyFile = config.sops.secrets.${apiKeySecret}.path;
+          apinix.apiKeyFile = config.sops.secrets.${apiKeySecret}.path;
           settings = {
             auth = {
               method = "External";
@@ -40,6 +39,12 @@ in
               mechanism = "external";
             };
           };
+        };
+
+        systemd.services."apinix-${name}".serviceConfig = {
+          Restart = "on-failure";
+          RestartSec = "30s";
+          UMask = "0077";
         };
 
         host.web.services.${name} = {

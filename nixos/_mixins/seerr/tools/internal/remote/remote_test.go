@@ -26,7 +26,7 @@ func TestRunQuotesTheSingleOpenSSHCommand(t *testing.T) {
 		runner,
 		"srvarr",
 		"seerr-request-storage",
-		[]string{"--api-key-file", "/path with spaces/settings.json"},
+		[]string{"--api-key-file", "/path with spaces/api-key"},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestRunQuotesTheSingleOpenSSHCommand(t *testing.T) {
 	want := []string{
 		"-T",
 		"srvarr",
-		"sudo -n --user=seerr -- /run/current-system/sw/bin/seerr-request-storage --local --api-key-file '/path with spaces/settings.json'",
+		"sudo -n --user=seerr -- /run/current-system/sw/bin/seerr-request-storage --local --api-key-file '/path with spaces/api-key'",
 	}
 	if runner.name != "ssh" || !reflect.DeepEqual(runner.args, want) {
 		t.Fatalf("Run() = %q %#v", runner.name, runner.args)

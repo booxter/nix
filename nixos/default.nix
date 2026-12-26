@@ -11,6 +11,7 @@
   {
     imports = [
       ../common
+      inputs.apinix.nixosModules.default
       inputs.disko.nixosModules.disko
       inputs.sops-nix.nixosModules.sops
     ]
@@ -76,6 +77,7 @@
       ./_mixins/wireguard
     ];
 
+    apinix.reconcileInterval = "15min";
     virtualisation.containers.enable = true;
     systemd.tpm2.enable = lib.mkDefault false;
     time.timeZone = config.host.site.timeZone;

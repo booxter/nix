@@ -14,17 +14,12 @@ import (
 	"github.com/booxter/nix-config/seerr-tools/internal/storage"
 )
 
-const (
-	defaultSeerrURL     = "http://127.0.0.1:5055"
-	defaultSettingsFile = "/data/.state/nixarr/seerr/settings.json"
-)
-
 type CLI struct {
 	JSON       bool    `help:"Emit machine-readable JSON."`
 	SSHHost    string  `default:"srvarr" help:"Host on which to run the report."`
 	Local      bool    `help:"Run locally instead of on --ssh-host."`
 	SeerrURL   string  `default:"http://127.0.0.1:5055" help:"Seerr base URL."`
-	APIKeyFile string  `default:"/data/.state/nixarr/seerr/settings.json" help:"File containing the Seerr API key or settings.json." type:"path"`
+	APIKeyFile string  `default:"/run/secrets/seerr/apiKey" help:"File containing the Seerr API key." type:"path"`
 	PageSize   int     `default:"100" help:"Requests to fetch per page."`
 	Timeout    float64 `default:"30" help:"API timeout in seconds."`
 }

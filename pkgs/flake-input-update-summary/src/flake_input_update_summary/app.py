@@ -197,9 +197,7 @@ class GitHead:
 
 
 def schema_change(path: Path, baseline: Baseline) -> str:
-    service = path.parent.name if path.name == "schema.json" else path.parent.parent.name
-    if service == "servarr":
-        service = path.stem
+    service = path.parent.name
     name = "PinePods" if service == "pinepods" else service.capitalize()
     before = Schema.model_validate_json(baseline.read(path)).release()
     after = Schema.model_validate_json(path.read_bytes()).release()

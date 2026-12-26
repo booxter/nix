@@ -45,16 +45,18 @@ def check_family(base, profiles):
             "addOptions": {"searchForMovie": False},
         },
     )
-    machine.succeed("systemctl start radarr-config")
+    assert machine.execute("radarr-movie-profiles-preview")[0] == 2
+    machine.succeed("systemctl start apinix-radarr")
     (movie,) = request(base + "/movie")
     assert movie["qualityProfileId"] == profiles["Family HD or Worse"]["id"]
     assert movie["monitored"]
     movie["path"] = "/srv/movies/Reflink Movie"
     request(base + "/movie", movie)
-    machine.succeed("systemctl start radarr-config")
+    machine.succeed("systemctl start apinix-radarr")
     (moved,) = request(base + "/movie")
     assert moved["qualityProfileId"] == profiles["Default HD or Worse"]["id"]
-    machine.succeed("radarr-config-preview")
+    machine.succeed("radarr-movie-profiles-preview")
+    assert machine.succeed("apinix-radarr-preview").strip() == "No changes"
 
 
 def seed_client(base):
@@ -84,16 +86,15 @@ def configure_indexer(key):
         "Private fixture": {
             "implementation": "Torznab",
             "priority": 15,
-            "fields": {"baseUrl": "https://fixture.invalid"},
-            "secretValues": {"apiKey": key},
+            "fields": {"baseUrl": "https://fixture.invalid", "apiKey": key},
         }
     }
     machine.succeed(
         f"umask 077; printf %s {shlex.quote(json.dumps(collection))} > /run/private-indexers"
     )
-    status, preview = machine.execute("prowlarr-config-preview")
-    assert status == 2, preview
-    assert "Private fixture" in preview
+    preview = machine.succeed("apinix-prowlarr-preview")
+    assert "indexer" in preview
+    assert "Private fixture" not in preview
     assert key not in preview
 
 
@@ -105,8 +106,9 @@ def check_indexer(base):
         next(f["value"] for f in indexer["fields"] if f["name"] == "baseUrl")
         == "https://fixture.invalid"
     )
-    assert "Private fixture" not in machine.succeed("prowlarr-config-export 2>&1")
-    log = machine.succeed("journalctl -u prowlarr-config --no-pager")
+    log = machine.succeed(
+        "journalctl -u apinix-prowlarr --no-pager; cat /var/lib/apinix-prowlarr/credentials.json"
+    )
     assert "Private fixture" not in log
     assert "fixture-token" not in log
 
@@ -131,9 +133,9 @@ for name, port, version in [
         else:
             seed_indexer(base)
             configure_indexer("initial-fixture-token")
-        assert machine.execute(f"{name}-config-preview")[0] == 2
+        assert "Would" in machine.succeed(f"apinix-{name}-preview")
         assert not request(base + "/tag")
-        machine.succeed(f"systemctl start {name}-config")
+        machine.succeed(f"systemctl start apinix-{name}")
         assert "managed" in [tag["label"] for tag in request(base + "/tag")]
         if name != "prowlarr":
             actual = request(path)
@@ -146,13 +148,13 @@ for name, port, version in [
             (profile,) = request(base + "/appprofile")
             assert profile["enableRss"] is False
             check_indexer(base)
-            machine.succeed("prowlarr-config-preview")
+            assert machine.succeed("apinix-prowlarr-preview").strip() == "No changes"
             configure_indexer("rotated-fixture-token")
-            machine.succeed("systemctl start prowlarr-config")
+            machine.succeed("systemctl start apinix-prowlarr")
             check_indexer(base)
         if name == "lidarr":
             assert request(base + "/config/metadataprovider")["writeAudioTags"] == "sync"
-        machine.succeed(f"{name}-config-preview")
+        assert machine.succeed(f"apinix-{name}-preview").strip() == "No changes"
         if name in ("radarr", "sonarr"):
             profiles = {p["name"]: p for p in request(base + "/qualityprofile")}
             if name == "radarr":
@@ -162,9 +164,6 @@ for name, port, version in [
             assert any(f["score"] == 17 for f in hd["formatItems"])
             hd["cutoffFormatScore"] = 1
             request(base + "/qualityprofile", hd)
-            machine.succeed(f"systemctl start {name}-config")
+            machine.succeed(f"systemctl start apinix-{name}")
             repaired = request(base + f"/qualityprofile/{hd['id']}")
             assert repaired["cutoffFormatScore"] == (67 if name == "radarr" else 0)
-        exported = json.loads(machine.succeed(f"{name}-config-export"))
-        assert "managed" in exported["resources"]["tag"]
-        assert "host" not in exported["settings"]
