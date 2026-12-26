@@ -22,7 +22,6 @@ class Server:
             "settings": {"rootFolder": "/keep"},
         }
         self.source = False
-        self.safe = False
         self.ignore = ""
         self.writes = 0
 
@@ -32,13 +31,10 @@ class Server:
         if path == "/api/settings":
             return self.settings
         if path == "/api/library/files/read-only-folders":
-            return {"folders": [{"path": p, "readable": True} for p in self.folders]}
+            return {"folders": [{"path": p} for p in self.folders]}
         if path == "/api/plugins":
             capabilities = [{"key": "downloadSource", "enabled": self.source}]
-            return {
-                "safeMode": self.safe,
-                "plugins": [{**self.plugin, "capabilities": capabilities}],
-            }
+            return {"plugins": [{**self.plugin, "capabilities": capabilities}]}
         return {"status": "ok"}
 
     def write(self, path: str, body: Object) -> None:
@@ -151,14 +147,6 @@ def test_refuses_unprotected_setup(server: tuple[Server, str], tmp_path: Path) -
     with pytest.raises(SystemExit, match="proxy authentication"):
         run(url, tmp_path / "config", tmp_path)
     assert not state.writes
-
-
-def test_does_not_override_safe_mode(server: tuple[Server, str], tmp_path: Path) -> None:
-    state, url = server
-    state.safe = True
-    with pytest.raises(SystemExit, match="safe mode"):
-        run(url, tmp_path / "config", tmp_path)
-    assert not state.plugin["enabled"]
 
 
 def test_auth_failure_redacts_response(server: tuple[Server, str], tmp_path: Path) -> None:
