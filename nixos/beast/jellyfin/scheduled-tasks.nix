@@ -15,7 +15,7 @@ in
     resources.groups.jellyfin-language-tags = "exclusive";
   };
 
-  apinix.jellyfin = {
+  services.jellyfin.apinix = {
     enable = true;
     inherit (config.services.jellyfin.declarative) apiKeyFile;
 
