@@ -32,8 +32,8 @@ def test_preview_apply_and_auth_failure(tmp_path: Path) -> None:
 
     config = tmp_path / "declared.json"
     config.write_text('{"settings":{"main":{"applicationTitle":"Declared"}}}')
-    settings = tmp_path / "settings.json"
-    settings.write_text('{"main":{"apiKey":"test-key"}}')
+    key = tmp_path / "api-key"
+    key.write_text("test-key\n")
     with ThreadingHTTPServer(("127.0.0.1", 0), Server) as server:
         thread = Thread(target=server.serve_forever)
         thread.start()
@@ -41,8 +41,8 @@ def test_preview_apply_and_auth_failure(tmp_path: Path) -> None:
             args = [
                 "--config",
                 str(config),
-                "--server-settings",
-                str(settings),
+                "--api-key-file",
+                str(key),
                 "--url",
                 f"http://127.0.0.1:{server.server_port}",
             ]
@@ -51,7 +51,7 @@ def test_preview_apply_and_auth_failure(tmp_path: Path) -> None:
             assert main(args) == 0
             assert live == {"applicationTitle": "Declared", "versionCheck": True}
             assert main([*args, "--check"]) == 0
-            settings.write_text('{"main":{"apiKey":"wrong-key"}}')
+            key.write_text("wrong-key")
             assert main(args) == 1
         finally:
             server.shutdown()

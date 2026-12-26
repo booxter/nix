@@ -19,6 +19,15 @@ in
 
     environment.systemPackages = [ tools.package ];
 
+    # The local maintenance tools run as seerr.
+    sops.secrets."seerr/apiKey".owner = user;
+    sops.templates."seerr.env" = {
+      content = ''
+        API_KEY=${config.sops.placeholder."seerr/apiKey"}
+      '';
+      restartUnits = [ "seerr.service" ];
+    };
+
     users.groups.${user} = { };
     users.users.${user} = {
       group = user;
@@ -33,6 +42,7 @@ in
     ];
 
     systemd.services.seerr.serviceConfig = {
+      EnvironmentFile = config.sops.templates."seerr.env".path;
       Group = user;
       ReadWritePaths = [ cfg.stateDir ];
       StateDirectory = lib.mkForce null;

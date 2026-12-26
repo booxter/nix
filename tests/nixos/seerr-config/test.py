@@ -68,8 +68,7 @@ machine.wait_for_unit("fixture-tvdb.service")
 machine.succeed("systemctl stop seerr-config.timer")
 machine.wait_for_open_port(5055)
 machine.wait_until_succeeds("curl --fail -sS http://127.0.0.1:5055/api/v1/status")
-api_key = json.loads(machine.succeed("cat /var/lib/seerr/settings.json"))["main"]["apiKey"]
-assert api_key
+api_key = "fixture-seerr-key"
 
 with subtest("the first administrator is created through Jellyfin sign-in"):
     admin = request(
@@ -248,3 +247,16 @@ with subtest("API changes survive a Seerr restart and remain converged"):
     assert mutations() == before
     assert settings("main")["apiKey"] == api_key
     assert settings("notifications/telegram")["options"]["botAPI"] == "rotated-telegram-token"
+
+with subtest("A rotated key overrides the saved key on an existing server"):
+    api_key = "rotated-seerr-key"
+    machine.succeed(
+        f"echo API_KEY={api_key} > /run/seerr.env",
+        "systemctl restart seerr.service",
+    )
+    machine.wait_until_succeeds("curl --fail -sS http://127.0.0.1:5055/api/v1/status")
+    assert settings("main")["apiKey"] == api_key
+    machine.fail("seerr-config-preview")
+    machine.succeed(f"echo {api_key} > /run/seerr-key")
+    machine.succeed("seerr-config-preview")
+    reconcile()

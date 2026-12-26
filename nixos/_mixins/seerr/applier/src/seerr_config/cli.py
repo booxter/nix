@@ -5,19 +5,11 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import httpx
-from config_reconcile.readiness import NotReady, probe_get, wait_for
-from pydantic import BaseModel, JsonValue, SecretStr, TypeAdapter, ValidationError
+from config_reconcile.readiness import ready_get
+from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from .model import ApplyError, Configuration, Object, Target, load_resources
 from .reconcile import reconcile
-
-
-class MainSettingsKey(BaseModel):
-    apiKey: SecretStr
-
-
-class ServerSettings(BaseModel):
-    main: MainSettingsKey
 
 
 class Client:
@@ -54,25 +46,11 @@ def resolve_profiles(targets: Sequence[Target]) -> None:
         settings["activeProfileId"] = matches[0]
 
 
-def wait_for_server(http: httpx.Client, settings: Path) -> str:
-    # The unit is Type=exec. The database migrations and first settings save
-    # may still be running when systemd starts the reconciler.
-    def probe(timeout: float) -> str:
-        probe_get(http, "/status", timeout)
-        try:
-            data = settings.read_bytes()
-        except FileNotFoundError as error:
-            raise NotReady("waiting for Seerr settings") from error
-        return ServerSettings.model_validate_json(data).main.apiKey.get_secret_value()
-
-    return wait_for(probe)
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Reconcile declared Seerr settings")
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--url", required=True)
-    parser.add_argument("--server-settings", required=True, type=Path)
+    parser.add_argument("--api-key-file", required=True, type=Path)
     parser.add_argument("--restart-marker", type=Path)
     parser.add_argument("--check", action="store_true", help="Preview only; exit 2 for drift")
     args = parser.parse_args(argv)
@@ -85,8 +63,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         with httpx.Client(
             base_url=args.url.rstrip("/") + "/api/v1/", timeout=30, trust_env=False
         ) as http:
-            key = wait_for_server(http, args.server_settings)
-            http.headers["X-Api-Key"] = key
+            ready_get(http, "/status")
+            http.headers["X-Api-Key"] = args.api_key_file.read_text().strip()
             pending = reconcile(
                 Client(http),
                 targets,

@@ -95,20 +95,11 @@ func TestClientUsesTypedServiceAndRequestEndpoints(t *testing.T) {
 
 func TestReadAPIKey(t *testing.T) {
 	t.Setenv("SEERR_API_KEY", "")
-	directory := t.TempDir()
-	settingsPath := filepath.Join(directory, "settings.json")
-	if err := os.WriteFile(settingsPath, []byte(`{"main":{"apiKey":"secret"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	key, err := seerr.ReadAPIKey(settingsPath)
-	if err != nil || key != "secret" {
-		t.Fatalf("ReadAPIKey() = %q, %v", key, err)
-	}
-	rawPath := filepath.Join(directory, "key")
+	rawPath := filepath.Join(t.TempDir(), "key")
 	if err := os.WriteFile(rawPath, []byte("raw-secret\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	key, err = seerr.ReadAPIKey(rawPath)
+	key, err := seerr.ReadAPIKey(rawPath)
 	if err != nil || key != "raw-secret" {
 		t.Fatalf("ReadAPIKey(raw) = %q, %v", key, err)
 	}

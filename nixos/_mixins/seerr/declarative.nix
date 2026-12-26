@@ -39,6 +39,7 @@ in
 {
   options.services.seerr.declarative = {
     enable = lib.mkEnableOption "reconciliation of settings on an initialized Seerr server";
+    apiKeyFile = lib.mkOption { type = lib.types.strMatching "^/.*"; };
     settings = lib.mkOption (
       (import ./schema/settings-type.nix { inherit lib schema resources; })
       // {
@@ -75,7 +76,7 @@ in
     ];
     environment.systemPackages = [
       (pkgs.writeShellScriptBin "seerr-config-preview" ''
-        exec ${command} --server-settings ${lib.escapeShellArg "${server.configDir}/settings.json"} --check
+        exec ${command} --api-key-file ${lib.escapeShellArg cfg.apiKeyFile} --check
       '')
     ];
     systemd.services.seerr-config = {
@@ -86,14 +87,15 @@ in
       restartTriggers = [ manifest ];
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = "${command} --server-settings /run/seerr-config-source/settings.json --restart-marker ${marker}";
+        ExecStart = "${command} --api-key-file %d/api-key --restart-marker ${marker}";
         ExecStartPost = "+${restart}";
-        User = "seerr";
         DynamicUser = true;
         StateDirectory = "seerr-config";
         StateDirectoryMode = "0700";
-        BindReadOnlyPaths = [ "${server.configDir}:/run/seerr-config-source" ];
-        LoadCredential = lib.mapAttrsToList (name: path: "${name}:${path}") cfg.secretFiles;
+        LoadCredential = [
+          "api-key:${cfg.apiKeyFile}"
+        ]
+        ++ lib.mapAttrsToList (name: path: "${name}:${path}") cfg.secretFiles;
         UMask = "0077";
         ProtectSystem = "strict";
         ProtectHome = true;

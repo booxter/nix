@@ -125,6 +125,8 @@ pkgs.testers.runNixOSTest {
     systemd.tmpfiles.rules = [
       "d /media 0755 radarr radarr -"
       "d /family 0755 radarr radarr -"
+      "f /run/seerr-key 0400 root root - fixture-seerr-key"
+      "f /run/seerr.env 0400 root root - API_KEY=fixture-seerr-key"
       "f /run/jellyfin-key 0400 root root - managed-jellyfin-key"
       "f /run/telegram-token 0400 root root - initial-telegram-token"
       "f /run/telegram-chat-id 0400 root root - 12345"
@@ -142,6 +144,7 @@ pkgs.testers.runNixOSTest {
       # Bootstrap the first administrator through Seerr before reconciliation.
       seerr-config.unitConfig.ConditionPathExists = "/run/seerr-test-ready";
       seerr.environment.NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-certificates.crt";
+      seerr.serviceConfig.EnvironmentFile = "/run/seerr.env";
     };
 
     services.seerr = {
@@ -150,6 +153,7 @@ pkgs.testers.runNixOSTest {
       declarative = {
         enable = true;
         interval = "3s";
+        apiKeyFile = "/run/seerr-key";
         url = "http://127.0.0.1:5056";
         secretFiles = {
           "radarr.Movies.apiKey" = keyFile;

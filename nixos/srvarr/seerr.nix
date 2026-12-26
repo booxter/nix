@@ -47,6 +47,7 @@ in
 
   services.seerr.declarative = {
     enable = true;
+    apiKeyFile = secrets."seerr/apiKey".path;
     secretFiles = {
       "jellyfin.apiKey" = secrets."seerr/jellyfin/apiKey".path;
       "sonarr.Shows.apiKey" = secrets."sonarr/apiKey".path;

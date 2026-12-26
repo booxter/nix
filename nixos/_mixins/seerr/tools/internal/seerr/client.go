@@ -2,7 +2,6 @@ package seerr
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
 	"net/url"
@@ -168,16 +167,5 @@ func ReadAPIKey(path string) (string, error) {
 	if text == "" {
 		return "", fmt.Errorf("Seerr API key file is empty: %s", path)
 	}
-	var settings struct {
-		Main struct {
-			APIKey string `json:"apiKey"`
-		} `json:"main"`
-	}
-	if err := json.Unmarshal(payload, &settings); err != nil {
-		return text, nil
-	}
-	if key := strings.TrimSpace(settings.Main.APIKey); key != "" {
-		return key, nil
-	}
-	return "", fmt.Errorf("no non-empty main.apiKey found in %s", path)
+	return text, nil
 }
