@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 let
   key = "fixture-arr-key";
   keyFile = toString (pkgs.writeText "arr-key" key);
@@ -6,10 +6,11 @@ let
   manager = name: {
     enable = true;
     settings.auth.apiKey = key;
-    declarative = {
+    apinix = {
+      apiVersion = 3;
       enable = true;
       apiKeyFile = keyFile;
-      inherit (profiles.${name}.declarative) resources;
+      inherit (profiles.${name}.apinix) resources;
     };
   };
   integration = {
@@ -87,11 +88,10 @@ pkgs.testers.runNixOSTest {
   containers.machine = {
     imports = [
       ../../nixos/_mixins/seerr/declarative.nix
-      (import ../../nixos/_mixins/servarr/declarative.nix { name = "radarr"; })
-      (import ../../nixos/_mixins/servarr/declarative.nix { name = "sonarr"; })
+      inputs.apinix.nixosModules.default
     ];
     services.radarr = pkgs.lib.recursiveUpdate (manager "radarr") {
-      declarative.resources.rootfolder = {
+      apinix.resources.rootfolder = {
         "/media" = { };
         "/family" = { };
       };

@@ -97,7 +97,7 @@ with subtest("the first administrator is created through Jellyfin sign-in"):
         assert settings(resource, arr_instance("Unmanaged instance", 2))["id"] == 1
 
     settings("network", {"proxy": {"hostname": "ui-proxy.example.test", "port": 3128}})
-    machine.succeed("systemctl start radarr-config sonarr-config")
+    machine.succeed("systemctl start apinix-radarr apinix-sonarr")
     machine.succeed("touch /run/seerr-test-ready")
 
 with subtest("preview detects drift without mutating the real API"):
@@ -165,7 +165,6 @@ with subtest("a converged preview and apply issue no mutating requests"):
     assert mutations() == before
 
 with subtest("Seerr selects the folder and profile before Radarr searches"):
-    machine.succeed("systemctl stop radarr-config.timer")
     for tmdb, server, folder, profile in (
         (1, "Family", "/family", "Family HD"),
         (2, "Movies", "/media", "Default HD"),

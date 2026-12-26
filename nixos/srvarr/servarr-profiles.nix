@@ -94,7 +94,7 @@ let
     };
 in
 {
-  services.radarr.declarative.resources = lib.recursiveUpdate (profiles "radarr") {
+  services.radarr.apinix.resources = lib.recursiveUpdate (profiles "radarr") {
     customformat.${markers} = {
       includeCustomFormatWhenRenaming = false;
       specifications = {
@@ -112,9 +112,9 @@ in
     };
   };
 
-  services.sonarr.declarative.resources = profiles "sonarr";
+  services.sonarr.apinix.resources = profiles "sonarr";
 
-  services.lidarr.declarative.resources.qualityprofile = {
+  services.lidarr.apinix.resources.qualityprofile = {
     Any = qualities.lidarr {
       any = true;
       cutoff = "High Quality Lossy";

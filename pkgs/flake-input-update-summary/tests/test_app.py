@@ -233,7 +233,7 @@ def test_summary_includes_schema_changes_and_literal_patch_failures(tmp_path):
     pins.write_text("{}")
     paths = [
         tmp_path / "nixos/_mixins/bazarr/schema.json",
-        tmp_path / "nixos/_mixins/servarr/schema/sonarr.json",
+        tmp_path / "nixos/_mixins/shelfmark/schema.json",
         tmp_path / "nixos/_mixins/seerr/schema/settings.json",
     ]
     for path in paths:
@@ -297,7 +297,7 @@ def test_summary_includes_schema_changes_and_literal_patch_failures(tmp_path):
         == 0
     )
     body = output.read_text()
-    assert "**Updated settings schemas**\n\n- Bazarr 1 → 2\n- Sonarr\n- Seerr\n" in body
+    assert "**Updated settings schemas**\n\n- Bazarr 1 → 2\n- Shelfmark\n- Seerr\n" in body
     assert f"`bad` stayed pinned.\n\n``````\n{error}\n``````" in body
     assert "[Failed update run](https://example.org/run)" in body
     assert "`good` stayed pinned" not in body

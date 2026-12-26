@@ -93,14 +93,14 @@ test("a partial nixpkgs update bundles only changed schemas", async (t) => {
         "bazarr/schema.json": { version: "1.6.3" },
         "seerr/schema/settings.json": { type: "object" },
         "seerr/resources.json": {},
-        "servarr/schema/sonarr.json": { version: "5", definitions: {} },
+        "shelfmark/schema.json": { version: "5", definitions: {} },
       });
     },
   });
   await writeSchemas(options.root, {
     "bazarr/schema.json": { version: "1.6.2" },
     "seerr/schema/settings.json": {},
-    "servarr/schema/sonarr.json": { version: "5" },
+    "shelfmark/schema.json": { version: "5" },
   });
   const git = (...args) => execFileSync("git", args, { cwd: options.root });
   git("init", "-q");
@@ -129,7 +129,7 @@ test("a partial nixpkgs update bundles only changed schemas", async (t) => {
     ".tack/pins.lock.json",
     "nixos/_mixins/bazarr/schema.json",
     "nixos/_mixins/seerr/schema/settings.json",
-    "nixos/_mixins/servarr/schema/sonarr.json",
+    "nixos/_mixins/shelfmark/schema.json",
   ]);
 });
 

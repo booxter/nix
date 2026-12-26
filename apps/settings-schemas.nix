@@ -5,23 +5,12 @@ let
   schema =
     service: entry:
     let
-      inherit (entry) description;
-      files =
-        entry.files or (map (app: "nixos/_mixins/${service}/schema/${app}.json") (
-          builtins.attrNames entry.apiVersions
-        ));
+      inherit (entry) description files;
       directory = ../nixos/_mixins + "/${service}";
       generator = if builtins.pathExists (directory + "/schema.nix") then "schema.nix" else "schema";
-      generated = pkgs.callPackage (directory + "/${generator}") (
-        lib.optionalAttrs (entry ? apiVersions) { inherit (entry) apiVersions; }
-      );
-      name = "${service}-schema" + lib.optionalString (service == "servarr") "s";
-      source =
-        file:
-        if service == "servarr" || service == "shelfmark" then
-          "${generated}/${baseNameOf file}"
-        else
-          generated;
+      generated = pkgs.callPackage (directory + "/${generator}") { };
+      name = "${service}-schema";
+      source = file: if service == "shelfmark" then "${generated}/${baseNameOf file}" else generated;
       check =
         if service == "seerr" then
           generated.tests.freshness

@@ -11,6 +11,7 @@
   {
     imports = [
       ../common
+      inputs.apinix.nixosModules.default
       inputs.disko.nixosModules.disko
       inputs.sops-nix.nixosModules.sops
     ]

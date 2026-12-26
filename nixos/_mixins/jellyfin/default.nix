@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   lib,
   ...
 }:
@@ -50,7 +49,6 @@ in
   imports = [
     ./assertions.nix
     ./backups.nix
-    inputs.apinix.nixosModules.default
     ./maintenance.nix
     ./media.nix
     ./meilisearch.nix

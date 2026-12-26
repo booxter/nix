@@ -19,10 +19,10 @@ let
 in
 {
   # Profile IDs are available only after the quality profiles have been applied.
-  systemd.services.radarr-config.serviceConfig.ExecStartPost = [ "${command} %d/api-key" ];
+  systemd.services.apinix-radarr.serviceConfig.ExecStartPost = [ "${command} %d/api-key" ];
   environment.systemPackages = [
     (pkgs.writeShellScriptBin "radarr-movie-profiles-preview" ''
-      exec ${command} ${lib.escapeShellArg radarr.declarative.apiKeyFile} --check
+      exec ${command} ${lib.escapeShellArg radarr.apinix.apiKeyFile} --check
     '')
   ];
 }

@@ -41,8 +41,8 @@ in
   };
 
   systemd.services.seerr-config.after = [
-    "radarr-config.service"
-    "sonarr-config.service"
+    "apinix-radarr.service"
+    "apinix-sonarr.service"
   ];
 
   services.seerr.declarative = {

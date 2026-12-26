@@ -35,15 +35,6 @@
       "nixos/_mixins/seerr/schema/settings.json"
     ]
   },
-  "servarr": {
-    "apiVersions": {
-      "lidarr": "1",
-      "prowlarr": "1",
-      "radarr": "3",
-      "sonarr": "3"
-    },
-    "description": "Refresh Servarr settings schemas from the packaged sources."
-  },
   "shelfmark": {
     "description": "Regenerate Shelfmark's settings schema from the packaged source.",
     "files": [
