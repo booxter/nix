@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  utils,
   ...
 }:
 let
@@ -31,6 +30,12 @@ let
       ${app.roles.user} = [ "user" ];
     };
   oidc = model.oidcClient;
+  emailFields = [
+    "user"
+    "pass"
+    "fromAddress"
+    "ereaderDevices"
+  ];
   validLibraries = lib.filterAttrs (_: library: library.media != null) model.libraries;
 in
 {
@@ -40,6 +45,17 @@ in
       package = pkgs.audiobookshelf;
       dataDir = cfg.stateDir;
       inherit (model) group port user;
+      apinix = import ./apinix.nix {
+        inherit lib oidc;
+        libraries = validLibraries;
+        readers = lib.attrNames (
+          lib.filterAttrs (
+            _: person: lib.intersectLists accessGroups person.groups != [ ]
+          ) config.host.sso.users
+        );
+        passwordFile = config.sops.secrets."audiobookshelf/bootstrap/password".path;
+        email = lib.genAttrs emailFields (field: config.sops.secrets."audiobookshelf/email/${field}".path);
+      };
     };
 
     users.users.${model.user} = {
@@ -50,6 +66,9 @@ in
 
     systemd.tmpfiles.rules = [
       "d '${cfg.stateDir}' 0700 ${model.user} root - -"
+      # TODO: Remove the one-time key import after srvarr has migrated.
+      "d /var/lib/apinix-audiobookshelf-setup 0700 ${model.user} ${model.group} -"
+      "C /var/lib/apinix-audiobookshelf-setup/api-key 0600 ${model.user} ${model.group} - /var/lib/audiobookshelf-reconcile/api-key"
     ];
 
     host.storage.claims = lib.mkMerge (
@@ -96,7 +115,7 @@ in
           secret = {
             sopsKey = "audiobookshelf/oidc/client_secret";
             name = "audiobookshelf/oidc/client_secret";
-            restartUnits = [ "audiobookshelf-reconcile.service" ];
+            restartUnits = [ "apinix-audiobookshelf.service" ];
           };
         };
       };
@@ -104,64 +123,45 @@ in
 
     sops.secrets =
       lib.genAttrs
-        [
-          "audiobookshelf/bootstrap/api_token"
-          "audiobookshelf/bootstrap/password"
-          "audiobookshelf/mail"
-        ]
+        (
+          [ "audiobookshelf/bootstrap/password" ] ++ map (field: "audiobookshelf/email/${field}") emailFields
+        )
         (_: {
           mode = "0400";
-          restartUnits = [ "audiobookshelf-reconcile.service" ];
+          restartUnits = [ "apinix-audiobookshelf.service" ];
         });
 
-    systemd.services = {
-      # Upstream assumes dataDir lives under /var/lib. An absolute
-      # StateDirectory is ignored by systemd, so retain only settings that work
-      # for arbitrary state paths.
-      audiobookshelf.serviceConfig = {
-        StateDirectory = lib.mkForce null;
-        WorkingDirectory = lib.mkForce cfg.stateDir;
-        ReadOnlyPaths = readablePaths;
-        ReadWritePaths = [ cfg.stateDir ] ++ writablePaths;
-        LockPersonality = true;
-        NoNewPrivileges = true;
-        PrivateDevices = true;
-        PrivateTmp = true;
-        ProtectClock = true;
-        ProtectControlGroups = true;
-        ProtectHome = true;
-        ProtectHostname = true;
-        ProtectKernelLogs = true;
-        ProtectKernelModules = true;
-        ProtectKernelTunables = true;
-        ProtectProc = "invisible";
-        ProtectSystem = "strict";
-        RemoveIPC = true;
-        RestrictAddressFamilies = [
-          "AF_UNIX"
-          "AF_INET"
-          "AF_INET6"
-        ];
-        RestrictNamespaces = true;
-        RestrictRealtime = true;
-        RestrictSUIDSGID = true;
-        SystemCallArchitectures = "native";
-      };
-
-      audiobookshelf-reconcile = import ./reconcile-service.nix {
-        inherit
-          pkgs
-          lib
-          utils
-          oidc
-          ;
-        inherit (model) port;
-        inherit (cfg) settings;
-        libraries = validLibraries;
-        passwordFile = config.sops.secrets."audiobookshelf/bootstrap/password".path;
-        apiTokenFile = config.sops.secrets."audiobookshelf/bootstrap/api_token".path;
-        mailFile = config.sops.secrets."audiobookshelf/mail".path;
-      };
+    # Upstream assumes dataDir lives under /var/lib. An absolute
+    # StateDirectory is ignored by systemd, so retain only settings that work
+    # for arbitrary state paths.
+    systemd.services.audiobookshelf.serviceConfig = {
+      StateDirectory = lib.mkForce null;
+      WorkingDirectory = lib.mkForce cfg.stateDir;
+      ReadOnlyPaths = readablePaths;
+      ReadWritePaths = [ cfg.stateDir ] ++ writablePaths;
+      LockPersonality = true;
+      NoNewPrivileges = true;
+      PrivateDevices = true;
+      PrivateTmp = true;
+      ProtectClock = true;
+      ProtectControlGroups = true;
+      ProtectHome = true;
+      ProtectHostname = true;
+      ProtectKernelLogs = true;
+      ProtectKernelModules = true;
+      ProtectKernelTunables = true;
+      ProtectProc = "invisible";
+      ProtectSystem = "strict";
+      RemoveIPC = true;
+      RestrictAddressFamilies = [
+        "AF_UNIX"
+        "AF_INET"
+        "AF_INET6"
+      ];
+      RestrictNamespaces = true;
+      RestrictRealtime = true;
+      RestrictSUIDSGID = true;
+      SystemCallArchitectures = "native";
     };
   };
 }

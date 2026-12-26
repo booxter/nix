@@ -4,13 +4,7 @@ let
   mediaLibraries = import ../media-libraries/model.nix { inherit config lib; };
   resolveLibrary = source: library: {
     inherit source;
-    inherit (library)
-      access
-      displayName
-      icon
-      provider
-      settings
-      ;
+    inherit (library) access displayName;
     media = mediaLibraries.${source} or null;
   };
 in
