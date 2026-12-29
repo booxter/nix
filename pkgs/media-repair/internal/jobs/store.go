@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/booxter/nix-config/media-repair/internal/jobs/migrations"
 	"github.com/booxter/nix-config/media-repair/internal/planning"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 	"gorm.io/driver/sqlite"
@@ -156,12 +157,20 @@ func Open(path string, project InputProjection) (*Store, error) {
 		return nil, err
 	}
 	connection.SetMaxOpenConns(1)
-	if err := db.AutoMigrate(&Job{}, &Attempt{}, &PlanningResult{}); err != nil {
-		connection.Close()
-		return nil, err
-	}
 
+	if err := migrations.Run(db, project.fingerprint); err != nil {
+		connection.Close()
+		return nil, fmt.Errorf("migrate repair database: %w", err)
+	}
 	return &Store{db: db, project: project}, nil
+}
+
+func (project InputProjection) fingerprint(service string, evidence []byte) (string, error) {
+	inputs, err := project(Service(service), evidence)
+	if err != nil {
+		return "", err
+	}
+	return inputs.Fingerprint(), nil
 }
 
 func (store *Store) Close() error {
@@ -212,7 +221,7 @@ func (store *Store) Observe(ctx context.Context, observed Job) (Job, error) {
 		job.CollectionError = observed.CollectionError
 		job.CollectionOutcome = observed.CollectionOutcome
 		if !active(job.State) && observed.Evidence != nil {
-			changed, changes, err := store.observePlanning(tx, &job, observed)
+			changed, changes, err := store.observePlanning(&job, observed)
 			if err != nil {
 				return err
 			}
@@ -226,12 +235,6 @@ func (store *Store) Observe(ctx context.Context, observed Job) (Job, error) {
 				changes = append(changes, "source changed since the repair stopped")
 			}
 			terminal := job.State == Removed || (job.State == Imported && job.Service != Lidarr)
-			// Older daemons left interrupted preparations waiting for an answer.
-			if !changed && job.PendingAction == "" && job.State == Failed && job.Outcome == OutcomeInterrupted {
-				if err := resumeInterrupted(tx, &job); err != nil {
-					return err
-				}
-			}
 			if changed && !terminal && !removalPending {
 				job.Plan = nil
 				job.PlanResult = nil

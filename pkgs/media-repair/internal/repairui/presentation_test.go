@@ -14,15 +14,11 @@ func TestPresentationPrioritizesCurrentState(t *testing.T) {
 		job    jobs.Job
 		status string
 	}{
-		{"collection failure", jobs.Job{State: jobs.Blocked, CollectionError: "incomplete_download", Plan: stalePlan}, "Waiting for download"},
+		{"collection failure", jobs.Job{State: jobs.Blocked, CollectionError: "partial", CollectionOutcome: jobs.OutcomeIncompleteDownload, Plan: stalePlan}, "Waiting for download"},
 		{"unknown collection failure", jobs.Job{State: jobs.Blocked, CollectionError: "permission denied", Plan: stalePlan}, "Could not inspect"},
-		{"queue eligibility", jobs.Job{State: jobs.Blocked, CollectionError: "Lidarr queue item is not eligible for repair", Plan: stalePlan}, "Queue not ready"},
 		{"execution failure", jobs.Job{State: jobs.Failed, Reason: "execution failed", Plan: stalePlan}, "Failed"},
-		{"changed evidence", jobs.Job{State: jobs.Blocked, Reason: "current Lidarr import bindings changed after planning", Plan: stalePlan}, "Evidence changed"},
 		{"pending removal", jobs.Job{State: jobs.Blocked, PendingAction: jobs.Delete, CollectionError: "incomplete_download", Plan: stalePlan}, "Removal requested"},
-		{"planner fallback", jobs.Job{State: jobs.Blocked, Plan: json.RawMessage(`{"action":"no_repair","explanation":"The planner could not produce a valid decision within its attempt limit."}`)}, "Planner failed"},
-		{"fallback reappeared", jobs.Job{State: jobs.Blocked, Reason: "queue entry is present again", Plan: json.RawMessage(`{"action":"no_repair","explanation":"The planner could not produce a valid decision within its attempt limit."}`)}, "Planner failed"},
-		{"reconsider waiting", jobs.Job{State: jobs.Blocked, PendingAction: jobs.Reconsider, CollectionError: "incomplete_download"}, "Waiting for download"},
+		{"reconsider waiting", jobs.Job{State: jobs.Blocked, PendingAction: jobs.Reconsider, CollectionError: "partial", CollectionOutcome: jobs.OutcomeIncompleteDownload}, "Waiting for download"},
 		{"decision", jobs.Job{State: jobs.Blocked, Plan: stalePlan}, "No automatic repair chosen"},
 		{"imported with old error", jobs.Job{State: jobs.Imported, CollectionError: "incomplete_download", Plan: stalePlan}, "Imported"},
 		{"coded queue state", jobs.Job{State: jobs.Blocked, CollectionError: "different wording", CollectionOutcome: jobs.OutcomeQueueNotReady}, "Queue not ready"},

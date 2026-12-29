@@ -49,7 +49,7 @@ func (store *Store) planningInputs(job Job) (planning.Inputs, error) {
 	return inputs, nil
 }
 
-func (store *Store) observePlanning(tx *gorm.DB, job *Job, observed Job) (bool, []string, error) {
+func (store *Store) observePlanning(job *Job, observed Job) (bool, []string, error) {
 	current, err := store.planningInputs(observed)
 	if err != nil {
 		return false, nil, err
@@ -62,23 +62,6 @@ func (store *Store) observePlanning(tx *gorm.DB, job *Job, observed Job) (bool, 
 			// validated fresh observation and retire the old decision.
 			job.PlanningFingerprint = current.Fingerprint()
 			return true, []string{"saved planning evidence is obsolete"}, nil
-		}
-	}
-	if job.PlanningFingerprint == "" {
-		// Bootstrap from stored evidence, not the latest assessment. Existing
-		// blocked jobs retain their decision when the new identity is introduced.
-		job.PlanningFingerprint = previous.Fingerprint()
-		if job.PlanningFingerprint != "" && (job.State != Observed || job.PlanningAttempts > 0) {
-			if err := rememberPlanning(tx, *job); err != nil {
-				return false, nil, err
-			}
-		}
-	}
-	// Keep the last decision as review context, including for databases that
-	// recorded planning history before decision metadata was retained.
-	if job.State != Observed && len(job.Plan) != 0 {
-		if err := rememberPlanning(tx, *job); err != nil {
-			return false, nil, err
 		}
 	}
 	changed := job.PlanningFingerprint != current.Fingerprint()

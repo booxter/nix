@@ -118,7 +118,7 @@ func TestNewReviewSavesGuidanceWhileInspectionIsBlocked(t *testing.T) {
 	fixture := newFixture(t)
 	ctx := context.Background()
 	job, err := fixture.store.Observe(ctx, jobs.Job{
-		Service: jobs.Radarr, QueueID: 101, CollectionError: "incomplete_download",
+		Service: jobs.Radarr, QueueID: 101, CollectionError: "incomplete_download", CollectionOutcome: jobs.OutcomeIncompleteDownload,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -164,8 +164,7 @@ func TestJobsAPIExplainsSavedRadarrStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Earlier versions stored the explanation only in the planner's decision.
-	job.State, job.Outcome, job.Reason = jobs.Blocked, jobs.OutcomeOther, "unsafe_to_repair"
+	job.State, job.Outcome, job.Reason = jobs.Blocked, "unsafe_to_repair", "The movie files overlap."
 	job.Plan = json.RawMessage(`{"action":"no_repair","reason":"unsafe_to_repair","explanation":"The movie files overlap."}`)
 	if err := fixture.store.FinishPlanning(ctx, job); err != nil {
 		t.Fatal(err)
@@ -185,15 +184,15 @@ func TestBlockedActivityExplainsReasonsAndSearchesMediaIdentity(t *testing.T) {
 	fixture := newFixture(t)
 	ctx := context.Background()
 	for index, sample := range []struct {
-		title, error, evidence, plan string
+		title, evidence, plan string
+		inspection            jobs.Outcome
 	}{
-		{"release.flac", "", `{"case":{"album":{"artist":"Moby","title":"All Visible Objects"}}}`, `{"action":"no_repair","reason":"unsafe_to_repair","explanation":"These remixes do not match the original album tracks."}`},
-		{"unfinished movie", "Radarr queue record 123 is ineligible: [incomplete_download unsupported_queue_state]", `{}`, `{}`},
-		{"old provider failure", "", `{}`, `{"action":"no_repair","explanation":"The planner could not produce a valid decision within its attempt limit."}`},
+		{"release.flac", `{"case":{"album":{"artist":"Moby","title":"All Visible Objects"}}}`, `{"action":"no_repair","reason":"unsafe_to_repair","explanation":"These remixes do not match the original album tracks."}`, ""},
+		{"unfinished movie", `{}`, `{}`, jobs.OutcomeIncompleteDownload},
 	} {
 		job, err := fixture.store.Observe(ctx, jobs.Job{
 			Service: jobs.Radarr, QueueID: int64(index + 100), Title: sample.title,
-			CollectionError: sample.error, Evidence: json.RawMessage(sample.evidence),
+			CollectionError: string(sample.inspection), CollectionOutcome: sample.inspection, Evidence: json.RawMessage(sample.evidence),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -206,7 +205,7 @@ func TestBlockedActivityExplainsReasonsAndSearchesMediaIdentity(t *testing.T) {
 
 	const filter = "view=activity&state=blocked"
 	listed := fixture.listJobs(t, filter)
-	if len(listed) != 3 {
+	if len(listed) != 2 {
 		t.Fatalf("blocked jobs: %+v", listed)
 	}
 	movie := fixture.listJobs(t, filter+"&q=incomplete_download")

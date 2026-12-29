@@ -3,6 +3,7 @@ module github.com/booxter/nix-config/media-repair
 go 1.26.4
 
 require (
+	github.com/go-gormigrate/gormigrate/v2 v2.1.7
 	github.com/gowebpki/jcs v1.0.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3

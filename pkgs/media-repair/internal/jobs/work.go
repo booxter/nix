@@ -8,9 +8,6 @@ import (
 // PendingRetryAt is the earliest time the job can retry its current step.
 func (job Job) PendingRetryAt() time.Time {
 	switch {
-	case job.State == Ready && job.Reason == "":
-		// Older jobs kept the planning deadline after a successful retry.
-		return time.Time{}
 	case job.State == Observed || job.State == Ready:
 		if job.InQueue && job.InspectionProblem() == "" {
 			return job.RetryAt

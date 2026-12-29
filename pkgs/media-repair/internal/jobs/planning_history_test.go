@@ -70,7 +70,8 @@ func TestLegacyDecisionGetsPlanningBaseline(t *testing.T) {
 	for _, changed := range []bool{false, true} {
 		t.Run(map[bool]string{false: "assessment only", true: "new files"}[changed], func(t *testing.T) {
 			ctx := context.Background()
-			store := openStore(t, filepath.Join(t.TempDir(), "jobs.db"))
+			path := filepath.Join(t.TempDir(), "jobs.db")
+			store := unversionedStore(t, path)
 			observation := Job{Service: Lidarr, QueueID: 1, SourceFingerprint: "old-case", Evidence: json.RawMessage(`{"files":"old"}`)}
 			job, err := store.Observe(ctx, observation)
 			if err != nil {
@@ -87,6 +88,7 @@ func TestLegacyDecisionGetsPlanningBaseline(t *testing.T) {
 			if err := store.db.Exec("DELETE FROM planning_results WHERE job_id = ?", job.ID).Error; err != nil {
 				t.Fatal(err)
 			}
+			store = reopenUnversioned(t, store, path)
 			observation.SourceFingerprint = "new-case"
 			want := Blocked
 			if changed {

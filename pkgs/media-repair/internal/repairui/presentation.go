@@ -8,10 +8,7 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/planning"
-	"github.com/booxter/nix-config/media-repair/internal/repairradarr"
 )
-
-const plannerFallback = "The planner could not produce a valid decision within its attempt limit."
 
 func classifyOutcome(job jobs.Job, plan decision) jobs.Outcome {
 	// Planning history restores the retry deadline along with the failure.
@@ -20,36 +17,11 @@ func classifyOutcome(job jobs.Job, plan decision) jobs.Outcome {
 	}
 
 	code := job.Outcome
-	if code == "" {
-		code = legacyOutcome(job, plan)
-	}
-	// Planning history can restore a fallback produced by an older planner.
-	if code == jobs.OutcomeAlreadyReviewed && plan.Explanation == plannerFallback {
-		return jobs.OutcomePlannerFailed
-	}
 	if plan.Reason == string(jobs.OutcomePlannerFailed) &&
 		(code == "" || code == jobs.OutcomeOther || code == jobs.OutcomeAlreadyReviewed) {
 		return jobs.OutcomePlannerFailed
 	}
 	return code
-}
-
-// Jobs written before outcome codes were introduced only have human-readable reasons.
-func legacyOutcome(job jobs.Job, plan decision) jobs.Outcome {
-	switch {
-	case strings.Contains(job.Reason, "current Lidarr evidence does not match") || strings.Contains(job.Reason, "Lidarr import bindings changed"):
-		return jobs.OutcomeEvidenceChanged
-	case plan.Explanation == plannerFallback:
-		return jobs.OutcomePlannerFailed
-	case strings.Contains(job.Reason, "repair interrupted before import") || strings.Contains(job.Reason, "terminated signal received") || strings.Contains(job.Reason, "context canceled"):
-		return jobs.OutcomeInterrupted
-	case job.Reason == "decision rejected: runtime_mismatch":
-		return jobs.OutcomeRuntimeMismatch
-	case strings.Contains(job.Reason, "these inputs were already planned"):
-		return jobs.OutcomeAlreadyReviewed
-	default:
-		return ""
-	}
 }
 
 func present(job jobs.Job) item {
@@ -75,7 +47,7 @@ func present(job jobs.Job) item {
 		view.Status = "Confirm removal again"
 		view.Explanation = job.Reason
 	case job.CollectionError != "" || len(job.Findings) > 0:
-		presentCollectionError(&view, job.CollectionOutcome, job.InspectionProblem())
+		presentCollectionError(&view, job.CollectionOutcome)
 		if job.PendingAction == jobs.Reconsider {
 			view.NextStep += " Reconsideration will wait until this is resolved."
 		}
@@ -92,7 +64,7 @@ func present(job jobs.Job) item {
 	case strings.HasPrefix(job.Reason, "Replacement blocked: "):
 		view.Outcome = "replacement_blocked"
 		view.Status = "Kept existing file"
-		view.Explanation = repairradarr.ReplacementExplanation(job)
+		view.Explanation = strings.TrimPrefix(job.Reason, "Replacement blocked: ")
 	case strings.HasSuffix(job.Reason, "unproved_replacement"):
 		view.Outcome = "replacement_blocked"
 		view.Status = "Kept existing file"
@@ -204,10 +176,7 @@ func comparisons(job jobs.Job) []string {
 	return rows
 }
 
-func presentCollectionError(view *item, code jobs.Outcome, message string) {
-	if code == "" {
-		code = legacyCollectionOutcome(message)
-	}
+func presentCollectionError(view *item, code jobs.Outcome) {
 	view.Outcome = code
 	switch code {
 	case jobs.OutcomeIncompleteDownload:
@@ -226,19 +195,6 @@ func presentCollectionError(view *item, code jobs.Outcome, message string) {
 		view.Status = "Could not inspect"
 		view.Explanation = "Repairr could not inspect this download."
 		view.NextStep = "Review the inspection error and try again."
-	}
-}
-
-func legacyCollectionOutcome(message string) jobs.Outcome {
-	switch {
-	case strings.Contains(message, "incomplete_download"):
-		return jobs.OutcomeIncompleteDownload
-	case strings.Contains(message, "not eligible for repair"):
-		return jobs.OutcomeQueueNotReady
-	case strings.Contains(message, "invalid_cue_sheet"):
-		return jobs.OutcomeInvalidCueSheet
-	default:
-		return jobs.OutcomeOther
 	}
 }
 

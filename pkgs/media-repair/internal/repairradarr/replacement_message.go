@@ -1,15 +1,12 @@
 package repairradarr
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 
-	"github.com/booxter/nix-config/media-repair/contracts"
 	"github.com/booxter/nix-config/media-repair/internal/casebuilder"
 	"github.com/booxter/nix-config/media-repair/internal/controller"
-	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
@@ -53,41 +50,6 @@ func replacementMessage(
 		}
 	}
 	return message + "."
-}
-
-// Older blocks saved only a generic reason. A manual import preserves the
-// selected file's probe, whereas a transform may have changed its tracks.
-func ReplacementExplanation(job jobs.Job) string {
-	reason := strings.TrimPrefix(job.Reason, "Replacement blocked: ")
-	comparison, legacy := strings.CutSuffix(reason, ": audio languages are unknown")
-	if !legacy {
-		return reason
-	}
-	var plan contracts.ManualImportFileDecision
-	var saved Evidence
-	if json.Unmarshal(job.Plan, &plan) != nil || string(plan.Action) != string(contracts.ActionManualImportFile) ||
-		plan.FileID == "" || json.Unmarshal(job.Evidence, &saved) != nil {
-		return reason
-	}
-	o := saved.Snapshot.Observation
-	if o.Movie == nil || !o.Movie.HasFile {
-		return reason
-	}
-	quality, matches := strings.CutPrefix(comparison, o.Movie.File.QualityName()+" → ")
-	if !matches || quality == "" {
-		return reason
-	}
-	for _, probe := range o.Probes {
-		if string(probe.FileID) != plan.FileID || probe.Outcome.Evidence == nil {
-			continue
-		}
-		video := probe.Outcome.Evidence.VideoEvidence()
-		names, _ := verifiedLanguages(video.Audio)
-		if err := servarr.CheckAudioLanguages(o.Movie.File.Languages, names); err != nil {
-			return replacementMessage(o, quality, video, names, nil, err.Error())
-		}
-	}
-	return reason
 }
 
 func replacementAudio(codes, languages []string) string {
