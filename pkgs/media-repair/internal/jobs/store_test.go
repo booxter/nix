@@ -403,7 +403,7 @@ func finishTestPlan(ctx context.Context, store *Store, id int64, fingerprint str
 
 func reopenUnversioned(t *testing.T, store *Store, path string) *Store {
 	t.Helper()
-	if err := store.db.Exec("PRAGMA user_version = 0").Error; err != nil {
+	if err := store.db.Exec("DROP TABLE migrations").Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {

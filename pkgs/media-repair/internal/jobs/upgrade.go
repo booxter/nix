@@ -3,22 +3,30 @@ package jobs
 import (
 	_ "embed"
 
+	"github.com/go-gormigrate/gormigrate/v2"
 	"gorm.io/gorm"
 )
 
 //go:embed history.sql
 var historySQL string
 
-// AutoMigrate adds columns. Normalize their contents once, in the same
-// transaction as the version marker, before any worker reads a job.
+func (store *Store) migrate() error {
+	options := &gormigrate.Options{
+		UseTransaction:            true,
+		ValidateUnknownMigrations: true,
+	}
+	migrations := []*gormigrate.Migration{
+		{ID: "001_job_schema", Migrate: createJobSchema},
+		{ID: "002_normalize_history", Migrate: store.upgradeHistory},
+	}
+	return gormigrate.New(store.db, options, migrations).Migrate()
+}
+
+func createJobSchema(tx *gorm.DB) error {
+	return tx.AutoMigrate(&Job{}, &Attempt{}, &PlanningResult{})
+}
+
 func (store *Store) upgradeHistory(tx *gorm.DB) error {
-	var version int
-	if err := tx.Raw("PRAGMA user_version").Scan(&version).Error; err != nil {
-		return err
-	}
-	if version != 0 {
-		return nil
-	}
 	if err := tx.Exec(historySQL).Error; err != nil {
 		return err
 	}
@@ -45,5 +53,5 @@ func (store *Store) upgradeHistory(tx *gorm.DB) error {
 			}
 		}
 	}
-	return tx.Exec("PRAGMA user_version = 1").Error
+	return nil
 }

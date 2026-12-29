@@ -156,15 +156,11 @@ func Open(path string, project InputProjection) (*Store, error) {
 		return nil, err
 	}
 	connection.SetMaxOpenConns(1)
-	if err := db.AutoMigrate(&Job{}, &Attempt{}, &PlanningResult{}); err != nil {
-		connection.Close()
-		return nil, err
-	}
 
 	store := &Store{db: db, project: project}
-	if err := db.Transaction(store.upgradeHistory); err != nil {
+	if err := store.migrate(); err != nil {
 		connection.Close()
-		return nil, fmt.Errorf("upgrade repair history: %w", err)
+		return nil, fmt.Errorf("migrate repair database: %w", err)
 	}
 	return store, nil
 }
