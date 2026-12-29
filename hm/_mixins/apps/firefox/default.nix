@@ -21,8 +21,6 @@ in
   config = lib.mkIf cfg.enable {
     stylix.targets.firefox.profileNames = [ "default" ];
 
-    home.packages = lib.optionals isDarwin [ pkgs.firefox-migrate-app-data ];
-
     programs.browserpass = lib.mkIf config.host.hm.pass.enable {
       enable = true;
       browsers = [ "firefox" ];

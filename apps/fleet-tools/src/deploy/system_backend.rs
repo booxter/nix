@@ -20,16 +20,11 @@ use super::{
 const DIG: &str = env!("DEPLOY_DIG");
 const FZF: &str = env!("DEPLOY_FZF");
 const NIX: &str = env!("DEPLOY_NIX");
-const NIX_BUILD: &str = env!("DEPLOY_NIX_BUILD");
+const NIX_BUILD: &str = env!("FLEET_NIX_BUILD");
 const NIX_STORE: &str = env!("DEPLOY_NIX_STORE");
 const NIX_COLLECT_GARBAGE: &str = env!("DEPLOY_NIX_COLLECT_GARBAGE");
 const SSH: &str = env!("DEPLOY_SSH");
 const GIB: u64 = 1024 * 1024 * 1024;
-
-// The selected revision can predate Tack or its patched-input support.
-const PATCHED_INPUTS: &str = r#"{ source }:
-    let tack = source + "/.tack/default.nix";
-    in if builtins.pathExists tack then (import tack)._patched or {} else {}"#;
 
 #[cfg(target_os = "macos")]
 const SUDO: &str = "/usr/bin/sudo";
@@ -186,9 +181,8 @@ impl Backend for SystemBackend {
         let roots = tempfile::tempdir().context("creating GC roots for patched inputs")?;
         self.checked_status(
             Command::new(NIX_BUILD)
-                .args(["--expr", PATCHED_INPUTS, "--argstr", "source"])
-                .arg(source)
-                .arg("--out-link")
+                .arg(source.join(".tack"))
+                .args(["-A", "_patched", "--out-link"])
                 .arg(roots.path().join("patched")),
             "preparing patched deployment inputs",
         )?;
@@ -430,7 +424,6 @@ fn remote_helper_arguments(source: &Path) -> Vec<String> {
         include_str!("prepare-remote.sh").to_owned(),
         "fleet-deploy".to_owned(),
         source.display().to_string(),
-        PATCHED_INPUTS.to_owned(),
         "nix".to_owned(),
         "shell".to_owned(),
         "-L".to_owned(),

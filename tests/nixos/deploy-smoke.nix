@@ -91,16 +91,9 @@ pkgs.testers.runNixOSTest {
         '';
       in
       {
-        environment.etc."deploy-source".source = pkgs.linkFarm "deploy-smoke-source" [
-          {
-            name = "flake.nix";
-            path = flake;
-          }
-          {
-            name = "paths.json";
-            path = paths;
-          }
-        ];
+        environment.etc."deploy-source".source = import ./fixtures/deploy-source.nix {
+          inherit pkgs flake paths;
+        };
         systemd.tmpfiles.rules = [
           "d /home/deployer/.ssh 0700 deployer users -"
           "C /home/deployer/.ssh/id_ed25519 0600 deployer users - ${keys}/client-key"

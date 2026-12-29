@@ -8,7 +8,6 @@ from typing import Any
 from paperless_bootstrap.bootstrap import Error, Repository, UserSpec, load_spec, reconcile
 
 AI_WORKFLOW = "Fleet managed: Apply AI suggestions"
-LEGACY_WORKFLOWS = ("Auto OCR with paperless-gpt", "Auto classify after paperless-gpt OCR")
 
 
 class DjangoRepository(Repository):
@@ -74,7 +73,6 @@ class DjangoRepository(Repository):
         models = import_module("documents.models")
         transaction = import_module("django.db.transaction")
         with transaction.atomic():
-            models.Workflow.objects.filter(name__in=LEGACY_WORKFLOWS).update(enabled=False)
             workflow, _ = models.Workflow.objects.get_or_create(name=AI_WORKFLOW)
             trigger = models.WorkflowTrigger(
                 type=models.WorkflowTrigger.WorkflowTriggerType.DOCUMENT_ADDED

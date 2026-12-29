@@ -10,6 +10,7 @@ use super::output::filter_dix_output;
 use super::{filter_binary_diff_output, PackageDiff, Revision, TargetKind};
 
 const NIX: &str = env!("DIFF_NIX");
+const NIX_BUILD: &str = env!("FLEET_NIX_BUILD");
 const DIX: &str = env!("DIFF_DIX");
 const GNU_DIFF: &str = env!("DIFF_GNU_DIFF");
 
@@ -44,6 +45,8 @@ pub(super) enum RecursiveDiff {
 }
 
 pub(super) trait DiffBackend {
+    fn root_patched_inputs(&self, revision: &Revision, link: &Path) -> Result<()>;
+
     fn detect_target(&self, revision: &Revision) -> Result<Option<TargetKind>>;
 
     fn build_toplevel(&self, kind: TargetKind, revision: &Revision, out_link: &Path) -> Result<()>;
@@ -59,6 +62,21 @@ pub(super) trait DiffBackend {
 pub(super) struct NativeBackend;
 
 impl DiffBackend for NativeBackend {
+    fn root_patched_inputs(&self, revision: &Revision, link: &Path) -> Result<()> {
+        let mut command = Command::new(NIX_BUILD);
+        command
+            .args(["--extra-experimental-features", "nix-command flakes"])
+            .args([
+                "--expr",
+                r#"{ ref }: import ((builtins.getFlake ref).outPath + "/.tack")"#,
+            ])
+            .args(["--argstr", "ref", &revision.flake_ref])
+            .args(["-A", "_patched", "--out-link"])
+            .arg(link);
+        checked_output(command, "Unable to prepare patched inputs")?;
+        Ok(())
+    }
+
     fn detect_target(&self, revision: &Revision) -> Result<Option<TargetKind>> {
         let mut command = nix_command("eval");
         command

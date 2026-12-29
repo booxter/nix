@@ -226,17 +226,8 @@ pkgs.testers.runNixOSTest {
         pkgs.tmux
         fleetTools
       ];
-      environment.etc = {
-        "deploy-source".source = pkgs.linkFarm "bootstrap-deploy-source" [
-          {
-            name = "flake.nix";
-            path = flake;
-          }
-          {
-            name = "paths.json";
-            path = paths;
-          }
-        ];
+      environment.etc."deploy-source".source = import ./fixtures/deploy-source.nix {
+        inherit pkgs flake paths;
       };
       networking.hosts = {
         "192.168.1.3" = [ "target" ];
