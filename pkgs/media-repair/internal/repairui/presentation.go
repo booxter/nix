@@ -8,7 +8,6 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/controller"
 	"github.com/booxter/nix-config/media-repair/internal/jobs"
 	"github.com/booxter/nix-config/media-repair/internal/planning"
-	"github.com/booxter/nix-config/media-repair/internal/repairradarr"
 )
 
 const plannerFallback = "The planner could not produce a valid decision within its attempt limit."
@@ -92,7 +91,7 @@ func present(job jobs.Job) item {
 	case strings.HasPrefix(job.Reason, "Replacement blocked: "):
 		view.Outcome = "replacement_blocked"
 		view.Status = "Kept existing file"
-		view.Explanation = repairradarr.ReplacementExplanation(job)
+		view.Explanation = strings.TrimPrefix(job.Reason, "Replacement blocked: ")
 	case strings.HasSuffix(job.Reason, "unproved_replacement"):
 		view.Outcome = "replacement_blocked"
 		view.Status = "Kept existing file"
