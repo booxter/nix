@@ -41,8 +41,6 @@ in
 
   firefox-devtools-mcp = pkgs.callPackage ./firefox-devtools-mcp { };
 
-  firefox-migrate-app-data = pkgs.callPackage ./firefox-migrate-app-data { };
-
   inherit (appPackages) get-ff-cookie;
 
   flake-input-update-summary = pkgs.callPackage ./flake-input-update-summary { };
