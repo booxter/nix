@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from typing import Self
 
 from pydantic import (
-    AliasChoices,
     BaseModel,
     ConfigDict,
     Field,
@@ -34,10 +33,7 @@ class PeerDnsModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     name: str = Field(min_length=1)
-    public_key: str = Field(
-        min_length=1,
-        validation_alias=AliasChoices("publicKey", "public_key"),
-    )
+    public_key: str = Field(min_length=1, alias="publicKey")
     domain: str = Field(min_length=1)
     address: ipaddress.IPv4Address
 
