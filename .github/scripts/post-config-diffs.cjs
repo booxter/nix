@@ -45,13 +45,11 @@ async function previousReports(github, pr) {
   return previous;
 }
 
-async function publishComments(github, core, pr, bodies, replacePrevious) {
-  // Snapshot the old IDs first. Keep the last complete report visible if any part fails.
+async function publishComments(github, core, pr, bodies) {
+  // Snapshot old IDs before posting, then minimize only after every part is posted.
   let previous = [];
   try {
-    if (replacePrevious) {
-      previous = await previousReports(github, pr);
-    }
+    previous = await previousReports(github, pr);
   } catch (error) {
     core.warning(`Could not inspect previous config diffs: ${error.message}`);
   }
@@ -149,16 +147,13 @@ async function postConfigDiffs({
     PR_HEAD_SHA: run.head_sha,
     RUN_URL: run.html_url,
   });
-  // Only a complete comparison of the current revisions can replace prior reports.
-  const canReplace =
+  await publishComments(github, core, pr, bodies);
+
+  if (
     !report.problems.length &&
     pull.head.sha === run.head_sha &&
     pull.base.sha === report.base &&
-    pull.merge_commit_sha === report.merge;
-  await publishComments(github, core, pr, bodies, canReplace);
-
-  if (
-    canReplace &&
+    pull.merge_commit_sha === report.merge &&
     pull.state === "open" &&
     run.conclusion === "success" &&
     !report.major.length

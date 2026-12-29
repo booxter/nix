@@ -208,7 +208,7 @@ test("failed CI publishes valid comparisons without enabling auto-merge", async 
   assert.equal(result.autoMerge, undefined);
 });
 
-test("a failed rerun publishes partial results and keeps the previous report visible", async (t) => {
+test("partial results from a failed rerun replace the previous report", async (t) => {
   const result = await run(t, {
     conclusion: "failure",
     matrix: JSON.stringify({ frame: "frame", mair: "mair" }),
@@ -221,7 +221,7 @@ test("a failed rerun publishes partial results and keeps the previous report vis
 
   assert.match(result.posted[0], /Missing comparison: mair/);
   assert.match(result.posted[0], /No changes[\s\S]*frame/);
-  assert.deepEqual(result.minimized, []);
+  assert.deepEqual(result.minimized, ["old"]);
   assert.equal(result.candidate, undefined);
 });
 
@@ -239,7 +239,7 @@ test("closed or changed PRs still receive the diff for the tested revisions", as
     assert.ok(result.posted[0].includes("Head: `" + mergeSha + "`"));
     assert.ok(result.posted[0].includes("PR head: `" + headSha + "`"));
     assert.match(result.posted[0], /No changes[\s\S]*frame/);
-    assert.deepEqual(result.minimized, []);
+    assert.deepEqual(result.minimized, ["old"]);
     assert.equal(result.candidate, undefined);
     assert.equal(result.warning, undefined);
   }
@@ -357,10 +357,12 @@ test("a failed re-upload cannot reuse an earlier comparison for that job", async
   assert.equal(fresh.autoMerge, "pr");
 });
 
-test("a missing host leaves valid comparisons visible without allowing merge", async (t) => {
+test("a report with a missing host replaces previous reports without allowing merge", async (t) => {
   const result = await run(t, {
+    pages: [[old, { ...old, id: "older" }]],
     matrix: JSON.stringify({ frame: "frame", mair: "mair" }),
   });
+  assert.deepEqual(result.minimized, ["old", "older"]);
   assert.match(result.posted[0], /Missing comparison: mair/);
   assert.match(result.posted[0], /No changes[\s\S]*frame/);
   assert.equal(result.autoMerge, undefined);
