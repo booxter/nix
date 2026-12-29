@@ -14,43 +14,6 @@ import (
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 )
 
-func TestObserveRecoversPreviouslyInterruptedPreparation(t *testing.T) {
-	ctx := t.Context()
-	store := openStore(t, filepath.Join(t.TempDir(), "jobs.db"))
-	for _, submitted := range []bool{false, true} {
-		// Restore the state written by a daemon that asked before every retry.
-		job := Job{
-			Service: Radarr, QueueID: 10, DownloadID: "movie", InQueue: true,
-			State: Failed, Outcome: OutcomeInterrupted, AttemptQuestion: planning.ResumeRepair(),
-			Evidence: json.RawMessage(`{"files":["movie"]}`), Plan: json.RawMessage(`{"action":"remux_bluray_v1"}`),
-		}
-		if submitted {
-			job.QueueID++
-		}
-		if err := store.db.Create(&job).Error; err != nil {
-			t.Fatal(err)
-		}
-		attempt := Attempt{JobID: job.ID, Number: 1, State: Failed, Outcome: OutcomeInterrupted, Plan: job.Plan}
-		if submitted {
-			attempt.ImportStartedAt = time.Now().UTC()
-		}
-		if err := store.db.Create(&attempt).Error; err != nil {
-			t.Fatal(err)
-		}
-		got, err := store.Observe(ctx, job)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if submitted {
-			if got.State != Failed {
-				t.Fatal("restarted a possible import")
-			}
-		} else if got.State != Ready || got.AttemptQuestion != nil {
-			t.Fatalf("did not recover interrupted remux: %+v", got)
-		}
-	}
-}
-
 func TestAttemptsSurviveRestartAndKeepJobStateInSync(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "jobs.db")
@@ -129,14 +92,54 @@ func TestAttemptsSurviveRestartAndKeepJobStateInSync(t *testing.T) {
 	}
 }
 
-func TestReadPreviouslySavedImportReceipts(t *testing.T) {
-	store := openStore(t, filepath.Join(t.TempDir(), "jobs.db"))
+func TestUpgradeClearsOnlyStalePlanningDeadlines(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "jobs.db")
+	store := openStore(t, path)
+	deadline := time.Now().UTC().Add(time.Hour)
+	stale := Job{Service: Radarr, QueueID: 1, State: Ready, InQueue: true, RetryAt: deadline}
+	pending := Job{Service: Radarr, QueueID: 2, State: Ready, InQueue: true, RetryAt: deadline, Reason: "retry scheduled"}
+	if err := store.db.Create([]*Job{&stale, &pending}).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	store = reopenUnversioned(t, store, path)
+	due, err := store.DueRepairs(t.Context(), Radarr, time.Now())
+	if err != nil || len(due) != 1 || due[0].ID != stale.ID || !due[0].PendingRetryAt().IsZero() {
+		t.Fatalf("due after upgrade: %+v, %v", due, err)
+	}
+}
+
+func TestUpgradeJobHistory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "jobs.db")
+	store := openStore(t, path)
+	job := Job{
+		Service: Radarr, State: Blocked, CollectionError: "incomplete_download",
+		Reason: "unsafe_to_repair",
+		Plan:   json.RawMessage(`{"action":"no_repair","reason":"unsafe_to_repair","explanation":"The movie files overlap."}`),
+	}
+	if err := store.db.Create(&job).Error; err != nil {
+		t.Fatal(err)
+	}
+	store = reopenUnversioned(t, store, path)
+	got, _, err := store.JobWithAttempts(t.Context(), job.ID)
+	if err != nil || got.Reason != "The movie files overlap." || got.CollectionOutcome != OutcomeIncompleteDownload {
+		t.Fatalf("upgraded stop: %+v, %v", got, err)
+	}
+}
+
+func TestUpgradeSavedImportReceipts(t *testing.T) {
 	at := time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)
 	for _, test := range []struct {
 		service Service
 		saved   string
 		files   []servarr.ImportedFile
 	}{
+		{
+			Radarr, `{"history_id":52,"movie_id":43,"movie_file_id":9,"download_id":"first",
+				"dropped_path":"/d/m.mkv","imported_path":"/movies/m.mkv","occurred_at":"2026-11-01T09:00:00Z"}`,
+			[]servarr.ImportedFile{{HistoryID: 52, MovieID: 43, MovieFileID: 9, DownloadID: "first",
+				DroppedPath: "/d/m.mkv", ImportedPath: "/movies/m.mkv", OccurredAt: at}},
+		},
 		{
 			Radarr, `{"HistoryID":51,"MovieID":42,"MovieFileID":8,"DownloadID":"movie",
 				"DroppedPath":"/downloads/m.mkv","ImportedPath":"/movies/m.mkv","OccurredAt":"2026-11-01T09:00:00Z"}`,
@@ -160,6 +163,8 @@ func TestReadPreviouslySavedImportReceipts(t *testing.T) {
 	} {
 		t.Run(string(test.service), func(t *testing.T) {
 			ctx := context.Background()
+			path := filepath.Join(t.TempDir(), "jobs.db")
+			store := openStore(t, path)
 			job, err := store.Observe(ctx, Job{Service: test.service, QueueID: 42})
 			if err != nil {
 				t.Fatal(err)
@@ -169,6 +174,7 @@ func TestReadPreviouslySavedImportReceipts(t *testing.T) {
 				job.ID, Imported, test.saved).Error; err != nil {
 				t.Fatal(err)
 			}
+			store = reopenUnversioned(t, store, path)
 			_, attempts, err := store.JobWithAttempts(ctx, job.ID)
 			if err != nil {
 				t.Fatal(err)
@@ -393,6 +399,17 @@ func finishTestPlan(ctx context.Context, store *Store, id int64, fingerprint str
 	job.Plan = plan
 	job.UpdatedAt = at
 	return store.FinishPlanning(ctx, job)
+}
+
+func reopenUnversioned(t *testing.T, store *Store, path string) *Store {
+	t.Helper()
+	if err := store.db.Exec("PRAGMA user_version = 0").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return openStore(t, path)
 }
 
 func openStore(t *testing.T, path string) *Store {

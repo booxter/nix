@@ -161,7 +161,12 @@ func Open(path string, project InputProjection) (*Store, error) {
 		return nil, err
 	}
 
-	return &Store{db: db, project: project}, nil
+	store := &Store{db: db, project: project}
+	if err := db.Transaction(store.upgradeHistory); err != nil {
+		connection.Close()
+		return nil, fmt.Errorf("upgrade repair history: %w", err)
+	}
+	return store, nil
 }
 
 func (store *Store) Close() error {
@@ -212,7 +217,7 @@ func (store *Store) Observe(ctx context.Context, observed Job) (Job, error) {
 		job.CollectionError = observed.CollectionError
 		job.CollectionOutcome = observed.CollectionOutcome
 		if !active(job.State) && observed.Evidence != nil {
-			changed, changes, err := store.observePlanning(tx, &job, observed)
+			changed, changes, err := store.observePlanning(&job, observed)
 			if err != nil {
 				return err
 			}
@@ -226,12 +231,6 @@ func (store *Store) Observe(ctx context.Context, observed Job) (Job, error) {
 				changes = append(changes, "source changed since the repair stopped")
 			}
 			terminal := job.State == Removed || (job.State == Imported && job.Service != Lidarr)
-			// Older daemons left interrupted preparations waiting for an answer.
-			if !changed && job.PendingAction == "" && job.State == Failed && job.Outcome == OutcomeInterrupted {
-				if err := resumeInterrupted(tx, &job); err != nil {
-					return err
-				}
-			}
 			if changed && !terminal && !removalPending {
 				job.Plan = nil
 				job.PlanResult = nil
