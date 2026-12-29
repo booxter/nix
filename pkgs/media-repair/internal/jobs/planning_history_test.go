@@ -71,7 +71,7 @@ func TestLegacyDecisionGetsPlanningBaseline(t *testing.T) {
 		t.Run(map[bool]string{false: "assessment only", true: "new files"}[changed], func(t *testing.T) {
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "jobs.db")
-			store := openStore(t, path)
+			store := unversionedStore(t, path)
 			observation := Job{Service: Lidarr, QueueID: 1, SourceFingerprint: "old-case", Evidence: json.RawMessage(`{"files":"old"}`)}
 			job, err := store.Observe(ctx, observation)
 			if err != nil {

@@ -94,7 +94,7 @@ func TestAttemptsSurviveRestartAndKeepJobStateInSync(t *testing.T) {
 
 func TestUpgradeClearsOnlyStalePlanningDeadlines(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jobs.db")
-	store := openStore(t, path)
+	store := unversionedStore(t, path)
 	deadline := time.Now().UTC().Add(time.Hour)
 	stale := Job{Service: Radarr, QueueID: 1, State: Ready, InQueue: true, RetryAt: deadline}
 	pending := Job{Service: Radarr, QueueID: 2, State: Ready, InQueue: true, RetryAt: deadline, Reason: "retry scheduled"}
@@ -111,7 +111,7 @@ func TestUpgradeClearsOnlyStalePlanningDeadlines(t *testing.T) {
 
 func TestUpgradeJobHistory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jobs.db")
-	store := openStore(t, path)
+	store := unversionedStore(t, path)
 	job := Job{
 		Service: Radarr, State: Blocked, CollectionError: "incomplete_download",
 		Reason: "unsafe_to_repair",
@@ -164,7 +164,7 @@ func TestUpgradeSavedImportReceipts(t *testing.T) {
 		t.Run(string(test.service), func(t *testing.T) {
 			ctx := context.Background()
 			path := filepath.Join(t.TempDir(), "jobs.db")
-			store := openStore(t, path)
+			store := unversionedStore(t, path)
 			job, err := store.Observe(ctx, Job{Service: test.service, QueueID: 42})
 			if err != nil {
 				t.Fatal(err)
@@ -403,9 +403,6 @@ func finishTestPlan(ctx context.Context, store *Store, id int64, fingerprint str
 
 func reopenUnversioned(t *testing.T, store *Store, path string) *Store {
 	t.Helper()
-	if err := store.db.Exec("DROP TABLE migrations").Error; err != nil {
-		t.Fatal(err)
-	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
