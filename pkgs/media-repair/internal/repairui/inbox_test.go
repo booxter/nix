@@ -316,8 +316,17 @@ func TestRuntimeQuestionAndRetryKeepTheChosenFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	job.State, job.Outcome = jobs.Blocked, jobs.OutcomeRuntimeMismatch
+	job.State = jobs.Ready
 	if err := fixture.store.FinishPlanning(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	attempt, err := fixture.store.Start(ctx, job.ID, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempt.State, attempt.Outcome = jobs.Blocked, jobs.OutcomeRuntimeMismatch
+	attempt.Question = &planning.Question{Kind: planning.AcceptRuntime, AllowRuntime: true, RequireGuidance: true}
+	if err := fixture.store.UpdateAttempt(ctx, attempt); err != nil {
 		t.Fatal(err)
 	}
 	note := "I accept the shorter edition."
@@ -347,6 +356,7 @@ func TestRuntimeQuestionAndRetryKeepTheChosenFile(t *testing.T) {
 		t.Fatalf("runtime answer: %+v", job.Answer)
 	}
 	job.State, job.Outcome = jobs.Blocked, jobs.OutcomePlannerFailed
+	job.PlanResult = &planning.Result{Outcome: planning.AskOperator, Question: planning.RetryPlanning()}
 	if err := fixture.store.FinishPlanning(ctx, job); err != nil {
 		t.Fatal(err)
 	}
