@@ -197,12 +197,10 @@ class UntouchedRepository(Repository):
         raise AssertionError("invalid secrets must fail before reconciliation")
 
 
-def test_ai_workflow_migration_is_idempotent_and_preserves_other_workflows(paperless: None) -> None:
+def test_ai_workflow_reconciliation_preserves_other_workflows(paperless: None) -> None:
     from documents.models import Workflow, WorkflowAction, WorkflowTrigger
-    from paperless_bootstrap.django import AI_WORKFLOW, LEGACY_WORKFLOWS
+    from paperless_bootstrap.django import AI_WORKFLOW
 
-    for name in LEGACY_WORKFLOWS:
-        Workflow.objects.create(name=name)
     unrelated = Workflow.objects.create(name="Unrelated")
     shared = WorkflowTrigger.objects.create(type=WorkflowTrigger.WorkflowTriggerType.MANUAL)
     unrelated.triggers.add(shared)
@@ -230,7 +228,8 @@ def test_ai_workflow_migration_is_idempotent_and_preserves_other_workflows(paper
     assert actions[0].ai_create_missing and actions[0].ai_overwrite_existing
     assert actions[1].ai_suggestion_fields == ["document_type"]
     assert not actions[1].ai_create_missing and actions[1].ai_overwrite_existing
-    assert not Workflow.objects.filter(name__in=LEGACY_WORKFLOWS, enabled=True).exists()
+
+    unrelated.refresh_from_db()
     assert unrelated.triggers.get() == shared
     assert unrelated.enabled
     assert WorkflowTrigger.objects.count() == 2
