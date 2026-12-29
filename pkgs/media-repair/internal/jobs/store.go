@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/booxter/nix-config/media-repair/internal/jobs/migrations"
 	"github.com/booxter/nix-config/media-repair/internal/planning"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
 	"gorm.io/driver/sqlite"
@@ -157,12 +158,19 @@ func Open(path string, project InputProjection) (*Store, error) {
 	}
 	connection.SetMaxOpenConns(1)
 
-	store := &Store{db: db, project: project}
-	if err := store.migrate(); err != nil {
+	if err := migrations.Run(db, project.fingerprint); err != nil {
 		connection.Close()
 		return nil, fmt.Errorf("migrate repair database: %w", err)
 	}
-	return store, nil
+	return &Store{db: db, project: project}, nil
+}
+
+func (project InputProjection) fingerprint(service string, evidence []byte) (string, error) {
+	inputs, err := project(Service(service), evidence)
+	if err != nil {
+		return "", err
+	}
+	return inputs.Fingerprint(), nil
 }
 
 func (store *Store) Close() error {

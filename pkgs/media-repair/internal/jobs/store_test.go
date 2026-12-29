@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"path/filepath"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/booxter/nix-config/media-repair/internal/planning"
 	"github.com/booxter/nix-config/media-repair/internal/servarr"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
 )
 
 func TestAttemptsSurviveRestartAndKeepJobStateInSync(t *testing.T) {
@@ -399,6 +402,27 @@ func finishTestPlan(ctx context.Context, store *Store, id int64, fingerprint str
 	job.Plan = plan
 	job.UpdatedAt = at
 	return store.FinishPlanning(ctx, job)
+}
+
+//go:embed migrations/001_job_schema.sql
+var unversionedSchema string
+
+func unversionedStore(t *testing.T, path string) *Store {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &Store{db: db, project: testInputs}
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := db.Exec(unversionedSchema).Error; err != nil {
+		t.Fatal(err)
+	}
+	return store
 }
 
 func reopenUnversioned(t *testing.T, store *Store, path string) *Store {
