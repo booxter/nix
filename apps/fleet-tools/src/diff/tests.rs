@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::{symlink, PermissionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 
@@ -17,6 +17,7 @@ struct FakeBackend {
     old_kind: Option<TargetKind>,
     new_kind: Option<TargetKind>,
     builds: RefCell<Vec<(RevisionSide, TargetKind)>>,
+    roots: RefCell<BTreeMap<RevisionSide, PathBuf>>,
     details: bool,
     fixture: TempDir,
 }
@@ -55,14 +56,31 @@ impl FakeBackend {
             old_kind: Some(kind),
             new_kind: Some(kind),
             builds: RefCell::new(Vec::new()),
+            roots: RefCell::new(BTreeMap::new()),
             details,
             fixture,
         }
     }
+
+    fn require_inputs(&self, revision: &Revision) -> anyhow::Result<()> {
+        let roots = self.roots.borrow();
+        let link = roots.get(&revision.side).expect("missing patched inputs");
+        assert_eq!(fs::read_to_string(link)?, revision.id);
+        Ok(())
+    }
 }
 
 impl DiffBackend for FakeBackend {
+    fn root_patched_inputs(&self, revision: &Revision, link: &Path) -> anyhow::Result<()> {
+        fs::write(link, &revision.id)?;
+        self.roots
+            .borrow_mut()
+            .insert(revision.side, link.to_owned());
+        Ok(())
+    }
+
     fn detect_target(&self, revision: &Revision) -> anyhow::Result<Option<TargetKind>> {
+        self.require_inputs(revision)?;
         Ok(match revision.side {
             RevisionSide::Old => self.old_kind,
             RevisionSide::New => self.new_kind,
@@ -110,6 +128,7 @@ impl DiffBackend for FakeBackend {
         revision: &Revision,
         _link: &Path,
     ) -> anyhow::Result<super::backend::Inputs> {
+        self.require_inputs(revision)?;
         let label = revision.side.label();
         let root = self.fixture.path();
         let home = super::backend::Home {
@@ -309,6 +328,7 @@ fn detailed_workflow_materializes_system_nginx_and_home_manager_data() {
         .expect("run detailed diff");
 
     assert_eq!(result, Classification::Major);
+    assert!(backend.roots.borrow().values().all(|link| !link.exists()));
     assert!(String::from_utf8(stdout)
         .unwrap()
         .contains("+No generated config differences."));

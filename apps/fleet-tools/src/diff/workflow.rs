@@ -56,6 +56,15 @@ pub(super) fn run_with_backend(
     let old = checkout.revision(RevisionSide::Old, &options.old_revision, &target.machine)?;
     let new = checkout.revision(RevisionSide::New, &options.new_revision, &target.machine)?;
 
+    // Even target detection evaluates nixpkgs. Keep both trees alive through the detailed diff.
+    let roots = tempfile::tempdir().context("creating GC roots for patched inputs")?;
+    for revision in [&old, &new] {
+        let side = revision.side.label();
+        backend
+            .root_patched_inputs(revision, &roots.path().join(side))
+            .with_context(|| format!("preparing {side} revision {}", revision.id))?;
+    }
+
     let old_kind = matching_kind(backend.detect_target(&old)?, target.explicit_kind);
     let new_kind = matching_kind(backend.detect_target(&new)?, target.explicit_kind);
     let kind = match (old_kind, new_kind) {

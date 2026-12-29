@@ -46,12 +46,12 @@ rustPlatform.buildRustPackage {
   DEPLOY_FZF = lib.getExe fzf;
   DEPLOY_GIT = lib.getExe git;
   DEPLOY_NIX = lib.getExe nix;
-  DEPLOY_NIX_BUILD = lib.getExe' nix "nix-build";
   DEPLOY_NIX_COLLECT_GARBAGE = lib.getExe' nix "nix-collect-garbage";
   DEPLOY_NIX_STORE = lib.getExe' nix "nix-store";
   DEPLOY_REPO_URL = "https://github.com/booxter/nix.git";
   DEPLOY_SSH = lib.getExe openssh;
   FLEET_HOSTS_JSON = builtins.toJSON fleetInventory;
+  FLEET_NIX_BUILD = lib.getExe' nix "nix-build";
   WG_HOME_CONFIG_JSON = builtins.toJSON wireguardHome;
   WG_HOME_HELP = ''
     Examples:

@@ -20,7 +20,7 @@ use super::{
 const DIG: &str = env!("DEPLOY_DIG");
 const FZF: &str = env!("DEPLOY_FZF");
 const NIX: &str = env!("DEPLOY_NIX");
-const NIX_BUILD: &str = env!("DEPLOY_NIX_BUILD");
+const NIX_BUILD: &str = env!("FLEET_NIX_BUILD");
 const NIX_STORE: &str = env!("DEPLOY_NIX_STORE");
 const NIX_COLLECT_GARBAGE: &str = env!("DEPLOY_NIX_COLLECT_GARBAGE");
 const SSH: &str = env!("DEPLOY_SSH");
