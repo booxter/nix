@@ -22,11 +22,11 @@ func testInputs(_ jobs.Service, evidence json.RawMessage) (planning.Inputs, erro
 	}{Evidence: evidence})
 }
 
-func addInboxJob(t *testing.T, fixture *fixture, id int64, title string, state jobs.State, reason, collectionError string) jobs.Job {
+func addInboxJob(t *testing.T, fixture *fixture, id int64, title string, state jobs.State, reason string, inspection jobs.Outcome) jobs.Job {
 	t.Helper()
 	job, err := fixture.store.Observe(context.Background(), jobs.Job{
 		Service: jobs.Lidarr, QueueID: id, Title: title, SourceFingerprint: "case-a",
-		Evidence: json.RawMessage(releaseEvidence), CollectionError: collectionError,
+		Evidence: json.RawMessage(releaseEvidence), CollectionError: string(inspection), CollectionOutcome: inspection,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func TestInboxIncludesTechnicalStopsAndDeclinedRepairs(t *testing.T) {
 		t.Fatal(err)
 	}
 	addInboxJob(t, fixture, 106, "Already complete", jobs.Blocked, "no_repair_needed", "")
-	stalled := addInboxJob(t, fixture, 107, "Inspection failed", jobs.Blocked, "", "manual import path does not match the inventory")
+	stalled := addInboxJob(t, fixture, 107, "Inspection failed", jobs.Blocked, "", jobs.OutcomeOther)
 	if err := fixture.store.RequestReconsideration(context.Background(), stalled, planning.Answer{Guidance: "retry"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
