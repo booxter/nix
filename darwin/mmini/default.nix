@@ -32,6 +32,7 @@
 
   home-manager.users.kasia = {
     imports = [ ../../hm/_mixins/dev/agents/mcp-options.nix ];
+    home.packages = [ pkgs.chatgpt ];
     programs.codex.enable = true;
     programs.zsh.enable = true;
   };
