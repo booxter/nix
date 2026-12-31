@@ -46,13 +46,17 @@ let
   # bypass Codex's first-name substitution, so render that placeholder here.
   voicePrompt =
     let
+      template = builtins.readFile "${config.programs.codex.package.src}/codex-rs/prompts/templates/realtime/backend_prompt.md";
+      placeholder = "{{ user_first_name }}";
+      # The system prompt applies to everyone on the machine.
       rendered =
-        lib.replaceStrings
-          [ "{{ user_first_name }}" ]
-          [ (builtins.head (lib.splitString " " config.host.hm.fullName)) ]
-          (
-            builtins.readFile "${config.programs.codex.package.src}/codex-rs/prompts/templates/realtime/backend_prompt.md"
-          );
+        if builtins.length (builtins.attrNames osConfig.home-manager.users) > 1 then
+          lib.concatStringsSep "\n" (
+            lib.filter (line: !lib.hasInfix placeholder line) (lib.splitString "\n" template)
+          )
+        else
+          lib.replaceStrings [ placeholder ] [ (builtins.head (lib.splitString " " config.host.hm.fullName)) ]
+            template;
     in
     # Codex sends overrides verbatim. Fail on new or renamed upstream placeholders
     # so upgrades cannot silently send unresolved template variables to the model.
