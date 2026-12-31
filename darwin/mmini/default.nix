@@ -7,7 +7,10 @@
   ...
 }:
 {
-  imports = [ ./vm-runner.nix ];
+  imports = [
+    ./codex-remote.nix
+    ./vm-runner.nix
+  ];
 
   system.stateVersion = 5;
 
