@@ -100,10 +100,11 @@ def _needs_share(share: Share | None) -> bool:
 
 
 def _default_project(api: Vikunja) -> Project:
+    # Vikunja also lists favorites and saved filters as projects with negative IDs.
     matches = [
         project
         for project in api.projects()
-        if project.parent_project_id == 0 and project.title == "Default"
+        if project.id > 0 and project.parent_project_id == 0 and project.title == "Default"
     ]
     if len(matches) != 1:
         raise ProvisionError("Expected exactly one top-level project named Default")

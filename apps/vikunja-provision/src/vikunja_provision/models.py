@@ -88,7 +88,7 @@ class Declarations(RootModel[dict[str, dict[str, Declaration]]]):
 
 
 class Project(BaseModel):
-    id: PositiveInt
+    id: int
     title: str
     parent_project_id: int
 

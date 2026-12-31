@@ -8,7 +8,7 @@ import pytest
 from pydantic import AnyHttpUrl
 from vikunja_provision.api import HttpVikunja
 from vikunja_provision.cli import run
-from vikunja_provision.models import Bot, Declaration, Declarations, ProvisionError, Share
+from vikunja_provision.models import Bot, Declaration, Declarations, Project, ProvisionError, Share
 from vikunja_provision.storage import SopsCredentials
 from vikunja_provision.workflow import apply, plan
 
@@ -28,7 +28,10 @@ def test_http_reconciliation_and_rotation_with_paginated_lists(declaration: Decl
             Bot(id=1, username="bot-other", name="Other", status=0),
             Bot(id=2, username="bot-agents", name="Old name", status=2),
         ]
-        # Default is archived and appears on the second page.
+        # A saved filter can have the same title as the real, archived project.
+        server.backend.project_records.insert(
+            0, Project(id=-2, title="Default", parent_project_id=0)
+        )
         server.archived_projects.add(10)
         server.backend.project_shares[10] = [
             Share(username="human", permission=2),
