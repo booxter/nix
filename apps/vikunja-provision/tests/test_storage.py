@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ def test_credentials_survive_reload(declaration: Declaration) -> None:
     store = SopsCredentials(declaration.state, secrets)
     credentials = Credentials(
         server="https://example.test",
-        bot_id=1,
+        owner_id=1,
         token_id=2,
         token=SecretStr("tk_private"),
         previous_token_id=1,
@@ -26,6 +27,15 @@ def test_credentials_survive_reload(declaration: Declaration) -> None:
 
     assert SopsCredentials(declaration.state, secrets).load() == credentials
     assert "tk_private" not in repr(credentials)
+
+
+def test_load_existing_bot_credentials(declaration: Declaration) -> None:
+    record = {"server": declaration.server_url, "bot_id": 7, "token_id": 1, "token": "tk_private"}
+    secrets = MemoryTokenStore(values={"org": SecretStr(json.dumps(record))})
+    credentials = SopsCredentials(declaration.state, secrets).load()
+
+    assert credentials is not None
+    assert credentials.owner_id == 7
 
 
 def test_malformed_credentials_are_reported_without_secret_values(declaration: Declaration) -> None:

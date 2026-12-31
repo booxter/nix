@@ -107,7 +107,9 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         backend = self.server.backend
-        if parsed.path == "/api/v2/user/bots":
+        if parsed.path == "/api/v2/user":
+            self.respond(backend.current_user().model_dump())
+        elif parsed.path == "/api/v2/user/bots":
             self.paginated(list(backend.bots()))
         elif parsed.path == "/api/v2/projects":
             self.paginated(

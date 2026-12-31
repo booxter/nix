@@ -15,7 +15,7 @@ in
   ];
 
   options.host.vikunja = lib.mkOption {
-    type = lib.types.nullOr (lib.types.submodule { imports = [ ./bots.nix ]; });
+    type = lib.types.nullOr (lib.types.submodule { imports = [ ./clients.nix ]; });
     default = null;
     description = "Vikunja task management service configuration.";
   };

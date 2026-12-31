@@ -59,6 +59,30 @@ def test_http_reconciliation_and_rotation_with_paginated_lists(declaration: Decl
         assert len(api.tokens(1)) == 1
 
 
+def test_personal_token_requires_matching_login_and_no_project(declaration: Declaration) -> None:
+    store = MemoryCredentials()
+    with running_server() as server, httpx2.Client() as client:
+        server.backend.project_records.clear()
+        api = HttpVikunja(client, server.url, SESSION)
+        now = datetime.now(UTC)
+        declaration.owner = "bob"
+        with pytest.raises(ProvisionError, match="Sign in as bob"):
+            plan(declaration, api, store, rotate_token=False, now=now)
+
+        assert not api.tokens(42)
+        assert store.load() is None
+
+        declaration.owner = "alice"
+        for rotate in (False, True):
+            prepared = plan(declaration, api, store, rotate_token=rotate, now=now)
+            apply(declaration, prepared, api, store)
+            assert plan(declaration, api, store, rotate_token=False, now=now).changes == []
+
+        assert len(api.tokens(42)) == 1
+        assert not api.bots()
+        assert not server.backend.project_shares
+
+
 @pytest.mark.parametrize("status", [302, 401, 403, 500])
 def test_http_errors_are_sanitized_and_redirects_are_not_followed(status: int) -> None:
     with running_server() as server, httpx2.Client() as client:
@@ -200,7 +224,7 @@ def test_cli_rejects_unknown_targets_before_login(
         )
         == 1
     )
-    assert "No Vikunja bot declaration" in capsys.readouterr().err
+    assert "No Vikunja declaration" in capsys.readouterr().err
 
 
 def test_cli_distributes_to_declared_seats(

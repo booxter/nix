@@ -32,8 +32,8 @@ in
     };
   };
 
-  host.vikunja.bots.agents = {
-    displayName = "Coding agents";
+  host.vikunja.clients.agents = {
+    owner.name = "Coding agents";
     seats = {
       mair = "ihrachyshka";
       frame = "ihrachyshka";

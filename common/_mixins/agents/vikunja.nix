@@ -12,17 +12,17 @@ let
     inherit (outputs) nixosConfigurations;
   };
   seatsFor =
-    host: bots:
+    host: clients:
     let
       service = outputs.nixosConfigurations.${host}.config.host.vikunja;
-      local = lib.filterAttrs (_: bot: builtins.hasAttr hostname bot.seats) bots;
+      local = lib.filterAttrs (_: client: builtins.hasAttr hostname client.seats) clients;
     in
-    lib.mapAttrsToList (name: bot: {
+    lib.mapAttrsToList (name: client: {
       inherit host;
-      user = service.bots.${name}.seats.${hostname};
+      user = service.clients.${name}.seats.${hostname};
       server = {
-        url = "${lib.removeSuffix "/" bot.server}/api/v2/mcp";
-        headers.Authorization.secret = bot.seats.${hostname}.key;
+        url = "${lib.removeSuffix "/" client.server}/api/v2/mcp";
+        headers.Authorization.secret = client.seats.${hostname}.key;
       };
     }) local;
   seats = lib.concatLists (lib.mapAttrsToList seatsFor declarations);

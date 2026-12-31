@@ -6,7 +6,9 @@ from datetime import datetime
 from vikunja_provision.api import Vikunja
 from vikunja_provision.distribution import TokenDistribution
 from vikunja_provision.models import (
+    Account,
     Bot,
+    BotSpec,
     Credentials,
     Declaration,
     Project,
@@ -20,15 +22,44 @@ READ_WRITE = 1
 
 
 @dataclass(frozen=True)
-class Plan:
+class BotPlan:
+    spec: BotSpec
     bot: Bot | None
     project: Project
     share: Share | None
+
+
+@dataclass(frozen=True)
+class Plan:
+    owner: Account | BotPlan
     token: Token | None
     credentials: Credentials | None
     retiring_token: Token | None
     issue_token: bool
     changes: list[str]
+
+
+def _plan_owner(spec: str | BotSpec, api: Vikunja, changes: list[str]) -> Account | BotPlan:
+    if isinstance(spec, str):
+        account = api.current_user()
+        if account.username != spec:
+            raise ProvisionError(f"Wrong Vikunja account. Sign in as {spec}")
+
+        return account
+
+    bot = next((bot for bot in api.bots() if bot.username == spec.username), None)
+    project = _default_project(api)
+    share = next((s for s in api.shares(project.id) if s.username == spec.username), None)
+
+    if bot is None:
+        changes.append(f"create bot {spec.username}")
+    elif bot.name != spec.name or bot.status != 0:
+        changes.append(f"update bot {spec.username} (name and active status)")
+
+    if _needs_share(share):
+        changes.append(f"grant read-write access to Default ({project.id})")
+
+    return BotPlan(spec, bot, project, share)
 
 
 def plan(
@@ -42,20 +73,21 @@ def plan(
     if desired.token.expires_at <= now:
         raise ProvisionError("Token expiry must be in the future")
 
+    changes: list[str] = []
+    owner = _plan_owner(desired.owner, api, changes)
+    account = owner.bot if isinstance(owner, BotPlan) else owner
     credentials = store.load()
     if rotate_token and credentials is not None and credentials.previous_token_id is not None:
         raise ProvisionError("A token rotation is pending; retry without --rotate-token")
 
-    bot = next((bot for bot in api.bots() if bot.username == desired.bot.username), None)
     if credentials is not None and (
-        credentials.server != desired.server_url or bot is None or credentials.bot_id != bot.id
+        credentials.server != desired.server_url
+        or account is None
+        or credentials.owner_id != account.id
     ):
-        raise ProvisionError("SOPS credentials belong to a different server or bot")
+        raise ProvisionError("SOPS credentials belong to a different server or account")
 
-    project = _default_project(api)
-    share = next((s for s in api.shares(project.id) if s.username == desired.bot.username), None)
-
-    tokens = api.tokens(bot.id) if bot is not None else []
+    tokens = api.tokens(account.id) if account is not None else []
     token = _managed_token(tokens, credentials, desired.token.title)
     retiring_token = next(
         (
@@ -69,24 +101,13 @@ def plan(
     if not rotate_token:
         _check_existing_token(token, credentials, desired)
 
-    changes = []
-    if bot is None:
-        changes.append(f"create bot {desired.bot.username}")
-    elif bot.name != desired.bot.name or bot.status != 0:
-        changes.append(f"update bot {desired.bot.username} (name and active status)")
-
-    if _needs_share(share):
-        changes.append(f"grant read-write access to Default ({project.id})")
-
     if issue_token:
         changes.append(f"{'rotate' if token else 'issue'} token {desired.token.title}")
     if retiring_token is not None:
         changes.append(f"revoke previous token {retiring_token.id}")
 
     return Plan(
-        bot=bot,
-        project=project,
-        share=share,
+        owner=owner,
         token=token,
         credentials=credentials,
         retiring_token=retiring_token,
@@ -150,18 +171,12 @@ def _managed_token(
     return saved or (named[0] if named else None)
 
 
-def apply(
-    desired: Declaration,
-    prepared: Plan,
-    api: Vikunja,
-    store: CredentialStore,
-    distribution: TokenDistribution | None = None,
-) -> None:
+def _apply_bot(prepared: BotPlan, api: Vikunja) -> Bot:
     bot = prepared.bot
     if bot is None:
-        bot = api.create_bot(desired.bot)
-    elif bot.name != desired.bot.name or bot.status != 0:
-        api.update_bot(bot, desired.bot)
+        bot = api.create_bot(prepared.spec)
+    elif bot.name != prepared.spec.name or bot.status != 0:
+        api.update_bot(bot, prepared.spec)
 
     if _needs_share(prepared.share):
         api.set_share(
@@ -170,14 +185,26 @@ def apply(
             exists=prepared.share is not None,
         )
 
+    return bot
+
+
+def apply(
+    desired: Declaration,
+    prepared: Plan,
+    api: Vikunja,
+    store: CredentialStore,
+    distribution: TokenDistribution | None = None,
+) -> None:
+    owner = prepared.owner
+    account = _apply_bot(owner, api) if isinstance(owner, BotPlan) else owner
     credentials = prepared.credentials
     retiring_token = prepared.retiring_token
     if prepared.issue_token:
-        issued = api.issue_token(bot.id, desired.token)
+        issued = api.issue_token(account.id, desired.token)
         retiring_token = prepared.token
         credentials = Credentials(
             server=desired.server_url,
-            bot_id=bot.id,
+            owner_id=account.id,
             token_id=issued.id,
             token=issued.token,
             previous_token_id=retiring_token.id if retiring_token is not None else None,

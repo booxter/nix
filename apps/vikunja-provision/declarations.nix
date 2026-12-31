@@ -9,25 +9,22 @@ let
     let
       cfg = configuration.config.host.vikunja;
     in
-    cfg != null && cfg.bots != { }
+    cfg != null && cfg.clients != { }
   ) nixosConfigurations;
 in
 lib.mapAttrs (
   host: configuration:
   lib.mapAttrs (
-    name: bot:
+    name: client:
     assert lib.assertMsg (builtins.all (seat: builtins.hasAttr seat fleetInventory.hosts) (
-      builtins.attrNames bot.seats
-    )) "Vikunja bot ${host}/${name} references an unknown seat";
+      builtins.attrNames client.seats
+    )) "Vikunja client ${host}/${name} references an unknown seat";
     {
       server = configuration.config.services.vikunja.settings.service.publicurl;
-      bot = {
-        inherit (bot) username;
-        name = bot.displayName;
-      };
+      inherit (client) owner;
       token = {
-        inherit (bot.token) title permissions;
-        expires_at = bot.token.expiresAt;
+        inherit (client.token) title permissions;
+        expires_at = client.token.expiresAt;
       };
       state = {
         inherit host;
@@ -37,7 +34,7 @@ lib.mapAttrs (
       seats = lib.mapAttrs (seat: _: {
         realm = fleetInventory.hosts.${seat}.realm;
         key = "agents/vikunja/${host}/${name}/authorization";
-      }) bot.seats;
+      }) client.seats;
     }
-  ) configuration.config.host.vikunja.bots
+  ) configuration.config.host.vikunja.clients
 ) hosts

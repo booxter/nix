@@ -32,7 +32,7 @@ from .fakes import (
 
 def credential() -> Credentials:
     return Credentials(
-        server="https://example.test", bot_id=1, token_id=1, token=SecretStr("tk_private")
+        server="https://example.test", owner_id=1, token_id=1, token=SecretStr("tk_private")
     )
 
 
