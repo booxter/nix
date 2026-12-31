@@ -55,10 +55,10 @@ in
     extraSpecialArgs = { inherit inputs sshKeys fleetInventory; };
     useGlobalPkgs = true;
     useUserPackages = true;
+    sharedModules = [ { home.stateVersion = "25.11"; } ];
     users.${username} = {
       imports = [ ../hm ] ++ lib.optional (userEnvironmentTier != "base") ../hm/_mixins/vim;
       host.hm.env.tier = userEnvironmentTier;
-      home.stateVersion = "25.11";
     };
   };
 

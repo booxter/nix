@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 from pydantic import SecretStr
 from vikunja_provision.models import (
+    Account,
     Bot,
     BotSpec,
     Credentials,
@@ -36,6 +37,9 @@ class MemoryVikunja:
     fail_revoke: bool = False
     next_token_id: int = 1
 
+    def current_user(self) -> Account:
+        return Account(id=42, username="alice")
+
     def bots(self) -> list[Bot]:
         return self.bot_records.copy()
 
@@ -45,8 +49,8 @@ class MemoryVikunja:
     def shares(self, project_id: int) -> list[Share]:
         return self.project_shares.get(project_id, []).copy()
 
-    def tokens(self, bot_id: int) -> list[Token]:
-        return [token for token in self.token_records if token.owner_id == bot_id]
+    def tokens(self, owner_id: int) -> list[Token]:
+        return [token for token in self.token_records if token.owner_id == owner_id]
 
     def create_bot(self, desired: BotSpec) -> Bot:
         bot = Bot(id=len(self.bot_records) + 1, **desired.model_dump(), status=0)
@@ -71,13 +75,13 @@ class MemoryVikunja:
             item for item in shares if item.username != share.username
         ] + [share]
 
-    def issue_token(self, bot_id: int, desired: TokenSpec) -> IssuedToken:
+    def issue_token(self, owner_id: int, desired: TokenSpec) -> IssuedToken:
         if self.fail_issue:
             raise ProvisionError("Token issuance failed")
 
         token = IssuedToken(
             id=self.next_token_id,
-            owner_id=bot_id,
+            owner_id=owner_id,
             token=SecretStr(f"tk_secret_{self.next_token_id}"),
             **desired.model_dump(),
         )

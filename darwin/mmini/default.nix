@@ -14,6 +14,28 @@
 
   system.stateVersion = 5;
 
+  users.knownUsers = [ "kasia" ];
+  users.users.kasia = {
+    uid = 502;
+    description = "Kasia";
+    home = "/Users/kasia";
+    createHome = true;
+    isHidden = false;
+    shell = pkgs.zsh;
+  };
+
+  system.tmpfiles.settings.kasia.${config.users.users.kasia.home}.d = {
+    user = "kasia";
+    group = "staff";
+    mode = "0700";
+  };
+
+  home-manager.users.kasia = {
+    imports = [ ../../hm/_mixins/dev/agents/mcp-options.nix ];
+    home.packages = [ pkgs.chatgpt ];
+    programs.codex.enable = true;
+    programs.zsh.enable = true;
+  };
   home-manager.users.${config.host.username}.host.hm.pass.yubikey = "main";
 
   host.attic.ci.enable = true;
@@ -27,7 +49,7 @@
       vnc = { };
       x11 = { };
     };
-    server.vnc = { };
+    server.vnc.additionalUsers = [ "kasia" ];
   };
 
   host.ssh = {

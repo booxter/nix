@@ -8,7 +8,7 @@ from vikunja_provision.models import BotSpec, Declaration, SopsState, TokenSpec
 def declaration() -> Declaration:
     return Declaration(
         server="https://vi.example.test",
-        bot=BotSpec(username="bot-agents", name="Coding agents"),
+        owner=BotSpec(username="bot-agents", name="Coding agents"),
         state=SopsState(host="org", realm="home", key="agents/vikunja/org/agents/credentials"),
         token=TokenSpec(
             title="agents",

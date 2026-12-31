@@ -8,7 +8,7 @@ import pytest
 from pydantic import AnyHttpUrl
 from vikunja_provision.api import HttpVikunja
 from vikunja_provision.cli import run
-from vikunja_provision.models import Bot, Declaration, Declarations, ProvisionError, Share
+from vikunja_provision.models import Bot, Declaration, Declarations, Project, ProvisionError, Share
 from vikunja_provision.storage import SopsCredentials
 from vikunja_provision.workflow import apply, plan
 
@@ -28,7 +28,10 @@ def test_http_reconciliation_and_rotation_with_paginated_lists(declaration: Decl
             Bot(id=1, username="bot-other", name="Other", status=0),
             Bot(id=2, username="bot-agents", name="Old name", status=2),
         ]
-        # Default is archived and appears on the second page.
+        # A saved filter can have the same title as the real, archived project.
+        server.backend.project_records.insert(
+            0, Project(id=-2, title="Default", parent_project_id=0)
+        )
         server.archived_projects.add(10)
         server.backend.project_shares[10] = [
             Share(username="human", permission=2),
@@ -54,6 +57,30 @@ def test_http_reconciliation_and_rotation_with_paginated_lists(declaration: Decl
         assert Share(username="bot-agents", permission=1) in api.shares(10)
         assert len(api.tokens(2)) == 2
         assert len(api.tokens(1)) == 1
+
+
+def test_personal_token_requires_matching_login_and_no_project(declaration: Declaration) -> None:
+    store = MemoryCredentials()
+    with running_server() as server, httpx2.Client() as client:
+        server.backend.project_records.clear()
+        api = HttpVikunja(client, server.url, SESSION)
+        now = datetime.now(UTC)
+        declaration.owner = "bob"
+        with pytest.raises(ProvisionError, match="Sign in as bob"):
+            plan(declaration, api, store, rotate_token=False, now=now)
+
+        assert not api.tokens(42)
+        assert store.load() is None
+
+        declaration.owner = "alice"
+        for rotate in (False, True):
+            prepared = plan(declaration, api, store, rotate_token=rotate, now=now)
+            apply(declaration, prepared, api, store)
+            assert plan(declaration, api, store, rotate_token=False, now=now).changes == []
+
+        assert len(api.tokens(42)) == 1
+        assert not api.bots()
+        assert not server.backend.project_shares
 
 
 @pytest.mark.parametrize("status", [302, 401, 403, 500])
@@ -197,7 +224,7 @@ def test_cli_rejects_unknown_targets_before_login(
         )
         == 1
     )
-    assert "No Vikunja bot declaration" in capsys.readouterr().err
+    assert "No Vikunja declaration" in capsys.readouterr().err
 
 
 def test_cli_distributes_to_declared_seats(
@@ -221,8 +248,7 @@ def test_cli_distributes_to_declared_seats(
 
     assert set(token_store.values) == {"org", "frame", "mair", "mmini"}
     assert all(
-        token_store.values[host].get_secret_value() == "Bearer tk_secret_1"
-        for host in seat_targets()
+        token_store.values[host].get_secret_value() == "tk_secret_1" for host in seat_targets()
     )
     output = capsys.readouterr()
     assert "update SOPS secret mair:" in output.out

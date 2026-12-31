@@ -4,9 +4,12 @@
   ...
 }:
 let
-  hmConfig = config.home-manager.users.${config.host.username};
-  enabled = hmConfig.programs.codex.enable || hmConfig.programs.claude-code.enable;
-  mcpSecrets = hmConfig.host.hm.dev.agents.mcp.requiredSecrets;
+  mcpSecrets = lib.concatMap (
+    user:
+    lib.optionals (
+      user.programs.codex.enable || user.programs.claude-code.enable
+    ) user.host.hm.dev.agents.mcp.requiredSecrets
+  ) (builtins.attrValues config.home-manager.users);
 in
 {
   imports = [
@@ -15,5 +18,5 @@ in
     ./vikunja.nix
   ];
 
-  config.sops.secrets = lib.mkIf enabled (lib.genAttrs mcpSecrets (_: { }));
+  config.sops.secrets = lib.genAttrs mcpSecrets (_: { });
 }

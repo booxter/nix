@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from pydantic import (
+    AliasChoices,
     AnyHttpUrl,
     AwareDatetime,
     BaseModel,
@@ -53,7 +54,7 @@ class SopsState(SopsTarget):
 
 class Declaration(DeclarationModel):
     server: AnyHttpUrl
-    bot: BotSpec
+    owner: BotSpec | Annotated[str, Field(min_length=1)]
     token: TokenSpec
     state: SopsState
     seats: dict[Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")], SopsTarget] = Field(
@@ -72,30 +73,37 @@ class Declaration(DeclarationModel):
         return value
 
     @property
+    def username(self) -> str:
+        return self.owner if isinstance(self.owner, str) else self.owner.username
+
+    @property
     def server_url(self) -> str:
         return str(self.server).rstrip("/")
 
 
 class Declarations(RootModel[dict[str, dict[str, Declaration]]]):
-    def select(self, host: str, bot: str) -> Declaration:
+    def select(self, host: str, client: str) -> Declaration:
         if host not in self.root:
-            raise ProvisionError(f"No Vikunja bot declarations for host {host}")
+            raise ProvisionError(f"No Vikunja declarations for host {host}")
 
-        if bot not in self.root[host]:
-            raise ProvisionError(f"No Vikunja bot declaration {host}/{bot}")
+        if client not in self.root[host]:
+            raise ProvisionError(f"No Vikunja declaration {host}/{client}")
 
-        return self.root[host][bot]
+        return self.root[host][client]
 
 
 class Project(BaseModel):
-    id: PositiveInt
+    id: int
     title: str
     parent_project_id: int
 
 
-class Bot(BaseModel):
+class Account(BaseModel):
     id: PositiveInt
     username: str
+
+
+class Bot(Account):
     name: str
     status: int
 
@@ -128,7 +136,8 @@ class IssuedToken(Token):
 
 class Credentials(DeclarationModel):
     server: str
-    bot_id: PositiveInt
+    # Existing encrypted bot records use bot_id until their next rotation.
+    owner_id: PositiveInt = Field(validation_alias=AliasChoices("owner_id", "bot_id"))
     token_id: PositiveInt
     token: SecretStr = Field(min_length=4)
     previous_token_id: PositiveInt | None = None

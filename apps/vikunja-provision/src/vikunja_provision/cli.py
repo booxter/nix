@@ -36,9 +36,9 @@ def run(
     prompt: AuthorizationPrompt | None = None,
     secrets: SecretStore | None = None,
 ) -> int:
-    parser = argparse.ArgumentParser(description="Reconcile a Vikunja bot and its MCP access")
+    parser = argparse.ArgumentParser(description="Reconcile Vikunja MCP access")
     parser.add_argument("host", help="Host carrying the Vikunja declaration")
-    parser.add_argument("bot", help="Bot name in host.vikunja.bots")
+    parser.add_argument("client", help="Client name in host.vikunja.clients")
     parser.add_argument(
         "--declarations-file",
         type=Path,
@@ -61,7 +61,7 @@ def run(
         declarations = Declarations.model_validate_json(
             args.declarations_file.read_text(encoding="utf-8")
         )
-        desired = declarations.select(args.host, args.bot)
+        desired = declarations.select(args.host, args.client)
         secret_store = secrets or SopsSecrets(Application.discover())
         store = SopsCredentials(desired.state, secret_store)
         distribution = TokenDistribution(desired.seats, secret_store)
@@ -71,7 +71,7 @@ def run(
             else login(desired.server_url, prompt or ConsoleAuthorizationPrompt())
         )
         with (
-            provision_lock(desired.server_url, desired.bot.username),
+            provision_lock(desired.server_url, desired.username),
             httpx2.Client(timeout=20) as client,
         ):
             api = HttpVikunja(client, desired.server_url, session)

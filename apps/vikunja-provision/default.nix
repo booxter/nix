@@ -9,7 +9,7 @@
 }:
 let
   pythonPackages = python3.pkgs;
-  declarationsFile = builtins.toFile "vikunja-bots.json" (builtins.toJSON declarations);
+  declarationsFile = builtins.toFile "vikunja-clients.json" (builtins.toJSON declarations);
 in
 pythonPackages.buildPythonApplication {
   pname = "vikunja-provision";

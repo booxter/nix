@@ -12,10 +12,7 @@ let
         host.hm.dev.agents.mcp.httpServers = {
           authenticated = {
             url = "https://example.test/mcp";
-            headers = {
-              Authorization.secret = "authorization";
-              X-Client = "coding-agent";
-            };
+            bearerTokenSecret = "authorization";
           };
           public.url = "https://public.example.test/mcp";
           oauth = {
@@ -30,27 +27,25 @@ let
   mcps = import ../../hm/_mixins/dev/agents/mcp.nix { inherit config lib osConfig; };
   codex = import ../../hm/_mixins/dev/agents/codex/mcp.nix { inherit config lib osConfig; };
   claude = import ../../hm/_mixins/dev/agents/claude/mcp.nix { inherit lib mcps; };
-  expectedHeaders = {
-    Authorization = "<authorization>";
-    X-Client = "coding-agent";
-  };
 in
 assert lib.assertMsg (
   lib.sort builtins.lessThan mcps.requiredSecrets == [
     "authorization"
     "clientId"
   ]
-) "HTTP MCP header secrets must join the runtime SOPS secret set";
+) "HTTP MCP tokens must join the runtime SOPS secret set";
 assert lib.assertMsg (
-  codex.settings.authenticated.http_headers == expectedHeaders
-  && claude.authenticated.headers == expectedHeaders
-) "Both coding clients must receive the resolved HTTP MCP headers";
+  claude.authenticated.headers.Authorization == "Bearer <authorization>"
+  && !(codex.settings.authenticated ? env_http_headers)
+  && !(codex.settings.authenticated ? http_headers)
+  && codex.environment.${codex.settings.authenticated.bearer_token_env_var} == "<authorization>"
+) "Codex must resolve the raw token on the executor and Claude must send a bearer header";
 assert lib.assertMsg (
-  !(codex.settings.public ? http_headers) && !(claude.public ? headers)
-) "Public HTTP MCP servers must not gain empty header settings";
+  !(codex.settings.public ? bearer_token_env_var) && !(claude.public ? headers)
+) "Public HTTP MCP servers must not receive credentials";
 assert lib.assertMsg (
-  codex.settings.oauth.oauth.client_id == "<client-id>"
-) "HTTP header support must preserve OAuth client configuration";
+  codex.needsTemplate && codex.settings.oauth.oauth.client_id == "<client-id>"
+) "Bearer token support must preserve OAuth client configuration";
 pkgs.runCommand "agent-mcp" { } ''
   touch "$out"
 ''

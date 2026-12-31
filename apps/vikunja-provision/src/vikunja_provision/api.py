@@ -7,6 +7,7 @@ from urllib.parse import quote
 import httpx2
 from pydantic import BaseModel, SecretStr, ValidationError
 from vikunja_provision.models import (
+    Account,
     Bot,
     BotSpec,
     IssuedToken,
@@ -19,13 +20,15 @@ from vikunja_provision.models import (
 
 
 class Vikunja(Protocol):
+    def current_user(self) -> Account: ...
+
     def bots(self) -> list[Bot]: ...
 
     def projects(self) -> list[Project]: ...
 
     def shares(self, project_id: int) -> list[Share]: ...
 
-    def tokens(self, bot_id: int) -> list[Token]: ...
+    def tokens(self, owner_id: int) -> list[Token]: ...
 
     def create_bot(self, desired: BotSpec) -> Bot: ...
 
@@ -33,7 +36,7 @@ class Vikunja(Protocol):
 
     def set_share(self, project_id: int, share: Share, *, exists: bool) -> None: ...
 
-    def issue_token(self, bot_id: int, desired: TokenSpec) -> IssuedToken: ...
+    def issue_token(self, owner_id: int, desired: TokenSpec) -> IssuedToken: ...
 
     def delete_token(self, token_id: int) -> None: ...
 
@@ -112,6 +115,9 @@ class HttpVikunja:
 
             page_number += 1
 
+    def current_user(self) -> Account:
+        return self._read(self._request("GET", "/user"), Account)
+
     def bots(self) -> list[Bot]:
         return list(self._pages("/user/bots", Page[Bot]))
 
@@ -121,8 +127,8 @@ class HttpVikunja:
     def shares(self, project_id: int) -> list[Share]:
         return list(self._pages(f"/projects/{project_id}/users", Page[Share]))
 
-    def tokens(self, bot_id: int) -> list[Token]:
-        return list(self._pages("/tokens", Page[Token], owner_id=bot_id))
+    def tokens(self, owner_id: int) -> list[Token]:
+        return list(self._pages("/tokens", Page[Token], owner_id=owner_id))
 
     def create_bot(self, desired: BotSpec) -> Bot:
         return self._read(self._request("POST", "/user/bots", body=desired), Bot)
@@ -138,8 +144,8 @@ class HttpVikunja:
 
         self._request("PUT" if exists else "POST", path, body=share)
 
-    def issue_token(self, bot_id: int, desired: TokenSpec) -> IssuedToken:
-        body = CreateToken(owner_id=bot_id, **desired.model_dump())
+    def issue_token(self, owner_id: int, desired: TokenSpec) -> IssuedToken:
+        body = CreateToken(owner_id=owner_id, **desired.model_dump())
         return self._read(self._request("POST", "/tokens", body=body), IssuedToken)
 
     def delete_token(self, token_id: int) -> None:

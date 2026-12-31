@@ -142,7 +142,7 @@ def test_credentials_cannot_be_reused_for_another_identity(
     else:
         store.credentials.token_id = 1234
 
-    with pytest.raises(ProvisionError, match=r"different server or bot|--rotate-token"):
+    with pytest.raises(ProvisionError, match=r"different server or account|--rotate-token"):
         prepare(declaration, api, store)
 
 

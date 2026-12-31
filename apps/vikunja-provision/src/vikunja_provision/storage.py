@@ -87,8 +87,8 @@ class SopsCredentials:
 
 
 @contextmanager
-def provision_lock(server: str, bot: str) -> Iterator[None]:
-    identity = hashlib.sha256(json.dumps([server, bot]).encode()).hexdigest()
+def provision_lock(server: str, username: str) -> Iterator[None]:
+    identity = hashlib.sha256(json.dumps([server, username]).encode()).hexdigest()
     path = Path(tempfile.gettempdir()) / f"vikunja-provision-{os.getuid()}-{identity}.lock"
     # A stable, empty lock file serializes local runs without keeping any credentials.
     descriptor = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)

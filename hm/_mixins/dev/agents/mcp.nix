@@ -12,13 +12,15 @@ let
       values = [
         server.url
       ]
-      ++ builtins.attrValues server.headers
       ++ lib.optionals (server.oauth != null) (builtins.attrValues server.oauth.clientIds);
     in
-    map (value: value.secret) (builtins.filter isSecretValue values);
+    map (value: value.secret) (builtins.filter isSecretValue values)
+    ++ lib.optional (server.bearerTokenSecret != null) server.bearerTokenSecret;
 in
 {
   inherit stdioServers httpServers;
+
+  bearerToken = server: osConfig.sops.placeholder.${server.bearerTokenSecret};
 
   clientIdFor =
     client: server: if server.oauth == null then null else server.oauth.clientIds.${client} or null;

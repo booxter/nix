@@ -7,33 +7,42 @@
 }:
 let
   hostname = config.networking.hostName;
-  username = config.host.username;
-  hmConfig = config.home-manager.users.${username};
-  enabled = hmConfig.programs.codex.enable || hmConfig.programs.claude-code.enable;
   declarations = import ../../../apps/vikunja-provision/declarations.nix {
     inherit fleetInventory lib;
     inherit (outputs) nixosConfigurations;
   };
-  servers = lib.concatMapAttrs (
-    host: bots:
-    lib.concatMapAttrs (
-      name: bot:
-      lib.optionalAttrs (builtins.hasAttr hostname bot.seats) {
-        "vikunja-${host}-${name}" = {
-          url = "${lib.removeSuffix "/" bot.server}/api/v2/mcp";
-          headers.Authorization.secret = bot.seats.${hostname}.key;
-        };
-      }
-    ) bots
-  ) declarations;
+  seatsFor =
+    host: clients:
+    let
+      service = outputs.nixosConfigurations.${host}.config.host.vikunja;
+      local = lib.filterAttrs (_: client: builtins.hasAttr hostname client.seats) clients;
+    in
+    lib.mapAttrsToList (name: client: {
+      inherit host;
+      user = service.clients.${name}.seats.${hostname};
+      server = {
+        url = "${lib.removeSuffix "/" client.server}/api/v2/mcp";
+        bearerTokenSecret = client.seats.${hostname}.key;
+      };
+    }) local;
+  seats = lib.concatLists (lib.mapAttrsToList seatsFor declarations);
 in
 {
-  assertions = [
+  assertions = map (
+    seat:
+    let
+      programs = config.home-manager.users.${seat.user}.programs;
+    in
     {
-      assertion = servers == { } || enabled;
-      message = "Vikunja MCP seat ${hostname} must enable Codex or Claude.";
+      assertion = programs.codex.enable || programs.claude-code.enable;
+      message = "Vikunja MCP seat ${seat.user}@${hostname} must enable Codex or Claude.";
     }
-  ];
+  ) seats;
 
-  home-manager.users.${username}.host.hm.dev.agents.mcp.httpServers = servers;
+  # Codex shares the server name across users, but each gets their own token.
+  home-manager.users = lib.mkMerge (
+    map (seat: {
+      ${seat.user}.host.hm.dev.agents.mcp.httpServers."vikunja-${seat.host}-agents" = seat.server;
+    }) seats
+  );
 }

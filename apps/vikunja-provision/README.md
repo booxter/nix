@@ -1,29 +1,32 @@
 # Vikunja provisioning
 
-`vikunja-provision` reconciles a tracked bot declaration, its project shares, and
-a scoped MCP token against Vikunja's v2 API. Use Vikunja 2.7.1 or newer for the
+`vikunja-provision` manages scoped MCP tokens for personal accounts and bots
+through Vikunja's v2 API. Use Vikunja 2.7.1 or newer for the
 corrected API-token permission checks.
 
 Declarations live in the service host's Nix configuration under
-`host.vikunja.bots`. The provisioner grants each bot read/write access to the
-single top-level project named `Default`. Create new projects under `Default`
-to share them automatically. Keep `Work` outside that tree.
+`host.vikunja.clients`. The owner determines project access.
 
-Each bot declares its display name, token permissions and
-expiry. The username defaults to `bot-<declaration name>` and the token title to
+- A username such as `owner = "kasia";` requires that person to sign in.
+  The token acts as that user on current and future accessible projects,
+  including shared projects. Provisioning leaves project shares untouched.
+- A bot definition such as `owner.name = "Coding agents";` grants the bot
+  read/write access to the top-level project named `Default`. Create projects
+  under `Default` to share them automatically. Keep `Work` outside that tree.
+
+The bot username defaults to `bot-<declaration name>` and the token title to
 the declaration name.
 Token permission names come from the instance's `/api/v2/routes` endpoint.
 
-The bot's `seats` list controls both token distribution and agent configuration.
-Each selected seat gets the `vikunja-org-agents` MCP connection in Codex and
-Claude, backed by `agents/vikunja/org/agents/authorization` in that host's SOPS
-file. The provisioner writes the full `Bearer …` value, without printing it or
-placing it in the Nix store. Other bots use their own host and declaration name
-in the connection name and secret key.
+The `seats` map names the local user on each receiving host. Users of the
+same instance share the MCP connection name (`vikunja-org-agents` for `org`),
+but each client has its own SOPS key (`agents/vikunja/org/<client>/authorization`).
+The provisioner writes the raw token without printing it or placing it in the
+Nix store. Each MCP client adds the `Bearer` prefix.
 
 The flake app generates and bundles the declarations from configured Vikunja
 hosts, including each instance's public URL. No separate JSON file is needed.
-Reconcile a declaration by host and bot name:
+Reconcile a declaration by host and client name:
 
 ```sh
 nix run .#vikunja-provision -- org agents
@@ -31,26 +34,26 @@ nix run .#vikunja-provision -- org agents
 
 The command prints a login URL on stderr. Open it in a browser on the same
 machine, sign in through your normal Vikunja SSO, and return to the terminal.
-The signed-in user must own the bot and administer projects whose sharing
-changes. OAuth authorization uses PKCE and a temporary loopback callback
-listener; no client registration is needed. The user-session and refresh tokens
+For bot declarations, the signed-in user must own the bot and administer
+projects whose sharing changes. OAuth authorization uses PKCE and a temporary
+loopback callback listener. The user-session and refresh tokens
 are not saved. An existing raw user-session JWT can instead be supplied with
 `--session-token-file`; the file must be accessible only by its owner. A `tk_`
 API token cannot manage bots or mint credentials.
 
 The command reads Vikunja and checks SOPS access for every seat before
 provisioning writes begin; allow the usual age or Secure Enclave approval
-prompts. It creates the bot if absent, sets its display name and active status,
-and reconciles the direct share on `Default`, then prints a JSON list of
-changes without secrets. Other shares, bots, and unrelated tokens are preserved.
+prompts. For bots it also reconciles the account and direct share on `Default`.
+The command prints a JSON list of changes without secrets.
+Other shares, bots, and unrelated tokens are preserved.
 Moving a project out of `Default` leaves any direct shares on it intact.
 
-The server, bot ID, token ID, raw token, and pending rotation state are stored
-together as encrypted JSON at `agents/vikunja/org/agents/credentials` in `org`'s
+The server, owner ID, token ID, raw token, and pending rotation state are stored
+together as encrypted JSON at `agents/vikunja/org/<client>/credentials` in `org`'s
 SOPS file. This record belongs to the service host, independently of which seats
 are selected. Decrypted values stay in memory; no local credential file is
 needed. An empty lock file in the temporary directory serializes local runs for
-the same server and bot. Run provisioning from only one machine at a time.
+the same server and owner. Run provisioning from only one machine at a time.
 
 The token is also written to each declared seat's encrypted file
 through the repository's SOPS library. Matching values are left unchanged.
