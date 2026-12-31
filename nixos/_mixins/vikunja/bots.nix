@@ -14,9 +14,9 @@ let
           description = "Display name for this bot.";
         };
         seats = lib.mkOption {
-          type = with lib.types; listOf nonEmptyStr;
-          default = [ ];
-          description = "Hosts receiving this bot's token through SOPS and coding-agent MCP configuration.";
+          type = with lib.types; attrsOf nonEmptyStr;
+          default = { };
+          description = "Local user receiving this bot's MCP credentials on each host.";
         };
         token = {
           title = lib.mkOption {

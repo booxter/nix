@@ -16,9 +16,9 @@ lib.mapAttrs (
   host: configuration:
   lib.mapAttrs (
     name: bot:
-    assert lib.assertMsg (builtins.all (
-      seat: builtins.hasAttr seat fleetInventory.hosts
-    ) bot.seats) "Vikunja bot ${host}/${name} references an unknown seat";
+    assert lib.assertMsg (builtins.all (seat: builtins.hasAttr seat fleetInventory.hosts) (
+      builtins.attrNames bot.seats
+    )) "Vikunja bot ${host}/${name} references an unknown seat";
     {
       server = configuration.config.services.vikunja.settings.service.publicurl;
       bot = {
@@ -34,10 +34,10 @@ lib.mapAttrs (
         realm = fleetInventory.hosts.${host}.realm;
         key = "agents/vikunja/${host}/${name}/credentials";
       };
-      seats = lib.genAttrs bot.seats (seat: {
+      seats = lib.mapAttrs (seat: _: {
         realm = fleetInventory.hosts.${seat}.realm;
         key = "agents/vikunja/${host}/${name}/authorization";
-      });
+      }) bot.seats;
     }
   ) configuration.config.host.vikunja.bots
 ) hosts

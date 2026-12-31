@@ -34,11 +34,11 @@ in
 
   host.vikunja.bots.agents = {
     displayName = "Coding agents";
-    seats = [
-      "mair"
-      "frame"
-      "mmini"
-    ];
+    seats = {
+      mair = "ihrachyshka";
+      frame = "ihrachyshka";
+      mmini = "ihrachyshka";
+    };
     token = {
       expiresAt = "2027-11-01T00:00:00Z";
       permissions = {
