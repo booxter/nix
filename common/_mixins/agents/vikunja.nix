@@ -15,9 +15,7 @@ let
     host: clients:
     let
       service = outputs.nixosConfigurations.${host}.config.host.vikunja;
-      local = lib.filterAttrs (
-        name: client: service.clients.${name}.activate && builtins.hasAttr hostname client.seats
-      ) clients;
+      local = lib.filterAttrs (_: client: builtins.hasAttr hostname client.seats) clients;
     in
     lib.mapAttrsToList (name: client: {
       inherit host;

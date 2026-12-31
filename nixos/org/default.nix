@@ -119,8 +119,6 @@ in
         inherit token;
         owner = "kasia";
         seats.mmini = "kasia";
-        # Enable after Kasia signs in with vikunja-provision and the token is in SOPS.
-        activate = false;
       };
     };
 }

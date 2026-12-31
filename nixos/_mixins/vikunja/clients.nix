@@ -4,11 +4,6 @@ let
     { name, ... }:
     {
       options = {
-        activate = lib.mkOption {
-          type = lib.types.bool;
-          default = true;
-          description = "Load credentials on the seats. Disable while awaiting the first SSO login.";
-        };
         owner = lib.mkOption {
           type =
             with lib.types;
