@@ -22,7 +22,7 @@ let
       user = service.clients.${name}.seats.${hostname};
       server = {
         url = "${lib.removeSuffix "/" client.server}/api/v2/mcp";
-        headers.Authorization.secret = client.seats.${hostname}.key;
+        bearerTokenSecret = client.seats.${hostname}.key;
       };
     }) local;
   seats = lib.concatLists (lib.mapAttrsToList seatsFor declarations);
@@ -39,7 +39,7 @@ in
     }
   ) seats;
 
-  # Codex shares the server name across users, but each gets their own header.
+  # Codex shares the server name across users, but each gets their own token.
   home-manager.users = lib.mkMerge (
     map (seat: {
       ${seat.user}.host.hm.dev.agents.mcp.httpServers."vikunja-${seat.host}-agents" = seat.server;

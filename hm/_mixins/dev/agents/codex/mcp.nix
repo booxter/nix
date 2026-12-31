@@ -6,8 +6,7 @@
 let
   mcps = import ../mcp.nix { inherit config lib osConfig; };
   inherit (mcps) stdioServers httpServers resolveValue;
-  privateHeaders = server: lib.filterAttrs (_: builtins.isAttrs) server.headers;
-  variable = name: header: lib.toUpper (lib.replaceStrings [ "-" ] [ "_" ] "${name}_${header}");
+  tokenVariable = name: lib.toUpper (lib.replaceStrings [ "-" ] [ "_" ] "${name}_TOKEN");
   renderStdio =
     server:
     {
@@ -19,18 +18,14 @@ let
     name: server:
     let
       clientId = mcps.clientIdFor "codex" server;
-      private = privateHeaders server;
-      public = removeAttrs server.headers (builtins.attrNames private);
     in
     {
       default_tools_approval_mode = "writes";
       url = resolveValue server.url;
     }
-    // lib.optionalAttrs (public != { }) {
-      http_headers = lib.mapAttrs (_: resolveValue) public;
-    }
-    // lib.optionalAttrs (private != { }) {
-      env_http_headers = lib.mapAttrs (header: _: variable name header) private;
+    # Remote Codex sessions skip servers with env_http_headers.
+    // lib.optionalAttrs (server.bearerTokenSecret != null) {
+      bearer_token_env_var = tokenVariable name;
     }
     // lib.optionalAttrs (server.startupTimeoutSec != null) {
       startup_timeout_sec = server.startupTimeoutSec;
@@ -47,11 +42,11 @@ in
   settings = lib.mapAttrs (_: renderStdio) stdioServers // lib.mapAttrs renderHttp httpServers;
   environment = lib.concatMapAttrs (
     name: server:
-    lib.mapAttrs' (header: value: lib.nameValuePair (variable name header) (resolveValue value)) (
-      privateHeaders server
-    )
+    lib.optionalAttrs (server.bearerTokenSecret != null) {
+      ${tokenVariable name} = mcps.bearerToken server;
+    }
   ) httpServers;
-  # Codex only supports environment references for headers.
+  # Private URLs and OAuth client IDs must be rendered directly in TOML.
   needsTemplate = lib.any (
     server: builtins.isAttrs server.url || builtins.isAttrs (mcps.clientIdFor "codex" server)
   ) (builtins.attrValues httpServers);

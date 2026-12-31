@@ -37,16 +37,18 @@ def credential() -> Credentials:
 
 
 def test_plan_and_publish_only_selected_seats() -> None:
-    store = MemoryTokenStore(values={"unselected": SecretStr("unrelated")})
+    store = MemoryTokenStore(
+        values={"unselected": SecretStr("unrelated"), "mair": SecretStr("Bearer tk_private")}
+    )
     distribution = TokenDistribution(seats(), store)
     credentials = credential()
 
     assert len(distribution.plan(credentials)) == 3
-    assert list(store.values) == ["unselected"]
+    assert store.values["mair"] == SecretStr("Bearer tk_private")
     distribution.publish(credentials)
 
     for host in seats():
-        assert store.values[host].get_secret_value() == "Bearer tk_private"
+        assert store.values[host] == credentials.token
 
     assert store.values["unselected"].get_secret_value() == "unrelated"
     assert distribution.plan(credentials) == []
@@ -208,10 +210,10 @@ def test_real_sops_updates_encrypted_files_idempotently(sops_application: Applic
         path = sops_application.runtime.repo_root / "secrets" / "home" / f"{host}.yaml"
         ciphertext = path.read_text()
         assert "tk_private" not in ciphertext
-        assert store.read(host, target) == SecretStr("Bearer tk_private")
+        assert store.read(host, target) == SecretStr("tk_private")
         assert backend.decrypt_data(path) == {
             "unrelated": "keep",
-            "agents": {"vikunja": {"org": {"agents": {"authorization": "Bearer tk_private"}}}},
+            "agents": {"vikunja": {"org": {"agents": {"authorization": "tk_private"}}}},
         }
         distribution.publish(credential())
         assert path.read_text() == ciphertext
@@ -245,7 +247,7 @@ def test_sops_errors_do_not_disclose_subprocess_output(tmp_path: Path) -> None:
     assert "tk_private" not in str(error.value)
 
     with pytest.raises(ProvisionError, match="Could not update SOPS") as error:
-        store.write("mair", target, SecretStr("Bearer tk_private"))
+        store.write("mair", target, SecretStr("tk_private"))
     assert "tk_private" not in str(error.value)
 
 

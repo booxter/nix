@@ -248,8 +248,7 @@ def test_cli_distributes_to_declared_seats(
 
     assert set(token_store.values) == {"org", "frame", "mair", "mmini"}
     assert all(
-        token_store.values[host].get_secret_value() == "Bearer tk_secret_1"
-        for host in seat_targets()
+        token_store.values[host].get_secret_value() == "tk_secret_1" for host in seat_targets()
     )
     output = capsys.readouterr()
     assert "update SOPS secret mair:" in output.out

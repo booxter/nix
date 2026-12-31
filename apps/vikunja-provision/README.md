@@ -21,8 +21,8 @@ Token permission names come from the instance's `/api/v2/routes` endpoint.
 The `seats` map names the local user on each receiving host. Users of the
 same instance share the MCP connection name (`vikunja-org-agents` for `org`),
 but each client has its own SOPS key (`agents/vikunja/org/<client>/authorization`).
-The provisioner writes the full `Bearer …` value without printing it or placing
-it in the Nix store.
+The provisioner writes the raw token without printing it or placing it in the
+Nix store. Each MCP client adds the `Bearer` prefix.
 
 The flake app generates and bundles the declarations from configured Vikunja
 hosts, including each instance's public URL. No separate JSON file is needed.

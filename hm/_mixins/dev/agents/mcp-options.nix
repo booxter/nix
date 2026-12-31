@@ -44,10 +44,10 @@ let
         type = secretValueType;
         description = "Public URL or SOPS-backed URL for the HTTP MCP server.";
       };
-      headers = lib.mkOption {
-        type = lib.types.attrsOf secretValueType;
-        default = { };
-        description = "Public or SOPS-backed HTTP headers sent to the MCP server.";
+      bearerTokenSecret = lib.mkOption {
+        type = lib.types.nullOr lib.types.nonEmptyStr;
+        default = null;
+        description = "SOPS secret containing the raw MCP bearer token.";
       };
       oauth = lib.mkOption {
         type = lib.types.nullOr (
