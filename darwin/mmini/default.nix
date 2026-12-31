@@ -49,7 +49,7 @@
       vnc = { };
       x11 = { };
     };
-    server.vnc = { };
+    server.vnc.additionalUsers = [ "kasia" ];
   };
 
   host.ssh = {

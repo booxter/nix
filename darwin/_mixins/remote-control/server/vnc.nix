@@ -5,7 +5,7 @@
 }:
 let
   cfg = config.host.remote-control.server.vnc;
-  username = config.host.username;
+  users = lib.concatStringsSep "," ([ config.host.username ] ++ cfg.additionalUsers);
   kickstart = "/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart";
 in
 {
@@ -16,7 +16,7 @@ in
     };
 
     system.activationScripts.postActivation.text = lib.mkAfter ''
-      echo "Configuring Apple Remote Management for ${username}."
+      echo "Configuring Apple Remote Management for ${users}."
 
       # Avoid legacy VNC password authentication. Screen Sharing.app can use the
       # local macOS account through Apple Remote Management instead.
@@ -25,7 +25,7 @@ in
       ${kickstart} \
         -activate \
         -configure \
-        -users ${lib.escapeShellArg username} \
+        -users ${lib.escapeShellArg users} \
         -access -on \
         -privs -ControlObserve \
         -restart -agent
