@@ -14,6 +14,11 @@ let
     lib.nameValuePair name {
       inherit username;
       home = user.home.homeDirectory;
+      requiredFiles = [
+        "/etc/codex/config.toml"
+      ]
+      ++ lib.optional (user.home.file.".codex/.env".enable or false
+      ) "${user.home.homeDirectory}/.codex/.env";
       logDirectory = "/var/log/${name}";
     }
   ) users;
@@ -23,6 +28,7 @@ let
     {
       username,
       home,
+      requiredFiles,
       logDirectory,
     }:
     let
@@ -35,10 +41,12 @@ let
         "/bin/sh"
         "-c"
         ''
-          if ! test -r /etc/codex/config.toml || ! test -r "$HOME/.codex/.env"; then
-            echo "Waiting for Codex configuration and MCP credentials" >&2
-            exit 1
-          fi
+          for file in ${lib.escapeShellArgs requiredFiles}; do
+            if ! test -r "$file"; then
+              echo "Waiting for $file" >&2
+              exit 1
+            fi
+          done
 
           exec ${lib.getExe pkgs.codex} app-server --listen unix:// --remote-control
         ''

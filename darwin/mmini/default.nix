@@ -32,6 +32,7 @@
 
   home-manager.users.kasia = {
     imports = [ ../../hm/_mixins/dev/agents/mcp-options.nix ];
+    programs.codex.enable = true;
     programs.zsh.enable = true;
   };
   home-manager.users.${config.host.username}.host.hm.pass.yubikey = "main";

@@ -32,8 +32,13 @@ in
   config = {
     assertions = lib.mapAttrsToList (name: client: {
       assertion =
-        name == username || (cfg.enable && !primary.needsTemplate && client.settings == primary.settings);
-      message = "Codex user ${name} needs the same public MCP configuration as ${username}.";
+        name == username
+        || (
+          cfg.enable
+          && !primary.needsTemplate
+          && client.settings == builtins.intersectAttrs client.settings primary.settings
+        );
+      message = "Codex user ${name} needs MCP servers compatible with the shared system configuration.";
     }) clients;
 
     environment.etc."codex/config.toml" = lib.mkIf cfg.enable {
