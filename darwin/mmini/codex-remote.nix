@@ -18,8 +18,8 @@ in
       "/bin/sh"
       "-c"
       ''
-        if ! test -r /etc/codex/config.toml; then
-          echo "Waiting for /etc/codex/config.toml" >&2
+        if ! test -r /etc/codex/config.toml || ! test -r "$HOME/.codex/.env"; then
+          echo "Waiting for Codex configuration and MCP credentials" >&2
           exit 1
         fi
 

@@ -30,7 +30,10 @@
     mode = "0700";
   };
 
-  home-manager.users.kasia.programs.zsh.enable = true;
+  home-manager.users.kasia = {
+    imports = [ ../../hm/_mixins/dev/agents/mcp-options.nix ];
+    programs.zsh.enable = true;
+  };
   home-manager.users.${config.host.username}.host.hm.pass.yubikey = "main";
 
   host.attic.ci.enable = true;

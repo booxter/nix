@@ -42,14 +42,20 @@ assert lib.assertMsg (
   ]
 ) "HTTP MCP header secrets must join the runtime SOPS secret set";
 assert lib.assertMsg (
-  codex.settings.authenticated.http_headers == expectedHeaders
-  && claude.authenticated.headers == expectedHeaders
-) "Both coding clients must receive the resolved HTTP MCP headers";
+  claude.authenticated.headers == expectedHeaders
+  &&
+    codex.settings.authenticated.http_headers == {
+      X-Client = "coding-agent";
+    }
+  &&
+    codex.environment.${codex.settings.authenticated.env_http_headers.Authorization}
+    == "<authorization>"
+) "Codex must read private headers from the user environment and Claude from its private plugin";
 assert lib.assertMsg (
   !(codex.settings.public ? http_headers) && !(claude.public ? headers)
 ) "Public HTTP MCP servers must not gain empty header settings";
 assert lib.assertMsg (
-  codex.settings.oauth.oauth.client_id == "<client-id>"
+  codex.needsTemplate && codex.settings.oauth.oauth.client_id == "<client-id>"
 ) "HTTP header support must preserve OAuth client configuration";
 pkgs.runCommand "agent-mcp" { } ''
   touch "$out"
