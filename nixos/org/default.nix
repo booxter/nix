@@ -46,6 +46,8 @@ in
         projects = [
           "read_all"
           "read_one"
+          "create"
+          "update"
           "views_buckets"
           "views_buckets_create"
           "views_buckets_update"
@@ -53,12 +55,33 @@ in
           "views_buckets_tasks"
           "views_buckets_tasks_update"
         ];
+        projects_views = [
+          "read_all"
+          "read_one"
+          "create"
+          "update"
+        ];
+        projects_views_tasks = [ "read_all" ];
+        labels = [
+          "read_all"
+          "read_one"
+          "create"
+          "update"
+        ];
+        filters = [
+          "read_one"
+          "create"
+          "update"
+          "delete"
+        ];
         tasks = [
           "read_all"
           "read_one"
           "create"
           "update"
           "delete"
+          "create_bulk"
+          "update_bulk"
           "position"
           "attachments_preview"
         ];
@@ -70,11 +93,13 @@ in
         ];
         tasks_comments = [
           "read_all"
+          "read_one"
           "create"
           "update"
           "delete"
         ];
         tasks_labels = [
+          "read_all"
           "create"
           "delete"
         ];
