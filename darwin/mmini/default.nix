@@ -14,6 +14,23 @@
 
   system.stateVersion = 5;
 
+  users.knownUsers = [ "kasia" ];
+  users.users.kasia = {
+    uid = 502;
+    description = "Kasia";
+    home = "/Users/kasia";
+    createHome = true;
+    isHidden = false;
+    shell = pkgs.zsh;
+  };
+
+  system.tmpfiles.settings.kasia.${config.users.users.kasia.home}.d = {
+    user = "kasia";
+    group = "staff";
+    mode = "0700";
+  };
+
+  home-manager.users.kasia.programs.zsh.enable = true;
   home-manager.users.${config.host.username}.host.hm.pass.yubikey = "main";
 
   host.attic.ci.enable = true;
