@@ -1,6 +1,8 @@
 {
   aiosqlitepool,
+  coreutils,
   fetchFromGitHub,
+  fetchpatch,
   fetchPnpmDeps,
   lib,
   nodejs_26,
@@ -14,18 +16,33 @@ let
 in
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "houndarr";
-  version = "1.14.0";
+  version = "1.15.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "av1155";
     repo = "houndarr";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-CL7zPk/jzt9JR85Ra8/oco8K368QBQAaN4KvR1nZapQ=";
+    hash = "sha256-Z13YP6O+rr96muirCN6glAuMLo8xx+iGMsMXUoiypWg=";
   };
 
-  # The timezone tests must preserve TZDIR for libc inside the Nix sandbox.
-  patches = [ ../../patches/houndarr-test-zone-database.patch ];
+  patches = [
+    # The timezone tests must preserve TZDIR for libc inside the Nix sandbox.
+    ../../patches/houndarr-test-zone-database.patch
+
+    # TODO: Drop this revert, the FastAPI relaxation and the test exclusion
+    # once nixpkgs has FastAPI >= 0.164. Keep the log escaping in hunk 3.
+    (fetchpatch {
+      url = "https://github.com/av1155/houndarr/commit/a91a42ad16c1f84d5eb196829afe4a55bc2e6ad9.patch";
+      hash = "sha256-9QVwm1ekzn48z+COEorhwy/jIvlldx2MJnrAOI2G+yg=";
+      includes = [ "src/houndarr/app.py" ];
+      hunks = [
+        1
+        2
+      ];
+      revert = true;
+    })
+  ];
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname src version;
@@ -68,6 +85,7 @@ python3Packages.buildPythonApplication (finalAttrs: {
     "async-lru"
     "click"
     "cryptography"
+    "fastapi"
     "python-multipart"
     "starlette"
     "uvicorn"
@@ -84,6 +102,7 @@ python3Packages.buildPythonApplication (finalAttrs: {
   '';
 
   nativeCheckInputs = with python3Packages; [
+    httpx2
     pytest-asyncio
     pytest-xdist
     pytestCheckHook
@@ -92,10 +111,15 @@ python3Packages.buildPythonApplication (finalAttrs: {
   pytestFlags = [
     "tests"
     "--ignore=tests/e2e_browser"
+    # FastAPI on 26.11 lacks max_body_size.
+    "--deselect=tests/test_request_limits.py::test_a_large_post_is_refused"
     # The Helm chart is a separate distribution, not part of this package.
     "--ignore=tests/test_helm_chart.py"
   ];
   preCheck = ''
+    substituteInPlace tests/test_entrypoint.py \
+      --replace-fail /usr/bin/tr ${coreutils}/bin/tr
+
     export TZDIR="${tzdata}/share/zoneinfo"
     export PYTHONTZPATH="$TZDIR"
 

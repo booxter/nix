@@ -29,7 +29,8 @@
     {
       "attr": "houndarr",
       "files": [
-        "pkgs/houndarr/default.nix"
+        "pkgs/houndarr/default.nix",
+        "nixos/_mixins/houndarr/schema.json"
       ],
       "nixUpdateArgs": [
         "--use-github-releases"
