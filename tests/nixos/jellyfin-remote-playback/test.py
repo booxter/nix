@@ -14,6 +14,14 @@ network.update(
 )
 api("System/Configuration/network", method="POST", data=network)
 machine.succeed("systemctl restart jellyfin")
+# The public endpoint can answer during startup, before the authenticated
+# API is ready. Wait for this invocation, not the previous server's log.
+machine.wait_until_succeeds(
+    "pid=$(systemctl show --property MainPID --value jellyfin.service); "
+    'test "$pid" -gt 0 && '
+    'journalctl -b -u jellyfin.service _PID="$pid" --no-pager -o cat | '
+    "grep -q 'Main: Startup complete'"
+)
 machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8096/System/Info/Public")
 
 machine.succeed(
