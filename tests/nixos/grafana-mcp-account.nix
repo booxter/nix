@@ -2,12 +2,13 @@
 pkgs.testers.runNixOSTest {
   name = "grafana-mcp-account";
   containers.machine =
-    { lib, ... }:
+    { config, lib, ... }:
     {
       imports = [
         inputs.apinix.nixosModules.default
         (import ../../nixos/_mixins/observability/grafana/mcp/account.nix {
           apiKeyFile = "/run/grafana-admin";
+          hostHeader = config.services.grafana.settings.server.domain;
         })
       ];
 

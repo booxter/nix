@@ -25,6 +25,7 @@ let
 
   account = import ./account.nix {
     apiKeyFile = config.sops.secrets.grafanaApinixToken.path;
+    hostHeader = config.services.grafana.settings.server.domain;
   };
 
   server = {

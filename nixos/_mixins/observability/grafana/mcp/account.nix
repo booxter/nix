@@ -1,4 +1,4 @@
-{ apiKeyFile }:
+{ apiKeyFile, hostHeader }:
 {
   services.grafana = {
     settings.feature_toggles = {
@@ -6,7 +6,7 @@
       kubernetesServiceAccountTokensApi = true;
     };
     apinix = {
-      inherit apiKeyFile;
+      inherit apiKeyFile hostHeader;
       enable = true;
       resources.serviceAccounts.zoltar-home = {
         role = "Viewer";

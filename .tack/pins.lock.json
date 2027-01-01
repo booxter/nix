@@ -33,23 +33,10 @@
     "type": "github",
     "owner": "booxter",
     "repo": "apinix",
-    "rev": "2412135b04e927058053495be3f75b81a83d6c61",
-    "narHash": "sha256-2plcLVwHFQNXIOoYVFlceu8KypJjU64Wkd2GOPi0r1I=",
-    "lastModified": 1798774587,
-    "public": true,
-    "patched": {
-      "path": "/nix/store/kfr2b7cln1wk9gx5n45avlgi8dw6n8ib-source",
-      "narHash": "sha256-Y8Y3WlNVerDvNRPw2+qLV+5FZ5QxM7dbT/GdqsTJ3gY=",
-      "lastModified": 1798774587,
-      "patches": [
-        {
-          "source": "patches/apinix/apinix-grafana-host.patch",
-          "file": "patches/apinix/apinix-grafana-host.patch",
-          "sha256": "c5826c3592dd43468e60cf926914b67dbd6527a7a04bcf3c84616d6330b219ff"
-        }
-      ],
-      "diff": "ae333f4072c9766053ecc94ecf8557e451e01985b31d7389adb7fdc0d617cc13"
-    }
+    "rev": "c2c414cec21c9e0f5ed445f66c262a97c911755d",
+    "narHash": "sha256-Y3JBeSml1z5/U5po2yGlcbcesj1LI2JSK5B/+uidAMM=",
+    "lastModified": 1798784381,
+    "public": true
   },
   "base16": {
     "type": "github",

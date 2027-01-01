@@ -47,7 +47,6 @@ url = "gh:Mic92/sops-nix"
 [inputs.apinix]
 # Pick up unreleased changes with each scheduled pin update.
 url = "gh:booxter/apinix/main"
-patches = ["patches/apinix/apinix-grafana-host.patch"]
 
 [inputs.nix-homebrew]
 url = "gh:zhaofengli/nix-homebrew"
