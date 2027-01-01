@@ -70,11 +70,9 @@ in
         path = "= /mcp";
         clientAuth = "none";
         proxyWebsockets = false;
-        recommendedProxySettings = false;
         locationExtraConfig = ''
           proxy_http_version 1.1;
           proxy_pass_request_headers off;
-          proxy_set_header Host $host;
           proxy_set_header Connection "";
           proxy_set_header Authorization $http_authorization;
           proxy_set_header Content-Type $http_content_type;
