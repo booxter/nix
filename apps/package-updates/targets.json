@@ -9,6 +9,16 @@
       "system": "x86_64-linux"
     },
     {
+      "attr": "arr-mcp",
+      "files": [
+        "pkgs/arr-mcp/default.nix"
+      ],
+      "nixUpdateArgs": [
+        "--use-github-releases"
+      ],
+      "system": "x86_64-linux"
+    },
+    {
       "attr": "ebook-converter-cli",
       "files": [
         "nixos/_mixins/shelfmark/ebook-converter/cli/default.nix"

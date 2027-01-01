@@ -89,6 +89,7 @@ in
 
   imports = [
     ./accounts.nix
+    ./arr-mcp.nix
     ./adaptive-upload-policy.nix
     ./audiobookshelf.nix
     ./aurral.nix

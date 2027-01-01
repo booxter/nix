@@ -223,6 +223,9 @@
     };
   };
   srvarr = {
+    arr-mcp = {
+      declaration.displayName = "Media stack MCP";
+    };
     audiobookshelf = {
       declaration = {
         public.hostName = "au.ihar.dev";

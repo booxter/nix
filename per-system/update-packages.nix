@@ -17,6 +17,7 @@ lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
 // lib.optionalAttrs (lib.hasSuffix "-linux" system) {
   inherit (sharedPackages)
     aiosqlitepool
+    arr-mcp
     firefox-devtools-mcp
     oomd
     opentelemetry-dotnet-instrumentation
