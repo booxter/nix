@@ -30,7 +30,7 @@ let
         ./go.sum
       ];
     };
-    vendorHash = "sha256-3iEE9ypLmn9Xp5gunLWTOnjhdhPbTroVv2YoU+GGFAs=";
+    vendorHash = "sha256-K1bT0r6DBIcpPYhxX6n/y+6KPunuSBX5eIFPa2HWoEE=";
     postPatch = ''
       cp ${goModels}/models.gen.go contracts/models.gen.go
       cp ${goModels}/worker-models.gen.go worker/contracts/models.gen.go

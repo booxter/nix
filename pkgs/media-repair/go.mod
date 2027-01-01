@@ -13,14 +13,14 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0
 	go.opentelemetry.io/proto/otlp v1.12.0
 	golang.org/x/sys v0.51.0
-	golift.io/starr v1.5.0
+	golift.io/starr v1.5.1
 	google.golang.org/grpc v1.86.0
 	gorm.io/driver/sqlite v1.6.0
 	gorm.io/gorm v1.31.2
 )
 
 require (
-	github.com/cenkalti/backoff/v7 v7.1.1 // indirect
+	github.com/cenkalti/backoff/v7 v7.1.5 // indirect
 	github.com/pandatix/go-abnf v0.6.0 // indirect
 )
 
