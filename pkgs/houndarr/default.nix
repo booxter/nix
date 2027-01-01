@@ -14,14 +14,14 @@ let
 in
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "houndarr";
-  version = "1.14.0";
+  version = "1.15.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "av1155";
     repo = "houndarr";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-CL7zPk/jzt9JR85Ra8/oco8K368QBQAaN4KvR1nZapQ=";
+    hash = "sha256-Z13YP6O+rr96muirCN6glAuMLo8xx+iGMsMXUoiypWg=";
   };
 
   # The timezone tests must preserve TZDIR for libc inside the Nix sandbox.
