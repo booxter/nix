@@ -10,7 +10,7 @@ buildGoModule {
 
   src = ./.;
 
-  vendorHash = "sha256-xtkRFRgyd0Owyy+UT+Gqy9ql4WN+z54hrDCZMXQd2Gc=";
+  vendorHash = "sha256-q3vJYMFbjuVy1+9MxQ2LQ/CDk29yG5N1/KHtnzkEES0=";
 
   subPackages = [ "cmd/seerr-request-storage" ];
 

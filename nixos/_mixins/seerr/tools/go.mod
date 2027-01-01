@@ -6,9 +6,9 @@ require (
 	al.essio.dev/pkg/shellescape v1.6.1
 	github.com/alecthomas/kong v1.17.0
 	github.com/dustin/go-humanize v1.1.0
-	github.com/golusoris/goenvoy/arr/radarr v1.5.9
-	github.com/golusoris/goenvoy/arr/sonarr v1.6.3
-	github.com/golusoris/goenvoy/arr/v2 v2.7.1
+	github.com/golusoris/goenvoy/arr/radarr v1.5.11
+	github.com/golusoris/goenvoy/arr/sonarr v1.6.5
+	github.com/golusoris/goenvoy/arr/v2 v2.7.2
 	github.com/jedib0t/go-pretty/v6 v6.10.0
 )
 
