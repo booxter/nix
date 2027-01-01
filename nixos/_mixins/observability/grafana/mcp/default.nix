@@ -17,14 +17,17 @@ let
     );
   };
 
-  token = key: {
+  token = key: unit: {
     inherit key;
     mode = "0400";
-    restartUnits = [ "grafana-mcp.service" ];
+    restartUnits = [ unit ];
   };
-in
-{
-  config = lib.mkIf (config.host.observability.server != null && config.host.realm == "home") {
+
+  account = import ./account.nix {
+    apiKeyFile = config.sops.secrets.grafanaApinixToken.path;
+  };
+
+  server = {
     assertions = import ./assertions.nix {
       inherit
         config
@@ -62,8 +65,8 @@ in
     };
 
     sops.secrets = {
-      grafanaMcpServiceToken = token "grafana/mcp/service_account_token";
-      grafanaMcpClientToken = token "grafana/mcp/mmini_token";
+      grafanaApinixToken = token "grafana/apinix/token" "apinix-grafana.service";
+      grafanaMcpClientToken = token "grafana/mcp/mmini_token" "grafana-mcp.service";
     };
 
     systemd.services.grafana-mcp = {
@@ -74,7 +77,6 @@ in
       after = [
         "network-online.target"
         "sops-install-secrets.service"
-        "grafana.service"
         "nginx.service"
       ];
       environment = {
@@ -89,7 +91,6 @@ in
           command ++ [ "--tls-ca-file=${config.host.pki.authority.rootCaCertificate}" ]
         );
         LoadCredential = [
-          "grafana-service-token:${config.sops.secrets.grafanaMcpServiceToken.path}"
           "mcp-client-token:${config.sops.secrets.grafanaMcpClientToken.path}"
         ];
         DynamicUser = true;
@@ -112,4 +113,12 @@ in
       };
     };
   };
+in
+{
+  config = lib.mkIf (config.host.observability.server != null && config.host.realm == "home") (
+    lib.mkMerge [
+      account
+      server
+    ]
+  );
 }
