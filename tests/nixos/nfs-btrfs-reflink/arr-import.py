@@ -40,7 +40,7 @@ class Arr:
         raise AssertionError(f"Command timed out: {command}")
 
 
-def import_movie() -> str:
+def import_movie(*, hardlinks: bool = True) -> str:
     api = Arr(7878)
     library = "/mnt/media/library/movies"
     source = Path("/mnt/media/torrents/radarr/Reflink Movie (2020).mkv")
@@ -59,11 +59,16 @@ def import_movie() -> str:
         },
     )
     return import_copy(
-        api, source, {"movieId": movie["id"]}, f"moviefile?movieId={movie['id']}", permissions=True
+        api,
+        source,
+        {"movieId": movie["id"]},
+        f"moviefile?movieId={movie['id']}",
+        permissions=True,
+        hardlinks=hardlinks,
     )
 
 
-def import_episode() -> str:
+def import_episode(*, hardlinks: bool = True) -> str:
     api = Arr(8989)
     library = "/mnt/media/library/series"
     source = Path("/mnt/media/torrents/sonarr/Reflink Series S01E01.mkv")
@@ -94,6 +99,7 @@ def import_episode() -> str:
             "episodeIds": [episodes[0]["id"]],
         },
         f"episodefile?seriesId={series['id']}",
+        hardlinks=hardlinks,
     )
 
 
@@ -212,8 +218,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     imports = {"radarr": import_movie, "sonarr": import_episode, "lidarr": import_track}
     parser.add_argument("app", choices=imports)
+    parser.add_argument("--no-hardlinks", action="store_true")
     args = parser.parse_args()
-    destination = imports[args.app]()
+    destination = imports[args.app](hardlinks=not args.no_hardlinks)
     Path(f"/tmp/{args.app}-results.json").write_text(json.dumps([destination]))
 
 
