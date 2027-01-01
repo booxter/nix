@@ -114,3 +114,8 @@ url = "gh:FrostBy/motion-captcha-bot"
 [inputs.janestreet-agent-skills]
 url = "gh:janestreet/agent_skills/master"
 type = "fetch"
+
+# No tagged releases yet; evaluate in CI before considering fleet-wide use.
+[inputs.systemd-nix]
+url = "gh:lucperkins/systemd.nix/main"
+type = "fetch"

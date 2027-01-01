@@ -27,6 +27,7 @@
     "sops-nix": "github:Mic92/sops-nix",
     "spicetify-nix": "github:Gerg-L/spicetify-nix",
     "stylix": "github:nix-community/stylix/release-26.11",
+    "systemd-nix": "github:lucperkins/systemd.nix/main",
     "vpnconfinement": "github:Maroka-chan/VPN-Confinement"
   },
   "apinix": {
@@ -319,6 +320,19 @@
     "rev": "ea203a8785f52d878311aca7d60f87952c66297a",
     "narHash": "sha256-PrW07N0YiYo+IH+aqE/Ds6+iQrBGUrePj73on2zVCPk=",
     "lastModified": 1798666691,
+    "public": true
+  },
+  "systemd-nix": {
+    "type": "github",
+    "owner": "lucperkins",
+    "repo": "systemd.nix",
+    "rev": "076b3ae9f60aa9611f316da152dc5d6535fedc27",
+    "narHash": "sha256-9fFMrtxwU289Qez8Znb8Q0HgMAw9zm1g9aw5I1QRKH8=",
+    "lastModified": 1798558908,
+    "archive": {
+      "hash": "sha256-U4OHeHyVqgSGBBtNLaOvVJGGDDjwwP6ac+Mct05Nr/w=",
+      "outHash": "sha256-wQ2b1OkMtrZBhi5MzsXE3o0rua+4VTOAYLLETwqDuTc="
+    },
     "public": true
   },
   "systems": {

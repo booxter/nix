@@ -105,6 +105,7 @@ let
       sudo-agent = import ./sudo-agent { inherit pkgs; };
     }
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+      systemd-nix = import ./systemd-nix.nix { inherit inputs lib pkgs; };
       pinepods-config-package = pkgs.callPackage ../../nixos/_mixins/pinepods/package { };
       aurral-config-package = pkgs.callPackage ../../nixos/_mixins/aurral/package { };
       inherit (pkgs) media-repair-planner oomd;
