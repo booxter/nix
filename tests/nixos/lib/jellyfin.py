@@ -4,7 +4,7 @@ import json
 import shlex
 
 
-def api(path, method="GET", data=None):
+def api(path, method="GET", data=None, forwarded_for=None):
     authorization = (
         'Authorization: MediaBrowser Client="Catalogue test", Device="VM", '
         'DeviceId="catalogue-test", Version="1"'
@@ -23,6 +23,8 @@ def api(path, method="GET", data=None):
         "-H",
         authorization,
     ]
+    if forwarded_for is not None:
+        command += ["-H", f"X-Forwarded-For: {forwarded_for}"]
     if data is not None:
         command += ["-H", "Content-Type: application/json", "--data", json.dumps(data)]
     command += [f"http://127.0.0.1:8096/{path}"]
