@@ -43,7 +43,7 @@
         patches = (old.patches or [ ]) ++ [ ../patches/tack-update-json.patch ];
       });
 
-      mcp-grafana-token-file = prev.mcp-grafana.overrideAttrs (old: {
+      mcp-grafana = prev.mcp-grafana.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [ ../patches/mcp-grafana-server-token-file.patch ];
       });
 

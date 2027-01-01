@@ -10,7 +10,7 @@ let
 in
 assert logHosts != [ ];
 [
-  (lib.getExe pkgs.mcp-grafana-token-file)
+  (lib.getExe pkgs.mcp-grafana)
   "--transport=streamable-http"
   "--address=${address}"
   "--allowed-hosts=${allowedHost}"
