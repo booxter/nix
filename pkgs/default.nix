@@ -23,6 +23,8 @@ in
 {
   aiosqlitepool = pkgs.callPackage ./aiosqlitepool { };
 
+  arr-mcp = pkgs.callPackage ./arr-mcp { };
+
   oomd = pkgs.callPackage ./oomd { };
 
   opentelemetry-dotnet-instrumentation = pkgs.callPackage ./opentelemetry-dotnet-instrumentation { };
