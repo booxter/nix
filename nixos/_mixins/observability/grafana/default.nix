@@ -51,6 +51,8 @@ let
   '';
 in
 {
+  imports = [ ./mcp.nix ];
+
   options.host.observability.grafana = {
     port = lib.mkOption {
       type = lib.types.port;
