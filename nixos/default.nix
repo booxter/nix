@@ -64,6 +64,7 @@
       ./_mixins/shelfmark
       ./_mixins/sso
       ./_mixins/storage
+      ./_mixins/systemd-nix
       ./_mixins/transmission
       ./_mixins/site-ip
       ./_mixins/sonarr
