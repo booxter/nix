@@ -320,6 +320,7 @@
           ../patches/jellyfin-refresh-artist-directory.patch
           ../patches/jellyfin-refresh-artwork-on-media-change.patch
           ../patches/jellyfin-refresh-missing-artwork-periodically.patch
+          ../patches/jellyfin-transcode-remote-video.patch
           # Jellyfin 12 still leaves disposed-session errors unhandled in the close callback.
           # Upstream: https://github.com/jellyfin/jellyfin/issues/16512
           (prev.fetchpatch {
