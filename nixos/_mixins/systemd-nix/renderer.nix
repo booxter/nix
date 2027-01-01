@@ -35,7 +35,7 @@ let
             entries = state.entries ++ [
               {
                 inherit key value;
-                section = state.section;
+                inherit (state) section;
                 index = builtins.length previous;
               }
             ];
@@ -62,7 +62,7 @@ let
     original: rendered:
     (lib.foldl'
       (state: entry: {
-        section = entry.section;
+        inherit (entry) section;
         text =
           state.text
           + lib.optionalString (state.section != entry.section) "[${entry.section}]\n"
