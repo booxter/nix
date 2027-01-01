@@ -2,18 +2,19 @@
 pkgs.testers.runNixOSTest {
   name = "grafana-mcp-account";
   containers.machine =
-    { config, lib, ... }:
+    { lib, ... }:
     {
       imports = [
         inputs.apinix.nixosModules.default
-        (import ../../nixos/_mixins/observability/grafana/mcp/account.nix {
-          apiKeyFile = "/run/grafana-admin";
-          hostHeader = config.services.grafana.settings.server.domain;
-        })
+        ../../nixos/_mixins/observability/grafana/mcp/account.nix
       ];
 
       services.grafana = {
         enable = true;
+        apinix.provision = {
+          administrator = "admin";
+          passwordFile = "/run/grafana-password";
+        };
         settings = {
           server = {
             http_addr = "127.0.0.1";
@@ -21,7 +22,10 @@ pkgs.testers.runNixOSTest {
             enforce_domain = true;
             root_url = "https://grafana.home.arpa/";
           };
-          security.secret_key = "$__file{/etc/machine-id}";
+          security = {
+            admin_password = "$__file{/etc/machine-id}";
+            secret_key = "$__file{/etc/machine-id}";
+          };
           plugins.preinstall_disabled = true;
           analytics.reporting_enabled = false;
           "auth.basic".enabled = false;
@@ -36,16 +40,22 @@ pkgs.testers.runNixOSTest {
         grafana-mcp.serviceConfig = {
           Type = "oneshot";
           DynamicUser = true;
-          ExecStart = "/run/current-system/sw/bin/python /etc/grafana-test.py viewer";
+          ExecStart = "/run/current-system/sw/bin/python /etc/grafana-test.py";
         };
       };
     };
   testScript = ''
     machine.start()
-    machine.succeed("echo GF_AUTH_BASIC_ENABLED=true > /run/bootstrap", "systemctl restart grafana")
+    machine.succeed(
+        "install -m 600 /etc/machine-id /run/grafana-password",
+        "echo GF_AUTH_BASIC_ENABLED=true > /run/bootstrap",
+        "systemctl restart grafana",
+    )
     machine.wait_for_open_port(3000)
-    machine.succeed("python /etc/grafana-test.py bootstrap")
-    machine.succeed("rm /run/bootstrap", "systemctl restart grafana")
+    machine.succeed("systemctl start apinix-grafana-setup")
+
+    # Reconcile the Viewer with only the saved Admin token available.
+    machine.succeed("rm /run/bootstrap /run/grafana-password", "systemctl restart grafana")
     machine.wait_for_open_port(3000)
     machine.succeed("systemctl start grafana-mcp")
     issued = "/var/lib/apinix-grafana/keys/default.zoltar-home.mcp"
