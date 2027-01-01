@@ -49,6 +49,13 @@ in
 {
   inherit realms;
 
+  grafanaUids = {
+    prometheus = "PBFA97CFB590B2093";
+    alertmanager = "P3A7B7B4C0D9E6F1";
+    loki = "P8E80F9AEF21F6940";
+    tempo = "tempo";
+  };
+
   # Scrape only CAKE textfile metrics at high resolution on these nodes.
   cakeSources = [ "srvarr" ];
 

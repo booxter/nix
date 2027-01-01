@@ -22,11 +22,13 @@ let
     && lib.all (exporter: exporter.realm == "home") observabilityCatalog.proxmoxExporters
     && lib.all (source: isHome source.host) observabilityCatalog.blackboxSources
     && lib.all (entry: isHome entry.owner) fleetInventory.webServices.contributions;
+  inherit (fleetInventory.observability) grafanaUids;
+  localUrl = port: "http://127.0.0.1:${toString port}";
   allowedSources = {
-    PBFA97CFB590B2093 = "http://127.0.0.1:${toString config.host.observability.prometheus.server.port}";
-    P8E80F9AEF21F6940 = "http://127.0.0.1:${toString config.host.observability.loki.server.port}";
-    P3A7B7B4C0D9E6F1 = "http://127.0.0.1:${toString config.host.observability.alertmanager.port}";
-    tempo = "http://127.0.0.1:3200";
+    ${grafanaUids.prometheus} = localUrl config.host.observability.prometheus.server.port;
+    ${grafanaUids.loki} = localUrl config.host.observability.loki.server.port;
+    ${grafanaUids.alertmanager} = localUrl config.host.observability.alertmanager.port;
+    ${grafanaUids.tempo} = localUrl config.services.tempo.settings.server.http_listen_port;
   };
   provisionedSources = config.services.grafana.provision.datasources.settings.datasources;
   command = import ./mcp-server.nix {
