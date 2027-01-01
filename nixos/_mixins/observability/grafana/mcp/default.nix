@@ -2,16 +2,16 @@
   config,
   fleetInventory,
   lib,
-  observabilityCatalog,
   pkgs,
   utils,
   ...
 }:
 let
   address = "127.0.0.1:18765";
+  service = config.host.web.services.grafana-mcp;
   command = import ./command.nix {
     inherit address lib pkgs;
-    allowedHost = config.host.web.services.grafana-mcp.internal.serverName;
+    allowedHost = service.internal.serverName;
     logHosts = builtins.attrNames (
       lib.filterAttrs (_: host: host.realm == "home" && host.platform == "nixos") fleetInventory.hosts
     );
@@ -29,14 +29,12 @@ let
   };
 
   server = {
-    assertions = import ./assertions.nix {
-      inherit
-        config
-        fleetInventory
-        lib
-        observabilityCatalog
-        ;
-    };
+    assertions = [
+      {
+        assertion = service.public == null && service.internal.publicAliases == [ ];
+        message = "Grafana MCP must not be exposed on public ingress.";
+      }
+    ];
 
     host.web.services.grafana-mcp = {
       upstream = "http://${address}";
