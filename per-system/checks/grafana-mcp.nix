@@ -1,6 +1,6 @@
 { lib, pkgs }:
 let
-  command = import ../../nixos/_mixins/observability/grafana/mcp-server.nix {
+  command = import ../../nixos/_mixins/observability/grafana/mcp/command.nix {
     inherit lib pkgs;
     address = "127.0.0.1:18765";
     allowedHost = "127.0.0.1:18765";
