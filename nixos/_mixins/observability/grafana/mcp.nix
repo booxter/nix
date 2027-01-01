@@ -4,6 +4,7 @@
   lib,
   observabilityCatalog,
   pkgs,
+  utils,
   ...
 }:
 let
@@ -28,7 +29,7 @@ let
     tempo = "http://127.0.0.1:3200";
   };
   provisionedSources = config.services.grafana.provision.datasources.settings.datasources;
-  launcher = import ./mcp-server.nix {
+  command = import ./mcp-server.nix {
     inherit
       address
       lib
@@ -117,9 +118,12 @@ in
       environment = {
         GRAFANA_URL = "https://grafana.${config.host.network.lanDomain}";
         GRAFANA_ORG_ID = "1";
+        GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE = "%d/grafana-service-token";
+        MCP_GRAFANA_SERVER_TOKEN_FILE = "%d/mcp-client-token";
       };
       serviceConfig = {
-        ExecStart = launcher;
+        ExecStartPre = "${pkgs.coreutils}/bin/test -s %d/grafana-service-token";
+        ExecStart = utils.escapeSystemdExecArgs command;
         LoadCredential = [
           "grafana-service-token:${config.sops.secrets.grafanaMcpServiceToken.path}"
           "mcp-client-token:${config.sops.secrets.grafanaMcpClientToken.path}"

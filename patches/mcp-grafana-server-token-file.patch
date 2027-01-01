@@ -1,0 +1,42 @@
+Read the caller token from a systemd credential at startup. A configured
+file must contain our 32-byte hex token or the server must not listen.
+
+--- a/cmd/mcp-grafana/main.go
++++ b/cmd/mcp-grafana/main.go
+@@ -780,6 +780,24 @@ func (ca callerAuthConfig) resolveToken() string {
+ 	return strings.TrimSpace(os.Getenv(serverAuthTokenEnvVar))
+ }
+ 
++func (ca callerAuthConfig) loadToken() (string, error) {
++	path, configured := os.LookupEnv("MCP_GRAFANA_SERVER_TOKEN_FILE")
++	if !configured {
++		return ca.resolveToken(), nil
++	}
++
++	data, err := os.ReadFile(path)
++	if err != nil {
++		return "", fmt.Errorf("read MCP_GRAFANA_SERVER_TOKEN_FILE: %w", err)
++	}
++
++	token := strings.TrimSpace(string(data))
++	if !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(token) {
++		return "", errors.New("MCP_GRAFANA_SERVER_TOKEN_FILE must contain a 32-byte hex token")
++	}
++	return token, nil
++}
++
+ func checkCallerAuthPolicy(transport, address, token string, logger *slog.Logger) {
+ 	if logger == nil {
+ 		logger = slog.Default()
+@@ -1292,7 +1310,10 @@ func run(transport, addr, basePath, endpointPath string, logLevel slog.Level, dt d
+ 	// every mux mount read the same value. main() has already rejected values
+ 	// these mounts could not serve.
+ 	basePath = normalizeBasePath(basePath)
+-	callerToken := ca.resolveToken()
++	callerToken, err := ca.loadToken()
++	if err != nil {
++		return err
++	}
+ 	if err := validateGrafanaURLOverridePolicy(transport, gc); err != nil {
+ 		return err
+ 	}

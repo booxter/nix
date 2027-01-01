@@ -79,20 +79,25 @@ def rpc(payload: dict[str, Any], token: str | None = None) -> tuple[int, dict[st
         return error.code, {}
 
 
-def test_mcp(launcher: str, credentials: Path, backend_port: int) -> None:
+def test_mcp(command: list[str], credentials: Path, backend_port: int) -> None:
+    service_token = credentials / "grafana-service-token"
+    service_token.write_text(GRAFANA_TOKEN)
+    token_file = credentials / "mcp-client-token"
     environment = {
         **os.environ,
         "GRAFANA_URL": f"http://127.0.0.1:{backend_port}",
         "GRAFANA_ORG_ID": "1",
-        "CREDENTIALS_DIRECTORY": str(credentials),
+        "GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE": str(service_token),
+        "MCP_GRAFANA_SERVER_TOKEN_FILE": str(token_file),
     }
-    (credentials / "grafana-service-token").write_text(GRAFANA_TOKEN)
-    token_file = credentials / "mcp-client-token"
-    token_file.write_text("")
-    assert subprocess.run([launcher], env=environment, check=False, timeout=5).returncode != 0
-    token_file.write_text(CALLER_TOKEN)
 
-    with subprocess.Popen([launcher], env=environment) as process:
+    for invalid in (None, "", "  \n", "0" * 63, "z" * 64):
+        if invalid is not None:
+            token_file.write_text(invalid)
+        assert subprocess.run(command, env=environment, check=False, timeout=5).returncode != 0
+
+    token_file.write_text(CALLER_TOKEN + "\n")
+    with subprocess.Popen(command, env=environment) as process:
         try:
             initialize = {
                 "jsonrpc": "2.0",
@@ -166,7 +171,7 @@ def main() -> None:
     thread.start()
     try:
         with tempfile.TemporaryDirectory() as directory:
-            test_mcp(sys.argv[1], Path(directory), backend.server_port)
+            test_mcp(sys.argv[1:], Path(directory), backend.server_port)
     finally:
         backend.shutdown()
         backend.server_close()

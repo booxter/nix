@@ -43,6 +43,10 @@
         patches = (old.patches or [ ]) ++ [ ../patches/tack-update-json.patch ];
       });
 
+      mcp-grafana-token-file = prev.mcp-grafana.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ../patches/mcp-grafana-server-token-file.patch ];
+      });
+
       hydra-check = prev.hydra-check.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
           # Drop the tested job rename with 2.1.1.
