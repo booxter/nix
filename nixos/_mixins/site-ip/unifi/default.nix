@@ -31,7 +31,11 @@ let
     inherit (controller) site;
     staticRoutes = wireguardStaticRoutes;
   };
-  payloadHash = builtins.hashString "sha256" (builtins.toJSON environment);
+  sync = import ./sync.nix {
+    inherit pkgs environment;
+    systemd = config.systemd.package;
+    executable = lib.getExe unifiPkgs.unifi-sync;
+  };
 in
 {
   imports = [ ./wireguard-dns-sync.nix ];
@@ -63,29 +67,7 @@ in
 
     system.activationScripts.unifiSyncApply = {
       deps = [ "etc" ];
-      text = ''
-        if [ "''${NIXOS_ACTION:-}" = "dry-activate" ]; then
-          exit 0
-        fi
-
-        stamp_dir=/var/lib/unifi-sync
-        stamp_file="$stamp_dir/last-applied-payload"
-        next=${lib.escapeShellArg payloadHash}
-        previous=
-
-        if [ -r "$stamp_file" ]; then
-          previous="$(${pkgs.coreutils}/bin/cat "$stamp_file")"
-        fi
-
-        if [ "$previous" != "$next" ]; then
-          ${pkgs.coreutils}/bin/install -d -m 0755 "$stamp_dir"
-          if [ -d /run/systemd/system ]; then
-            ${config.systemd.package}/bin/systemctl daemon-reload
-            ${config.systemd.package}/bin/systemctl start unifi-sync.service
-          fi
-          ${pkgs.coreutils}/bin/printf '%s\n' "$next" > "$stamp_file"
-        fi
-      '';
+      text = "${sync.activate}";
     };
 
     systemd.services.unifi-sync = {
@@ -99,12 +81,11 @@ in
         "sops-install-secrets.service"
       ];
       inherit environment;
-      serviceConfig = {
+      serviceConfig = sync.serviceConfig // {
         Type = "oneshot";
         User = serviceAccount;
         Group = serviceAccount;
         EnvironmentFile = config.sops.templates."unifi-sync.env".path;
-        ExecStart = lib.getExe unifiPkgs.unifi-sync;
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectHome = true;
