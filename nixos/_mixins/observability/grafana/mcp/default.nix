@@ -23,12 +23,9 @@ let
     restartUnits = [ unit ];
   };
 
-  account = import ./account.nix {
-    apiKeyFile = config.sops.secrets.grafanaApinixToken.path;
-    hostHeader = config.services.grafana.settings.server.domain;
-  };
-
   server = {
+    services.grafana.apinix.apiKeyFile = config.sops.secrets.grafanaApinixToken.path;
+
     assertions = [
       {
         assertion = service.public == null && service.internal.publicAliases == [ ];
@@ -116,7 +113,7 @@ in
 {
   config = lib.mkIf (config.host.observability.server != null && config.host.realm == "home") (
     lib.mkMerge [
-      account
+      (import ./account.nix { inherit config; })
       server
     ]
   );
