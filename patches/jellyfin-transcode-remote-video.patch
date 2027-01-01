@@ -1,0 +1,20 @@
+diff --git a/Jellyfin.Api/Helpers/MediaInfoHelper.cs b/Jellyfin.Api/Helpers/MediaInfoHelper.cs
+--- a/Jellyfin.Api/Helpers/MediaInfoHelper.cs
++++ b/Jellyfin.Api/Helpers/MediaInfoHelper.cs
+@@ -200,7 +200,16 @@
+         bool alwaysBurnInSubtitleWhenTranscoding,
+         IPAddress ipAddress)
+     {
++        // WAN video should be encoded to respect the remote bitrate limit even
++        // when the source's average bitrate would otherwise allow direct play.
++        if (item.MediaType == MediaType.Video && !_networkManager.IsInLocalNetwork(ipAddress))
++        {
++            enableDirectPlay = false;
++            enableDirectStream = false;
++            allowVideoStreamCopy = false;
++        }
++
+         var streamBuilder = new StreamBuilder(_mediaEncoder, _logger);
+ 
+         var options = new MediaOptions
+         {
