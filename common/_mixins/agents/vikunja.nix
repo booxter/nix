@@ -17,14 +17,24 @@ let
       service = outputs.nixosConfigurations.${host}.config.host.vikunja;
       local = lib.filterAttrs (_: client: builtins.hasAttr hostname client.seats) clients;
     in
-    lib.mapAttrsToList (name: client: {
-      inherit host;
-      user = service.clients.${name}.seats.${hostname};
-      server = {
-        url = "${lib.removeSuffix "/" client.server}/api/v2/mcp";
-        bearerTokenSecret = client.seats.${hostname}.key;
-      };
-    }) local;
+    lib.mapAttrsToList (
+      name: client:
+      let
+        baseUrl = lib.removeSuffix "/" client.server;
+      in
+      {
+        inherit host;
+        user = service.clients.${name}.seats.${hostname};
+        server = {
+          url = "${baseUrl}/api/v2/mcp";
+          bearerTokenSecret = client.seats.${hostname}.key;
+          instructions = ''
+            Use ${baseUrl}/tasks/<id> for Vikunja task links.
+            Ignore the hostname in JSON schema URLs.
+          '';
+        };
+      }
+    ) local;
   seats = lib.concatLists (lib.mapAttrsToList seatsFor declarations);
 in
 {
