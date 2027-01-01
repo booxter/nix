@@ -3,6 +3,7 @@
   fleetInventory,
   inputs,
   maintenancePlanner,
+  outputs,
   pkgs,
   system,
   ...
@@ -105,7 +106,13 @@ let
       sudo-agent = import ./sudo-agent { inherit pkgs; };
     }
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-      systemd-nix = import ./systemd-nix.nix { inherit inputs lib pkgs; };
+      systemd-nix = import ./systemd-nix.nix { inherit inputs pkgs; };
+      systemd-nix-fleet = pkgs.linkFarm "systemd-nix-fleet" (
+        lib.mapAttrsToList (name: host: {
+          name = "${name}.json";
+          path = host.config.system.build.systemdNixReport;
+        }) outputs.nixosConfigurations
+      );
       pinepods-config-package = pkgs.callPackage ../../nixos/_mixins/pinepods/package { };
       aurral-config-package = pkgs.callPackage ../../nixos/_mixins/aurral/package { };
       inherit (pkgs) media-repair-planner oomd;

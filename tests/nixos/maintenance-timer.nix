@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 let
   timer = import ../../nixos/_mixins/maintenance/timer.nix pkgs;
 in
@@ -9,6 +9,8 @@ pkgs.testers.runNixOSTest {
   nodes.machine =
     { config, ... }:
     {
+      imports = [ ../../nixos/_mixins/systemd-nix ];
+      _module.args.inputs = inputs;
       services.timesyncd.enable = false;
       time.timeZone = "UTC";
       specialisation.later.configuration.system.nixos.tags = [ "later" ];
