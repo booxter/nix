@@ -1,0 +1,65 @@
+diff --git a/lib/module.nix b/lib/module.nix
+--- a/lib/module.nix
++++ b/lib/module.nix
+@@ -3,6 +3,7 @@
+   family ? service,
+   schemaDir,
+   url,
++  environment ? { },
+   hasApiVersions ? false,
+   untestedApis ? [ ],
+   resumeAfterRestart ? false,
+@@ -212,6 +213,7 @@
+ 
+     environment.systemPackages = [
+       (pkgs.writeShellScriptBin "apinix-${service}-preview" ''
++        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: value: "export ${name}=${lib.escapeShellArg value}") environment)}
+         exec ${lib.escapeShellArgs preview}
+       '')
+     ];
+@@ -222,6 +224,7 @@
+     };
+ 
+     systemd.services."apinix-${service}" = {
++      inherit environment;
+       description = "Apply ${title} settings";
+       after = [ "${service}.service" ];
+       # A hard dependency would stop this unit during its own restart request.
+diff --git a/services/grafana/default.nix b/services/grafana/default.nix
+--- a/services/grafana/default.nix
++++ b/services/grafana/default.nix
+@@ -22,12 +22,15 @@
+     checkEnv.GRAFANA_UPSTREAM = "${./upstream/grafana}";
+     checkEnv.GRAFANA_SCHEMAS = "${./schemas/grafana}";
+   };
+-  module = { config, ... }: {
++  module = { config, lib, ... }: {
+     imports = [
+       (import ../../lib/module.nix {
+         service = "grafana";
+         schemaDir = ./schemas/grafana;
+         url = "http://127.0.0.1:${toString config.services.grafana.settings.server.http_port}";
++        environment = lib.optionalAttrs (config.services.grafana.settings.server.enforce_domain or false) {
++          APINIX_GRAFANA_HOST = config.services.grafana.settings.server.domain;
++        };
+       })
+     ];
+   };
+diff --git a/services/grafana/python/src/apinix_grafana/runtime/__init__.py b/services/grafana/python/src/apinix_grafana/runtime/__init__.py
+--- a/services/grafana/python/src/apinix_grafana/runtime/__init__.py
++++ b/services/grafana/python/src/apinix_grafana/runtime/__init__.py
+@@ -1,4 +1,5 @@
+ import json
++import os
+ import re
+ from pathlib import Path
+ from typing import ClassVar, override
+@@ -61,6 +62,8 @@
+ 
+     @override
+     def configure_client(self, client: httpx.Client) -> None:
++        if host := os.getenv("APINIX_GRAFANA_HOST"):
++            client.headers["Host"] = host
+         user = identity(client, str(self.path_parameters["namespace"]))
+         principal = mapping(user["identity"], "identity")
+         if user.get("role") != "Admin" or principal["type"] != "service-account":
