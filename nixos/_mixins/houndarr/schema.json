@@ -27,12 +27,36 @@
       "minimum": 0,
       "type": "integer"
     },
+    "cutoff_lidarr_search_mode": {
+      "description": "Supported Lidarr search strategies.",
+      "enum": [
+        "album",
+        "artist_context"
+      ],
+      "type": "string"
+    },
+    "cutoff_readarr_search_mode": {
+      "description": "Supported Readarr search strategies.",
+      "enum": [
+        "book",
+        "author_context"
+      ],
+      "type": "string"
+    },
+    "cutoff_sonarr_search_mode": {
+      "description": "Supported Sonarr search strategies.",
+      "enum": [
+        "episode",
+        "season_context"
+      ],
+      "type": "string"
+    },
     "hourly_cap": {
       "minimum": 0,
       "type": "integer"
     },
     "lidarr_search_mode": {
-      "description": "Supported Lidarr missing-search strategies.",
+      "description": "Supported Lidarr search strategies.",
       "enum": [
         "album",
         "artist_context"
@@ -59,7 +83,7 @@
       "type": "integer"
     },
     "readarr_search_mode": {
-      "description": "Supported Readarr missing-search strategies.",
+      "description": "Supported Readarr search strategies.",
       "enum": [
         "book",
         "author_context"
@@ -79,7 +103,7 @@
       "type": "integer"
     },
     "sonarr_search_mode": {
-      "description": "Supported Sonarr missing-search strategies.",
+      "description": "Supported Sonarr search strategies.",
       "enum": [
         "episode",
         "season_context"
@@ -137,7 +161,7 @@
       "type": "integer"
     },
     "upgrade_lidarr_search_mode": {
-      "description": "Supported Lidarr missing-search strategies.",
+      "description": "Supported Lidarr search strategies.",
       "enum": [
         "album",
         "artist_context"
@@ -145,7 +169,7 @@
       "type": "string"
     },
     "upgrade_readarr_search_mode": {
-      "description": "Supported Readarr missing-search strategies.",
+      "description": "Supported Readarr search strategies.",
       "enum": [
         "book",
         "author_context"
@@ -157,7 +181,7 @@
       "type": "integer"
     },
     "upgrade_sonarr_search_mode": {
-      "description": "Supported Sonarr missing-search strategies.",
+      "description": "Supported Sonarr search strategies.",
       "enum": [
         "episode",
         "season_context"
@@ -165,7 +189,7 @@
       "type": "string"
     },
     "upgrade_whisparr_v2_search_mode": {
-      "description": "Supported Whisparr v2 missing-search strategies.",
+      "description": "Supported Whisparr v2 search strategies.",
       "enum": [
         "episode",
         "season_context"
@@ -173,7 +197,7 @@
       "type": "string"
     },
     "whisparr_v2_search_mode": {
-      "description": "Supported Whisparr v2 missing-search strategies.",
+      "description": "Supported Whisparr v2 search strategies.",
       "enum": [
         "episode",
         "season_context"
@@ -182,5 +206,5 @@
     }
   },
   "type": "object",
-  "version": "1.14.0"
+  "version": "1.15.0"
 }
