@@ -150,9 +150,14 @@ def main():
     )
     assert "error" in denied or denied["result"].get("isError"), denied
     # Use a fresh direct server read rather than the MCP library cache.
+    token = Path("/run/jellyfin-test-user-token").read_text()
+    authorization = (
+        'MediaBrowser Client="MCP test", Device="Test", DeviceId="mcp-test", Version="1"'
+        f', Token="{token}"'
+    )
     request = Request(
         f"http://127.0.0.1:8096/Items/{radarr['playback']['itemId']}",
-        headers={"X-Emby-Token": Path("/run/jellyfin-test-user-token").read_text()},
+        headers={"Authorization": authorization},
     )
     with urlopen(request, timeout=30) as response:
         assert not json.load(response)["UserData"]["Played"]
