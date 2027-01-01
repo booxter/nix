@@ -115,6 +115,12 @@
         dashboard.section = "infrastructure";
       };
     };
+    grafana-mcp = {
+      declaration = {
+        displayName = "Grafana MCP";
+        internal.localAliases = [ ];
+      };
+    };
     loki = {
       declaration.internal.clientAuth = "mtls";
     };

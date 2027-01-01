@@ -1,5 +1,6 @@
 {
   config,
+  fleetInventory,
   lib,
   observabilityCatalog,
   pkgs,
@@ -14,19 +15,17 @@ let
   alertmanagerPort = config.host.observability.alertmanager.port;
   prometheusPort = config.host.observability.prometheus.server.port;
   lokiPort = config.host.observability.loki.server.port;
-  grafanaAlertmanagerUid = "P3A7B7B4C0D9E6F1";
-  grafanaPrometheusUid = "PBFA97CFB590B2093";
-  grafanaLokiUid = "P8E80F9AEF21F6940";
-  grafanaTempoUid = "tempo";
+  tempoPort = config.services.tempo.settings.server.http_listen_port;
+  inherit (fleetInventory.observability) grafanaUids;
   dashboardManifest = {
     dataSources = {
       prometheus = {
         type = "prometheus";
-        uid = grafanaPrometheusUid;
+        uid = grafanaUids.prometheus;
       };
       loki = {
         type = "loki";
-        uid = grafanaLokiUid;
+        uid = grafanaUids.loki;
       };
     };
     hosts = builtins.attrValues observabilityCatalog.dashboards;
@@ -51,6 +50,8 @@ let
   '';
 in
 {
+  imports = [ ./mcp ];
+
   options.host.observability.grafana = {
     port = lib.mkOption {
       type = lib.types.port;
@@ -167,7 +168,7 @@ in
           datasources = [
             {
               name = "Prometheus";
-              uid = grafanaPrometheusUid;
+              uid = grafanaUids.prometheus;
               type = "prometheus";
               access = "proxy";
               url = "http://127.0.0.1:${toString prometheusPort}";
@@ -175,13 +176,13 @@ in
               jsonData = {
                 timeInterval = config.services.prometheus.globalConfig.scrape_interval;
                 manageAlerts = true;
-                alertmanagerUid = grafanaAlertmanagerUid;
+                alertmanagerUid = grafanaUids.alertmanager;
               };
               editable = false;
             }
             {
               name = "Alertmanager";
-              uid = grafanaAlertmanagerUid;
+              uid = grafanaUids.alertmanager;
               type = "alertmanager";
               access = "proxy";
               url = "http://127.0.0.1:${toString alertmanagerPort}";
@@ -193,7 +194,7 @@ in
             }
             {
               name = "Loki";
-              uid = grafanaLokiUid;
+              uid = grafanaUids.loki;
               type = "loki";
               access = "proxy";
               url = "http://127.0.0.1:${toString lokiPort}";
@@ -203,7 +204,7 @@ in
                   {
                     name = "TraceID";
                     matcherRegex = ''"trace_id":"([a-f0-9]{32})"'';
-                    datasourceUid = grafanaTempoUid;
+                    datasourceUid = grafanaUids.tempo;
                     url = "$\${__value.raw}";
                     urlDisplayLabel = "View trace";
                   }
@@ -213,13 +214,13 @@ in
             }
             {
               name = "Tempo";
-              uid = grafanaTempoUid;
+              uid = grafanaUids.tempo;
               type = "tempo";
               access = "proxy";
-              url = "http://127.0.0.1:3200";
+              url = "http://127.0.0.1:${toString tempoPort}";
               editable = false;
               jsonData.tracesToLogsV2 = {
-                datasourceUid = grafanaLokiUid;
+                datasourceUid = grafanaUids.loki;
                 spanStartTimeShift = "-1m";
                 spanEndTimeShift = "1m";
                 customQuery = true;
