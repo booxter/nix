@@ -107,6 +107,26 @@ async def test_retry_after_checkout_removed(queue: Pueue) -> None:
         assert retry.structured_content["state"] == "success"
 
 
+async def test_log_offsets_count_bytes_and_reject_redirects(queue: Pueue) -> None:
+    key = str(uuid4())
+    args = {"argv": ["printf", r"\377x"], "cwd": str(queue.storage), "request_id": key}
+    async with frontend(queue) as client:
+        await client.call_tool("submit", args)
+        await wait_for(client, key, "success")
+        first = await client.call_tool("output", {"id": key, "limit": 1})
+        assert first.structured_content["text"] == "�"
+        assert first.structured_content["next_offset"] == 1
+        last = await client.call_tool("output", {"id": key, "offset": 1})
+        assert last.structured_content["text"] == "x"
+
+        logs = anyio.Path(queue.storage, "task_logs")
+        [log] = [path async for path in logs.glob("*.log")]
+        await log.unlink()
+        await log.symlink_to(queue.config)
+        redirected = await client.call_tool("output", {"id": key})
+        assert redirected.structured_content["code"] == "invalid_path"
+
+
 async def test_results_and_paging(queue: Pueue) -> None:
     await anyio.to_thread.run_sync(queue.command, "add", "--label", "mcp-manual", "--", "true")
     key = str(uuid4())

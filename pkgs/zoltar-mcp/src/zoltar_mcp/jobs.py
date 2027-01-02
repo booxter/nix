@@ -1,6 +1,4 @@
-import codecs
 import fcntl
-import hashlib
 import json
 import subprocess
 import time
@@ -16,7 +14,7 @@ from atomic_file_writes import atomic_path
 from pydantic import BaseModel, Field
 from zoltar_mcp import ToolError
 from zoltar_mcp.commands import command_environment, require_directory, validate_command
-from zoltar_mcp.files import PAGE_SIZE
+from zoltar_mcp.files import PAGE_SIZE, decode_page, digest, read_regular
 
 
 class Job(BaseModel):
@@ -149,12 +147,12 @@ class Pueue:
 
     def submit(self, argv: list[str], cwd: Path, request_id: UUID) -> Job:
         validate_command(argv)
-        fingerprint = hashlib.sha256(json.dumps([str(cwd), argv]).encode()).hexdigest()
+        fingerprint = digest(json.dumps([str(cwd), argv]).encode()).encode("ascii")
         receipt = self.storage / "requests" / str(request_id)
         with self._locked():
             # A retry must still work after a job moves or removes its checkout.
             if receipt.exists():
-                if receipt.read_text() != fingerprint:
+                if read_regular(receipt, len(fingerprint) + 1) != fingerprint:
                     raise ToolError("conflict", "Request ID already used for other work")
                 task = self.tasks().get(request_id)
                 if task is None:
@@ -167,7 +165,7 @@ class Pueue:
 
             # Persist before enqueueing so an interrupted submission cannot replay.
             with atomic_path(receipt, create_only=True) as temporary:
-                temporary.write_text(fingerprint)
+                temporary.write_bytes(fingerprint)
             self.command(
                 "add",
                 "--escape",
@@ -219,20 +217,13 @@ class Pueue:
         job = task.job(job_id)
         finished = job.state in ("success", "failed", "cancelled")
         eof = finished and len(data) <= limit
-        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-        page = data[:limit]
-        text = decoder.decode(page, final=eof)
-        consumed = len(page) - len(decoder.getstate()[0])
-        if not consumed and len(data) > limit:
-            raise ToolError("invalid_range", "Page too small for the next character")
+        text, consumed = decode_page(data, limit, eof=eof, errors="replace")
         return Output(job=job, text=text, next_offset=offset + consumed, eof=eof)
 
     def _read_log(self, task: Task, offset: int, limit: int) -> bytes:
         path = self.storage / "task_logs" / f"{task.id}.log"
         try:
-            with path.open("rb") as stream:
-                stream.seek(offset)
-                return stream.read(limit + 1)
+            return read_regular(path, limit + 1, offset=offset)
         except FileNotFoundError:
             if task.status.done:
                 raise ToolError("expired", "Log is no longer retained") from None

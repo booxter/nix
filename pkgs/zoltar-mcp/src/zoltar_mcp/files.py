@@ -1,4 +1,5 @@
 import codecs
+import errno
 import fcntl
 import hashlib
 import os
@@ -44,15 +45,47 @@ def validate(data: bytes) -> None:
         raise ToolError("binary", "Expected UTF-8 text") from error
 
 
-def snapshot(path: Path) -> bytes:
+def read_regular(path: Path, size: int, *, offset: int = 0, follow_links: bool = False) -> bytes:
     # A FIFO must not block a worker while we check the open descriptor.
-    descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    flags = os.O_RDONLY | os.O_NONBLOCK
+    if not follow_links:
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise ToolError("invalid_path", "Unexpected symbolic link") from error
+        raise
     with os.fdopen(descriptor, "rb") as stream:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode):
             raise ToolError("invalid_path", "Expected a regular file")
-        data = stream.read(MAX_SIZE + 1)
+        if offset:
+            if offset > info.st_size:
+                raise ToolError("invalid_range", "Offset exceeds file size")
+            stream.seek(offset)
+        return stream.read(size)
+
+
+def snapshot(path: Path) -> bytes:
+    data = read_regular(path, MAX_SIZE + 1, follow_links=True)
     validate(data)
     return data
+
+
+def decode_page(data: bytes, limit: int, *, eof: bool, errors: str = "strict") -> tuple[str, int]:
+    # Keep incomplete UTF-8 for the next page. Replacement characters in logs
+    # can encode to a different number of bytes than the original input.
+    decoder = codecs.getincrementaldecoder("utf-8")(errors=errors)
+    page = data[:limit]
+    try:
+        text = decoder.decode(page, final=eof)
+    except UnicodeDecodeError as error:
+        raise ToolError("invalid_range", "Offset splits a character") from error
+    consumed = len(page) - len(decoder.getstate()[0])
+    if not consumed and len(data) > limit:
+        raise ToolError("invalid_range", "Page too small for the next character")
+    return text, consumed
 
 
 def digest(data: bytes) -> str:
@@ -65,16 +98,9 @@ class LocalFiles:
         if not 0 <= offset <= len(data) or not 1 <= limit <= PAGE_SIZE:
             raise ToolError("invalid_range", "Check byte offset and page size (1 to 65536)")
 
-        # Keep an incomplete trailing character for the next page.
-        decoder = codecs.getincrementaldecoder("utf-8")()
-        try:
-            text = decoder.decode(data[offset : offset + limit])
-        except UnicodeDecodeError as error:
-            raise ToolError("invalid_range", "Offset splits a character") from error
-        if not text and offset < len(data):
-            raise ToolError("invalid_range", "Page too small for the next character")
-        end = offset + len(text.encode())
-        return Page(text=text, revision=digest(data), next_offset=end, eof=end == len(data))
+        eof = offset + limit >= len(data)
+        text, consumed = decode_page(data[offset : offset + limit + 1], limit, eof=eof)
+        return Page(text=text, revision=digest(data), next_offset=offset + consumed, eof=eof)
 
     def write(self, path: Path, text: str, revision: str | None) -> Revision:
         data = text.encode()
@@ -102,7 +128,7 @@ class LocalFiles:
                 raise PermissionError
             with atomic_path(path) as temporary:
                 temporary.write_bytes(data)
-                if digest(snapshot(path)) != revision:
+                if digest(read_regular(path, MAX_SIZE + 1)) != revision:
                     raise ToolError("stale", "File changed since it was read")
         finally:
             os.close(directory)
@@ -129,7 +155,8 @@ class LocalFiles:
             except pygit2.GitError as error:
                 raise ToolError("stale", "Patch does not apply to current text") from error
             updated = snapshot(copy)
-        return self.write(path, updated.decode(), digest(original))
+        self._replace(path, updated, digest(original))
+        return Revision(revision=digest(updated))
 
 
 def patch_target(diff: pygit2.Diff) -> Path:
