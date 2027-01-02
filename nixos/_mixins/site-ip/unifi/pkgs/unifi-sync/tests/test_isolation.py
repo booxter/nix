@@ -314,6 +314,25 @@ def test_firewall_before_network_and_retry():
     assert not firewall.plan(site, POLICY)
 
 
+def test_filter_order_is_irrelevant_but_missing_members_are_repaired():
+    site = Controller()
+    policy = POLICY.model_copy(deep=True)
+    policy.allowNew[0].ports = [22, 443]
+    firewall.apply(site, policy)
+
+    destinations = {rule["name"]: rule["destination"] for rule in site.policies.values()}
+    ports = destinations["nix-agents/operator"]["trafficFilter"]["portFilter"]["items"]
+    subnets = destinations["nix-agents/internet"]["trafficFilter"]["ipAddressFilter"]["items"]
+    ports.reverse()
+    subnets.reverse()
+    assert not firewall.plan(site, policy)
+
+    ports.pop()
+    subnets.pop()
+    assert len(firewall.apply(site, policy)) == 2
+    assert not firewall.plan(site, policy)
+
+
 def test_acknowledged_but_missing_zone_blocks_followup_writes():
     class LostZone(Controller):
         def write(self, method, path, body):

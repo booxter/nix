@@ -1,4 +1,6 @@
+import json
 from collections import defaultdict
+from copy import deepcopy
 from ipaddress import IPv4Address, IPv4Network
 from itertools import combinations
 from typing import Literal
@@ -175,6 +177,22 @@ class Existing(BaseModel):
     destination: Binding
 
 
+def comparable_rule(rule: Payload) -> Payload:
+    result = deepcopy(rule)
+    # UniFi reorders members of address and port filters. Policy order still matters.
+    for side in ("source", "destination"):
+        peer = result.get(side)
+        filters = peer.get("trafficFilter") if isinstance(peer, dict) else None
+        if not isinstance(filters, dict):
+            continue
+
+        for name in ("ipAddressFilter", "portFilter"):
+            match filters.get(name):
+                case {"items": list() as items}:
+                    items.sort(key=lambda item: json.dumps(item, sort_keys=True))
+    return result
+
+
 def firewall_plan(
     site: Site, desired: dict[Pair, list[Payload]], prefixes: tuple[str, ...], new_zones: set[str]
 ) -> list[Change]:
@@ -206,13 +224,13 @@ def firewall_plan(
                 changes.append(Change("POST", POLICIES, body))
                 continue
             managed.append(str(current["id"]))
-            comparable = {
+            comparable: Payload = {
                 k: v
                 for k, v in current.items()
                 if k not in {"metadata", "index", "id", "reportFlowEnabled", "description"}
                 and v is not None
             }
-            if comparable != body:
+            if comparable_rule(comparable) != comparable_rule(body):
                 changes.append(Change("PUT", f"{POLICIES}/{current['id']}", body))
         if new_zones.intersection(pair):
             continue
