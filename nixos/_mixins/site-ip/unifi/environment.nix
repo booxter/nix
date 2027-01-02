@@ -15,8 +15,8 @@ let
     nextHop = addressFor route.nextHopHost;
   }) staticRoutes;
 
-  # UniFi publishes the short reservation name across VLANs but the LAN
-  # cannot resolve its qualified name before the guest takes a lease.
+  # The reservation publishes the short name. LAN clients also need the
+  # qualified name to resolve independently of the guest's DHCP lease.
   vlanRecords = map (hostname: {
     type = "A_RECORD";
     ttlSeconds = 300;
