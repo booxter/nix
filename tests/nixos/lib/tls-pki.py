@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -86,3 +87,5 @@ issue("ca", ca_name, 1)
 issue("server", server, 2)
 if client:
     issue("client", client, 3)
+for number, (role, name) in enumerate(json.loads(os.environ["CLIENTS"]).items(), start=4):
+    issue(role, name, number)
