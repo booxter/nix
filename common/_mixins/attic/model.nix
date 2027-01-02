@@ -18,9 +18,7 @@ let
   realmCandidates = lib.filterAttrs (
     _: server: config.host.trusted && server.realm == config.host.realm
   ) fleetInventory.atticServers;
-  publicCandidates = lib.filterAttrs (
-    _: server: server.realm != config.host.realm
-  ) fleetInventory.atticServers;
+  publicCandidates = removeAttrs fleetInventory.atticServers (builtins.attrNames realmCandidates);
   realmServers = lib.mapAttrs serverFor realmCandidates;
   publicServers = lib.mapAttrs (
     hostName: server:
