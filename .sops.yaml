@@ -23,6 +23,7 @@ keys:
   - age14v36xkv7zweh4mnj40r058vampmsp6eerwd2mkazguwguuprc3ps5z3wqd
   - age1yubikey1qt4tazyg86tmcw90fh7jeucqt5v03msynngq0y8yjacfyv8wt0tqzjs8z8z
   - age1yubikey1q0x7g74hgzde5lts29z4upqcnceq86lzqgwq8l7v805xfraw0uj97r809xt
+  - age1elqlaws7jmw3ee0xequ8w9u9wxhamnnvlfh0jmtahps8r32ee93qar2z82
 creation_rules:
   - path_regex: secrets/home/mair\.yaml$
     key_groups:
@@ -150,3 +151,9 @@ creation_rules:
           - age1se1qw0jnkm4jxvrj0msw5kq9pcpj7vpz867hme8q20l0hhld7wxshq7zd3ccw9
           - age1yubikey1qt4tazyg86tmcw90fh7jeucqt5v03msynngq0y8yjacfyv8wt0tqzjs8z8z
           - age1yubikey1q0x7g74hgzde5lts29z4upqcnceq86lzqgwq8l7v805xfraw0uj97r809xt
+  - path_regex: secrets/home/zoltar\.yaml$
+    key_groups:
+      - age:
+          - age1elqlaws7jmw3ee0xequ8w9u9wxhamnnvlfh0jmtahps8r32ee93qar2z82
+          - age1se1qd34yq677gy4y6zq3xngr3e6587xnd3lwg04tatm64xnya7wgtntsgj6n2p
+          - age1qt430qaymx32s5402stgj6l9u254ewydvhpu5az9nxulrtnvpq7qdugz3y
