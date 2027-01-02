@@ -3,9 +3,11 @@ import fcntl
 import hashlib
 import json
 import subprocess
+import time
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Literal, Protocol
 from uuid import UUID
@@ -32,6 +34,9 @@ class Job(BaseModel):
 class Jobs(BaseModel):
     jobs: list[Job]
     next_cursor: UUID | None
+    running: int
+    queued: int
+    oldest_wait_seconds: float
 
 
 class Output(BaseModel):
@@ -57,7 +62,12 @@ class Done(BaseModel):
     result: str | Failed | dict[str, str]
 
 
+class Queued(BaseModel):
+    enqueued_at: datetime
+
+
 class Status(BaseModel):
+    queued: Queued | None = Field(None, alias="Queued")
     done: Done | None = Field(None, alias="Done")
     running: object = Field(None, alias="Running")
     paused: object = Field(None, alias="Paused")
@@ -170,9 +180,17 @@ class Pueue:
             raise JobError("invalid_range", "Choose a page size from 1 to 100")
         tasks = self.tasks()
         keys = sorted(key for key in tasks if cursor is None or key > cursor)
+        queued = [
+            task.status.queued.enqueued_at.timestamp()
+            for task in tasks.values()
+            if task.status.queued is not None
+        ]
         return Jobs(
             jobs=[tasks[key].job(key) for key in keys[:limit]],
             next_cursor=keys[limit - 1] if len(keys) > limit else None,
+            running=sum(task.status.running is not None for task in tasks.values()),
+            queued=len(queued),
+            oldest_wait_seconds=max(0, time.time() - min(queued)) if queued else 0,
         )
 
     def cancel(self, job_id: UUID) -> Job:

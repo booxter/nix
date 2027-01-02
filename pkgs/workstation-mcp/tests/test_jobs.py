@@ -13,6 +13,7 @@ from workstation_mcp import Generation, server
 from workstation_mcp.commands import LocalRunner
 from workstation_mcp.files import LocalFiles
 from workstation_mcp.jobs import Pueue
+from workstation_mcp.probe import probe
 
 pytestmark = pytest.mark.anyio
 
@@ -73,12 +74,21 @@ async def test_reconnect_and_cancel(queue: Pueue) -> None:
 
         queued = str(uuid4())
         await client.call_tool("submit", {**args, "request_id": queued})
+        async with frontend(queue) as observer:
+            page = (await observer.call_tool("jobs", {"limit": 1})).structured_content
+            assert page["running"] == page["queued"] == 1
+            assert page["oldest_wait_seconds"] > 0
         await client.call_tool("cancel", {"id": queued})
         await wait_for(client, queued, "cancelled")
         await client.call_tool("cancel", {"id": key})
         await wait_for(client, key, "cancelled")
         again = await client.call_tool("cancel", {"id": key})
         assert again.structured_content["state"] == "cancelled"
+    metrics = (await probe(frontend(queue), queue.storage)).decode()
+    assert "workstation_jobs_running 0" in metrics
+    assert "workstation_jobs_queued 0" in metrics
+    assert "workstation_jobs_oldest_wait_seconds 0" in metrics
+    assert key not in metrics and "sleep" not in metrics
 
 
 async def test_results_and_paging(queue: Pueue) -> None:
@@ -101,6 +111,9 @@ async def test_results_and_paging(queue: Pueue) -> None:
         rest = await client.call_tool("output", {"id": key, "offset": page["next_offset"]})
         assert rest.structured_content["text"] == "🍐$HOME"
         assert rest.structured_content["eof"]
+        metrics = (await probe(frontend(queue), queue.storage)).decode()
+        assert 'workstation_probe_success{component="queue"} 1' in metrics
+        assert "workstation_jobs_running 0" in metrics
 
         await anyio.to_thread.run_sync(queue.command, "clean")
         retry = await client.call_tool("submit", args)

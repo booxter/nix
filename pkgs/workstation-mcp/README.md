@@ -4,6 +4,9 @@ Discover available tools with `tools/list`. Job operations use a dedicated
 Pueue daemon. Short commands and file operations work without it.
 Serialize operator cleanup with the queue's `queue.lock` using flock.
 Keep the `requests` directory across restarts and cleanup to prevent replay.
+Keep job logs on their own 2 GiB volume. Retain completed output for
+seven days when space permits. During disk pressure, remove the oldest
+finished jobs first. Never remove running logs or submission receipts.
 
 Read `structuredContent`. Tool failures set `isError` and return a stable
 `code` and a human-readable `message`. Invalid tool names and malformed

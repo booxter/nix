@@ -20,6 +20,25 @@ in
   networking.enableIPv6 = false;
   services.avahi.enable = lib.mkForce false;
 
+  # Keep queue receipts on the root filesystem even if a job fills its log volume.
+  disko.devices.disk.main.content.partitions.joblogs = {
+    priority = 10;
+    size = "2G";
+    content = {
+      type = "filesystem";
+      format = "ext4";
+      mountpoint = "/var/lib/workstation-jobs/task_logs";
+      mountOptions = [
+        "nodev"
+        "nosuid"
+        "noexec"
+      ];
+    };
+  };
+  systemd.tmpfiles.rules = [ "d /var/lib/workstation-jobs/task_logs 0700 zoltar zoltar -" ];
+  systemd.services.workstation-jobs.unitConfig.RequiresMountsFor =
+    "/var/lib/workstation-jobs/task_logs";
+
   systemd.services.workstation-mcp.wantedBy = lib.mkIf (!enrolled) (lib.mkForce [ ]);
   host.workstation.runtimeKeyFile = config.sops.secrets.workstation-tunnel.path;
   sops.secrets.workstation-tunnel = lib.mkIf enrolled {

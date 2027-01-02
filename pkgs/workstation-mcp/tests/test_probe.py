@@ -26,7 +26,7 @@ async def test_probe_without_daemon(tmp_path: Path) -> None:
     )
     queue = Pueue(tmp_path / "pueue.yml", tmp_path)
     app = server(Generation(context), LocalRunner(), LocalFiles(), queue)
-    metrics = (await probe(Client(app, mode="legacy"))).decode()
+    metrics = (await probe(Client(app, mode="legacy"), tmp_path)).decode()
     for component in ("initialize", "discovery", "context", "exec", "workspace"):
         assert f'workstation_probe_success{{component="{component}"}} 1' in metrics
     assert 'workstation_probe_success{component="queue"} 0' in metrics
