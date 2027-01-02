@@ -1,6 +1,53 @@
 import pytest
+from maintenance_planner.cli import plan
 from maintenance_planner.models import Fleet, Start
 from maintenance_planner.solver import Infeasible, solve
+
+
+def test_keep_slots_through_addition_removal_and_window_changes() -> None:
+    job = {"window": "night", "durationMinutes": 15}
+    fleet = Fleet.model_validate(
+        {
+            "windows": {"night": {"start": "02:00", "end": "02:15"}},
+            "hosts": {"a": {"backup": job}},
+        }
+    )
+    original = plan(fleet, {})
+    fleet.windows["night"].start = "01:00"
+    fleet.windows["night"].end = "03:00"
+    fleet.hosts["a"]["scan"] = fleet.hosts["a"]["backup"]
+    added = plan(fleet, original)
+    assert added["a"]["backup"] == original["a"]["backup"]
+    assert plan(fleet, added) == added
+
+    del fleet.hosts["a"]["scan"]
+    assert plan(fleet, added) == original
+    fleet.windows["night"].start = "02:45"
+    assert plan(fleet, original)["a"]["backup"].start.calendar == "02:45"
+
+
+def test_exclusive_job_moves_only_the_conflicting_slot() -> None:
+    job = {"window": "night", "durationMinutes": 15}
+    fleet = Fleet.model_validate(
+        {
+            "windows": {
+                "night": {"start": "01:00", "end": "02:00"},
+                "early": {"start": "01:00", "end": "01:15"},
+            },
+            "hosts": {"a": {"copy": job, "scan": job}},
+        }
+    )
+    original = plan(fleet, {})
+    fleet.windows["night"].end = "03:00"
+    fleet.hosts["a"]["upgrade"] = fleet.hosts["a"]["copy"].model_copy(deep=True)
+    upgrade = fleet.hosts["a"]["upgrade"]
+    upgrade.window = "early"
+    upgrade.resources.hosts["a"] = "exclusive"
+
+    updated = plan(fleet, original)
+    for name, slot in original["a"].items():
+        assert (updated["a"][name] != slot) == (slot.start.calendar == "01:00")
+    assert plan(fleet, updated) == updated
 
 
 def test_earliest_start_of_most_constrained_job_blocks_both_others() -> None:
@@ -40,6 +87,9 @@ def test_weekly_dependency_belongs_to_the_day_the_window_opens() -> None:
         "dump": Start(hour=23, minute=45, weekday="Sun"),
         "copy": Start(hour=0, minute=0, weekday="Mon"),
     }
+    original = plan(fleet, {})
+    fleet.windows["night"].end = "01:00"
+    assert plan(fleet, original) == original
 
 
 @pytest.mark.parametrize("recovery", [0, 5])

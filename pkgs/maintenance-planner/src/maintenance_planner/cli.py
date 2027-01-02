@@ -9,9 +9,9 @@ from pydantic import TypeAdapter
 from tabulate import tabulate
 
 
-def plan(fleet: Fleet) -> Schedule:
+def plan(fleet: Fleet, current: Schedule) -> Schedule:
     schedule: Schedule = {}
-    for host, starts in solve(fleet).items():
+    for host, starts in solve(fleet, current).items():
         schedule[host] = {}
         for name, start in starts.items():
             job = fleet.hosts[host][name]
@@ -90,25 +90,34 @@ def report(
 def run(args: list[str], *, write: bool, root: Path) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("fleet", type=Path, help=argparse.SUPPRESS)
-    if not write:
+    if write:
+        parser.add_argument(
+            "--rebalance",
+            action="store_true",
+            help="Replan all jobs from scratch. By default, keep existing starts when feasible.",
+        )
+    else:
         parser.add_argument("--host")
         parser.add_argument("--job")
     options = parser.parse_args(args)
     path = root / "inventory/maintenance-schedules.json"
     try:
         fleets = TypeAdapter(dict[str, Fleet]).validate_json(options.fleet.read_bytes())
-        planned: Schedule = {}
-        for realm, fleet in sorted(fleets.items()):
-            try:
-                planned.update(plan(fleet))
-            except (ValueError, RuntimeError) as error:
-                raise ValueError(f"{realm}: {error}") from error
         if not path.parent.is_dir():
             raise ValueError("run from the checkout root")
         schedules: TypeAdapter[Schedule] = TypeAdapter(Schedule)
         current: Schedule = {}
         if path.exists():
             current = schedules.validate_json(path.read_bytes())
+
+        baseline = {} if write and options.rebalance else current
+        planned: Schedule = {}
+        for realm, fleet in sorted(fleets.items()):
+            try:
+                planned.update(plan(fleet, baseline))
+            except (ValueError, RuntimeError) as error:
+                raise ValueError(f"{realm}: {error}") from error
+
         report(
             fleets,
             current,

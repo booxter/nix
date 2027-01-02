@@ -34,7 +34,7 @@ def test_invalid_reservation(every: dict[str, int], fields: dict[str, object]) -
 
 def test_nix_input() -> None:
     fleet = Fleet.model_validate_json(Path(os.environ["MAINTENANCE_INPUT"]).read_bytes())
-    schedule = plan(fleet)
+    schedule = plan(fleet, {})
     assert schedule["source"]["backup"].actions == ["backup"]
     assert schedule["storage"]["upgrade"].actions == ["upgrade"]
     assert schedule["storage"]["reboot"].actions == ["reboot"]
