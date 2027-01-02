@@ -15,7 +15,7 @@ groups:
           category: availability
         annotations:
           summary: "Tunnel polling stalled on {{ $labels.instance }}"
-          runbook_url: &runbook https://github.com/booxter/nix/blob/master/nixos/zoltar/README.md
+          description: Check zoltar-tunnel logs, DNS and outbound HTTPS connectivity.
 
       - alert: ZoltarQueuePressure
         expr: |
@@ -27,7 +27,7 @@ groups:
         labels: *warning
         annotations:
           summary: "Tunnel queue saturated or dropping commands on {{ $labels.instance }}"
-          runbook_url: *runbook
+          description: Check the tunnel dispatcher for blocked commands before retrying requests.
 
       - alert: ZoltarProbeFailed
         expr: |
@@ -43,4 +43,4 @@ groups:
         labels: *warning
         annotations:
           summary: "Zoltar checks failed or stopped reporting on {{ $labels.instance }}"
-          runbook_url: *runbook
+          description: Check zoltar-probe.timer and the latest zoltar-probe.service logs.

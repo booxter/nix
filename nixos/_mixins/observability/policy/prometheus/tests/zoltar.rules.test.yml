@@ -27,21 +27,21 @@ tests:
               }
             exp_annotations:
               summary: Tunnel polling stalled on test
-              runbook_url: &runbook https://github.com/booxter/nix/blob/master/nixos/zoltar/README.md
+              description: Check zoltar-tunnel logs, DNS and outbound HTTPS connectivity.
       - eval_time: 5m
         alertname: ZoltarQueuePressure
         exp_alerts:
           - exp_labels: *labels
             exp_annotations:
               summary: Tunnel queue saturated or dropping commands on test
-              runbook_url: *runbook
+              description: Check the tunnel dispatcher for blocked commands before retrying requests.
       - eval_time: 5m
         alertname: ZoltarProbeFailed
         exp_alerts:
           - exp_labels: *labels
             exp_annotations:
               summary: Zoltar checks failed or stopped reporting on test
-              runbook_url: *runbook
+              description: Check zoltar-probe.timer and the latest zoltar-probe.service logs.
       - { eval_time: 7m, alertname: ZoltarPollingStale }
       - { eval_time: 7m, alertname: ZoltarQueuePressure }
       - { eval_time: 13m, alertname: ZoltarProbeFailed }
@@ -80,5 +80,5 @@ tests:
               { instance: test, severity: warning, category: availability }
             exp_annotations:
               summary: Zoltar checks failed or stopped reporting on test
-              runbook_url: https://github.com/booxter/nix/blob/master/nixos/zoltar/README.md
+              description: Check zoltar-probe.timer and the latest zoltar-probe.service logs.
       - { eval_time: 11m, alertname: ZoltarProbeFailed }
