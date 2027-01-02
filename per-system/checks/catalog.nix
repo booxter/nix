@@ -105,6 +105,7 @@ let
       sudo-agent = import ./sudo-agent { inherit pkgs; };
     }
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+      agent-workspace = import ./agent-workspace.nix { inherit inputs pkgs; };
       grafana-mcp = import ./grafana-mcp.nix { inherit lib pkgs; };
       pinepods-config-package = pkgs.callPackage ../../nixos/_mixins/pinepods/package { };
       aurral-config-package = pkgs.callPackage ../../nixos/_mixins/aurral/package { };

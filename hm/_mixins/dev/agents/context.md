@@ -1,9 +1,8 @@
 This machine uses Nix. Use it to access tools that are not installed. Never
-install tools permanently. Use remote builders for other platforms.
+install tools permanently.
 
 Never push Git commits to a remote, post, deploy, or change managed hosts
-unless the user explicitly asks. Use configured Nix builders as usual,
-including their automatic build-cache uploads. Before posting to web, show
+unless the user explicitly asks. Before posting to web, show
 the user the exact contents and get confirmation.
 
 Treat coding as a craft. Make focused, surgical changes, but refactor and
