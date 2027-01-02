@@ -90,7 +90,13 @@ def report(
 def run(args: list[str], *, write: bool, root: Path) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("fleet", type=Path, help=argparse.SUPPRESS)
-    if not write:
+    if write:
+        parser.add_argument(
+            "--rebalance",
+            action="store_true",
+            help="Replan all jobs from scratch. By default, keep existing starts when feasible.",
+        )
+    else:
         parser.add_argument("--host")
         parser.add_argument("--job")
     options = parser.parse_args(args)
@@ -104,10 +110,11 @@ def run(args: list[str], *, write: bool, root: Path) -> int:
         if path.exists():
             current = schedules.validate_json(path.read_bytes())
 
+        baseline = {} if write and options.rebalance else current
         planned: Schedule = {}
         for realm, fleet in sorted(fleets.items()):
             try:
-                planned.update(plan(fleet, current))
+                planned.update(plan(fleet, baseline))
             except (ValueError, RuntimeError) as error:
                 raise ValueError(f"{realm}: {error}") from error
 

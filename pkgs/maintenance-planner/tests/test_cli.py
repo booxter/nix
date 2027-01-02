@@ -5,6 +5,30 @@ import pytest
 from maintenance_planner.cli import run
 
 
+def test_rebalance_uses_newly_available_space(tmp_path: Path) -> None:
+    path = tmp_path / "inventory" / "maintenance-schedules.json"
+    path.parent.mkdir()
+    source = tmp_path / "input.json"
+    args = [str(source)]
+    job = {"window": "night", "durationMinutes": 15}
+    window = {"start": "01:00", "end": "01:30"}
+    fleet = {"windows": {"night": window}, "hosts": {"a": {"scan": job, "copy": job}}}
+    source.write_text(json.dumps({"home": fleet}))
+    assert run(args, write=True, root=tmp_path) == 0
+    before = path.read_bytes()
+
+    window["end"] = "02:15"
+    source.write_text(json.dumps({"home": fleet}))
+    assert run(args, write=False, root=tmp_path) == 0
+    assert run(args, write=True, root=tmp_path) == 0
+    assert path.read_bytes() == before
+
+    assert run([*args, "--rebalance"], write=True, root=tmp_path) == 0
+    slots = json.loads(path.read_bytes())["a"]
+    assert sorted(slot["start"]["hour"] for slot in slots.values()) == [1, 2]
+    assert run(args, write=False, root=tmp_path) == 0
+
+
 def test_drift_and_regeneration(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     inventory = tmp_path / "inventory"
     inventory.mkdir()
