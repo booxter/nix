@@ -19,6 +19,7 @@ pkgs.buildPythonApplication {
     atomicFileWrites
     pkgs.anyio
     pkgs.mcp
+    pkgs.prometheus-client
     pkgs.pydantic
     pkgs.pygit2
   ];

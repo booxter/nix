@@ -88,11 +88,15 @@ pkgs.testers.runNixOSTest {
     imports = [
       inputs.home-manager.nixosModules.home-manager
       ./lib/workstation-tunnel.nix
+      ../../common/_mixins/observability/textfiles.nix
+      ../../nixos/_mixins/observability/textfile-producers.nix
+      ../../nixos/_mixins/workstation/probe.nix
       ../../nixos/_mixins/workstation/identities.nix
       ../../nixos/_mixins/workstation/workspace.nix
       ../../nixos/_mixins/workstation/services.nix
     ];
     options.host.username = lib.mkOption { default = "operator"; };
+    options.host.observability.enable = lib.mkOption { default = true; };
     config = {
       _module.args.inputs = inputs;
       users.users.operator.isNormalUser = true;
@@ -110,6 +114,10 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("home-manager-zoltar.service")
     machine.wait_for_open_port(8000)
     machine.wait_until_succeeds("test -f /run/polled", timeout=45)
+    metrics = "/var/lib/prometheus-node-exporter-textfile/workstation-probe/workstation.prom"
+    machine.fail(f"test -f {metrics}")
+    machine.succeed("systemctl start workstation-probe")
+    machine.succeed(f"test $(grep -c '^workstation_probe_success.* 1' {metrics}) -eq 7")
     machine.fail("sudo -u operator curl -sS http://127.0.0.1:8000/mcp")
     machine.succeed("sudo -iu zoltar bash -lc 'test -r ~/AGENTS.md && tokei --version'")
     job_id = machine.succeed(client + "exercise").strip()
@@ -120,6 +128,8 @@ pkgs.testers.runNixOSTest {
     machine.succeed(client + "resume " + job_id)
     machine.succeed("systemctl stop workstation-jobs")
     machine.succeed(client + "offline")
+    machine.succeed("systemctl start workstation-probe")
+    machine.succeed(f"grep 'component=\"queue\".* 0' {metrics}")
     machine.succeed("systemctl start workstation-jobs")
     machine.wait_until_succeeds(client + "resume " + job_id, timeout=30)
     machine.fail("journalctl -u workstation-mcp -u workstation-jobs | grep private-canary")

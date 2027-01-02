@@ -10,6 +10,7 @@ in
     ../_mixins/workstation/services.nix
     ../_mixins/workstation/tunnel.nix
     ../_mixins/workstation/metrics.nix
+    ../_mixins/workstation/probe.nix
   ];
 
   system.stateVersion = "26.11";
