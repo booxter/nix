@@ -34,6 +34,7 @@ in
   };
 
   config = {
+    environment.systemPackages = [ pkgs.pueue ];
     environment.etc."workstation-pueue.yml".source = (pkgs.formats.yaml { }).generate "pueue.yml" {
       shared = {
         pueue_directory = "/var/lib/workstation-jobs";
