@@ -199,6 +199,12 @@ pkgs.testers.runNixOSTest {
             fana.succeed(scrape + " | grep '^# HELP' > /dev/null")
             fana.fail(request("${workstation}", port, "writer", "/metrics"))
             operator.fail(connect("${workstation}", port))
+
+        # The tunnel's other HTTP endpoints must stay on loopback.
+        for path in ["/", "/healthz", "/mcp", "/metrics/other"]:
+            fana.fail(request("${workstation}", 18443, "scraper", path))
+        fana.fail("curl -fsS --cacert ${pki}/ca.crt --resolve ingest.test:18443:${workstation} https://ingest.test:18443/metrics")
+
         for target in ["${monitor}", "${admin}", "${gateway}", "11.0.0.3"]:
             agent.fail(connect(target, 443))
         internet.fail(connect("${workstation}", 22))
