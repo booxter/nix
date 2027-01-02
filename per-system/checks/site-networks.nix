@@ -11,7 +11,6 @@ let
             host.wireguard.networks = lib.mkOption {
               default = (import ../../inventory/wireguard.nix).servers;
             };
-            host.network.lanDomain = lib.mkOption { default = "home.arpa"; };
           };
         }
         { host.site.networks = changes; }
@@ -60,7 +59,5 @@ assert invalid {
 };
 assert site.addressFor "fana" == "192.168.13.110";
 assert site.reservations.zoltar.macAddress == "bc:24:11:84:00:10";
-assert lib.any (
-  record: record.domain == "zoltar.home.arpa" && record.ipv4Address == site.addressFor "zoltar"
-) site.taggedDnsRecords;
+assert site.addressFor "zoltar" == "10.84.0.10";
 pkgs.runCommand "site-networks" { } "touch $out"

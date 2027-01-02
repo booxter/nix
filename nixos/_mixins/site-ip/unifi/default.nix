@@ -11,11 +11,6 @@ let
   controller = config.host.site.lan.ipController;
   siteNetwork = import ../../../../common/_lib/site-network.nix { inherit config; };
   policy = import ../../../../inventory/firewall.nix { inherit (config.host) site; };
-  webDnsRecords = import ../../../_lib/fleet-web-dns-records.nix {
-    fleetServices = fleetWebServices;
-    inherit (siteNetwork) addressFor;
-    lanDomain = config.host.network.lanDomain;
-  };
   wireguardStaticRoutes = lib.mapAttrsToList (name: network: {
     destination = network.cidr;
     nextHopHost = network.server.host;
@@ -38,7 +33,11 @@ let
         }
       ) policy.networks;
     };
-    dnsRecords = webDnsRecords ++ siteNetwork.taggedDnsRecords;
+    dnsRecords = import ../../../_lib/fleet-web-dns-records.nix {
+      fleetServices = fleetWebServices;
+      inherit (siteNetwork) addressFor;
+      lanDomain = config.host.network.lanDomain;
+    };
     inherit (siteNetwork) addressFor reservations;
     baseUrl = controller.endpoint;
     lan = config.host.site.lan;

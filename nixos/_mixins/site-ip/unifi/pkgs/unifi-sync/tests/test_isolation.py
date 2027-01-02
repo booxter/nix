@@ -199,7 +199,7 @@ def site_args():
         "dnsRecords": [
             {
                 "type": "A_RECORD",
-                "domain": "zoltar.home.arpa",
+                "domain": "service.home.arpa",
                 "ttlSeconds": 300,
                 "ipv4Address": "10.84.0.10",
             }
@@ -224,7 +224,9 @@ def test_site_sync_provisions_and_reuses_the_vlan(capsys):
     site.deny_writes = False
     assert cli.main(site_args(), client=site) == 0
     assert site.client["network_id"] == "legacy"
-    assert site.records[0]["domain"] == "zoltar.home.arpa"
+    assert site.client["local_dns_record_enabled"]
+    assert site.client["local_dns_record"] == "zoltar"
+    assert site.records[0]["domain"] == "service.home.arpa"
     capsys.readouterr()
     assert cli.main(site_args(), client=site) == 0
     assert json.loads(capsys.readouterr().out)["changed_count"] == 0
