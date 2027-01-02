@@ -47,7 +47,6 @@ in
     cores = 8;
     memoryGiB = 16;
     diskGiB = 150;
-    vlan = config.host.site.networks.agents.vlan;
   };
 
   # A trusted operator transfers closures over inbound SSH.

@@ -9,11 +9,11 @@
 }:
 let
   guest = config.host.proxmox.guest;
-  inherit (proxmoxTopology) accessNetwork;
-  assigned = lib.filterAttrs (
-    _: network: builtins.hasAttr config.networking.hostName network.reservations
-  ) config.host.site.networks;
-  bridgeName = if guest.vlan == null then "vmbr0" else "vmbr${toString guest.vlan}";
+  inherit (config.host.site) networks;
+  network = lib.findFirst (name: networks.${name}.reservations ? ${config.networking.hostName}) null (
+    builtins.attrNames networks
+  );
+  bridgeName = if network == null then "vmbr0" else "vmbr${toString networks.${network}.vlan}";
   macAddress = config.host.network.macAddress;
 in
 {
@@ -22,15 +22,8 @@ in
     (lib.mkIf (guest != null) {
       assertions = [
         {
-          assertion =
-            if guest.vlan == null then
-              assigned == { }
-            else
-              accessNetwork != null
-              && assigned ? ${accessNetwork}
-              && assigned.${accessNetwork}.vlan == guest.vlan
-              && assigned.${accessNetwork}.reservations.${config.networking.hostName}.macAddress == macAddress;
-          message = "The guest VLAN and MAC must match its reservation on a network available throughout the cluster.";
+          assertion = network == null || network == proxmoxTopology.accessNetwork;
+          message = "The Proxmox cluster must provide the network reserved for ${config.networking.hostName}.";
         }
       ];
       host.power.shutdown.leadSeconds.proxmox-guest = 150;

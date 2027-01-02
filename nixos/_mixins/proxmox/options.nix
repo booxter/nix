@@ -11,12 +11,6 @@ let
   };
   guestType = lib.types.submodule {
     options = {
-      vlan = lib.mkOption {
-        type = with lib.types; nullOr (ints.between 2 4094);
-        default = null;
-        description = "Access VLAN on the lab uplink. Null selects the native LAN.";
-      };
-
       cores = lib.mkOption {
         type = lib.types.ints.positive;
         default = 4;
