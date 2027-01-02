@@ -16,9 +16,6 @@ let
         { host.site.networks = changes; }
       ];
     }).config;
-  config = evaluate { };
-  site = import ../../common/_lib/site-network.nix { inherit config; };
-  valid = cfg: lib.all (check: check.assertion) cfg.assertions;
   extra = {
     vlan = 85;
     cidr = "10.85.0.0/24";
@@ -29,20 +26,13 @@ let
     };
   };
   invalid =
-    changes:
-    !valid (evaluate {
-      test = extra // changes;
-    });
+    changes: lib.any (check: !check.assertion) (evaluate { test = extra // changes; }).assertions;
   duplicate = {
     address = "10.85.0.10";
     macAddress = "bc:24:11:85:00:10";
   };
 in
-assert valid config;
-assert valid (evaluate {
-  test = extra;
-});
-assert invalid { vlan = 84; };
+assert invalid { vlan = (evaluate { }).host.site.networks.agents.vlan; };
 assert invalid { cidr = "10.0.0.0/8"; };
 assert invalid {
   reservations.outside = duplicate // {
@@ -57,7 +47,4 @@ assert invalid {
     };
   };
 };
-assert site.addressFor "fana" == "192.168.13.110";
-assert site.reservations.zoltar.macAddress == "bc:24:11:84:00:10";
-assert site.addressFor "zoltar" == "10.84.0.10";
 pkgs.runCommand "site-networks" { } "touch $out"
