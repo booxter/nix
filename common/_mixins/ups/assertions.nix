@@ -39,6 +39,10 @@ in
   ]
   ++ lib.optionals (clientServerName != null) [
     {
+      assertion = config.host.trusted;
+      message = "Untrusted hosts cannot be UPS clients";
+    }
+    {
       assertion = clientServer != null;
       message = "UPS client inventory must reference an enabled UPS server";
     }

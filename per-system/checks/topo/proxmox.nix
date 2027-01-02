@@ -52,7 +52,6 @@ let
     name: if builtins.hasAttr name ups.servers then name else ups.clients.${name} or null;
   # Proxmox stops untrusted guests during host shutdown. They get no NUT access.
   untrustedGuests = builtins.filter (name: !hostTrust.${name}) guestNames;
-  monitoredUntrustedGuests = builtins.filter (name: upsServerFor name != null) untrustedGuests;
   upsMismatches = builtins.filter (
     clusterName:
     let
@@ -94,10 +93,6 @@ lib.optional (
 ++ lib.optional (
   realmMismatches != [ ]
 ) "Proxmox cluster members must share a realm: ${lib.concatStringsSep ", " realmMismatches}"
-++ lib.optional (monitoredUntrustedGuests != [ ]) (
-  "Untrusted Proxmox guests must not monitor a UPS directly: "
-  + lib.concatStringsSep ", " monitoredUntrustedGuests
-)
 ++ lib.optional (
   upsMismatches != [ ]
 ) "Proxmox cluster members must use one UPS server: ${lib.concatStringsSep ", " upsMismatches}"
