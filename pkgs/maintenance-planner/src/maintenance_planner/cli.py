@@ -9,9 +9,9 @@ from pydantic import TypeAdapter
 from tabulate import tabulate
 
 
-def plan(fleet: Fleet) -> Schedule:
+def plan(fleet: Fleet, current: Schedule) -> Schedule:
     schedule: Schedule = {}
-    for host, starts in solve(fleet).items():
+    for host, starts in solve(fleet, current).items():
         schedule[host] = {}
         for name, start in starts.items():
             job = fleet.hosts[host][name]
@@ -97,18 +97,20 @@ def run(args: list[str], *, write: bool, root: Path) -> int:
     path = root / "inventory/maintenance-schedules.json"
     try:
         fleets = TypeAdapter(dict[str, Fleet]).validate_json(options.fleet.read_bytes())
-        planned: Schedule = {}
-        for realm, fleet in sorted(fleets.items()):
-            try:
-                planned.update(plan(fleet))
-            except (ValueError, RuntimeError) as error:
-                raise ValueError(f"{realm}: {error}") from error
         if not path.parent.is_dir():
             raise ValueError("run from the checkout root")
         schedules: TypeAdapter[Schedule] = TypeAdapter(Schedule)
         current: Schedule = {}
         if path.exists():
             current = schedules.validate_json(path.read_bytes())
+
+        planned: Schedule = {}
+        for realm, fleet in sorted(fleets.items()):
+            try:
+                planned.update(plan(fleet, current))
+            except (ValueError, RuntimeError) as error:
+                raise ValueError(f"{realm}: {error}") from error
+
         report(
             fleets,
             current,

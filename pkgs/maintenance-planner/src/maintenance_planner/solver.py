@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from itertools import combinations
 from math import gcd, lcm
 
-from maintenance_planner.models import DAY, DAYS, Fleet, Start, StartTimes, Task, minutes
+from maintenance_planner.models import DAY, DAYS, Fleet, Schedule, Start, StartTimes, Task, minutes
 from maintenance_planner.validation import validate
 from ortools.sat.python import cp_model as cp
 
@@ -17,6 +17,7 @@ class Placement:
     task: Task
     day: cp.IntVar
     minute: cp.IntVar
+    previous: Start | None
 
     @property
     def start(self) -> cp.LinearExpr:
@@ -33,7 +34,7 @@ class Placement:
         )
 
 
-def _place(model: cp.CpModel, task: Task) -> Placement:
+def _place(model: cp.CpModel, task: Task, previous: Start | None) -> Placement:
     window = task.window
     days = (
         [0]
@@ -44,7 +45,7 @@ def _place(model: cp.CpModel, task: Task) -> Placement:
     minute = model.new_int_var(
         minutes(window.start), window.finish - task.reserved_minutes, task.name
     )
-    return Placement(task, day, minute)
+    return Placement(task, day, minute, previous)
 
 
 def _distance(model: cp.CpModel, a: Placement, b: Placement) -> tuple[cp.LinearExpr, int]:
@@ -122,9 +123,17 @@ def _resources(
     model.minimize(weight * sum(overlaps) - sum(gaps.values()))
 
 
-def solve(fleet: Fleet) -> StartTimes:
+def solve(fleet: Fleet, current: Schedule | None = None) -> StartTimes:
     model = cp.CpModel()
-    jobs = {name: _place(model, task) for name, task in fleet.tasks().items()}
+    jobs = {}
+    for key, task in fleet.tasks().items():
+        host, name = key.split(".")
+        slot = (current or {}).get(host, {}).get(name)
+        previous = None
+        if slot and slot.every == fleet.hosts[host][name].every:
+            previous = slot.start
+        jobs[key] = _place(model, task, previous)
+
     reasons = _constraints(model, jobs)
     solver = cp.CpSolver()
     solver.parameters.num_workers = 1
