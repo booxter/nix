@@ -9,7 +9,7 @@ requires-python = ">=3.13"
 dependencies = ["anyio>=4", "atomic-file-writes", "mcp>=2", "prometheus-client", "pydantic>=2", "pygit2"]
 
 [project.scripts]
-zoltar-mcp = "zoltar_mcp:main"
+zoltar-mcp = "zoltar_mcp.server:main"
 zoltar-probe = "zoltar_mcp.probe:main"
 
 [tool.pytest.ini_options]

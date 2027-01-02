@@ -10,9 +10,9 @@ import anyio
 from atomic_file_writes import write_bytes_atomic
 from mcp import Client
 from prometheus_client import CollectorRegistry, Gauge, generate_latest
-from zoltar_mcp import Context
 from zoltar_mcp.commands import CommandResult
 from zoltar_mcp.jobs import Jobs
+from zoltar_mcp.server import Context
 
 COMPONENTS = ("initialize", "discovery", "context", "exec", "workspace", "nix", "queue")
 

@@ -9,11 +9,11 @@ from uuid import uuid4
 import anyio
 import pytest
 from mcp import Client
-from zoltar_mcp import Generation, server
 from zoltar_mcp.commands import LocalRunner
 from zoltar_mcp.files import LocalFiles
 from zoltar_mcp.jobs import Pueue
 from zoltar_mcp.probe import probe
+from zoltar_mcp.server import Generation, server
 
 pytestmark = pytest.mark.anyio
 

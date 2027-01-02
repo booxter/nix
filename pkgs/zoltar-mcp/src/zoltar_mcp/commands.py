@@ -9,6 +9,7 @@ from typing import Protocol
 import anyio
 from anyio.abc import ByteReceiveStream
 from pydantic import BaseModel
+from zoltar_mcp import ToolError
 
 STREAM_LIMIT = 64 * 1024
 
@@ -27,7 +28,7 @@ class Runner(Protocol):
 
 
 @dataclass
-class Output:
+class CapturedStream:
     data: bytearray = field(default_factory=bytearray)
     truncated: bool = False
 
@@ -40,6 +41,16 @@ class Output:
                 self.truncated = True
 
 
+def require_directory(directory: Path) -> None:
+    if not directory.is_absolute() or not directory.is_dir():
+        raise ToolError("invalid_cwd", "Expected an existing absolute directory")
+
+
+def validate_command(argv: list[str]) -> None:
+    if not argv or not argv[0] or any("\0" in arg for arg in argv):
+        raise ToolError("invalid_command", "Expected an executable and valid arguments")
+
+
 def command_environment() -> dict[str, str]:
     allowed = ("HOME", "USER", "LOGNAME", "LANG", "PATH", "TMPDIR", "NIX_PATH", "SSL_CERT_FILE")
     return {key: os.environ[key] for key in allowed if key in os.environ}
@@ -47,8 +58,10 @@ def command_environment() -> dict[str, str]:
 
 class LocalRunner:
     async def run(self, argv: list[str], cwd: Path, timeout_seconds: int) -> CommandResult:
-        stdout = Output()
-        stderr = Output()
+        validate_command(argv)
+        await anyio.to_thread.run_sync(require_directory, cwd)
+        stdout = CapturedStream()
+        stderr = CapturedStream()
         process = await anyio.open_process(
             argv, cwd=cwd, env=command_environment(), stdin=DEVNULL, start_new_session=True
         )

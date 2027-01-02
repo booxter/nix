@@ -14,14 +14,9 @@ from uuid import UUID
 
 from atomic_file_writes import atomic_path
 from pydantic import BaseModel, Field
-from zoltar_mcp.commands import command_environment
+from zoltar_mcp import ToolError
+from zoltar_mcp.commands import command_environment, require_directory, validate_command
 from zoltar_mcp.files import PAGE_SIZE
-
-
-class JobError(Exception):
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
 
 
 class Job(BaseModel):
@@ -124,7 +119,9 @@ class Pueue:
         result = subprocess.run(
             ["pueue", "-c", str(self.config), *args],
             env=command_environment(),
-            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             timeout=10,
             check=True,
         )
@@ -147,26 +144,26 @@ class Pueue:
     def task(self, key: UUID) -> Task:
         task = self.tasks().get(key)
         if task is None:
-            raise JobError("expired", "Job is unknown or no longer retained")
+            raise ToolError("expired", "Job is unknown or no longer retained")
         return task
 
     def submit(self, argv: list[str], cwd: Path, request_id: UUID) -> Job:
+        validate_command(argv)
         fingerprint = hashlib.sha256(json.dumps([str(cwd), argv]).encode()).hexdigest()
         receipt = self.storage / "requests" / str(request_id)
         with self._locked():
             # A retry must still work after a job moves or removes its checkout.
             if receipt.exists():
                 if receipt.read_text() != fingerprint:
-                    raise JobError("conflict", "Request ID already used for other work")
+                    raise ToolError("conflict", "Request ID already used for other work")
                 task = self.tasks().get(request_id)
                 if task is None:
-                    raise JobError("unknown_submission", "Check queue history before retrying")
+                    raise ToolError("unknown_submission", "Check queue history before retrying")
                 return task.job(request_id)
 
-            if not cwd.is_absolute() or not cwd.is_dir():
-                raise JobError("invalid_cwd", "Expected an existing absolute directory")
+            require_directory(cwd)
             if request_id in self.tasks():
-                raise JobError("conflict", "Request ID already exists in the queue")
+                raise ToolError("conflict", "Request ID already exists in the queue")
 
             # Persist before enqueueing so an interrupted submission cannot replay.
             with atomic_path(receipt, create_only=True) as temporary:
@@ -185,7 +182,7 @@ class Pueue:
 
     def jobs(self, cursor: UUID | None, limit: int) -> Jobs:
         if not 1 <= limit <= 100:
-            raise JobError("invalid_range", "Choose a page size from 1 to 100")
+            raise ToolError("invalid_range", "Choose a page size from 1 to 100")
         tasks = self.tasks()
         keys = sorted(key for key in tasks if cursor is None or key > cursor)
         queued = [
@@ -215,7 +212,7 @@ class Pueue:
 
     def output(self, job_id: UUID, offset: int, limit: int) -> Output:
         if not 0 <= offset < 2**63 or not 1 <= limit <= PAGE_SIZE:
-            raise JobError("invalid_range", "Invalid log offset or page size")
+            raise ToolError("invalid_range", "Invalid log offset or page size")
         with self._locked():
             task = self.task(job_id)
             data = self._read_log(task, offset, limit)
@@ -227,7 +224,7 @@ class Pueue:
         text = decoder.decode(page, final=eof)
         consumed = len(page) - len(decoder.getstate()[0])
         if not consumed and len(data) > limit:
-            raise JobError("invalid_range", "Page too small for the next character")
+            raise ToolError("invalid_range", "Page too small for the next character")
         return Output(job=job, text=text, next_offset=offset + consumed, eof=eof)
 
     def _read_log(self, task: Task, offset: int, limit: int) -> bytes:
@@ -238,5 +235,5 @@ class Pueue:
                 return stream.read(limit + 1)
         except FileNotFoundError:
             if task.status.done:
-                raise JobError("expired", "Log is no longer retained") from None
+                raise ToolError("expired", "Log is no longer retained") from None
             return b""
