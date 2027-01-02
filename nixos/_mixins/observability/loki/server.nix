@@ -31,10 +31,12 @@ in
       configuration = {
         auth_enabled = false;
         server = {
+          grpc_listen_address = "127.0.0.1";
           http_listen_address = "127.0.0.1";
           http_listen_port = cfg.port;
         };
         common = {
+          instance_addr = "127.0.0.1";
           path_prefix = "/var/lib/loki";
           replication_factor = 1;
           ring.kvstore.store = "inmemory";

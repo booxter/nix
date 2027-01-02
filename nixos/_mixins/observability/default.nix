@@ -8,6 +8,7 @@ let
   hostName = config.networking.hostName;
   realmInventory = fleetInventory.observability.realms.${config.host.realm} or null;
   serverHost = if realmInventory == null then null else realmInventory.prometheusServer;
+  inherit (import ../../../inventory/telemetry.nix) tempo;
 in
 {
   imports = [
@@ -17,6 +18,7 @@ in
     ./blackbox.nix
     ./cgroup.nix
     ./grafana
+    ./ingestion.nix
     ./loki
     ./machine-checks.nix
     ./node-exporter.nix
@@ -38,6 +40,7 @@ in
 
   config = lib.mkMerge [
     {
+      host.observability.tracing.enable = builtins.elem hostName tempo.producers;
       _module.args.observabilityCatalog = import ../../../lib/observability/catalog.nix {
         inherit fleetInventory lib;
       };
