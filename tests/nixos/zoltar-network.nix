@@ -20,7 +20,8 @@ let
         ../../common/_mixins/site/home.nix
       ];
     }).config.host.site;
-  policy = import ../../inventory/firewall.nix { inherit site; };
+  atticServers = import ../../inventory/attic.nix { inherit lib; };
+  policy = import ../../inventory/firewall.nix { inherit atticServers site; };
   inherit (site.networks) agents;
   monitor = site.lan.reservations.fana.address;
   zoltar = agents.reservations.zoltar.address;

@@ -1,5 +1,6 @@
 {
   config,
+  fleetInventory,
   fleetWebServices,
   lib,
   pkgs,
@@ -10,7 +11,10 @@ let
   serviceAccount = "unifi-sync";
   controller = config.host.site.lan.ipController;
   siteNetwork = import ../../../../common/_lib/site-network.nix { inherit config; };
-  policy = import ../../../../inventory/firewall.nix { inherit (config.host) site; };
+  policy = import ../../../../inventory/firewall.nix {
+    inherit (config.host) site;
+    inherit (fleetInventory) atticServers;
+  };
   wireguardStaticRoutes = lib.mapAttrsToList (name: network: {
     destination = network.cidr;
     nextHopHost = network.server.host;

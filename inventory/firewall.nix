@@ -1,4 +1,4 @@
-{ site }:
+{ atticServers, site }:
 let
   inherit (site.networks) agents;
   telemetry = import ./telemetry.nix;
@@ -9,6 +9,10 @@ let
   fana = {
     zone = "Internal";
     address = site.lan.reservations.fana.address;
+  };
+  beast = {
+    zone = "Internal";
+    address = site.lan.reservations.beast.address;
   };
   router = {
     zone = "Gateway";
@@ -44,6 +48,7 @@ in
     } zoltar "tcp" [ 22 ])
     (allow "metrics" fana zoltar "tcp" scrapePorts)
     (allow "ingestion" zoltar fana "tcp" [ telemetry.loki.port ])
+    (allow "attic" zoltar beast "tcp" [ atticServers.beast.caches.github.readOnlyPort ])
     (allow "dns-tcp" zoltar router "tcp" [ 53 ])
     (allow "dns-udp" zoltar router "udp" [ 53 ])
   ];
