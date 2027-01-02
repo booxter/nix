@@ -1,7 +1,4 @@
 {
-  # These guests cannot reach NUT. Proxmox stops them during host shutdown.
-  shutdownWithHost = [ "zoltar" ];
-
   clients = {
     builder1 = "prx1-lab";
     builder2 = "prx1-lab";

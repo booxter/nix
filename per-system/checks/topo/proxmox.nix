@@ -1,5 +1,6 @@
 {
   fleetInventory,
+  hostTrust,
   lib,
 }:
 let
@@ -49,13 +50,13 @@ let
   ) clusterNames;
   upsServerFor =
     name: if builtins.hasAttr name ups.servers then name else ups.clients.${name} or null;
-  invalidShutdownGuests = builtins.filter (
-    name: !(proxmox.guests ? ${name}) || upsServerFor name != null
-  ) ups.shutdownWithHost;
+  # Proxmox stops untrusted guests during host shutdown. They get no NUT access.
+  untrustedGuests = builtins.filter (name: !hostTrust.${name}) guestNames;
+  monitoredUntrustedGuests = builtins.filter (name: upsServerFor name != null) untrustedGuests;
   upsMismatches = builtins.filter (
     clusterName:
     let
-      participants = lib.subtractLists ups.shutdownWithHost (membersForCluster clusterName);
+      participants = lib.subtractLists untrustedGuests (membersForCluster clusterName);
     in
     builtins.length (lib.unique (map upsServerFor participants)) != 1
   ) clusterNames;
@@ -93,9 +94,9 @@ lib.optional (
 ++ lib.optional (
   realmMismatches != [ ]
 ) "Proxmox cluster members must share a realm: ${lib.concatStringsSep ", " realmMismatches}"
-++ lib.optional (invalidShutdownGuests != [ ]) (
-  "Only guests without direct UPS monitoring may shut down with their host: "
-  + lib.concatStringsSep ", " invalidShutdownGuests
+++ lib.optional (monitoredUntrustedGuests != [ ]) (
+  "Untrusted Proxmox guests must not monitor a UPS directly: "
+  + lib.concatStringsSep ", " monitoredUntrustedGuests
 )
 ++ lib.optional (
   upsMismatches != [ ]

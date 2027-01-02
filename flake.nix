@@ -80,6 +80,7 @@
               inherit
                 inputs
                 fleetInventory
+                hostTrust
                 outputs
                 system
                 ;

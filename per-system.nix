@@ -1,5 +1,6 @@
 {
   fleetInventory,
+  hostTrust,
   inputs,
   outputs,
   system,
@@ -35,6 +36,7 @@ let
       maintenancePlanner
       appSet
       fleetInventory
+      hostTrust
       inputs
       lib
       outputs

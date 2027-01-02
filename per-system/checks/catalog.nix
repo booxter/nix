@@ -1,6 +1,7 @@
 {
   appSet,
   fleetInventory,
+  hostTrust,
   inputs,
   maintenancePlanner,
   pkgs,
@@ -24,6 +25,7 @@ let
   topologyChecks = import ./topo {
     inherit
       fleetInventory
+      hostTrust
       lib
       pkgs
       ;
