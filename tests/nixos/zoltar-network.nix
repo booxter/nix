@@ -20,8 +20,11 @@ let
         ../../common/_mixins/site/home.nix
       ];
     }).config.host.site;
-  policy = import ../../common/_lib/agent-policy.nix { inherit site; };
-  inherit (policy) monitor zoltar gateway;
+  policy = import ../../inventory/firewall.nix { inherit site; };
+  inherit (site.networks) agents;
+  monitor = site.lan.reservations.fana.address;
+  zoltar = agents.reservations.zoltar.address;
+  gateway = agents.gateway.address;
   pki = import ./lib/tls-pki.nix {
     inherit pkgs;
     serverName = "ingest.test";
@@ -32,7 +35,7 @@ let
   };
   devices = {
     Internal = "eth1";
-    Agents = "eth2";
+    ${policy.networks.agents.zone} = "eth2";
     External = "eth3";
   };
   ports = values: lib.concatMapStringsSep ", " toString values;
@@ -118,7 +121,7 @@ pkgs.testers.runNixOSTest {
               ct state established accept
               ${rules false}
               iifname "eth2" ip daddr { ${lib.concatStringsSep ", " policy.nonPublic} } drop
-              iifname "eth2" oifname "eth3" ip saddr ${zoltar} accept
+              iifname "eth2" oifname "eth3" ip saddr { ${lib.concatStringsSep ", " policy.networks.agents.internet} } accept
             }
           '';
         };
@@ -194,7 +197,7 @@ pkgs.testers.runNixOSTest {
         agent.fail(request("${monitor}", 10443, "writer", "/loki/api/v1/labels"))
         agent.fail(connect("${monitor}", 3100))
         agent.fail(connect("${monitor}", 11443))
-        for port in ${builtins.toJSON policy.scrapePorts}:
+        for port in [9100, 13232, 18443]:
             scrape = request("${zoltar}", port, "scraper", "/metrics")
             fana.succeed(scrape + " | grep '^# HELP' > /dev/null")
             fana.fail(request("${zoltar}", port, "writer", "/metrics"))

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv4Network, ip_network
 from typing import Protocol
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, Field, JsonValue
 
 from .errors import UnifiError
 
@@ -40,11 +40,22 @@ class Range(BaseModel):
 
 
 class Segment(BaseModel):
+    # UniFi has no owner tags. Reserve a zone and VLAN name per managed network.
+    zone: str = Field(pattern=r"^Nix [A-Za-z0-9-]+$")
+    internet: list[IPv4Address] = Field(default_factory=list)
     vlan: int
     cidr: IPv4Network
     gateway: IPv4Address
     pool: Range
     domain: str
+
+    @property
+    def name(self) -> str:
+        return f"{self.zone} VLAN"
+
+    @property
+    def prefix(self) -> str:
+        return self.zone.lower().replace(" ", "-") + "/"
 
     def network(self, zone_id: str) -> Payload:
         if not (
@@ -56,14 +67,16 @@ class Segment(BaseModel):
             and not self.pool.start <= self.gateway <= self.pool.end
             and 2 <= self.vlan <= 4009
         ):
-            raise UnifiError("invalid agent network or DHCP pool")
+            raise UnifiError(f"invalid network or DHCP pool for {self.zone}")
+        if any(address not in self.cidr for address in self.internet):
+            raise UnifiError(f"internet source outside {self.zone}")
         return {
-            "name": NETWORK,
+            "name": self.name,
             "enabled": True,
             "management": "GATEWAY",
             "vlanId": self.vlan,
             "zoneId": zone_id,
-            "internetAccessEnabled": True,
+            "internetAccessEnabled": bool(self.internet),
             "cellularBackupEnabled": False,
             "isolationEnabled": False,
             "mdnsForwardingEnabled": False,
@@ -80,12 +93,6 @@ class Segment(BaseModel):
                 },
             },
         }
-
-
-# The site API has no owner tags. Reserve exact names and require matching
-# user-defined objects, VLAN and exclusive zone membership before updates.
-ZONE = "Nix Agents"
-NETWORK = "Nix Agents VLAN"
 
 
 @dataclass(frozen=True)
@@ -109,11 +116,7 @@ def zones(site: Site) -> dict[str, Zone]:
     result: dict[str, Zone] = {}
     for item in site.list_all("firewall/zones"):
         zone = Zone.model_validate(item)
-        if (
-            zone.name == "Agents"
-            or zone.name in result
-            or any(z.id == zone.id for z in result.values())
-        ):
+        if zone.name in result or any(z.id == zone.id for z in result.values()):
             raise UnifiError(f"ambiguous zone {zone.name}")
         result[zone.name] = zone
     for name in ("Internal", "External", "Gateway"):
@@ -131,7 +134,7 @@ def network_plan(site: Site, segment: Segment, zone: Zone | None) -> list[Change
         details = site.read(f"networks/{network.id}")
         if details.get("id") != network.id:
             raise UnifiError("network detail does not match inventory")
-        if network.name == NETWORK:
+        if network.name == segment.name:
             if (
                 owned
                 or network.default
@@ -139,11 +142,11 @@ def network_plan(site: Site, segment: Segment, zone: Zone | None) -> list[Change
                 or network.metadata.origin != "USER_DEFINED"
                 or details.get("management") != "GATEWAY"
             ):
-                raise UnifiError("ambiguous agent network ownership")
+                raise UnifiError(f"ambiguous ownership of {segment.name}")
             owned, current = network, details
             continue
         if network.vlanId == segment.vlan:
-            raise UnifiError("agent VLAN already in use")
+            raise UnifiError(f"VLAN {segment.vlan} already in use")
         ipv4 = details.get("ipv4Configuration")
         if isinstance(ipv4, dict):
             subnet = ip_network(f"{ipv4['hostIpAddress']}/{ipv4['prefixLength']}", strict=False)
@@ -153,21 +156,21 @@ def network_plan(site: Site, segment: Segment, zone: Zone | None) -> list[Change
             if subnet.overlaps(segment.cidr) or any(
                 ip_network(str(value), strict=False).overlaps(segment.cidr) for value in additional
             ):
-                raise UnifiError("agent subnet already in use")
+                raise UnifiError(f"subnet {segment.cidr} already in use")
 
     if zone is None:
         if owned:
-            raise UnifiError("agent network exists without its zone")
+            raise UnifiError(f"{segment.name} exists without its zone")
         return [
-            Change("POST", "firewall/zones", {"name": ZONE, "networkIds": []}),
+            Change("POST", "firewall/zones", {"name": segment.zone, "networkIds": []}),
             Change("POST", "networks", desired),
         ]
     if zone.metadata.origin != "USER_DEFINED" or zone.networkIds != ([owned.id] if owned else []):
-        raise UnifiError("unexpected agent zone membership")
+        raise UnifiError(f"unexpected zone membership for {segment.zone}")
     if not owned:
         return [Change("POST", "networks", desired)]
     if current.get("zoneId") != zone.id:
-        raise UnifiError("inconsistent agent zone binding")
+        raise UnifiError(f"inconsistent zone binding for {segment.name}")
     if current.get("ipv6Configuration") or any(current.get(k) != v for k, v in desired.items()):
         return [Change("PUT", f"networks/{owned.id}", desired)]
     return []

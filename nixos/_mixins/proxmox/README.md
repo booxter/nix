@@ -18,4 +18,4 @@ UDP, DHCP and public internet egress. Match the destination after address
 translation so a public alias cannot bypass isolation. Allow established
 replies. Deny other traffic, including VPN, gateway management, private
 destinations, peer guests, unsolicited ingress and IPv6. The addresses and
-ports live in [agent-policy.nix](../../../common/_lib/agent-policy.nix).
+ports are declared in [firewall.nix](../../../inventory/firewall.nix).

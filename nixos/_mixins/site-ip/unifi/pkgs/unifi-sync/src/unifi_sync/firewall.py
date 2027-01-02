@@ -1,20 +1,20 @@
 from collections import defaultdict
 from ipaddress import IPv4Address, IPv4Network
+from itertools import combinations
 from typing import Literal
 from urllib.parse import urlencode
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .errors import UnifiError
-from .isolation import ZONE, Change, Metadata, Payload, Segment, Site, Zone, network_plan, zones
+from .isolation import Change, Metadata, Payload, Segment, Site, network_plan, zones
 
-PREFIX = "nix-agents/"
 POLICIES = "firewall/policies"
 type Pair = tuple[str, str]
 
 
 class Peer(BaseModel):
-    zone: Literal["Agents", "Internal", "Gateway"]
+    zone: str
     address: IPv4Address | IPv4Network
 
 
@@ -31,11 +31,14 @@ class Dhcp(BaseModel):
     server: int
 
 
-class Policy(Segment):
+class Policy(BaseModel):
+    networks: list[Segment] = Field(min_length=1)
     allowNew: list[Flow]
     dhcp: Dhcp
     nonPublic: list[IPv4Network]
-    zoltar: IPv4Address
+
+    def contains(self, address: IPv4Address) -> bool:
+        return any(address in network.cidr for network in self.networks)
 
 
 def endpoint(zone: str, addresses: list[str], ports: list[int], *, invert: bool = False) -> Payload:
@@ -79,7 +82,7 @@ def rule(
             "protocol": {"name": protocol.upper()},
         }
     result: Payload = {
-        "name": PREFIX + name,
+        "name": name,
         "enabled": True,
         "loggingEnabled": False,
         "action": {"type": "BLOCK"},
@@ -93,14 +96,13 @@ def rule(
     return result
 
 
-def rules(policy: Policy, inventory: dict[str, Zone], agent: str) -> dict[Pair, list[Payload]]:
-    ids = {name: zone.id for name, zone in inventory.items()}
-    ids["Agents"] = agent
+def rules(policy: Policy, ids: dict[str, str]) -> dict[Pair, list[Payload]]:
+    managed = {ids[network.zone]: network for network in policy.networks}
     result: dict[Pair, list[Payload]] = defaultdict(list)
     for flow in policy.allowNew:
         src, dst = ids[flow.source.zone], ids[flow.destination.zone]
-        if agent not in (src, dst):
-            raise UnifiError("unrelated zone pair in agent policy")
+        if src not in managed and dst not in managed:
+            raise UnifiError(f"{flow.name} must involve a managed zone")
         result[src, dst].append(
             rule(
                 flow.name,
@@ -112,26 +114,28 @@ def rules(policy: Policy, inventory: dict[str, Zone], agent: str) -> dict[Pair, 
         )
 
     gateway = ids["Gateway"]
-    result[agent, gateway].append(
-        rule(
-            "dhcp",
-            endpoint(agent, [], [policy.dhcp.client]),
-            endpoint(gateway, [], [policy.dhcp.server]),
-            protocol="udp",
-            state="NEW",
-        )
-    )
     external = ids["External"]
     if not policy.nonPublic:
         raise UnifiError("missing non-public ranges")
-    result[agent, external].append(
-        rule(
-            "internet",
-            endpoint(agent, [str(policy.zoltar)], []),
-            endpoint(external, [str(network) for network in policy.nonPublic], [], invert=True),
-            state="NEW",
+    for zone, network in managed.items():
+        result[zone, gateway].append(
+            rule(
+                "dhcp",
+                endpoint(zone, [], [policy.dhcp.client]),
+                endpoint(gateway, [], [policy.dhcp.server]),
+                protocol="udp",
+                state="NEW",
+            )
         )
-    )
+        if network.internet:
+            result[zone, external].append(
+                rule(
+                    "internet",
+                    endpoint(zone, list(map(str, network.internet)), []),
+                    endpoint(external, list(map(str, policy.nonPublic)), [], invert=True),
+                    state="NEW",
+                )
+            )
     for src, dst in list(result):
         result[dst, src].append(
             rule(
@@ -141,9 +145,16 @@ def rules(policy: Policy, inventory: dict[str, Zone], agent: str) -> dict[Pair, 
                 state="ESTABLISHED",
             )
         )
-    for other in set(ids.values()):
-        for src, dst in {(agent, other), (other, agent)}:
-            result[src, dst].append(rule(f"deny/{src}/{dst}", {"zoneId": src}, {"zoneId": dst}))
+    # A pair of managed zones shares one rule order and one final deny.
+    for src in ids.values():
+        for dst in ids.values():
+            owner = managed.get(src) or managed.get(dst)
+            if owner is None:
+                continue
+            group = result[src, dst]
+            group.append(rule(f"deny/{src}/{dst}", {"zoneId": src}, {"zoneId": dst}))
+            for body in group:
+                body["name"] = f"{owner.prefix}{body['name']}"
     return dict(sorted(result.items()))
 
 
@@ -165,17 +176,19 @@ class Existing(BaseModel):
 
 
 def firewall_plan(
-    site: Site, desired: dict[Pair, list[Payload]], *, new_zone: bool
+    site: Site, desired: dict[Pair, list[Payload]], prefixes: tuple[str, ...], new_zones: set[str]
 ) -> list[Change]:
     actual: dict[str, Payload] = {}
     by_pair: dict[Pair, set[str]] = defaultdict(set)
     expected = {str(body["name"]): pair for pair, group in desired.items() for body in group}
+    if len(expected) != sum(map(len, desired.values())):
+        raise UnifiError("duplicate firewall policy name")
     for item in site.list_all(POLICIES):
         existing = Existing.model_validate(item)
         pair = existing.source.zoneId, existing.destination.zoneId
         if existing.metadata.origin == "USER_DEFINED":
             by_pair[pair].add(existing.id)
-        if existing.name.startswith(PREFIX):
+        if existing.name.startswith(prefixes):
             if (
                 existing.name in actual
                 or existing.metadata.origin != "USER_DEFINED"
@@ -201,7 +214,7 @@ def firewall_plan(
             }
             if comparable != body:
                 changes.append(Change("PUT", f"{POLICIES}/{current['id']}", body))
-        if new_zone:
+        if new_zones.intersection(pair):
             continue
         query = urlencode({"sourceFirewallZoneId": pair[0], "destinationFirewallZoneId": pair[1]})
         path = f"{POLICIES}/ordering?{query}"
@@ -210,7 +223,7 @@ def firewall_plan(
         if set(before + after) != by_pair[pair] or len(before + after) != len(by_pair[pair]):
             raise UnifiError("incomplete firewall ordering")
         if set(before) - set(managed):
-            raise UnifiError("administrator rule could shadow agent policy")
+            raise UnifiError("administrator rule could shadow managed policy")
         if before != managed:
             changes.append(
                 Change(
@@ -229,10 +242,20 @@ def firewall_plan(
 
 def plan(site: Site, policy: Policy) -> list[Change]:
     inventory = zones(site)
-    zone = inventory.get(ZONE)
-    network = network_plan(site, policy, zone)
-    desired = rules(policy, inventory, zone.id if zone else "<new zone>")
-    firewall = firewall_plan(site, desired, new_zone=zone is None)
+    ids = {name: zone.id for name, zone in inventory.items()}
+    new_zones = set()
+    network = []
+    for left, right in combinations(policy.networks, 2):
+        if left.prefix == right.prefix or left.vlan == right.vlan or left.cidr.overlaps(right.cidr):
+            raise UnifiError(f"conflicting networks: {left.zone} and {right.zone}")
+    for segment in policy.networks:
+        zone = inventory.get(segment.zone)
+        network.extend(network_plan(site, segment, zone))
+        if zone is None:
+            ids[segment.zone] = f"<new {segment.zone}>"
+            new_zones.add(ids[segment.zone])
+    prefixes = tuple(segment.prefix for segment in policy.networks)
+    firewall = firewall_plan(site, rules(policy, ids), prefixes, new_zones)
     return (
         [change for change in network if change.path == "firewall/zones"]
         + firewall

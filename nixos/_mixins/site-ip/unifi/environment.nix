@@ -1,6 +1,6 @@
 {
   addressFor,
-  agentNetwork,
+  firewall,
   baseUrl,
   lan,
   lanDomain,
@@ -32,7 +32,7 @@ let
 in
 {
   UNIFI_INVENTORY_JSON = builtins.toJSON {
-    inherit baseUrl site agentNetwork;
+    inherit baseUrl site firewall;
     reservations = map (hostname: {
       inherit hostname;
       ip = reservations.${hostname}.address;

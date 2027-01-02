@@ -5,10 +5,13 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from unifi_sync import cli, firewall
 from unifi_sync.errors import UnifiError
-from unifi_sync.isolation import ZONE, Segment, network_plan, zones
+from unifi_sync.isolation import Segment, network_plan, zones
 
+ZONE = "Nix Agents"
 SEGMENT = Segment.model_validate(
     {
+        "zone": ZONE,
+        "internet": ["10.84.0.10"],
         "vlan": 84,
         "gateway": "10.84.0.1",
         "cidr": "10.84.0.0/24",
@@ -65,7 +68,8 @@ class Controller:
     def write(self, method, path, body):
         metadata = {"origin": "USER_DEFINED"}
         if path == "firewall/zones":
-            self.zones[ZONE] = {**body, "id": "zone", "metadata": metadata}
+            key = "zone" if body["name"] == ZONE else body["name"]
+            self.zones[body["name"]] = {**body, "id": key, "metadata": metadata}
         elif path.startswith("firewall/policies/ordering?"):
             self.order(path).update(body["orderedFirewallPolicyIds"])
         elif path.startswith("firewall/policies"):
@@ -78,9 +82,11 @@ class Controller:
             else:
                 key = path.split("/")[-1]
             self.policies[key] = {**body, "id": key, "metadata": metadata}
-        elif path in ("networks", "networks/agent"):
-            self.networks["agent"] = {**body, "id": "agent", "metadata": metadata, "default": False}
-            self.zones[ZONE]["networkIds"] = ["agent"]
+        elif path == "networks" or path.startswith("networks/"):
+            zone = next(z for z in self.zones.values() if z["id"] == body["zoneId"])
+            key = "agent" if zone["name"] == ZONE else body["name"]
+            self.networks[key] = {**body, "id": key, "metadata": metadata, "default": False}
+            zone["networkIds"] = [key]
         else:
             raise AssertionError(path)
 
@@ -126,15 +132,14 @@ def test_refuse_vlan_and_subnet_conflicts():
 
 POLICY = firewall.Policy.model_validate(
     {
-        **SEGMENT.model_dump(),
-        "zoltar": "10.84.0.10",
+        "networks": [SEGMENT],
         "nonPublic": ["10.0.0.0/8", "192.168.0.0/16"],
         "dhcp": {"server": 67, "client": 68},
         "allowNew": [
             {
                 "name": "operator",
                 "source": {"zone": "Internal", "address": "192.168.0.0/16"},
-                "destination": {"zone": "Agents", "address": "10.84.0.10"},
+                "destination": {"zone": ZONE, "address": "10.84.0.10"},
                 "ports": [22],
                 "protocol": "tcp",
             }
@@ -189,7 +194,7 @@ def site_args():
     config = {
         "baseUrl": "https://controller.invalid",
         "site": "default",
-        "agentNetwork": POLICY.model_dump(mode="json"),
+        "firewall": POLICY.model_dump(mode="json"),
         "reservations": [{"hostname": "zoltar", "mac": "bc:24:11:84:00:10", "ip": "10.84.0.10"}],
         "dnsRecords": [
             {
@@ -251,6 +256,35 @@ def test_address_conflict_blocks_zone_creation():
     site.client.update(mac="bc:24:11:84:00:11", use_fixedip=True, fixed_ip="10.84.0.10")
     assert cli.main(site_args(), client=site) == 1
     assert ZONE not in site.zones and not site.records
+
+
+def test_two_networks_are_isolated_with_independent_internet_access():
+    site = Controller()
+    guest = Segment.model_validate(
+        {
+            "zone": "Nix Guests",
+            "vlan": 85,
+            "gateway": "10.85.0.1",
+            "cidr": "10.85.0.0/24",
+            "pool": {"start": "10.85.0.100", "end": "10.85.0.199"},
+            "domain": "home.arpa",
+        }
+    )
+    policy = POLICY.model_copy(update={"networks": [SEGMENT, guest]})
+    firewall.apply(site, POLICY)
+    firewall.apply(site, policy)
+    assert not firewall.plan(site, policy)
+
+    def actions(source, destination):
+        ordered = site.orders[source, destination]["beforeSystemDefined"]
+        return [site.policies[key]["action"]["type"] for key in ordered]
+
+    assert actions("zone", "External") == ["ALLOW", "BLOCK"]
+    assert actions(guest.zone, "External") == ["BLOCK"]
+    assert actions("zone", guest.zone) == ["BLOCK"]
+    assert actions(guest.zone, "zone") == ["BLOCK"]
+    assert actions("Internal", guest.zone) == ["BLOCK"]
+    assert actions("Internal", "zone") == ["ALLOW", "BLOCK"]
 
 
 def test_firewall_before_network_and_retry():

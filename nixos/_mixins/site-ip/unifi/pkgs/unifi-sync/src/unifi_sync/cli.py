@@ -11,7 +11,7 @@ from .client import UnifiLegacyClient
 from .controller import Controller
 from .dns import sync_records
 from .errors import UnifiError
-from .isolation import NETWORK, Change
+from .isolation import Change
 from .models import (
     Arguments,
     DhcpCustomOptionSpec,
@@ -214,7 +214,7 @@ class _ReservationSynchronizer:
             raise UnifiError("cannot force one network ID for a multi-network inventory")
         desired: dict[str, str] = {}
         for reservation in reservations:
-            if policy is None or reservation.fixed_ip not in policy.cidr:
+            if policy is None or not policy.contains(reservation.fixed_ip):
                 self._network(reservation)
             address = str(reservation.fixed_ip)
             if desired.setdefault(address, reservation.mac) != reservation.mac:
@@ -228,22 +228,29 @@ class _ReservationSynchronizer:
             ):
                 raise UnifiError(f"address {fixed} already reserved for another client")
 
-    def provision_network(
+    def provision_networks(
         self, site: str, policy: firewall.Policy, reservations: list[ReservationSpec]
     ) -> list[Change]:
         controller = Controller.connect(self.client, site)
         changes = firewall.apply(controller, policy, dry_run=self.args.dry_run)
 
         # Reservations need a legacy network ID. Only a preview can use a placeholder.
-        if self.args.dry_run and any(change.path == "networks" for change in changes):
-            self.networks.append(
-                {"_id": "<new network>", "name": NETWORK, "ip_subnet": str(policy.cidr)}
-            )
-        elif not self.args.dry_run and any(change.phase == "network" for change in changes):
+        if self.args.dry_run:
+            planned = {change.body["name"] for change in changes if change.path == "networks"}
+            for network in policy.networks:
+                if network.name in planned:
+                    self.networks.append(
+                        {
+                            "_id": f"<new {network.name}>",
+                            "name": network.name,
+                            "ip_subnet": str(network.cidr),
+                        }
+                    )
+        elif any(change.phase == "network" for change in changes):
             self.networks = self.client.list_networks()
 
         for reservation in reservations:
-            if reservation.fixed_ip in policy.cidr:
+            if policy.contains(reservation.fixed_ip):
                 self._network(reservation)
         return changes
 
@@ -387,14 +394,14 @@ def _run(args: Arguments, client: UnifiLegacyClient | None) -> int:
         networks=client.list_networks(),
         clients_by_mac=build_clients_by_mac(client.list_known_clients()),
     )
-    policy = inventory.agentNetwork if mode != "single" else None
+    policy = inventory.firewall if mode != "single" else None
     synchronizer.validate(reservations, policy)
     changes = []
     dhcp_result = None
     static_routes_result = None
     dns_result = None
     if policy:
-        changes = synchronizer.provision_network(inventory.site, policy, reservations)
+        changes = synchronizer.provision_networks(inventory.site, policy, reservations)
     if mode != "single" and inventory.dhcp:
         settings = build_network_settings(args, inventory.dhcp)
         dhcp_result = _sync_network_settings(

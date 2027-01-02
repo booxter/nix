@@ -335,7 +335,7 @@ class DhcpSettings(BaseModel, extra="forbid"):
 class Inventory(BaseModel, extra="forbid"):
     baseUrl: str
     site: str = Field(min_length=1)
-    agentNetwork: Policy | None = None
+    firewall: Policy | None = None
     dhcp: DhcpSettings | None = None
     reservations: Annotated[list[ReservationSpec], BeforeValidator(parse_inventory_reservations)]
     staticRoutes: Annotated[list[StaticRouteSpec], BeforeValidator(parse_static_routes)] | None = (

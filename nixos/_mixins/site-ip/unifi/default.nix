@@ -10,7 +10,7 @@ let
   serviceAccount = "unifi-sync";
   controller = config.host.site.lan.ipController;
   siteNetwork = import ../../../../common/_lib/site-network.nix { inherit config; };
-  policy = import ../../../../common/_lib/agent-policy.nix { inherit (config.host) site; };
+  policy = import ../../../../inventory/firewall.nix { inherit (config.host) site; };
   webDnsRecords = import ../../../_lib/fleet-web-dns-records.nix {
     fleetServices = fleetWebServices;
     inherit (siteNetwork) addressFor;
@@ -23,18 +23,20 @@ let
     name = "wg-${name}";
   }) config.host.wireguard.networks;
   environment = import ./environment.nix {
-    agentNetwork = {
-      inherit (policy)
-        allowNew
-        cidr
-        dhcp
-        gateway
-        nonPublic
-        vlan
-        zoltar
-        ;
-      domain = config.host.network.lanDomain;
-      pool = config.host.site.networks.agents.dhcp.range;
+    firewall = policy // {
+      networks = lib.mapAttrsToList (
+        name: rules:
+        let
+          network = config.host.site.networks.${name};
+        in
+        rules
+        // {
+          inherit (network) cidr vlan;
+          gateway = network.gateway.address;
+          domain = config.host.network.lanDomain;
+          pool = network.dhcp.range;
+        }
+      ) policy.networks;
     };
     dnsRecords = webDnsRecords ++ siteNetwork.taggedDnsRecords;
     inherit (siteNetwork) addressFor reservations;

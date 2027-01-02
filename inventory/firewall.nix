@@ -1,29 +1,24 @@
 { site }:
 let
   inherit (site.networks) agents;
-  telemetry = import ../../inventory/telemetry.nix;
-  monitor = site.lan.reservations.fana.address;
-  zoltar = agents.reservations.zoltar.address;
-  gateway = agents.gateway.address;
-  agent = {
-    zone = "Agents";
-    address = zoltar;
+  telemetry = import ./telemetry.nix;
+  zoltar = {
+    zone = "Nix Agents";
+    address = agents.reservations.zoltar.address;
   };
   fana = {
     zone = "Internal";
-    address = monitor;
+    address = site.lan.reservations.fana.address;
   };
   router = {
     zone = "Gateway";
-    address = gateway;
+    address = agents.gateway.address;
   };
   scrapePorts = [
     9100
     13232
     telemetry.tunnel.port
   ];
-  # Zoltar has no trace producer.
-  ingestionPorts = [ telemetry.loki.port ];
   allow = name: source: destination: protocol: ports: {
     inherit
       name
@@ -35,15 +30,10 @@ let
   };
 in
 {
-  inherit
-    monitor
-    zoltar
-    gateway
-    scrapePorts
-    ingestionPorts
-    ;
-  lan = site.lan.cidr;
-  inherit (agents) cidr vlan;
+  networks.agents = {
+    inherit (zoltar) zone;
+    internet = [ zoltar.address ];
+  };
 
   # Only these NEW flows are allowed. Match the ingress zone as well
   # as addresses, after DNAT. Replies must belong to an established flow.
@@ -51,11 +41,11 @@ in
     (allow "operator" {
       zone = "Internal";
       address = site.lan.cidr;
-    } agent "tcp" [ 22 ])
-    (allow "metrics" fana agent "tcp" scrapePorts)
-    (allow "ingestion" agent fana "tcp" ingestionPorts)
-    (allow "dns-tcp" agent router "tcp" [ 53 ])
-    (allow "dns-udp" agent router "udp" [ 53 ])
+    } zoltar "tcp" [ 22 ])
+    (allow "metrics" fana zoltar "tcp" scrapePorts)
+    (allow "ingestion" zoltar fana "tcp" [ telemetry.loki.port ])
+    (allow "dns-tcp" zoltar router "tcp" [ 53 ])
+    (allow "dns-udp" zoltar router "udp" [ 53 ])
   ];
   dhcp = {
     client = 68;
