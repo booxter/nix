@@ -1,6 +1,15 @@
 { pkgs, ... }:
 let
   inherit (pkgs) lib;
+  writer = import ../../common/_mixins/observability/loki-writer.nix {
+    client = {
+      writeUrl = "https://receiver:10443/loki/api/v1/push";
+      serverName = "ingest.test";
+      trustedCaCertificate = "${pki}/ca.crt";
+    };
+    certificatePath = "${pki}/logs.crt";
+    keyPath = "${pki}/logs.key";
+  };
   pki = import ./lib/tls-pki.nix {
     inherit pkgs;
     serverName = "ingest.test";
@@ -52,6 +61,15 @@ pkgs.testers.runNixOSTest {
     };
     producer = {
       environment.systemPackages = [ pkgs.netcat-openbsd ];
+      services.alloy.enable = true;
+      systemd.tmpfiles.rules = [ "f /run/sample.log 0644 root root -" ];
+      environment.etc."alloy/logs.alloy".text = ''
+        ${writer}
+        loki.source.file "test" {
+          targets = [{ "__path__" = "/run/sample.log", "job" = "retry" }]
+          forward_to = [loki.write.default.receiver]
+        }
+      '';
     };
   };
   testScript = ''
@@ -94,6 +112,17 @@ pkgs.testers.runNixOSTest {
     receiver.wait_until_succeeds(query + " | grep renewed")
     streams = json.loads(receiver.succeed(query))["data"]["result"]
     assert streams[0]["stream"]["host"] == "claimed"
+
+    receiver.succeed("systemctl stop nginx")
+    producer.succeed("echo delivery-canary >> /run/sample.log")
+    counters = "curl -fsS http://127.0.0.1:12345/metrics | grep '^loki_'"
+    try:
+        producer.wait_until_succeeds(counters + " | grep -E 'retries_total.* [1-9]'", timeout=20)
+    except Exception:
+        print(producer.succeed(counters))
+        raise
+    receiver.succeed("systemctl start nginx")
+    receiver.wait_until_succeeds(query.replace("fixture", "retry") + " | grep delivery-canary", timeout=45)
 
     trace_id = "abcdef0123456789abcdef0123456789"
     now = time.time_ns()

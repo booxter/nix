@@ -3,6 +3,9 @@
   lib,
   ...
 }:
+let
+  inherit (import ../../../inventory/telemetry.nix) loki;
+in
 {
   imports = [
     ./node-exporter.nix
@@ -29,7 +32,7 @@
       default =
         if config.host.realm == "home" then
           {
-            writeUrl = "https://loki.${config.host.network.lanDomain}/loki/api/v1/push";
+            writeUrl = "https://loki.${config.host.network.lanDomain}:${toString loki.port}${loki.path}";
             serverName = "loki.${config.host.network.lanDomain}";
             trustedCaCertificate = config.host.pki.authority.rootCaCertificate;
           }
