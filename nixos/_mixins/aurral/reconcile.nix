@@ -1,31 +1,25 @@
-{
-  config,
-  lib,
-  pkgs,
-  utils,
-  ...
-}:
+{ config, lib, ... }:
 let
   model = import ./model.nix { inherit config; };
   inherit (model) cfg;
-  lidarr = cfg.plugins.lidarr;
-  package = pkgs.callPackage ./package { };
-  settings = pkgs.writeText "aurral-config.json" (
-    builtins.toJSON {
-      inherit (cfg) settings libraryRoots;
-      downloadFolderPath = model.flowDir;
-      inherit (lidarr) enabled priority;
-      lidarr = lidarr.settings;
-      lidarrUrl = "http://127.0.0.1:${toString config.services.lidarr.settings.server.port}";
-    }
-  );
+  inherit (config.sops) secrets;
+  lidarrPort = config.services.lidarr.settings.server.port;
+  localAccess = {
+    PrivateDevices = true;
+    RestrictAddressFamilies = [ "AF_INET" ];
+    IPAddressAllow = "localhost";
+    IPAddressDeny = "any";
+  };
 in
 {
   config = lib.mkIf (cfg != null) {
     sops.secrets = {
-      "aurral/apiKey".restartUnits = [ "aurral.service" ];
-      "aurral/ticketmasterApiKey".restartUnits = [ "aurral-config.service" ];
-      "lidarr/apiKey".restartUnits = [ "aurral-config.service" ];
+      "aurral/apiKey".restartUnits = [
+        "aurral.service"
+        "apinix-aurral.service"
+      ];
+      "aurral/ticketmasterApiKey".restartUnits = [ "apinix-aurral.service" ];
+      "lidarr/apiKey".restartUnits = [ "apinix-aurral.service" ];
     };
     sops.templates."aurral.env" = {
       content = ''
@@ -34,44 +28,31 @@ in
       restartUnits = [ "aurral.service" ];
     };
 
-    systemd.services.aurral.serviceConfig.EnvironmentFile = [
-      config.sops.templates."aurral.env".path
-    ];
-    systemd.services.aurral-config = {
-      description = "Reconcile Aurral settings, music libraries and Lidarr";
-      wantedBy = [ "multi-user.target" ];
-      requires = [ "aurral.service" ];
-      partOf = [ "aurral.service" ];
-      after = [
-        "aurral.service"
-        "sops-install-secrets.service"
-      ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        DynamicUser = true;
-        LoadCredential = [
-          "api-key:${config.sops.secrets."aurral/apiKey".path}"
-          "ticketmaster:${config.sops.secrets."aurral/ticketmasterApiKey".path}"
-          "lidarr:${config.sops.secrets."lidarr/apiKey".path}"
-        ];
-        ExecStart = utils.escapeSystemdExecArgs [
-          (lib.getExe package)
-          "--url"
-          "http://127.0.0.1:${toString model.port}/api/"
-          "--config"
-          settings
-        ];
-        TimeoutStartSec = "5min";
-        NoNewPrivileges = true;
-        PrivateTmp = true;
-        PrivateDevices = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        RestrictAddressFamilies = [ "AF_INET" ];
-        IPAddressAllow = "localhost";
-        IPAddressDeny = "any";
+    services.aurral = {
+      environmentFile = config.sops.templates."aurral.env".path;
+      apinix = {
+        enable = true;
+        apiKeyFile = secrets."aurral/apiKey".path;
+        provision.proxyAuth = true;
+        settings.server = {
+          security.localNetworkBypass.enabled = false;
+          downloadFolderPath = model.flowDir;
+          integrations.ticketmaster.apiKeyFile = secrets."aurral/ticketmasterApiKey".path;
+        };
+        resources = {
+          libraryFolders = lib.genAttrs cfg.libraryRoots (_: { });
+          plugins.lidarr = {
+            capabilities.downloadSource = true;
+            settings = {
+              url = "http://127.0.0.1:${toString lidarrPort}";
+              apiKeyFile = secrets."lidarr/apiKey".path;
+            };
+          };
+        };
       };
     };
+
+    systemd.services.apinix-aurral-setup.serviceConfig = localAccess;
+    systemd.services.apinix-aurral.serviceConfig = localAccess;
   };
 }
