@@ -16,6 +16,7 @@ in
     nodeClusterName
     ;
   isController = cluster != null && cluster.controller == hostName;
+  accessNetwork = cluster.accessNetwork or null;
   isGuest = guestClusterName != null;
   isNode = nodeClusterName != null;
   nodeNames = if cluster == null then [ ] else cluster.nodes;
