@@ -8,30 +8,6 @@ let
       writer = "loki.machine";
     };
   };
-  fixture = pkgs.writeText "control-plane.py" ''
-    import json
-    import time
-    from http.server import BaseHTTPRequestHandler, HTTPServer
-    from pathlib import Path
-    from urllib.parse import urlsplit
-
-    class ControlPlane(BaseHTTPRequestHandler):
-        def do_GET(self):
-            if self.headers.get("Authorization") != "Bearer " + Path("/run/key").read_text().strip():
-                self.send_error(401)
-                return
-            if urlsplit(self.path).path.endswith("/poll"):
-                Path("/run/polled").touch()
-                time.sleep(1)
-                self.send_response(204)
-                self.end_headers()
-            else:
-                self.send_response(200)
-                self.end_headers()
-                self.wfile.write(json.dumps({}).encode())
-
-    HTTPServer(("127.0.0.1", 9000), ControlPlane).serve_forever()
-  '';
 in
 pkgs.testers.runNixOSTest {
   name = "workstation-tunnel";
@@ -42,7 +18,7 @@ pkgs.testers.runNixOSTest {
       ../../nixos/_mixins/observability/prometheus-endpoints.nix
       ../../nixos/_mixins/workstation/identities.nix
       ../../nixos/_mixins/workstation/metrics.nix
-      ../../nixos/_mixins/workstation/tunnel.nix
+      ./lib/workstation-tunnel.nix
     ];
     options.host = {
       hardware.isLaptop = lib.mkOption { default = false; };
@@ -60,21 +36,9 @@ pkgs.testers.runNixOSTest {
         prometheus-mtls-workstation-tunnel-server-key = "${pki}/server.key";
       };
       users.users.operator.isNormalUser = true;
-      host.workstation = {
-        tunnelId = "tunnel_0123456789abcdef0123456789abcdef";
-        runtimeKeyFile = "/run/key";
-      };
-      systemd.tmpfiles.rules = [ "f /run/key 0400 root root - first-key" ];
-      systemd.services = {
-        workstation-tunnel.environment.CONTROL_PLANE_BASE_URL = "http://127.0.0.1:9000";
-        workstation-mcp.serviceConfig = {
-          User = "zoltar";
-          ExecStart = "${lib.getExe pkgs.workstation-mcp} --http-port 8000";
-        };
-        control-plane = {
-          wantedBy = [ "multi-user.target" ];
-          serviceConfig.ExecStart = "${pkgs.python3}/bin/python ${fixture}";
-        };
+      systemd.services.workstation-mcp.serviceConfig = {
+        User = "zoltar";
+        ExecStart = "${lib.getExe pkgs.workstation-mcp} --http-port 8000";
       };
     };
   };

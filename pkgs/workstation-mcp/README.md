@@ -43,3 +43,25 @@ denied access, binary data, excessive size and stale revisions distinctly.
 Text files and patches are limited to 8 MiB. Replacements preserve Unix
 permission bits and reject symlinks. MCP writers coordinate with an advisory
 lock. External editors can still race the final revision check and rename.
+
+## Private plugin smoke test
+
+Run `nix build --no-link .#checks.x86_64-linux.workstation-services` for
+an account-free rehearsal. The VM uses a local polling endpoint. The SDK
+exercises MCP directly, so this cannot prove delivery through the plugin.
+
+For an approved live test, enroll only a disposable Linux guest with a
+fresh runtime key. Never connect a personal shell. Put a random one-use
+challenge in the guest scratch directory and keep its value out of chat.
+From Zoltar, discover tools, get context, read the challenge and report
+the value and the output of `id -un`. Verify both from the console.
+
+Create, patch and read back a scratch file. Submit a job that prints a
+fresh UUID then sleeps. Record the request UUID, UTC time and output
+offset. Match the UUID in the local queue, retry the same submission,
+verify a single job, then cancel it and confirm its terminal state.
+Keep keys and command bodies out of the test record.
+
+Disconnect the plugin, revoke the runtime key, stop the tunnel and verify
+polling has stopped. Remove the test registration and destroy the disposable
+guest and its storage.

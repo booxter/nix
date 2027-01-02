@@ -16,20 +16,40 @@ let
 
             context = await call("context")
             cwd = context["scratch"]
+            assert set(context["tools"]) == {tool.name for tool in (await client.list_tools()).tools}
+            command = ["bash", "-ec", "id -un >> runs; cat runs; while ! test -f finish; do sleep 1; done"]
+
+            async def wait(job, state):
+                async with asyncio.timeout(30):
+                    while True:
+                        output = await call("output", id=job["id"])
+                        if output["job"]["state"] == state:
+                            return output
+                        await asyncio.sleep(0.2)
+
             if sys.argv[1] == "offline":
                 result = await client.call_tool("jobs", {})
                 assert result.is_error and result.structured_content["code"] == "queue_unavailable"
                 return
 
             if sys.argv[1] == "resume":
+                replay = await call("submit", cwd=cwd, argv=command, request_id=sys.argv[2])
+                assert replay["id"] == sys.argv[2]
                 jobs = (await call("jobs"))["jobs"]
-                assert len(jobs) == 4 and sys.argv[2] in {job["id"] for job in jobs}
-                output = await call("output", id=sys.argv[2])
+                assert len(jobs) == 5 and sys.argv[2] in {job["id"] for job in jobs}
+                await call("exec", cwd=cwd, argv=["touch", "finish"])
+                assert (await call("read_file", cwd=cwd, path="runs"))["text"] == "zoltar\n"
+                output = await wait(replay, "success")
                 assert output["text"] == "zoltar\n", output
                 return
 
             result = await call("exec", cwd=cwd, argv=["id", "-un"])
             assert result["stdout"] == "zoltar\n", result
+            denied = await call("exec", cwd=cwd, argv=["sudo", "-n", "id", "-u"])
+            assert denied["exit_code"] != 0
+            for path in ["/run/key", "/run/credentials/workstation-tunnel.service/runtime-key"]:
+                denied = await client.call_tool("read_file", {"cwd": cwd, "path": path})
+                assert denied.is_error and denied.structured_content["code"] == "permission_denied", denied
             result = await call("exec", cwd=cwd, argv=["head", "-c", "100000", "/dev/zero"])
             assert result["stdout_truncated"] and len(result["stdout"]) == 65536
             await call("write_file", cwd=cwd, path="sample", text="before\n", revision=None)
@@ -40,14 +60,6 @@ let
             async def submit(*args):
                 return await call("submit", cwd=cwd, argv=args, request_id=str(uuid4()))
 
-            async def wait(job, state):
-                async with asyncio.timeout(30):
-                    while True:
-                        output = await call("output", id=job["id"])
-                        if output["job"]["state"] == state:
-                            return output
-                        await asyncio.sleep(0.2)
-
             job = await submit("sleep", "300")
             await wait(job, "running")
             await call("cancel", id=job["id"])
@@ -56,8 +68,14 @@ let
             assert (await wait(job, "success"))["text"] == "Zoltar\n"
             job = await submit("bash", "-ec", "test -r ~/AGENTS.md && tokei --version && echo private-canary")
             assert "private-canary" in (await wait(job, "success"))["text"]
-            last = await submit("id", "-un")
-            await wait(last, "success")
+            expression = 'derivation { name = "expected-failure"; system = builtins.currentSystem; builder = "${pkgs.coreutils}/bin/false"; }'
+            failure = await submit("nix-build", "--no-out-link", "--expr", expression)
+            assert "expected-failure" in (await wait(failure, "failed"))["text"]
+            last = await submit(*command)
+            await wait(last, "running")
+            async with asyncio.timeout(15):
+                while not (await call("output", id=last["id"]))["text"]:
+                    await asyncio.sleep(0.2)
             print(last["id"])
 
     asyncio.run(main())
@@ -69,6 +87,7 @@ pkgs.testers.runNixOSTest {
   nodes.machine = { lib, ... }: {
     imports = [
       inputs.home-manager.nixosModules.home-manager
+      ./lib/workstation-tunnel.nix
       ../../nixos/_mixins/workstation/identities.nix
       ../../nixos/_mixins/workstation/workspace.nix
       ../../nixos/_mixins/workstation/services.nix
@@ -90,10 +109,13 @@ pkgs.testers.runNixOSTest {
     machine.start()
     machine.wait_for_unit("home-manager-zoltar.service")
     machine.wait_for_open_port(8000)
+    machine.wait_until_succeeds("test -f /run/polled", timeout=45)
     machine.fail("sudo -u operator curl -sS http://127.0.0.1:8000/mcp")
     machine.succeed("sudo -iu zoltar bash -lc 'test -r ~/AGENTS.md && tokei --version'")
     job_id = machine.succeed(client + "exercise").strip()
-    machine.succeed("systemctl restart workstation-mcp")
+    machine.succeed("systemctl stop workstation-tunnel", "rm /run/polled", "echo rotated > /run/key")
+    machine.succeed("systemctl restart workstation-mcp", "systemctl start workstation-tunnel")
+    machine.wait_until_succeeds("test -f /run/polled", timeout=45)
     machine.wait_for_open_port(8000)
     machine.succeed(client + "resume " + job_id)
     machine.succeed("systemctl stop workstation-jobs")
