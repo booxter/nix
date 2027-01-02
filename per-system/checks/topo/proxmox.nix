@@ -49,8 +49,15 @@ let
   ) clusterNames;
   upsServerFor =
     name: if builtins.hasAttr name ups.servers then name else ups.clients.${name} or null;
+  invalidShutdownGuests = builtins.filter (
+    name: !(proxmox.guests ? ${name}) || upsServerFor name != null
+  ) ups.shutdownWithHost;
   upsMismatches = builtins.filter (
-    clusterName: builtins.length (lib.unique (map upsServerFor (membersForCluster clusterName))) != 1
+    clusterName:
+    let
+      participants = lib.subtractLists ups.shutdownWithHost (membersForCluster clusterName);
+    in
+    builtins.length (lib.unique (map upsServerFor participants)) != 1
   ) clusterNames;
 in
 lib.optional (
@@ -86,6 +93,10 @@ lib.optional (
 ++ lib.optional (
   realmMismatches != [ ]
 ) "Proxmox cluster members must share a realm: ${lib.concatStringsSep ", " realmMismatches}"
+++ lib.optional (invalidShutdownGuests != [ ]) (
+  "Only guests without direct UPS monitoring may shut down with their host: "
+  + lib.concatStringsSep ", " invalidShutdownGuests
+)
 ++ lib.optional (
   upsMismatches != [ ]
 ) "Proxmox cluster members must use one UPS server: ${lib.concatStringsSep ", " upsMismatches}"
