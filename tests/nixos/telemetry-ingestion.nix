@@ -1,6 +1,5 @@
 { pkgs, ... }:
 let
-  inherit (pkgs) lib;
   writer = import ../../common/_mixins/observability/loki-writer.nix {
     client = {
       writeUrl = "https://receiver:10443/loki/api/v1/push";
@@ -25,39 +24,9 @@ in
 pkgs.testers.runNixOSTest {
   name = "telemetry-ingestion";
   containers = {
-    receiver = {
-      imports = [
-        ../../nixos/_mixins/observability/ingestion.nix
-        ../../nixos/_mixins/observability/loki/server.nix
-        ../../nixos/_mixins/observability/tempo
-      ];
-      options.host = {
-        observability.server = lib.mkOption { default = { }; };
-        realm = lib.mkOption { default = "home"; };
-        web.services = lib.mkOption { type = lib.types.attrs; };
-        pki.authority.rootCaCertificate = lib.mkOption { default = "${pki}/ca.crt"; };
-        pki.clients = lib.mkOption { type = lib.types.attrs; };
-        observability.prometheusEndpoints = lib.mkOption { type = lib.types.attrs; };
-      };
-      config = {
-        _module.args.fleetInventory.hosts.srvarr.realm = "home";
-        services.nginx = {
-          enable = true;
-          virtualHosts = lib.genAttrs [ "internal-https-loki" "internal-https-tempo" ] (name: {
-            serverName = "ingest.test";
-            onlySSL = true;
-            listen = [
-              {
-                addr = "127.0.0.1";
-                port = if name == "internal-https-loki" then 10444 else 11444;
-                ssl = true;
-              }
-            ];
-            sslCertificate = "${pki}/server.crt";
-            sslCertificateKey = "${pki}/server.key";
-          });
-        };
-      };
+    receiver = import ./lib/telemetry-receiver.nix {
+      inherit pki;
+      producer = "srvarr";
     };
     producer = {
       environment.systemPackages = [ pkgs.netcat-openbsd ];

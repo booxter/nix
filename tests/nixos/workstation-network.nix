@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 let
   inherit (pkgs) lib;
   site =
@@ -10,6 +10,14 @@ let
     }).config.host.site;
   policy = import ../../common/_lib/agent-policy.nix { inherit site; };
   inherit (policy) monitor workstation gateway;
+  pki = import ./lib/tls-pki.nix {
+    inherit pkgs;
+    serverName = "ingest.test";
+    clients = {
+      scraper = "prometheus-node-scraper";
+      writer = "loki.agent";
+    };
+  };
   devices = {
     Internal = "eth1";
     Agents = "eth2";
@@ -51,6 +59,7 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "workstation-network";
+  node.specialArgs = { inherit inputs; };
   defaults = {
     networking.useDHCP = false;
     networking.firewall.enable = lib.mkDefault false;
@@ -107,23 +116,44 @@ pkgs.testers.runNixOSTest {
       systemd.services = listeners [ 443 ];
     };
     fana = host 1 monitor 16 lanGateway // {
-      systemd.services = listeners (
-        policy.ingestionPorts
-        ++ [
-          443
-          11443
-        ]
-      );
+      imports = [
+        (import ./lib/telemetry-receiver.nix {
+          inherit pki;
+          producer = "agent";
+        })
+      ];
+      virtualisation.memorySize = 2048;
+      systemd.services = listeners [ 443 ];
     };
     internet = host 3 public 24 "11.0.0.1" // {
       systemd.services = listeners [ 443 ];
     };
-    agent = lib.recursiveUpdate (host 2 workstation 24 gateway) {
-      services.openssh.enable = true;
-      systemd.services = listeners policy.scrapePorts;
-      networking.firewall = {
-        enable = true;
-        allowedTCPPorts = policy.scrapePorts;
+    agent = {
+      imports = [
+        (host 2 workstation 24 gateway)
+        (import ./lib/workstation-observability.nix { inherit inputs pki monitor; })
+        ../../nixos/_mixins/observability/loki/client.nix
+        ../../nixos/_mixins/workstation/services.nix
+        ../../nixos/_mixins/workstation/context.nix
+      ];
+      options.host = {
+        pki.clients = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
+        observability.loki.client = lib.mkOption { type = lib.types.attrs; };
+      };
+      config = {
+        virtualisation.memorySize = 2048;
+        services.openssh.enable = true;
+        networking.firewall.enable = true;
+        services.avahi.settings.server.host-name = "agent";
+        host.observability.loki.client = {
+          writeUrl = "https://${monitor}:10443/loki/api/v1/push";
+          serverName = "ingest.test";
+          trustedCaCertificate = "${pki}/ca.crt";
+        };
+        host.pki.clients.loki.materializations.default = {
+          certificatePath = "${pki}/writer.crt";
+          keyPath = "${pki}/writer.key";
+        };
       };
     };
   };
@@ -131,6 +161,14 @@ pkgs.testers.runNixOSTest {
     start_all()
     for machine in machines:
         machine.wait_for_unit("multi-user.target")
+    agent.wait_until_succeeds("test -f /run/polled", timeout=60)
+    fana.wait_until_succeeds("curl -fsS http://127.0.0.1:3100/ready", timeout=120)
+
+    def request(address, port, role, path):
+        return (
+            f"curl -fsS --max-time 4 --cacert ${pki}/ca.crt --cert ${pki}/{role}.crt "
+            f"--key ${pki}/{role}.key --resolve ingest.test:{port}:{address} https://ingest.test:{port}{path}"
+        )
 
     def connect(address, port):
         return f"nc -zw2 {address} {port}"
@@ -138,11 +176,13 @@ pkgs.testers.runNixOSTest {
     def verify():
         operator.succeed("ssh-keyscan -T 4 -t ed25519 ${workstation} | grep ssh-ed25519")
         agent.succeed(connect("${gateway}", 53), connect("${public}", 443))
-        for port in ${builtins.toJSON policy.ingestionPorts}:
-            agent.succeed(connect("${monitor}", port))
+        agent.fail(request("${monitor}", 10443, "writer", "/loki/api/v1/labels"))
+        agent.fail(connect("${monitor}", 3100))
         agent.fail(connect("${monitor}", 11443))
         for port in ${builtins.toJSON policy.scrapePorts}:
-            fana.succeed(connect("${workstation}", port))
+            scrape = request("${workstation}", port, "scraper", "/metrics")
+            fana.succeed(scrape + " | grep '^# HELP' > /dev/null")
+            fana.fail(request("${workstation}", port, "writer", "/metrics"))
             operator.fail(connect("${workstation}", port))
         for target in ["${monitor}", "${admin}", "${gateway}", "11.0.0.3"]:
             agent.fail(connect(target, 443))
@@ -155,7 +195,10 @@ pkgs.testers.runNixOSTest {
     router.succeed(connect("fd00:1::2", 443), connect("${admin}", 443), connect("${monitor}", 443))
     operator.succeed(connect("${lanGateway}", 443))
     verify()
-    agent.succeed("systemctl stop firewall")
+    agent.succeed("nft flush ruleset", "test -z \"$(nft list ruleset)\"")
     verify()
+    agent.succeed("logger routed-delivery-canary")
+    query = "curl -fsSG http://127.0.0.1:3100/loki/api/v1/query_range --data-urlencode 'query={host=\"agent\"} |= \"routed-delivery-canary\"'"
+    fana.wait_until_succeeds(query + " | grep -F 'routed-delivery-canary'", timeout=90)
   '';
 }

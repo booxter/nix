@@ -11,35 +11,18 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "workstation-tunnel";
+  node.specialArgs = { inherit inputs; };
   containers.machine = { lib, ... }: {
     imports = [
-      inputs.sops-nix.nixosModules.sops
-      ./lib/sops.nix
-      ../../nixos/_mixins/observability/prometheus-endpoints.nix
-      ../../nixos/_mixins/workstation/identities.nix
-      ../../nixos/_mixins/workstation/metrics.nix
-      ./lib/workstation-tunnel.nix
+      (import ./lib/workstation-observability.nix {
+        inherit inputs pki;
+        monitor = "127.0.0.1";
+      })
     ];
-    options.host = {
-      hardware.isLaptop = lib.mkOption { default = false; };
-      site.lan.reservations.fana.address = lib.mkOption { default = "127.0.0.1"; };
-      network.certificateDnsNames = lib.mkOption { default = [ "machine" ]; };
-      observability.enable = lib.mkOption { default = true; };
-      pki.authority.rootCaCertificate = lib.mkOption { default = "${pki}/ca.crt"; };
-      pki.certificates = lib.mkOption { type = lib.types.attrs; };
-      username = lib.mkOption { default = "operator"; };
-      workstation.mcpPort = lib.mkOption { default = 8000; };
-    };
-    config = {
-      testSupport.sops.sources = {
-        prometheus-mtls-workstation-tunnel-server-crt = "${pki}/server.crt";
-        prometheus-mtls-workstation-tunnel-server-key = "${pki}/server.key";
-      };
-      users.users.operator.isNormalUser = true;
-      systemd.services.workstation-mcp.serviceConfig = {
-        User = "zoltar";
-        ExecStart = "${lib.getExe pkgs.workstation-mcp} --http-port 8000";
-      };
+    options.host.workstation.mcpPort = lib.mkOption { default = 8000; };
+    config.systemd.services.workstation-mcp.serviceConfig = {
+      User = "zoltar";
+      ExecStart = "${lib.getExe pkgs.workstation-mcp} --http-port 8000";
     };
   };
   testScript = ''
