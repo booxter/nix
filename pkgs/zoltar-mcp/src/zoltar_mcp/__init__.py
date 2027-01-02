@@ -80,13 +80,9 @@ async def file_operation(cwd: str, operation: Callable[[Path], BaseModel]) -> Ca
         return failure("io_error", "File operation failed")
 
 
-async def queue_operation(queue: Queue, operation: Callable[[], BaseModel]) -> CallToolResult:
-    def run() -> BaseModel:
-        with queue.locked():
-            return operation()
-
+async def queue_operation(operation: Callable[[], BaseModel]) -> CallToolResult:
     try:
-        return success(await anyio.to_thread.run_sync(run))
+        return success(await anyio.to_thread.run_sync(operation))
     except JobError as error:
         return failure(error.code, str(error))
     except (OSError, SubprocessError, ValueError):
@@ -151,27 +147,24 @@ def register_jobs(app: MCPServer, queue: Queue) -> None:
     @app.tool()
     async def submit(argv: list[str], cwd: str, request_id: UUID) -> CallToolResult:
         """Queue argv. Supply a fresh UUID per job and reuse it if a response is lost."""
-        directory = Path(cwd)
-        if not await valid_directory(directory):
-            return failure("invalid_cwd", "Expected an existing absolute directory")
         if not valid_command(argv):
             return failure("invalid_command", "Expected an executable and valid arguments")
-        return await queue_operation(queue, lambda: queue.submit(argv, directory, request_id))
+        return await queue_operation(lambda: queue.submit(argv, Path(cwd), request_id))
 
     @app.tool()
     async def jobs(cursor: UUID | None = None, limit: int = 25) -> CallToolResult:
         """List retained jobs with their working directories, states and exit codes."""
-        return await queue_operation(queue, lambda: queue.jobs(cursor, limit))
+        return await queue_operation(lambda: queue.jobs(cursor, limit))
 
     @app.tool()
     async def output(id: UUID, offset: int = 0, limit: int = PAGE_SIZE) -> CallToolResult:
         """Read a bounded page of combined job output by byte offset."""
-        return await queue_operation(queue, lambda: queue.output(id, offset, limit))
+        return await queue_operation(lambda: queue.output(id, offset, limit))
 
     @app.tool()
     async def cancel(id: UUID) -> CallToolResult:
         """Request cancellation and return the latest job state."""
-        return await queue_operation(queue, lambda: queue.cancel(id))
+        return await queue_operation(lambda: queue.cancel(id))
 
 
 def register_files(app: MCPServer, files: Files) -> None:

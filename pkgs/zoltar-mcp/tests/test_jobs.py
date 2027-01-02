@@ -91,7 +91,24 @@ async def test_reconnect_and_cancel(queue: Pueue) -> None:
     assert key not in metrics and "sleep" not in metrics
 
 
+async def test_retry_after_checkout_removed(queue: Pueue) -> None:
+    cwd = anyio.Path(queue.storage, "checkout")
+    key = str(uuid4())
+    args = {"argv": ["true"], "cwd": str(cwd), "request_id": key}
+    async with frontend(queue) as client:
+        missing = await client.call_tool("submit", args)
+        assert missing.structured_content["code"] == "invalid_cwd"
+        await cwd.mkdir()
+        await client.call_tool("submit", args)
+        await wait_for(client, key, "success")
+        await cwd.rmdir()
+
+        retry = await client.call_tool("submit", args)
+        assert retry.structured_content["state"] == "success"
+
+
 async def test_results_and_paging(queue: Pueue) -> None:
+    await anyio.to_thread.run_sync(queue.command, "add", "--label", "mcp-manual", "--", "true")
     key = str(uuid4())
     failed = str(uuid4())
     args = {"argv": ["printf", "a🍐$HOME"], "cwd": str(queue.storage), "request_id": key}
@@ -106,6 +123,8 @@ async def test_results_and_paging(queue: Pueue) -> None:
         assert jobs[failed]["exit_code"] == 1
         assert jobs[key]["cwd"] == str(queue.storage)
         assert last["next_cursor"] is None
+        invalid = await client.call_tool("output", {"id": key, "offset": 2**70})
+        assert invalid.structured_content["code"] == "invalid_range"
         page = (await client.call_tool("output", {"id": key, "limit": 3})).structured_content
         assert page["text"] == "a" and not page["eof"]
         rest = await client.call_tool("output", {"id": key, "offset": page["next_offset"]})

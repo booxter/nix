@@ -5,7 +5,7 @@ import json
 import subprocess
 import time
 from collections.abc import Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -47,7 +47,6 @@ class Output(BaseModel):
 
 
 class Queue(Protocol):
-    def locked(self) -> AbstractContextManager[None]: ...
     def submit(self, argv: list[str], cwd: Path, request_id: UUID) -> Job: ...
     def jobs(self, cursor: UUID | None, limit: int) -> Jobs: ...
     def output(self, job_id: UUID, offset: int, limit: int) -> Output: ...
@@ -94,11 +93,11 @@ class Task(BaseModel):
                 job.state = "failed"
                 if isinstance(result, Failed):
                     job.exit_code = result.code
-        elif status.running:
+        elif status.running is not None:
             job.state = "running"
-        elif status.paused:
+        elif status.paused is not None:
             job.state = "paused"
-        elif status.stashed:
+        elif status.stashed is not None:
             job.state = "cancelled"
         return job
 
@@ -113,7 +112,7 @@ class Pueue:
     storage: Path
 
     @contextmanager
-    def locked(self) -> Iterator[None]:
+    def _locked(self) -> Iterator[None]:
         # Pueue reuses numeric IDs after cleanup. Serialize label lookup and
         # actions with submission, even across overlapping frontend processes.
         with (self.storage / "queue.lock").open("a") as lock:
@@ -133,11 +132,17 @@ class Pueue:
 
     def tasks(self) -> dict[UUID, Task]:
         state = State.model_validate_json(self.command("status", "--json"))
-        return {
-            UUID(task.label.removeprefix("mcp-")): task
-            for task in state.tasks.values()
-            if task.label and task.label.startswith("mcp-")
-        }
+        tasks = {}
+        for task in state.tasks.values():
+            if not task.label or not task.label.startswith("mcp-"):
+                continue
+            try:
+                key = UUID(task.label.removeprefix("mcp-"))
+            except ValueError:
+                continue
+            if task.label == f"mcp-{key}":
+                tasks[key] = task
+        return tasks
 
     def task(self, key: UUID) -> Task:
         task = self.tasks().get(key)
@@ -146,34 +151,37 @@ class Pueue:
         return task
 
     def submit(self, argv: list[str], cwd: Path, request_id: UUID) -> Job:
-        tasks = self.tasks()
         fingerprint = hashlib.sha256(json.dumps([str(cwd), argv]).encode()).hexdigest()
         receipt = self.storage / "requests" / str(request_id)
-        # Persist before contacting the daemon. A crash in the gap must never
-        # turn a retry into a second build, even after Pueue cleans its history.
-        try:
+        with self._locked():
+            # A retry must still work after a job moves or removes its checkout.
+            if receipt.exists():
+                if receipt.read_text() != fingerprint:
+                    raise JobError("conflict", "Request ID already used for other work")
+                task = self.tasks().get(request_id)
+                if task is None:
+                    raise JobError("unknown_submission", "Check queue history before retrying")
+                return task.job(request_id)
+
+            if not cwd.is_absolute() or not cwd.is_dir():
+                raise JobError("invalid_cwd", "Expected an existing absolute directory")
+            if request_id in self.tasks():
+                raise JobError("conflict", "Request ID already exists in the queue")
+
+            # Persist before enqueueing so an interrupted submission cannot replay.
             with atomic_path(receipt, create_only=True) as temporary:
                 temporary.write_text(fingerprint)
-        except FileExistsError:
-            if receipt.read_text() != fingerprint:
-                raise JobError("conflict", "Request ID already used for other work") from None
-            if request_id not in tasks:
-                raise JobError(
-                    "unknown_submission", "Check queue history before retrying"
-                ) from None
-            return tasks[request_id].job(request_id)
-
-        self.command(
-            "add",
-            "--escape",
-            "--label",
-            f"mcp-{request_id}",
-            "--working-directory",
-            str(cwd),
-            "--",
-            *argv,
-        )
-        return self.task(request_id).job(request_id)
+            self.command(
+                "add",
+                "--escape",
+                "--label",
+                f"mcp-{request_id}",
+                "--working-directory",
+                str(cwd),
+                "--",
+                *argv,
+            )
+            return self.task(request_id).job(request_id)
 
     def jobs(self, cursor: UUID | None, limit: int) -> Jobs:
         if not 1 <= limit <= 100:
@@ -194,32 +202,24 @@ class Pueue:
         )
 
     def cancel(self, job_id: UUID) -> Job:
-        task = self.task(job_id)
-        # Stashing queued work prevents execution and keeps the label available
-        # to resolve retries. If it started while stashing, stop it below.
-        if task.job(job_id).state == "queued":
-            self.command("stash", str(task.id))
+        with self._locked():
             task = self.task(job_id)
-        if task.job(job_id).state in ("running", "paused"):
-            self.command("kill", str(task.id))
-            task = self.task(job_id)
-        return task.job(job_id)
+            # Stash to preserve the label for retries. Recheck in case the job started.
+            if task.status.queued is not None:
+                self.command("stash", str(task.id))
+                task = self.task(job_id)
+            if task.status.running is not None or task.status.paused is not None:
+                self.command("kill", str(task.id))
+                task = self.task(job_id)
+            return task.job(job_id)
 
     def output(self, job_id: UUID, offset: int, limit: int) -> Output:
-        if offset < 0 or not 1 <= limit <= PAGE_SIZE:
+        if not 0 <= offset < 2**63 or not 1 <= limit <= PAGE_SIZE:
             raise JobError("invalid_range", "Invalid log offset or page size")
-        task = self.task(job_id)
+        with self._locked():
+            task = self.task(job_id)
+            data = self._read_log(task, offset, limit)
         job = task.job(job_id)
-        path = self.storage / "task_logs" / f"{task.id}.log"
-        try:
-            with path.open("rb") as stream:
-                stream.seek(offset)
-                data = stream.read(limit + 1)
-        except FileNotFoundError:
-            if task.status.done:
-                raise JobError("expired", "Log is no longer retained") from None
-            data = b""
-
         finished = job.state in ("success", "failed", "cancelled")
         eof = finished and len(data) <= limit
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
@@ -229,3 +229,14 @@ class Pueue:
         if not consumed and len(data) > limit:
             raise JobError("invalid_range", "Page too small for the next character")
         return Output(job=job, text=text, next_offset=offset + consumed, eof=eof)
+
+    def _read_log(self, task: Task, offset: int, limit: int) -> bytes:
+        path = self.storage / "task_logs" / f"{task.id}.log"
+        try:
+            with path.open("rb") as stream:
+                stream.seek(offset)
+                return stream.read(limit + 1)
+        except FileNotFoundError:
+            if task.status.done:
+                raise JobError("expired", "Log is no longer retained") from None
+            return b""
