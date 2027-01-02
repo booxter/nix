@@ -1,3 +1,4 @@
+import argparse
 from collections.abc import Callable
 from pathlib import Path
 from subprocess import SubprocessError
@@ -193,6 +194,19 @@ def register_files(app: MCPServer, files: Files) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--http-port", type=int, help="Serve MCP on IPv4 loopback")
+    args = parser.parse_args()
     source = Generation(Path("/etc/workstation-mcp/context.json"))
     queue = Pueue(Path("/etc/workstation-pueue.yml"), Path("/var/lib/workstation-jobs"))
-    server(source, LocalRunner(), LocalFiles(), queue).run()
+    app = server(source, LocalRunner(), LocalFiles(), queue)
+    if args.http_port is None:
+        app.run()
+    else:
+        app.run(
+            transport="streamable-http",
+            host="127.0.0.1",
+            port=args.http_port,
+            stateless_http=True,
+            json_response=True,
+        )
