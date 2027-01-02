@@ -42,6 +42,12 @@ in
                   description = "Upstream URL that nginx proxies to after mTLS auth.";
                 };
 
+                scraperAddress = lib.mkOption {
+                  type = nullOr (addCheck str (import ../../../common/_lib/ipv4.nix { inherit lib; }).validIpv4);
+                  default = null;
+                  description = "Restrict access to the fleet scraper identity and its source IPv4 address.";
+                };
+
                 openFirewall = lib.mkOption {
                   type = bool;
                   default = true;
@@ -191,7 +197,23 @@ in
             ssl_client_certificate ${pkiRootCaPath};
             ssl_verify_client on;
           '';
-          locations.${endpoint.path}.proxyPass = endpoint.upstream;
+          locations =
+            if endpoint.scraperAddress == null then
+              {
+                ${endpoint.path}.proxyPass = endpoint.upstream;
+              }
+            else
+              {
+                "/".return = "404";
+                "= ${endpoint.path}" = {
+                  proxyPass = endpoint.upstream;
+                  extraConfig = ''
+                    if ($ssl_client_s_dn != "CN=${(import ../../../inventory/telemetry.nix).scraper}") { return 403; }
+                    allow ${endpoint.scraperAddress};
+                    deny all;
+                  '';
+                };
+              };
         }
       ) endpoints;
     };

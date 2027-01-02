@@ -8,5 +8,23 @@
     path = "/v1/traces";
     producers = [ "srvarr" ];
   };
-  tunnel.port = 18443;
+  scraper = "prometheus-node-scraper";
+  tunnel = {
+    port = 18443;
+    path = "/metrics";
+    jobName = "workstation-tunnel";
+    profile = "application";
+    component = "workstation-tunnel";
+    metricRelabelConfigs = [
+      {
+        action = "keep";
+        source_labels = [ "__name__" ];
+        regex = "commands_(poll_.*|queue_.*|polled_total|enqueued_total)";
+      }
+      {
+        action = "labelkeep";
+        regex = "__name__|instance|job|realm|component|scrape_profile|availability|le|error_kind|drop_reason";
+      }
+    ];
+  };
 }
