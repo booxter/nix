@@ -40,7 +40,7 @@ let
   };
   ticketTargetFor = name: host: {
     inherit name;
-    inherit (host.ssh) allowAgentForwarding;
+    allowAgentForwarding = host.trusted;
     inherit (host.ssh.ticketPolicy)
       allowX11Forwarding
       defaultTtl

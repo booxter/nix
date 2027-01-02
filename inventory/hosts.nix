@@ -10,6 +10,7 @@ let
     "nv"
     "nvws"
   ];
+  untrustedHosts = [ "zoltar" ];
   prometheusEndpointInventory.beast.jellyfin = {
     port = 9594;
     path = "/metrics";
@@ -63,6 +64,7 @@ let
     );
   hostFor = platform: system: name: path: {
     inherit platform system;
+    trusted = !builtins.elem name untrustedHosts;
     observability.prometheusEndpoints = prometheusEndpointInventory.${name} or { };
     realm = if builtins.elem name workHosts then "work" else "home";
     site = "home";
@@ -70,7 +72,6 @@ let
       userEnvironmentTierOverrides.${name} or (if platform == "darwin" then "workstation" else "base");
     remoteControl.vnc = vncInventory.${name} or null;
     ssh = {
-      allowAgentForwarding = name != "zoltar";
       knownHostNames = knownHostNamesFor platform name;
       operatorAuthorizedKeys = ssh.operators.${name} or [ ];
       publicHostKey = readPublicKey (path + "/ssh_host_ed25519_key.pub");
