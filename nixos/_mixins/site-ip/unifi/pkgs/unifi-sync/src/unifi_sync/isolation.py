@@ -94,12 +94,26 @@ class Change:
     path: str
     body: Payload
 
+    @property
+    def phase(self) -> str:
+        if self.path == "firewall/zones":
+            return "zone"
+        if self.path.startswith("networks"):
+            return "network"
+        if self.path.startswith("firewall/policies/ordering"):
+            return "order"
+        return "rules"
+
 
 def zones(site: Site) -> dict[str, Zone]:
     result: dict[str, Zone] = {}
     for item in site.list_all("firewall/zones"):
         zone = Zone.model_validate(item)
-        if zone.name in result:
+        if (
+            zone.name == "Agents"
+            or zone.name in result
+            or any(z.id == zone.id for z in result.values())
+        ):
             raise UnifiError(f"ambiguous zone {zone.name}")
         result[zone.name] = zone
     for name in ("Internal", "External", "Gateway"):
@@ -115,6 +129,8 @@ def network_plan(site: Site, segment: Segment, zone: Zone | None) -> list[Change
     for item in site.list_all("networks"):
         network = Network.model_validate(item)
         details = site.read(f"networks/{network.id}")
+        if details.get("id") != network.id:
+            raise UnifiError("network detail does not match inventory")
         if network.name == NETWORK:
             if (
                 owned
@@ -131,7 +147,12 @@ def network_plan(site: Site, segment: Segment, zone: Zone | None) -> list[Change
         ipv4 = details.get("ipv4Configuration")
         if isinstance(ipv4, dict):
             subnet = ip_network(f"{ipv4['hostIpAddress']}/{ipv4['prefixLength']}", strict=False)
-            if subnet.overlaps(segment.cidr):
+            additional = ipv4.get("additionalHostIpSubnets", [])
+            if not isinstance(additional, list):
+                raise UnifiError("invalid additional subnets")
+            if subnet.overlaps(segment.cidr) or any(
+                ip_network(str(value), strict=False).overlaps(segment.cidr) for value in additional
+            ):
                 raise UnifiError("agent subnet already in use")
 
     if zone is None:

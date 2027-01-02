@@ -43,6 +43,29 @@ in
   imports = [ ./wireguard-dns-sync.nix ];
 
   config = lib.mkIf (config.host.network.ipController != null) {
+    # Network changes are separate from routine reservation sync.
+    environment.systemPackages = [ unifiPkgs.unifi-sync ];
+    environment.etc."unifi-sync/isolation.json".source =
+      let
+        inherit (config.host.site.networks) agents;
+        policy = import ../../../../common/_lib/agent-policy.nix { inherit (config.host) site; };
+      in
+      (pkgs.formats.json { }).generate "isolation.json" {
+        inherit (policy)
+          allowNew
+          cidr
+          dhcp
+          gateway
+          nonPublic
+          vlan
+          workstation
+          ;
+        inherit (controller) site;
+        baseUrl = controller.endpoint;
+        domain = config.host.network.lanDomain;
+        pool = agents.dhcp.range;
+      };
+
     users.users.${serviceAccount} = {
       isSystemUser = true;
       group = serviceAccount;

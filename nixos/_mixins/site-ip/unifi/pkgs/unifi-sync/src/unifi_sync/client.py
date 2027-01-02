@@ -86,7 +86,7 @@ class UnifiLegacyClient:
 
         request = urllib.request.Request(url, method=method, headers=headers, data=data)
         try:
-            with self.opener.open(request) as response:
+            with self.opener.open(request, timeout=30) as response:
                 body = response.read().decode("utf-8")
         except urllib.error.HTTPError as error:
             body = error.read().decode("utf-8", errors="replace")
@@ -196,10 +196,10 @@ class UnifiLegacyClient:
         )
 
     def list_sites(self) -> list[dict[str, Any]]:
-        return self._list_paginated("/integration/v1/sites")
+        return self.list_paginated("/integration/v1/sites")
 
     def list_dns_policies(self, site_id: str) -> list[dict[str, Any]]:
-        return self._list_paginated(
+        return self.list_paginated(
             f"/integration/v1/sites/{urllib.parse.quote(site_id, safe='')}/dns/policies"
         )
 
@@ -220,7 +220,7 @@ class UnifiLegacyClient:
             payload,
         )
 
-    def _list_paginated(self, path: str, limit: int = 200) -> list[dict[str, Any]]:
+    def list_paginated(self, path: str, limit: int = 200) -> list[dict[str, Any]]:
         offset = 0
         items: list[dict[str, Any]] = []
 
@@ -237,15 +237,19 @@ class UnifiLegacyClient:
             if not isinstance(data, list):
                 raise UnifiError(f"unexpected paginated data shape for {path}")
 
-            items.extend(item for item in data if isinstance(item, dict))
-
             count = page.get("count")
             total_count = page.get("totalCount")
-            if not isinstance(count, int) or count <= 0:
+            if (
+                not isinstance(total_count, int)
+                or count != len(data)
+                or not all(isinstance(item, dict) for item in data)
+            ):
+                raise UnifiError(f"incomplete inventory for {path}")
+            items.extend(data)
+            offset += len(data)
+            if offset == total_count:
                 break
-            if isinstance(total_count, int) and offset + count >= total_count:
-                break
-
-            offset += count
+            if not data or offset > total_count:
+                raise UnifiError(f"inconsistent inventory for {path}")
 
         return items

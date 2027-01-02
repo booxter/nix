@@ -11,6 +11,7 @@ dependencies = ["pydantic>=2"]
 
 [project.scripts]
 unifi-sync = "unifi_sync.cli:main"
+unifi-isolation = "unifi_sync.controller:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
