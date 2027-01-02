@@ -1,8 +1,13 @@
-{ config }:
+{
+  config,
+  pending ? [ ],
+}:
 let
   site = config.host.site;
   networks = builtins.attrValues site.networks;
-  tagged = builtins.foldl' (result: network: result // network.reservations) { } networks;
+  tagged = removeAttrs (builtins.foldl' (
+    result: network: result // network.reservations
+  ) { } networks) pending;
   reservations = site.lan.reservations // tagged;
   addressFor =
     hostName:

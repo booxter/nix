@@ -19,6 +19,10 @@ let
     }).config;
   config = evaluate { };
   site = import ../../common/_lib/site-network.nix { inherit config; };
+  staged = import ../../common/_lib/site-network.nix {
+    inherit config;
+    pending = [ "zoltar" ];
+  };
   valid = cfg: lib.all (check: check.assertion) cfg.assertions;
   extra = {
     vlan = 85;
@@ -59,6 +63,8 @@ assert invalid {
   };
 };
 assert site.addressFor "fana" == "192.168.13.110";
+assert !(staged.reservations ? zoltar);
+assert lib.all (record: record.domain != "zoltar.home.arpa") staged.taggedDnsRecords;
 assert site.reservations.zoltar.macAddress == "bc:24:11:84:00:10";
 assert lib.any (
   record: record.domain == "zoltar.home.arpa" && record.ipv4Address == site.addressFor "zoltar"

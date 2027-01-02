@@ -205,6 +205,23 @@ class _ReservationSynchronizer:
     clients_by_mac: dict[str, dict[str, Any]]
     selected_group: dict[str, Any] | None = None
 
+    def validate(self, reservations: list[ReservationSpec]) -> None:
+        # Check the entire inventory before writing DHCP, DNS or client state.
+        desired: dict[str, str] = {}
+        for reservation in reservations:
+            self._network(reservation)
+            address = str(reservation.fixed_ip)
+            if desired.setdefault(address, reservation.mac) != reservation.mac:
+                raise UnifiError(f"duplicate reservation for {address}")
+        for mac, client in self.clients_by_mac.items():
+            fixed = client.get("fixed_ip")
+            if (
+                isinstance(fixed, str)
+                and client.get("use_fixedip")
+                and desired.get(fixed, mac) != mac
+            ):
+                raise UnifiError(f"address {fixed} already reserved for another client")
+
     def _network(self, reservation: ReservationSpec) -> tuple[dict[str, Any], str]:
         selected = (
             next(
@@ -326,14 +343,14 @@ class _ReservationSynchronizer:
         }
 
 
-def _run(args: Arguments) -> int:
+def _run(args: Arguments, client: UnifiLegacyClient | None) -> int:
     mode, reservations = load_reservations(args)
     network_settings = build_network_settings(args)
     dns_records = None if args.no_dns_records_update else parse_records(args.dns_records_json)
     static_routes = (
         None if args.no_static_routes_update else parse_static_routes(args.static_routes_json)
     )
-    client = UnifiLegacyClient(
+    client = client or UnifiLegacyClient(
         base_url=args.base_url,
         api_key=args.api_key,
         site=args.site,
@@ -342,6 +359,14 @@ def _run(args: Arguments) -> int:
     )
     networks = client.list_networks()
     clients = client.list_known_clients()
+    synchronizer = _ReservationSynchronizer(
+        client=client,
+        args=args,
+        mode=mode,
+        networks=networks,
+        clients_by_mac=build_clients_by_mac(clients),
+    )
+    synchronizer.validate(reservations)
     dhcp_result = (
         _sync_network_settings(client, args, network_settings, reservations, networks)
         if network_settings is not None
@@ -359,13 +384,6 @@ def _run(args: Arguments) -> int:
     )
     static_routes_result = (
         _sync_static_routes(client, args, static_routes) if static_routes is not None else None
-    )
-    synchronizer = _ReservationSynchronizer(
-        client=client,
-        args=args,
-        mode=mode,
-        networks=networks,
-        clients_by_mac=build_clients_by_mac(clients),
     )
     results = [synchronizer.sync(reservation) for reservation in reservations]
     reservation_changed_count = sum(1 for result in results if result["changed"])
@@ -390,10 +408,10 @@ def _run(args: Arguments) -> int:
     return 0
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, client: UnifiLegacyClient | None = None) -> int:
     args = build_parser().parse_args(argv, namespace=Arguments())
     try:
-        return _run(args)
+        return _run(args, client)
     except UnifiError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

@@ -6,7 +6,7 @@
   reservations,
   site,
   staticRoutes,
-  webDnsRecords,
+  dnsRecords,
 }:
 let
   inherit (lan) netboot;
@@ -53,7 +53,7 @@ let
         value = record;
       })
       (
-        webDnsRecords
+        dnsRecords
         ++ [
           {
             type = "A_RECORD";

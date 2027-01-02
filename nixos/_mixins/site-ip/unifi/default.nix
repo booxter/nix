@@ -9,7 +9,10 @@ let
   unifiPkgs = import ./pkgs pkgs;
   serviceAccount = "unifi-sync";
   controller = config.host.site.lan.ipController;
-  siteNetwork = import ../../../../common/_lib/site-network.nix { inherit config; };
+  siteNetwork = import ../../../../common/_lib/site-network.nix {
+    inherit config;
+    pending = import ../../../../inventory/pending.nix;
+  };
   webDnsRecords = import ../../../_lib/fleet-web-dns-records.nix {
     fleetServices = fleetWebServices;
     inherit (siteNetwork) addressFor;
@@ -22,12 +25,11 @@ let
     name = "wg-${name}";
   }) config.host.wireguard.networks;
   environment = import ./environment.nix {
-    inherit webDnsRecords;
-    inherit (siteNetwork) addressFor;
+    dnsRecords = webDnsRecords ++ siteNetwork.taggedDnsRecords;
+    inherit (siteNetwork) addressFor reservations;
     baseUrl = controller.endpoint;
     lan = config.host.site.lan;
     lanDomain = config.host.network.lanDomain;
-    reservations = config.host.site.lan.reservations;
     inherit (controller) site;
     staticRoutes = wireguardStaticRoutes;
   };
