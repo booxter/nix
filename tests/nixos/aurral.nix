@@ -10,6 +10,7 @@ pkgs.testers.runNixOSTest {
   node.specialArgs = { inherit inputs; };
   containers.machine = {
     imports = [
+      inputs.apinix.nixosModules.default
       inputs.sops-nix.nixosModules.sops
       ../../nixos/_mixins/aurral/composition.nix
       ./lib/sops.nix
@@ -32,16 +33,6 @@ pkgs.testers.runNixOSTest {
       site.timeZone = "Etc/UTC";
       aurral = {
         storageClaim = "media";
-        settings = {
-          security.localNetworkBypass.enabled = false;
-          integrations.ticketmaster.searchRadiusMiles = 50;
-          integrations.ytdlp.priority = 45;
-          qualityProfile.cutoff = "flac-standard";
-        };
-        plugins.lidarr = {
-          enabled = true;
-          priority = 30;
-        };
         libraryRoots = [ "/srv/media/library/music" ];
         publicHostName = "music.example.invalid";
       };
@@ -86,6 +77,18 @@ pkgs.testers.runNixOSTest {
           ];
           listener.groups = [ "media-users" ];
         };
+      };
+    };
+
+    services.aurral.apinix = {
+      settings.server = {
+        integrations.ticketmaster.searchRadiusMiles = 50;
+        integrations.ytdlp.priority = 45;
+        qualityProfile.cutoff = "flac-standard";
+      };
+      resources.plugins.lidarr = {
+        enabled = true;
+        priority = 30;
       };
     };
 

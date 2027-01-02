@@ -1,1 +1,0 @@
-"""Declarative Aurral configuration."""

@@ -1,8 +1,14 @@
 { config, ... }:
 {
   host.aurral = {
-    settings = {
-      security.localNetworkBypass.enabled = false;
+    stateDir = "/data/.state/nixarr/aurral";
+    storageClaim = "media";
+    libraryRoots = [ "/data/media/library/music" ];
+    publicHostName = "mu.${config.host.network.publicDomain}";
+  };
+
+  services.aurral.apinix = {
+    settings.server = {
       integrations = {
         ytdlp = {
           enabled = true;
@@ -16,13 +22,9 @@
         intervalDays = 2;
       };
     };
-    plugins.lidarr = {
+    resources.plugins.lidarr = {
       enabled = true;
       priority = 30;
     };
-    stateDir = "/data/.state/nixarr/aurral";
-    storageClaim = "media";
-    libraryRoots = [ "/data/media/library/music" ];
-    publicHostName = "mu.${config.host.network.publicDomain}";
   };
 }

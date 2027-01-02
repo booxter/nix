@@ -72,7 +72,7 @@ with subtest("serves the application and reports a live backend"):
     machine.succeed(command([CURL, "--fail", "--silent", f"{AURRAL_URL}/"]))
 
 with subtest("automatically completes proxy onboarding"):
-    machine.wait_for_unit("aurral-config.service")
+    machine.wait_for_unit("multi-user.target")
     bootstrap = request("/api/health/bootstrap")
     assert bootstrap["onboardingRequired"] is False
     assert bootstrap["proxyAuthEnabled"] is True
@@ -129,7 +129,7 @@ with subtest("connects to Lidarr and repairs drift without resetting user prefer
             "capabilities": {"downloadSource": False},
         },
     )
-    machine.succeed("systemctl restart aurral-config.service")
+    machine.succeed("systemctl start apinix-aurral.service")
     check_config()
     assert request("/api/settings", user="admin")["dateTimeFormat"] == "day-first"
 
@@ -151,5 +151,5 @@ with subtest("configuration and state survive restart"):
     machine.wait_for_open_port(3001)
     assert request("/api/health/bootstrap")["onboardingRequired"] is False
     assert request("/api/auth/me", user="admin")["user"]["role"] == "admin"
-    machine.wait_for_unit("aurral-config.service")
+    assert machine.succeed("apinix-aurral-preview").strip() == "No changes"
     check_config()
