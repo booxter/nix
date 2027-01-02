@@ -15,14 +15,25 @@ let
     nextHop = addressFor route.nextHopHost;
   }) staticRoutes;
 
-  records = dnsRecords ++ [
-    {
-      type = "A_RECORD";
-      ttlSeconds = 300;
-      domain = "unifi.${lanDomain}";
-      ipv4Address = lan.gateway.address;
-    }
-  ];
+  # UniFi publishes the short reservation name across VLANs but the LAN
+  # cannot resolve its qualified name before the guest takes a lease.
+  vlanRecords = map (hostname: {
+    type = "A_RECORD";
+    ttlSeconds = 300;
+    domain = "${hostname}.${lanDomain}";
+    ipv4Address = addressFor hostname;
+  }) (builtins.attrNames (builtins.removeAttrs reservations (builtins.attrNames lan.reservations)));
+  records =
+    dnsRecords
+    ++ vlanRecords
+    ++ [
+      {
+        type = "A_RECORD";
+        ttlSeconds = 300;
+        domain = "unifi.${lanDomain}";
+        ipv4Address = lan.gateway.address;
+      }
+    ];
   recordsByDomain = builtins.listToAttrs (
     map (record: {
       name = record.domain;
