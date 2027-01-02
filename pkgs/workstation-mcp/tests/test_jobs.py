@@ -84,7 +84,7 @@ async def test_reconnect_and_cancel(queue: Pueue) -> None:
         await wait_for(client, key, "cancelled")
         again = await client.call_tool("cancel", {"id": key})
         assert again.structured_content["state"] == "cancelled"
-    metrics = (await probe(frontend(queue), queue.storage)).decode()
+    metrics = (await probe(frontend(queue), queue.storage, True)).decode()
     assert "workstation_jobs_running 0" in metrics
     assert "workstation_jobs_queued 0" in metrics
     assert "workstation_jobs_oldest_wait_seconds 0" in metrics
@@ -111,8 +111,8 @@ async def test_results_and_paging(queue: Pueue) -> None:
         rest = await client.call_tool("output", {"id": key, "offset": page["next_offset"]})
         assert rest.structured_content["text"] == "🍐$HOME"
         assert rest.structured_content["eof"]
-        metrics = (await probe(frontend(queue), queue.storage)).decode()
-        assert 'workstation_probe_success{component="queue"} 1' in metrics
+        metrics = (await probe(frontend(queue), queue.storage, True)).decode()
+        assert 'workstation_probe_success{check="queue"} 1' in metrics
         assert "workstation_jobs_running 0" in metrics
 
         await anyio.to_thread.run_sync(queue.command, "clean")

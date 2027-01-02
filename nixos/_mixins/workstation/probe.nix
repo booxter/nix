@@ -17,6 +17,7 @@ in
         command = [
           "${pkgs.workstation-mcp}/bin/workstation-probe"
           (toString cfg.mcpPort)
+          (toString cfg.healthPort)
           "${producer.directory}/workstation.prom"
         ];
         interval = "1min";

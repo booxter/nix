@@ -1,7 +1,8 @@
 import argparse
 import shutil
 import time
-from contextlib import suppress
+from contextlib import closing, suppress
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from uuid import uuid4
 
@@ -45,12 +46,22 @@ async def queue_metrics(client: Client, registry: CollectorRegistry) -> bool:
     return True
 
 
-async def probe(client: Client, logs: Path) -> bytes:
+def tunnel_ready(port: int) -> bool:
+    with closing(HTTPConnection("127.0.0.1", port, timeout=3)) as connection:
+        try:
+            connection.request("GET", "/readyz")
+            return connection.getresponse().status == 200
+        except (HTTPException, OSError):
+            return False
+
+
+async def probe(client: Client, logs: Path, ready: bool) -> bytes:
     started = time.monotonic()
     registry = CollectorRegistry()
     status = Gauge(
-        "workstation_probe_success", "Local workstation checks", ["component"], registry=registry
+        "workstation_probe_success", "Local workstation checks", ["check"], registry=registry
     )
+    status.labels("tunnel").set(ready)
     for component in COMPONENTS:
         status.labels(component).set(0)
 
@@ -102,8 +113,10 @@ async def probe(client: Client, logs: Path) -> bytes:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("port", type=int)
+    parser.add_argument("health_port", type=int)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     client = Client(f"http://127.0.0.1:{args.port}/mcp", mode="legacy")
     logs = Path("/var/lib/workstation-jobs/task_logs")
-    write_bytes_atomic(args.output, anyio.run(probe, client, logs), mode=0o644)
+    metrics = anyio.run(probe, client, logs, tunnel_ready(args.health_port))
+    write_bytes_atomic(args.output, metrics, mode=0o644)
