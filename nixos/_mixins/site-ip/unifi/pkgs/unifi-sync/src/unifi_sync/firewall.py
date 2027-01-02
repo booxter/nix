@@ -1,4 +1,5 @@
 import json
+import time
 from collections import defaultdict
 from copy import deepcopy
 from ipaddress import IPv4Address, IPv4Network
@@ -9,7 +10,16 @@ from urllib.parse import urlencode
 from pydantic import BaseModel, Field
 
 from .errors import UnifiError
-from .isolation import Change, Metadata, Payload, Segment, Site, network_plan, zones
+from .isolation import (
+    Change,
+    Metadata,
+    Payload,
+    Segment,
+    Site,
+    ZoneMembershipError,
+    network_plan,
+    zones,
+)
 
 POLICIES = "firewall/policies"
 type Pair = tuple[str, str]
@@ -281,6 +291,19 @@ def plan(site: Site, policy: Policy) -> list[Change]:
     )
 
 
+def network_readback(site: Site, policy: Policy) -> list[Change]:
+    # UniFi publishes network and zone membership separately. Allow up to
+    # ten seconds for them to agree without replaying any writes.
+    deadline = time.monotonic() + 10
+    while True:
+        try:
+            return plan(site, policy)
+        except ZoneMembershipError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(1)
+
+
 def apply(site: Site, policy: Policy, *, dry_run: bool = False) -> list[Change]:
     # Each phase requires fresh IDs and effective state from the previous one.
     pending = plan(site, policy)
@@ -296,7 +319,7 @@ def apply(site: Site, policy: Policy, *, dry_run: bool = False) -> list[Change]:
         for change in changes:
             site.write(change.method, change.path, change.body)
         applied.extend(changes)
-        pending = plan(site, policy)
+        pending = network_readback(site, policy) if phase == "network" else plan(site, policy)
         if any(change.phase in phases[: index + 1] for change in pending):
             raise UnifiError("incomplete isolation readback after " + phase)
     if pending:

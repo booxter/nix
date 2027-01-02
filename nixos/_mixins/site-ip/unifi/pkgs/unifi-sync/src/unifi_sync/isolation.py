@@ -15,6 +15,10 @@ class Site(Protocol):
     def write(self, method: str, path: str, body: Payload) -> None: ...
 
 
+class ZoneMembershipError(UnifiError):
+    pass
+
+
 class Metadata(BaseModel):
     origin: str
 
@@ -24,6 +28,12 @@ class Zone(BaseModel):
     name: str
     networkIds: list[str]
     metadata: Metadata
+
+    def verify_membership(self, network_id: str | None) -> None:
+        if self.metadata.origin != "USER_DEFINED":
+            raise UnifiError(f"unexpected zone owner for {self.name}")
+        if self.networkIds != ([network_id] if network_id else []):
+            raise ZoneMembershipError(f"unexpected zone membership for {self.name}")
 
 
 class Network(BaseModel):
@@ -165,8 +175,7 @@ def network_plan(site: Site, segment: Segment, zone: Zone | None) -> list[Change
             Change("POST", "firewall/zones", {"name": segment.zone, "networkIds": []}),
             Change("POST", "networks", desired),
         ]
-    if zone.metadata.origin != "USER_DEFINED" or zone.networkIds != ([owned.id] if owned else []):
-        raise UnifiError(f"unexpected zone membership for {segment.zone}")
+    zone.verify_membership(owned.id if owned else None)
     if not owned:
         return [Change("POST", "networks", desired)]
     if current.get("zoneId") != zone.id:

@@ -333,6 +333,24 @@ def test_filter_order_is_irrelevant_but_missing_members_are_repaired():
     assert not firewall.plan(site, policy)
 
 
+def test_zone_membership_can_lag_network_creation():
+    class DelayedMembership(Controller):
+        def write(self, method, path, body):
+            super().write(method, path, body)
+            if path == "networks":
+                self.zones[ZONE]["networkIds"] = []
+
+        def list_all(self, path):
+            result = super().list_all(path)
+            if path == "firewall/zones" and "agent" in self.networks:
+                self.zones[ZONE]["networkIds"] = ["agent"]
+            return result
+
+    site = DelayedMembership()
+    firewall.apply(site, POLICY)
+    assert not firewall.plan(site, POLICY)
+
+
 def test_acknowledged_but_missing_zone_blocks_followup_writes():
     class LostZone(Controller):
         def write(self, method, path, body):
