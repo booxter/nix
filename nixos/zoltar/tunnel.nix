@@ -10,8 +10,7 @@ in
 {
   options.host.zoltar = {
     tunnelId = lib.mkOption {
-      type = lib.types.nullOr (lib.types.strMatching "tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}");
-      default = null;
+      type = lib.types.strMatching "tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}";
     };
     runtimeKeyFile = lib.mkOption {
       type = lib.types.strMatching "/run/.+";
@@ -23,7 +22,7 @@ in
     };
   };
 
-  config.systemd.services.zoltar-tunnel = lib.mkIf (cfg.tunnelId != null) {
+  config.systemd.services.zoltar-tunnel = {
     wantedBy = [ "multi-user.target" ];
     wants = [
       "network-online.target"

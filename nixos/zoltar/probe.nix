@@ -11,7 +11,7 @@ let
 in
 {
   host.observability.nodeExporter.textfile.periodicProducers.zoltar-probe =
-    lib.mkIf (observability.enable && cfg.tunnelId != null)
+    lib.mkIf observability.enable
       {
         description = "Check local Zoltar tools";
         command = [

@@ -1,7 +1,4 @@
 { config, lib, ... }:
-let
-  enrolled = config.host.zoltar.tunnelId != null;
-in
 {
   imports = [
     ./identities.nix
@@ -37,11 +34,9 @@ in
     };
   };
 
-  systemd.services.zoltar-mcp.wantedBy = lib.mkIf (!enrolled) (lib.mkForce [ ]);
+  host.zoltar.tunnelId = "tunnel_6b383626abf481918292326b8892ee8a";
   host.zoltar.runtimeKeyFile = config.sops.secrets.zoltar-tunnel.path;
-  sops.secrets.zoltar-tunnel = lib.mkIf enrolled {
-    restartUnits = [ "zoltar-tunnel.service" ];
-  };
+  sops.secrets.zoltar-tunnel.restartUnits = [ "zoltar-tunnel.service" ];
 
   host.proxmox.guest = {
     cores = 8;
