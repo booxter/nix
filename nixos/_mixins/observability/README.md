@@ -14,3 +14,9 @@ Renew them with the fleet PKI workflow and deploy the updated SOPS
 material before expiry. The receiver checks the CA, validity and allowed
 subject on each new TLS connection. Labels inside a batch remain producer
 claims. Do not use them to authorize access or attribute security events.
+
+Each listener accepts up to 4 MiB per request and 10 requests per second
+per certificate subject, with a burst of 40 excess requests. Renewal
+shares the same allowance. A 429 indicates throttling. A 413 requires
+smaller batches. These limits apply to wire traffic. Compressed data can
+expand further at the receiver.

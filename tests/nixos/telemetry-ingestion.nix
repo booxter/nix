@@ -131,5 +131,18 @@ pkgs.testers.runNixOSTest {
     batch = {"resourceSpans": [{"scopeSpans": [{"spans": [span]}]}]}
     assert request(11443, trace, "traces", data=batch) == 200
     receiver.wait_until_succeeds(f"curl -fsS -H 'Accept: application/json' http://127.0.0.1:3200/api/traces/{trace_id} | grep fixture")
+
+    for port, path, role in [(10443, push, "logs"), (11443, trace, "traces")]:
+        client = (
+            f"curl -sS --cacert ${pki}/ca.crt --connect-to ingest.test:{port}:receiver:{port} "
+            f"--cert ${pki}/{role}.crt --key ${pki}/{role}.key "
+            "-H 'Content-Type: application/json' -w '%{http_code} ' "
+        )
+        url = f"https://ingest.test:{port}{path}"
+        producer.succeed("truncate -s 4194305 /tmp/large")
+        assert int(producer.succeed(client + "-o /dev/null --data-binary @/tmp/large " + url)) == 413
+        # Use a single curl process so process startup cannot throttle the burst.
+        statuses = producer.succeed(client + "--parallel -d '{}' " + " ".join([url + " -o /dev/null"] * 120))
+        assert "429" in statuses.split(), statuses
   '';
 }
