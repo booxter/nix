@@ -4,7 +4,7 @@ from math import lcm
 from maintenance_planner.models import DAY, DAYS, Fleet, Start, StartTimes, Task, minutes
 
 
-def _start(task: Task, slot: Start) -> int:
+def window_start(task: Task, slot: Start) -> tuple[int, int]:
     slot.check_period(task.period)
     day = 0 if slot.weekday is None else (slot.week or 0) * 7 + DAYS.index(slot.weekday)
     clock = slot.minutes
@@ -12,12 +12,17 @@ def _start(task: Task, slot: Start) -> int:
     if clock < minutes(task.window.start):
         day = (day - 1) % task.period
         clock += DAY
+    return day, clock
+
+
+def _start(task: Task, slot: Start) -> int:
+    day, clock = window_start(task, slot)
     if (
         DAYS[day % 7] not in task.window.weekdays
         or clock + task.reserved_minutes > task.window.finish
     ):
         raise ValueError(f"{task.name} outside window at {slot.calendar}")
-    return clock if task.daily else day * DAY + clock
+    return day * DAY + clock
 
 
 def _runs(task: Task, start: int, horizon: int) -> dict[int, int]:

@@ -4,7 +4,7 @@ from itertools import combinations
 from math import gcd, lcm
 
 from maintenance_planner.models import DAY, DAYS, Fleet, Schedule, Start, StartTimes, Task, minutes
-from maintenance_planner.validation import validate
+from maintenance_planner.validation import validate, window_start
 from ortools.sat.python import cp_model as cp
 
 
@@ -60,7 +60,9 @@ def _distance(model: cp.CpModel, a: Placement, b: Placement) -> tuple[cp.LinearE
     return forward, period
 
 
-def _constraints(model: cp.CpModel, jobs: dict[str, Placement]) -> dict[int, str]:
+def _constraints(
+    model: cp.CpModel, jobs: dict[str, Placement], moves: list[cp.IntVar]
+) -> dict[int, str]:
     reasons: dict[int, str] = {}
 
     def require(reason: str) -> cp.IntVar:
@@ -83,13 +85,17 @@ def _constraints(model: cp.CpModel, jobs: dict[str, Placement]) -> dict[int, str
             for constraint in constraints:
                 constraint.only_enforce_if(required)
 
-    _resources(model, jobs, require)
+    overlaps, gaps, horizon = _resources(model, jobs, require)
+    # One move outweighs all overlaps, and one overlap outweighs all spacing gains.
+    weight = len(gaps) * (horizon // 2) + 1
+    penalties = (len(overlaps) + 1) * sum(moves) + sum(overlaps)
+    model.minimize(weight * penalties - sum(gaps))
     return reasons
 
 
 def _resources(
     model: cp.CpModel, jobs: dict[str, Placement], require: Callable[[str], cp.IntVar]
-) -> None:
+) -> tuple[list[cp.IntVar], list[cp.IntVar], int]:
     horizon = lcm(7, *(job.task.period for job in jobs.values())) * DAY
     overlaps: list[cp.IntVar] = []
     gaps: dict[str, cp.IntVar] = {}
@@ -118,9 +124,23 @@ def _resources(
             overlaps.append(overlap)
             separate.only_enforce_if(~overlap)
 
-    # One fewer overlapping pair outweighs every possible gain in spacing.
-    weight = len(gaps) * (horizon // 2) + 1
-    model.minimize(weight * sum(overlaps) - sum(gaps.values()))
+    return overlaps, list(gaps.values()), horizon
+
+
+def _moves(model: cp.CpModel, jobs: dict[str, Placement]) -> list[cp.IntVar]:
+    moves: list[cp.IntVar] = []
+    for job in jobs.values():
+        if job.previous is None:
+            continue
+        day, clock = window_start(job.task, job.previous)
+        previous = day * DAY + clock
+        moved: cp.IntVar = model.new_bool_var(f"{job.task.name}.moved")
+        keep: cp.Constraint = model.add(job.start == previous)
+        change: cp.Constraint = model.add(job.start != previous)
+        keep.only_enforce_if(~moved)
+        change.only_enforce_if(moved)
+        moves.append(moved)
+    return moves
 
 
 def solve(fleet: Fleet, current: Schedule | None = None) -> StartTimes:
@@ -134,7 +154,8 @@ def solve(fleet: Fleet, current: Schedule | None = None) -> StartTimes:
             previous = slot.start
         jobs[key] = _place(model, task, previous)
 
-    reasons = _constraints(model, jobs)
+    moves = _moves(model, jobs)
+    reasons = _constraints(model, jobs, moves)
     solver = cp.CpSolver()
     solver.parameters.num_workers = 1
     # Bound optimization by solver work rather than machine speed.
@@ -144,7 +165,17 @@ def solve(fleet: Fleet, current: Schedule | None = None) -> StartTimes:
     # Rephasing produced different placements on Darwin and Linux even
     # with one worker and the same deterministic work budget.
     solver.parameters.polarity_rephase_increment = 0
-    status = solver.solve(model)
+
+    # A bounded optimization can stop before finding a zero-move solution.
+    # Relax the old starts only after proving they cannot all be kept.
+    if moves:
+        fixed = model.clone()
+        fixed.add(sum(moves) == 0)
+        status = solver.solve(fixed)
+        if status == cp.INFEASIBLE:
+            status = solver.solve(model)
+    else:
+        status = solver.solve(model)
     if status == cp.INFEASIBLE:
         causes = solver.sufficient_assumptions_for_infeasibility()
         raise Infeasible("; ".join(reasons[index] for index in causes))
