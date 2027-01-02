@@ -1,2 +1,2 @@
-# Keep staged guests out of provisioning and monitoring until enrollment.
+# Keep staged guests out of UniFi sync and monitoring until enrollment.
 [ "zoltar" ]
