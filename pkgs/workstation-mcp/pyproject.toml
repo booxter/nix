@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "workstation-mcp"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = ["mcp>=2", "pydantic>=2"]
+
+[project.scripts]
+workstation-mcp = "workstation_mcp:main"
+
+[tool.pytest.ini_options]
+addopts = "-q --cov=workstation_mcp --cov-report=term-missing --cov-fail-under=90"
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true

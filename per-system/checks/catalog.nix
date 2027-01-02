@@ -83,6 +83,7 @@ let
         ssh-device
         ssh-ticket
         ssh-ticket-yubikey
+        workstation-mcp
         ;
       check-commit-message = pkgs.callPackage ../../hm/_mixins/dev/scm/pkgs/check-commit-message { };
       hardware-signing = import ./hardware-signing.nix { inherit pkgs; };

@@ -37,6 +37,8 @@ in
 
   codex-mcp-login = pkgs.callPackage ./codex-mcp-login { };
 
+  workstation-mcp = pkgs.callPackage ./workstation-mcp { };
+
   codex-launcher = pkgs.callPackage ./codex-launcher { };
 
   firefox-devtools-mcp = pkgs.callPackage ./firefox-devtools-mcp { };
