@@ -5,7 +5,8 @@
   executable,
 }:
 let
-  hash = builtins.hashString "sha256" (builtins.toJSON environment);
+  # The executable derives firewall rules from the inventory.
+  hash = builtins.hashString "sha256" (builtins.toJSON { inherit environment executable; });
   systemctl = "${systemd}/bin/systemctl";
 in
 {
