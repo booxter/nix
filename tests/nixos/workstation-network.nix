@@ -1,6 +1,18 @@
 { inputs, pkgs, ... }:
 let
   inherit (pkgs) lib;
+  python = pkgs.python3.withPackages (p: [ p.mcp ]);
+  requestCanary = pkgs.writeText "request-canary.py" ''
+    import asyncio
+    from mcp import Client
+
+    async def main():
+        async with Client("http://127.0.0.1:8000/mcp", mode="legacy") as client:
+            result = await client.call_tool("exec", {"cwd": "/tmp", "argv": ["echo", "private-shell-canary"]})
+            assert result.structured_content["stdout"] == "private-shell-canary\n"
+
+    asyncio.run(main())
+  '';
   site =
     (lib.evalModules {
       modules = [
@@ -158,6 +170,9 @@ pkgs.testers.runNixOSTest {
     };
   };
   testScript = ''
+    import json
+    import shlex
+
     start_all()
     for machine in machines:
         machine.wait_for_unit("multi-user.target")
@@ -197,8 +212,14 @@ pkgs.testers.runNixOSTest {
     verify()
     agent.succeed("nft flush ruleset", "test -z \"$(nft list ruleset)\"")
     verify()
-    agent.succeed("logger routed-delivery-canary")
-    query = "curl -fsSG http://127.0.0.1:3100/loki/api/v1/query_range --data-urlencode 'query={host=\"agent\"} |= \"routed-delivery-canary\"'"
-    fana.wait_until_succeeds(query + " | grep -F 'routed-delivery-canary'", timeout=90)
+    def logs(pattern):
+        selector = '{host="agent"} |~ ' + json.dumps(pattern)
+        return "curl -fsSG http://127.0.0.1:3100/loki/api/v1/query_range --data-urlencode " + shlex.quote("query=" + selector)
+
+    agent.succeed("${python}/bin/python ${requestCanary}", "logger routed-delivery-canary")
+    fana.wait_until_succeeds(logs("routed-delivery-canary") + " | grep -F routed-delivery-canary", timeout=90)
+    fana.wait_until_succeeds(logs("POST /mcp") + " | grep -F 'POST /mcp'", timeout=90)
+    private = json.loads(fana.succeed(logs("private-shell-canary|first-key")))
+    assert private["data"]["result"] == []
   '';
 }
