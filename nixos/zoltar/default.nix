@@ -43,10 +43,4 @@
     memoryGiB = 16;
     diskGiB = 150;
   };
-
-  # A trusted operator transfers closures over inbound SSH.
-  host.autoUpgrade.claims.zoltar = {
-    switch.cadence = "never";
-    reboot.cadence = "never";
-  };
 }
