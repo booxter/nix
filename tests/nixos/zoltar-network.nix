@@ -21,6 +21,15 @@ let
       ];
     }).config.host.site;
   atticServers = import ../../inventory/attic.nix { inherit lib; };
+  cache = atticServers.beast.caches.github;
+  cacheHost = lib.removePrefix "https://" cache.endpoint;
+  cachePki = import ./lib/tls-pki.nix {
+    inherit pkgs;
+    serverName = cacheHost;
+  };
+  cachePath = pkgs.runCommand "public-substitute" { } ''
+    echo cached > "$out"
+  '';
   policy = import ../../inventory/firewall.nix { inherit atticServers site; };
   inherit (site.networks) agents;
   monitor = site.lan.reservations.fana.address;
@@ -61,7 +70,7 @@ let
       serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP6-LISTEN:${port},ipv6only=0,reuseaddr,fork EXEC:${pkgs.coreutils}/bin/cat";
     });
   lanGateway = site.lan.gateway.address;
-  admin = site.lan.reservations.frame.address;
+  admin = site.lan.reservations.beast.address;
   public = "11.0.0.2";
   interface = address: prefixLength: { ipv4.addresses = [ { inherit address prefixLength; } ]; };
   host = vlan: address: prefix: via: {
@@ -128,8 +137,33 @@ pkgs.testers.runNixOSTest {
         };
       };
     };
-    operator = host 1 admin 16 lanGateway // {
+    operator = {
+      imports = [ (host 1 admin 16 lanGateway) ];
       systemd.services = listeners [ 443 ];
+      virtualisation.additionalPaths = [ cachePath ];
+      environment.systemPackages = [ pkgs.attic-client ];
+      services.atticd = {
+        enable = true;
+        package = pkgs.attic-server-gc;
+        environmentFile = pkgs.writeText "atticd-test.env" ''
+          ATTIC_SERVER_TOKEN_HS256_SECRET_BASE64=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        '';
+        settings.listen = "127.0.0.1:8082";
+      };
+      services.nginx = {
+        enable = true;
+        recommendedProxySettings = true;
+        virtualHosts.reader =
+          import ../../common/_mixins/attic/reader.nix {
+            hostName = cacheHost;
+            port = cache.readOnlyPort;
+            upstream = "http://127.0.0.1:8082";
+          }
+          // {
+            sslCertificate = "${cachePki}/server.crt";
+            sslCertificateKey = "${cachePki}/server.key";
+          };
+      };
     };
     fana = host 1 monitor 16 lanGateway // {
       imports = [
@@ -159,6 +193,8 @@ pkgs.testers.runNixOSTest {
       config = {
         virtualisation.memorySize = 2048;
         services.openssh.enable = true;
+        networking.hosts.${admin} = [ cacheHost ];
+        security.pki.certificateFiles = [ "${cachePki}/ca.crt" ];
         networking.firewall.enable = true;
         services.avahi.settings.server.host-name = "agent";
         host.observability.loki.client = {
@@ -191,6 +227,33 @@ pkgs.testers.runNixOSTest {
 
     def connect(address, port):
         return f"nc -zw2 {address} {port}"
+
+    with subtest("Zoltar can pull signed substitutes only from the public cache"):
+        operator.wait_for_open_port(8082)
+        operator.wait_for_unit("nginx")
+        operator.succeed(
+            "cd /tmp && attic login local http://127.0.0.1:8082 "
+            "$(atticd-atticadm make-token --sub test --validity '5 minutes' "
+            "--pull '*' --push '*' --create-cache '*')",
+            "attic cache create github --public",
+            "attic cache create default --public",
+            "curl -fsS http://127.0.0.1:8082/default/nix-cache-info",
+            "attic push github ${cachePath}",
+        )
+        metadata = operator.succeed("curl -fsS http://127.0.0.1:8082/_api/v1/cache-config/github")
+        key = json.loads(metadata)["public_key"]
+        reader = "${cache.endpoint}:${toString cache.readOnlyPort}"
+        fetch = f"nix-store --store /tmp/client --option substituters {reader}/github --realise ${cachePath}"
+        agent.fail(fetch)
+        agent.succeed(f"{fetch} --option trusted-public-keys {shlex.quote(key)}")
+        assert agent.succeed("cat /tmp/client${cachePath}").strip() == "cached"
+
+        agent.succeed(f"curl -fsSI {reader}/github/nix-cache-info")
+        agent.fail(f"curl -fsS {reader}/default/nix-cache-info")
+        agent.fail(f"curl -fsS {reader}/_api/v1/cache-config/github")
+        agent.fail(f"curl -fsS -H 'Host: attic.home.arpa' {reader}/github/nix-cache-info")
+        status = agent.succeed(f"curl -sS -o /dev/null -w '%{{http_code}}' -X PUT {reader}/github/nix-cache-info")
+        assert status.strip() == "403"
 
     def verify():
         operator.succeed("ssh-keyscan -T 4 -t ed25519 ${zoltar} | grep ssh-ed25519")
