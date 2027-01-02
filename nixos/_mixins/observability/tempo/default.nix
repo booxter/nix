@@ -21,13 +21,7 @@
     ];
 
     # Only ingestion is exposed remotely; Grafana queries Tempo over loopback.
-    host.web.services.tempo = {
-      upstream = "http://127.0.0.1:4319";
-      internal.locationExtraConfig = ''
-        client_max_body_size 4m;
-        proxy_request_buffering off;
-      '';
-    };
+    host.web.services.tempo.upstream = "http://127.0.0.1:4319";
 
     systemd.services.tempo = {
       environment.GOMEMLIMIT = "3GiB";

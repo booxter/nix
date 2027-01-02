@@ -51,7 +51,7 @@ pkgs.testers.runNixOSTest {
     producer.wait_for_unit("multi-user.target")
     for port in [3100, 3200]:
         receiver.wait_until_succeeds(f"curl -fsS http://127.0.0.1:{port}/ready", timeout=120)
-    for port in [3100, 3200, 4319, 9095, 9096]:
+    for port in [443, 3100, 3200, 4319, 9095, 9096]:
         producer.fail(f"nc -zw2 receiver {port}")
 
     def request(port, path, role, method="POST", data=None):

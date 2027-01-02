@@ -22,46 +22,35 @@ let
     }
     limit_req_zone $ssl_client_s_dn zone=${name}_writers:1m rate=10r/s;
   '';
-  listener =
-    name: service:
-    let
-      existing = config.services.nginx.virtualHosts."internal-https-${name}";
-    in
-    lib.nameValuePair "ingest-${name}" {
-      inherit (existing) serverName sslCertificate sslCertificateKey;
-      onlySSL = true;
-      listen = [
-        {
-          addr = "0.0.0.0";
-          inherit (service) port;
-          ssl = true;
-        }
-      ];
-      extraConfig = ''
-        ssl_client_certificate ${config.host.pki.authority.rootCaCertificate};
-        ssl_verify_client on;
-        client_max_body_size 4m;
-        access_log off;
+  ingestion = name: service: {
+    internal = {
+      path = "= ${service.path}";
+      proxyWebsockets = false;
+      locationExtraConfig = ''
+        if ($allow_${name} = 0) { return 403; }
+        if ($request_method != POST) { return 405; }
+        if ($request_uri != "${service.path}") { return 404; }
+        limit_req zone=${name}_writers burst=40 nodelay;
+        limit_req_status 429;
       '';
-      locations."/".return = "404";
-      locations."= ${service.path}" = {
-        proxyPass = config.host.web.services.${name}.upstream + service.path;
-        extraConfig = ''
-          if ($allow_${name} = 0) { return 403; }
-          if ($request_method != POST) { return 405; }
-          if ($request_uri != "${service.path}") { return 404; }
-          limit_req zone=${name}_writers burst=40 nodelay;
-          limit_req_status 429;
-        '';
-      };
     };
+  };
 in
 {
   config = lib.mkIf (config.host.observability.server != null) {
-    networking.firewall.allowedTCPPorts = map (service: service.port) (builtins.attrValues services);
+    host.web.services = lib.mapAttrs ingestion services;
     services.nginx = {
       appendHttpConfig = lib.concatStringsSep "\n" (lib.mapAttrsToList access services);
-      virtualHosts = lib.mapAttrs' listener services;
+      virtualHosts = lib.mapAttrs' (
+        name: _:
+        lib.nameValuePair "internal-https-${name}" {
+          extraConfig = ''
+            client_max_body_size 4m;
+            access_log off;
+          '';
+          locations."/".return = "404";
+        }
+      ) services;
     };
   };
 }
