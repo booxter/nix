@@ -11,75 +11,60 @@ INVENTORY = [
 ]
 
 
-def comprehensive_args():
-    return [
-        "--base-url",
-        "https://unifi",
-        "--api-key",
-        "secret",
-        "--inventory-json",
-        json.dumps(INVENTORY),
-        "--dhcp-range-json",
-        json.dumps({"start": "192.168.1.100", "end": "192.168.1.200"}),
-        "--domain-name",
-        "home.arpa",
-        "--domain-search-json",
-        json.dumps(["home.arpa"]),
-        "--domain-search-option-json",
-        json.dumps(
-            {
+def inventory(reservations):
+    return {
+        "baseUrl": "https://unifi",
+        "site": "default",
+        "reservations": reservations,
+        "dhcp": {
+            "range": {"start": "192.168.1.100", "end": "192.168.1.200"},
+            "domainName": "home.arpa",
+            "domainSearch": ["home.arpa"],
+            "domainSearchOption": {
                 "code": 119,
                 "name": "DomainSearch",
                 "type": "text",
                 "signed": False,
                 "encoding": "text",
-            }
-        ),
-        "--classless-static-routes-json",
-        json.dumps([{"destination": "10.0.0.0/8", "nextHop": "192.168.1.1"}]),
-        "--classless-static-routes-option-json",
-        json.dumps(
-            {
+            },
+            "classlessStaticRoutes": [{"destination": "10.0.0.0/8", "nextHop": "192.168.1.1"}],
+            "classlessStaticRoutesOption": {
                 "code": 121,
                 "name": "ClasslessStaticRoutes",
                 "type": "text",
                 "signed": False,
                 "encoding": "text",
+            },
+            "tftpServer": "192.168.1.10",
+            "bootfile": "netboot.xyz.efi",
+        },
+        "dnsRecords": [
+            {
+                "type": "A_RECORD",
+                "domain": "router.home.arpa",
+                "ttlSeconds": 60,
+                "ipv4Address": "192.168.1.1",
+            },
+            {
+                "type": "CNAME_RECORD",
+                "domain": "gateway.home.arpa",
+                "ttlSeconds": 60,
+                "targetDomain": "router.home.arpa",
+            },
+        ],
+        "staticRoutes": [
+            {
+                "name": "private",
+                "destination": "10.0.0.0/8",
+                "nextHop": "192.168.1.1",
+                "distance": 1,
             }
-        ),
-        "--tftp-server",
-        "192.168.1.10",
-        "--bootfile",
-        "netboot.xyz.efi",
-        "--dns-records-json",
-        json.dumps(
-            [
-                {
-                    "type": "A_RECORD",
-                    "domain": "router.home.arpa",
-                    "ttlSeconds": 60,
-                    "ipv4Address": "192.168.1.1",
-                },
-                {
-                    "type": "CNAME_RECORD",
-                    "domain": "gateway.home.arpa",
-                    "ttlSeconds": 60,
-                    "targetDomain": "router.home.arpa",
-                },
-            ]
-        ),
-        "--static-routes-json",
-        json.dumps(
-            [
-                {
-                    "name": "private",
-                    "destination": "10.0.0.0/8",
-                    "nextHop": "192.168.1.1",
-                    "distance": 1,
-                }
-            ]
-        ),
-    ]
+        ],
+    }
+
+
+def args_for(config):
+    return ["--inventory-json", json.dumps(config)]
 
 
 class ComprehensiveFakeClient:
@@ -191,7 +176,7 @@ class ComprehensiveFakeClient:
 
 
 def test_main_applies_comprehensive_inventory_plan(capsys):
-    assert cli.main(comprehensive_args(), client=ComprehensiveFakeClient()) == 0
+    assert cli.main(args_for(inventory(INVENTORY)), client=ComprehensiveFakeClient()) == 0
 
     summary = json.loads(capsys.readouterr().out)
     assert summary["mode"] == "inventory"
@@ -220,10 +205,8 @@ class TaggedSite(ComprehensiveFakeClient):
 
 
 def tagged_args():
-    args = comprehensive_args()
     agent = {"hostname": "zoltar", "mac": "bc:24:11:84:00:10", "ip": "10.84.0.10"}
-    args[args.index("--inventory-json") + 1] = json.dumps([agent, *INVENTORY])
-    return args
+    return args_for(inventory([agent, *INVENTORY]))
 
 
 def test_reservations_choose_subnets_independently_of_lan_dhcp(capsys):
@@ -263,20 +246,8 @@ class MissingClientFake(ComprehensiveFakeClient):
 
 
 def test_main_dry_run_plans_missing_inventory_client(capsys):
-    args = [
-        "--base-url",
-        "https://unifi",
-        "--api-key",
-        "secret",
-        "--inventory-json",
-        json.dumps(INVENTORY),
-        "--dry-run",
-        "--no-dhcp-range-update",
-        "--no-classless-static-routes-update",
-        "--no-netboot-update",
-        "--no-dns-records-update",
-        "--no-static-routes-update",
-    ]
+    config = {"baseUrl": "https://unifi", "site": "default", "reservations": INVENTORY}
+    args = [*args_for(config), "--dry-run"]
 
     assert cli.main(args, client=MissingClientFake()) == 0
 
@@ -287,6 +258,5 @@ def test_main_dry_run_plans_missing_inventory_client(capsys):
 
 
 def test_main_reports_validation_errors(capsys):
-    assert cli.main(["--base-url", "https://unifi", "--api-key", "secret"]) == 1
-
-    assert "missing inventory reservations" in capsys.readouterr().err
+    assert cli.main([]) == 1
+    assert "missing inventory" in capsys.readouterr().err

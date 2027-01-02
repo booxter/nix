@@ -9,10 +9,8 @@ let
   unifiPkgs = import ./pkgs pkgs;
   serviceAccount = "unifi-sync";
   controller = config.host.site.lan.ipController;
-  siteNetwork = import ../../../../common/_lib/site-network.nix {
-    inherit config;
-    pending = import ../../../../inventory/pending.nix;
-  };
+  siteNetwork = import ../../../../common/_lib/site-network.nix { inherit config; };
+  policy = import ../../../../common/_lib/agent-policy.nix { inherit (config.host) site; };
   webDnsRecords = import ../../../_lib/fleet-web-dns-records.nix {
     fleetServices = fleetWebServices;
     inherit (siteNetwork) addressFor;
@@ -25,6 +23,19 @@ let
     name = "wg-${name}";
   }) config.host.wireguard.networks;
   environment = import ./environment.nix {
+    agentNetwork = {
+      inherit (policy)
+        allowNew
+        cidr
+        dhcp
+        gateway
+        nonPublic
+        vlan
+        zoltar
+        ;
+      domain = config.host.network.lanDomain;
+      pool = config.host.site.networks.agents.dhcp.range;
+    };
     dnsRecords = webDnsRecords ++ siteNetwork.taggedDnsRecords;
     inherit (siteNetwork) addressFor reservations;
     baseUrl = controller.endpoint;
@@ -43,29 +54,6 @@ in
   imports = [ ./wireguard-dns-sync.nix ];
 
   config = lib.mkIf (config.host.network.ipController != null) {
-    # Network changes are separate from routine reservation sync.
-    environment.systemPackages = [ unifiPkgs.unifi-sync ];
-    environment.etc."unifi-sync/isolation.json".source =
-      let
-        inherit (config.host.site.networks) agents;
-        policy = import ../../../../common/_lib/agent-policy.nix { inherit (config.host) site; };
-      in
-      (pkgs.formats.json { }).generate "isolation.json" {
-        inherit (policy)
-          allowNew
-          cidr
-          dhcp
-          gateway
-          nonPublic
-          vlan
-          zoltar
-          ;
-        inherit (controller) site;
-        baseUrl = controller.endpoint;
-        domain = config.host.network.lanDomain;
-        pool = agents.dhcp.range;
-      };
-
     users.users.${serviceAccount} = {
       isSystemUser = true;
       group = serviceAccount;
@@ -96,7 +84,7 @@ in
     };
 
     systemd.services.unifi-sync = {
-      description = "Sync UniFi reservations, DHCP, DNS, and routes";
+      description = "Sync UniFi networks, firewall policies, reservations, DHCP, DNS and routes";
       wants = [
         "network-online.target"
         "sops-install-secrets.service"
@@ -129,7 +117,7 @@ in
     };
 
     systemd.timers.unifi-sync = {
-      description = "Periodically sync UniFi reservations, DHCP, DNS, and routes";
+      description = "Periodically sync UniFi site configuration";
       wantedBy = [ "timers.target" ];
       timerConfig = {
         OnBootSec = "10m";

@@ -1,8 +1,9 @@
+import json
 from copy import deepcopy
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from unifi_sync import firewall
+from unifi_sync import cli, firewall
 from unifi_sync.errors import UnifiError
 from unifi_sync.isolation import ZONE, Segment, network_plan, zones
 
@@ -126,8 +127,6 @@ def test_refuse_vlan_and_subnet_conflicts():
 POLICY = firewall.Policy.model_validate(
     {
         **SEGMENT.model_dump(),
-        "site": "default",
-        "baseUrl": "https://controller.invalid",
         "zoltar": "10.84.0.10",
         "nonPublic": ["10.0.0.0/8", "192.168.0.0/16"],
         "dhcp": {"server": 67, "client": 68},
@@ -142,6 +141,116 @@ POLICY = firewall.Policy.model_validate(
         ],
     }
 )
+
+
+class SiteClient(Controller):
+    """The same VLAN appears under different IDs in the two UniFi APIs."""
+
+    def __init__(self):
+        super().__init__()
+        self.client = {"_id": "guest", "mac": "bc:24:11:84:00:10"}
+        self.records = []
+
+    def list_sites(self):
+        return [{"id": "home", "internalReference": "default"}]
+
+    def list_paginated(self, path):
+        return self.list_all(path.removeprefix("/integration/v1/sites/home/"))
+
+    def request_json(self, method, path, body=None):
+        resource = path.removeprefix("/integration/v1/sites/home/")
+        if method == "GET":
+            return self.read(resource)
+        if resource == "networks":
+            assert self.orders["Internal", "zone"]["beforeSystemDefined"]
+        self.write(method, resource, body)
+        return None
+
+    def list_networks(self):
+        if "agent" in self.networks:
+            return [{"_id": "legacy", "ip_subnet": "10.84.0.1/24"}]
+        return []
+
+    def list_known_clients(self):
+        return [self.client.copy()]
+
+    def update_client(self, client_id, payload):
+        self.client.update(payload)
+
+    def list_dns_policies(self, site_id):
+        return self.records
+
+    def create_dns_policy(self, site_id, payload):
+        assert self.client["fixed_ip"] == payload["ipv4Address"]
+        self.records.append({"id": "record", **payload})
+
+
+def site_args():
+    config = {
+        "baseUrl": "https://controller.invalid",
+        "site": "default",
+        "agentNetwork": POLICY.model_dump(mode="json"),
+        "reservations": [{"hostname": "zoltar", "mac": "bc:24:11:84:00:10", "ip": "10.84.0.10"}],
+        "dnsRecords": [
+            {
+                "type": "A_RECORD",
+                "domain": "zoltar.home.arpa",
+                "ttlSeconds": 300,
+                "ipv4Address": "10.84.0.10",
+            }
+        ],
+    }
+    return ["--inventory-json", json.dumps(config)]
+
+
+def test_site_sync_provisions_and_reuses_the_vlan(capsys):
+    site = SiteClient()
+    assert cli.main([*site_args(), "--dry-run"], client=site) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert preview["network_changes"] and preview["reservation_changed_count"] == 1
+    assert preview["dns_records_update"]["changed_count"] == 1
+    assert ZONE not in site.zones and not site.records and "fixed_ip" not in site.client
+
+    site.deny_writes = True
+    assert cli.main(site_args(), client=site) == 1
+    assert "denied" in capsys.readouterr().err
+    assert "agent" not in site.networks and "fixed_ip" not in site.client and not site.records
+
+    site.deny_writes = False
+    assert cli.main(site_args(), client=site) == 0
+    assert site.client["network_id"] == "legacy"
+    assert site.records[0]["domain"] == "zoltar.home.arpa"
+    capsys.readouterr()
+    assert cli.main(site_args(), client=site) == 0
+    assert json.loads(capsys.readouterr().out)["changed_count"] == 0
+
+
+def test_failed_reservation_prevents_dns_publication():
+    class Denied(SiteClient):
+        def update_client(self, client_id, payload):
+            raise UnifiError("reservation denied")
+
+    site = Denied()
+    assert cli.main(site_args(), client=site) == 1
+    assert "agent" in site.networks and not site.records
+
+
+def test_missing_legacy_network_blocks_reservations_and_dns():
+    class Delayed(SiteClient):
+        def list_networks(self):
+            return []
+
+    site = Delayed()
+    assert cli.main(site_args(), client=site) == 1
+    assert "agent" in site.networks
+    assert "fixed_ip" not in site.client and not site.records
+
+
+def test_address_conflict_blocks_zone_creation():
+    site = SiteClient()
+    site.client.update(mac="bc:24:11:84:00:11", use_fixedip=True, fixed_ip="10.84.0.10")
+    assert cli.main(site_args(), client=site) == 1
+    assert ZONE not in site.zones and not site.records
 
 
 def test_firewall_before_network_and_retry():

@@ -12,17 +12,7 @@ from .models import (
     NetworkDhcpSettingsSpec,
     StaticRouteSpec,
 )
-from .parsing import (
-    _id,
-    normalize_bootfile,
-    normalize_tftp_server,
-    parse_classless_static_routes,
-    parse_classless_static_routes_option_json,
-    parse_dhcp_range,
-    parse_domain_search,
-    parse_domain_search_option_json,
-    render_classless_static_routes_option,
-)
+from .parsing import DhcpSettings, _id, render_classless_static_routes_option
 
 
 def build_network_dhcp_payload(dhcp_range: DhcpRangeSpec) -> dict[str, Any]:
@@ -33,52 +23,18 @@ def build_network_dhcp_payload(dhcp_range: DhcpRangeSpec) -> dict[str, Any]:
     }
 
 
-def build_network_settings(
-    args: Arguments,
-) -> NetworkDhcpSettingsSpec | None:
-    dhcp_range = None if args.no_dhcp_range_update else parse_dhcp_range(args.dhcp_range_json)
-    domain_name = args.domain_name.strip() or None
-    domain_search = parse_domain_search(args.domain_search_json)
-    domain_search_option = parse_domain_search_option_json(args.domain_search_option_json)
-
-    classless_static_routes = (
-        None
-        if args.no_classless_static_routes_update
-        else parse_classless_static_routes(args.classless_static_routes_json)
-    )
-    classless_static_routes_option = parse_classless_static_routes_option_json(
-        args.classless_static_routes_option_json
-    )
-
-    raw_tftp_server = None if args.no_netboot_update else (args.tftp_server.strip() or None)
-    raw_bootfile = None if args.no_netboot_update else (args.bootfile.strip() or None)
-    if (raw_tftp_server is None) != (raw_bootfile is None):
-        raise UnifiError("network boot requires both --tftp-server and --bootfile together")
-    tftp_server = normalize_tftp_server(raw_tftp_server) if raw_tftp_server is not None else None
-    bootfile = normalize_bootfile(raw_bootfile) if raw_bootfile is not None else None
-    if domain_search is not None and domain_search_option is None:
-        domain_search = None
-    if classless_static_routes is not None and classless_static_routes_option is None:
-        classless_static_routes = None
-
-    if (
-        dhcp_range is None
-        and domain_name is None
-        and domain_search is None
-        and classless_static_routes is None
-        and tftp_server is None
-    ):
-        return None
-
+def build_network_settings(args: Arguments, dhcp: DhcpSettings) -> NetworkDhcpSettingsSpec:
     return NetworkDhcpSettingsSpec(
-        dhcp_range=dhcp_range,
-        domain_name=domain_name,
-        domain_search=domain_search,
-        domain_search_option=domain_search_option,
-        classless_static_routes=classless_static_routes,
-        classless_static_routes_option=classless_static_routes_option,
-        tftp_server=tftp_server,
-        bootfile=bootfile,
+        dhcp_range=None if args.no_dhcp_range_update else dhcp.range,
+        domain_name=dhcp.domainName,
+        domain_search=dhcp.domainSearch,
+        domain_search_option=dhcp.domainSearchOption,
+        classless_static_routes=(
+            None if args.no_classless_static_routes_update else dhcp.classlessStaticRoutes
+        ),
+        classless_static_routes_option=dhcp.classlessStaticRoutesOption,
+        tftp_server=None if args.no_netboot_update else dhcp.tftpServer,
+        bootfile=None if args.no_netboot_update else dhcp.bootfile,
     )
 
 

@@ -32,8 +32,6 @@ class Dhcp(BaseModel):
 
 
 class Policy(Segment):
-    site: str
-    baseUrl: str
     allowNew: list[Flow]
     dhcp: Dhcp
     nonPublic: list[IPv4Network]
@@ -242,17 +240,24 @@ def plan(site: Site, policy: Policy) -> list[Change]:
     )
 
 
-def apply(site: Site, policy: Policy) -> None:
+def apply(site: Site, policy: Policy, *, dry_run: bool = False) -> list[Change]:
     # Each phase requires fresh IDs and effective state from the previous one.
+    pending = plan(site, policy)
+    if dry_run:
+        return pending
+
+    applied = []
     phases = ("zone", "rules", "order", "network")
     for index, phase in enumerate(phases):
+        changes = [change for change in pending if change.phase == phase]
+        if not changes:
+            continue
+        for change in changes:
+            site.write(change.method, change.path, change.body)
+        applied.extend(changes)
         pending = plan(site, policy)
-        if not pending:
-            return
-        if any(change.phase in phases[:index] for change in pending):
-            raise UnifiError("incomplete isolation readback before " + phase)
-        for change in pending:
-            if change.phase == phase:
-                site.write(change.method, change.path, change.body)
-    if plan(site, policy):
+        if any(change.phase in phases[: index + 1] for change in pending):
+            raise UnifiError("incomplete isolation readback after " + phase)
+    if pending:
         raise UnifiError("agent isolation readback failed")
+    return applied

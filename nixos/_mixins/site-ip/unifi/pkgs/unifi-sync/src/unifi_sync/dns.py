@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import ipaddress
-import json
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -46,13 +45,7 @@ def normalize_dns_name(value: str) -> str:
     return normalized
 
 
-def parse_records(raw_json: str) -> list[DnsRecordSpec] | None:
-    if not raw_json:
-        return None
-    try:
-        decoded = json.loads(raw_json)
-    except json.JSONDecodeError as error:
-        raise UnifiError(f"invalid DNS records JSON: {error}") from error
+def parse_records(decoded: object) -> list[DnsRecordSpec]:
     if not isinstance(decoded, list):
         raise UnifiError("DNS records JSON must be a list")
 
