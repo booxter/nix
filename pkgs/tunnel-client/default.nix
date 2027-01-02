@@ -1,27 +1,26 @@
 {
   lib,
-  stdenvNoCC,
-  fetchurl,
-  unzip,
+  buildGoModule,
+  fetchFromGitHub,
   python3,
   curl,
 }:
-stdenvNoCC.mkDerivation (finalAttrs: {
+buildGoModule (finalAttrs: {
   pname = "tunnel-client";
   version = "0.0.23";
-  src = fetchurl {
-    url = "https://github.com/openai/tunnel-client/releases/download/v${finalAttrs.version}/tunnel-client-v${finalAttrs.version}-linux-amd64.zip";
-    hash = "sha256-7+yUFcSlZfVp2Ty1NXgkKL9T0OyVZq+7gKNS6FJcGS8=";
+  src = fetchFromGitHub {
+    owner = "openai";
+    repo = "tunnel-client";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-TApZt1K3jn0NGGT/bgE3WkNtJZUxBvfj6V4jncyVj+c=";
   };
 
-  nativeBuildInputs = [ unzip ];
-  sourceRoot = ".";
-  dontStrip = true;
-  installPhase = ''
-    runHook preInstall
-    install -Dm755 tunnel-client "$out/bin/tunnel-client"
-    install -Dm644 -t "$out/share/doc/tunnel-client" LICENSE NOTICE *-licenses.txt
-    runHook postInstall
+  vendorHash = "sha256-XhGvIzFIJY9RLnUcK52IETfSfr9N4nFZ31G7NGGyGwk=";
+  subPackages = [ "cmd/client" ];
+  env.CGO_ENABLED = 0;
+  postInstall = ''
+    mv "$out/bin/client" "$out/bin/tunnel-client"
+    install -Dm644 -t "$out/share/doc/tunnel-client" LICENSE NOTICE
   '';
 
   doInstallCheck = true;
@@ -55,6 +54,5 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     license = lib.licenses.asl20;
     mainProgram = "tunnel-client";
     platforms = [ "x86_64-linux" ];
-    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 })
