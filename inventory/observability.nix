@@ -5,9 +5,7 @@
 }:
 let
   realms.home.prometheusServer = "fana";
-  linux = lib.filterAttrs (_: host: host.platform == "nixos" && realms ? ${host.realm}) (
-    removeAttrs hosts (import ./pending.nix)
-  );
+  linux = lib.filterAttrs (_: host: host.platform == "nixos" && realms ? ${host.realm}) hosts;
   smartctl = {
     port = 9633;
     path = "/metrics";
