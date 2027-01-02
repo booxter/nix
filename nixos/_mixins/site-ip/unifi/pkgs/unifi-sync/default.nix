@@ -11,7 +11,10 @@ python3.pkgs.buildPythonApplication {
   src = ./.;
 
   build-system = [ python3.pkgs.setuptools ];
-  dependencies = [ python3.pkgs.pydantic ];
+  dependencies = [
+    python3.pkgs.prometheus-client
+    python3.pkgs.pydantic
+  ];
 
   nativeCheckInputs = with python3.pkgs; [
     mypy

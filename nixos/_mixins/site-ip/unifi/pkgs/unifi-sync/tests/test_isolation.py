@@ -3,6 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from unifi_sync import firewall
+from unifi_sync.controller import publish, verify
 from unifi_sync.errors import UnifiError
 from unifi_sync.isolation import ZONE, Segment, network_plan, zones
 
@@ -45,6 +46,15 @@ class Controller:
         }
 
     def list_all(self, path):
+        if path == "dns/policies":
+            return [
+                {
+                    "type": "A_RECORD",
+                    "domain": "zoltar.home.arpa",
+                    "enabled": True,
+                    "ipv4Address": "10.84.0.10",
+                }
+            ]
         if path == "firewall/policies":
             return deepcopy(list(self.policies.values()))
         return deepcopy(
@@ -126,6 +136,8 @@ def test_refuse_vlan_and_subnet_conflicts():
 POLICY = firewall.Policy.model_validate(
     {
         **SEGMENT.model_dump(),
+        "hostname": "zoltar",
+        "mac": "bc:24:11:84:00:10",
         "site": "default",
         "baseUrl": "https://controller.invalid",
         "workstation": "10.84.0.10",
@@ -177,6 +189,33 @@ def test_acknowledged_but_missing_zone_blocks_followup_writes():
 
     with pytest.raises(UnifiError, match="readback"):
         firewall.apply(LostZone(), POLICY)
+
+
+def test_verification_preserves_last_success_on_drift(tmp_path):
+    site = Controller()
+    firewall.apply(site, POLICY)
+    clients = [
+        {
+            "mac": POLICY.mac,
+            "fixed_ip": str(POLICY.workstation),
+            "use_fixedip": True,
+            "network_id": "legacy-agent",
+        }
+    ]
+    legacy = [
+        {"_id": "legacy-agent", "name": "Nix Agents VLAN", "vlan": 84, "ip_subnet": "10.84.0.1/24"}
+    ]
+    assert verify(site, POLICY, clients, legacy) == set()
+    publish(tmp_path, set())
+    verified = (tmp_path / "verified.prom").read_text()
+    assert "workstation_isolation_success_seconds" in verified
+    order = site.orders["Vpn", "zone"]["beforeSystemDefined"]
+    del site.policies[order.pop()]
+    failures = verify(site, POLICY, [], legacy)
+    assert failures == {"rules", "reservation"}
+    publish(tmp_path, failures)
+    assert (tmp_path / "verified.prom").read_text() == verified
+    assert 'category="rules"} 1' in (tmp_path / "isolation.prom").read_text()
 
 
 def test_shadows_and_stale_rules_block_without_deleting_admin_policies():
