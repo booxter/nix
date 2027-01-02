@@ -68,6 +68,7 @@ func All(config Config) ([]Definition, error) {
 		{path: "Services/paperless.json", build: PaperlessOverview},
 		{path: "Services/services.json", build: ServiceProbeOverview},
 		{path: "Services/vikunja.json", build: VikunjaOverview},
+		{path: "Services/agent-workstations.json", build: AgentWorkstations},
 	}
 	for _, item := range generated {
 		model, err := item.build(config)
