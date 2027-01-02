@@ -16,7 +16,8 @@ let
     }) server.caches;
   };
   realmCandidates = lib.filterAttrs (
-    _: server: server.realm == config.host.realm
+    _: server:
+    fleetInventory.hosts.${config.networking.hostName}.trusted && server.realm == config.host.realm
   ) fleetInventory.atticServers;
   publicCandidates = lib.filterAttrs (
     _: server: server.realm != config.host.realm

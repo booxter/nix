@@ -26,6 +26,7 @@
     org = "lab";
     pki = "lab";
     srvarr = "lab";
+    zoltar = "lab";
   };
 
   nodes = {

@@ -15,7 +15,9 @@ let
     inventory = wireguard;
     inherit lib;
   };
-  observedHosts = lib.filterAttrs (_: host: builtins.hasAttr host.realm observability.realms) hosts;
+  observedHosts = lib.filterAttrs (_: host: builtins.hasAttr host.realm observability.realms) (
+    removeAttrs hosts (import ../../inventory/pending.nix)
+  );
   serverFor = host: observability.realms.${host.realm}.prometheusServer;
   isHypervisor = name: builtins.hasAttr name proxmox.nodes;
   isVirtual = name: builtins.hasAttr name proxmox.guests;

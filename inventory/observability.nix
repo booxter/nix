@@ -5,7 +5,9 @@
 }:
 let
   realms.home.prometheusServer = "fana";
-  linux = lib.filterAttrs (_: host: host.platform == "nixos" && realms ? ${host.realm}) hosts;
+  linux = lib.filterAttrs (_: host: host.platform == "nixos" && realms ? ${host.realm}) (
+    removeAttrs hosts (import ./pending.nix)
+  );
   smartctl = {
     port = 9633;
     path = "/metrics";
@@ -83,29 +85,34 @@ in
       (lib.mapAttrs (
         name: _: { inherit cgroup; } // lib.optionalAttrs (disks ? ${name}) { inherit smartctl; }
       ) linux)
-      {
-        srvarr.alloy = {
-          port = 12346;
-          path = "/metrics";
-          jobName = "alloy";
-          profile = "infrastructure";
-          component = "alloy";
-        };
-        beast.lolek = {
-          port = 9568;
-          path = "/metrics";
-          jobName = "lolek";
-          profile = "application";
-          component = "lolek";
-          service = "lolek";
-        };
-        gw.wg-home = {
-          port = 9586;
-          path = "/metrics";
-          jobName = "wireguard";
-          profile = "network";
-          component = "wireguard";
-          wireguardNetwork = "home";
-        };
-      };
+      (
+        {
+          srvarr.alloy = {
+            port = 12346;
+            path = "/metrics";
+            jobName = "alloy";
+            profile = "infrastructure";
+            component = "alloy";
+          };
+          beast.lolek = {
+            port = 9568;
+            path = "/metrics";
+            jobName = "lolek";
+            profile = "application";
+            component = "lolek";
+            service = "lolek";
+          };
+          gw.wg-home = {
+            port = 9586;
+            path = "/metrics";
+            jobName = "wireguard";
+            profile = "network";
+            component = "wireguard";
+            wireguardNetwork = "home";
+          };
+        }
+        // lib.optionalAttrs (linux ? zoltar) {
+          zoltar.workstation-tunnel = (import ./telemetry.nix).tunnel;
+        }
+      );
 }

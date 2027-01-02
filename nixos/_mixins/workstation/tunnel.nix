@@ -10,7 +10,8 @@ in
 {
   options.host.workstation = {
     tunnelId = lib.mkOption {
-      type = lib.types.strMatching "tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}";
+      type = lib.types.nullOr (lib.types.strMatching "tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}");
+      default = null;
     };
     runtimeKeyFile = lib.mkOption {
       type = lib.types.strMatching "/run/.+";
@@ -22,7 +23,7 @@ in
     };
   };
 
-  config.systemd.services.workstation-tunnel = {
+  config.systemd.services.workstation-tunnel = lib.mkIf (cfg.tunnelId != null) {
     wantedBy = [ "multi-user.target" ];
     wants = [
       "network-online.target"

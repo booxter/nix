@@ -10,8 +10,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 1,
-        "minute": 20
+        "hour": 4,
+        "minute": 40
       }
     },
     "jellyfin-language-tags-incremental": {
@@ -24,8 +24,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 0
+        "hour": 2,
+        "minute": 30
       }
     },
     "jellyfin-language-tags-refresh": {
@@ -38,7 +38,7 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 1,
+        "hour": 0,
         "minute": 0,
         "week": 0,
         "weekday": "Tue"
@@ -54,8 +54,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 6,
-        "minute": 45
+        "hour": 1,
+        "minute": 1
       }
     },
     "nix-optimise": {
@@ -69,7 +69,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 3,
-        "minute": 30
+        "minute": 10
       }
     },
     "offload-beast": {
@@ -82,8 +82,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 2,
-        "minute": 39
+        "hour": 6,
+        "minute": 30
       }
     },
     "offload-org": {
@@ -96,8 +96,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 1,
-        "minute": 10
+        "hour": 2,
+        "minute": 30
       }
     },
     "offload-pki": {
@@ -110,8 +110,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 3,
-        "minute": 50
+        "hour": 1,
+        "minute": 26
       }
     },
     "offload-srvarr": {
@@ -139,7 +139,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 7,
-        "minute": 20,
+        "minute": 0,
         "weekday": "Sun"
       }
     },
@@ -153,8 +153,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 1,
-        "minute": 50,
+        "hour": 7,
+        "minute": 40,
         "weekday": "Sun"
       }
     },
@@ -168,8 +168,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 7,
-        "minute": 0,
+        "hour": 1,
+        "minute": 36,
         "weekday": "Sun"
       }
     },
@@ -184,7 +184,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 7,
-        "minute": 40,
+        "minute": 20,
         "weekday": "Sun"
       }
     },
@@ -199,7 +199,7 @@
       "recoveryMinutes": 10,
       "start": {
         "hour": 4,
-        "minute": 35,
+        "minute": 0,
         "weekday": "Sat"
       }
     },
@@ -214,7 +214,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 1,
-        "minute": 50,
+        "minute": 36,
         "weekday": "Mon"
       }
     },
@@ -228,8 +228,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 4,
-        "minute": 5
+        "hour": 3,
+        "minute": 30
       }
     }
   },
@@ -244,8 +244,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 0
+        "hour": 6,
+        "minute": 45
       }
     },
     "nix-optimise": {
@@ -259,7 +259,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 15
+        "minute": 0
       }
     },
     "upgrade": {
@@ -274,7 +274,7 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 35,
+        "minute": 0,
         "weekday": "Mon"
       }
     }
@@ -320,8 +320,8 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 37,
-        "weekday": "Tue"
+        "minute": 0,
+        "weekday": "Thu"
       }
     }
   },
@@ -336,8 +336,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 0
+        "hour": 6,
+        "minute": 45
       }
     },
     "nix-optimise": {
@@ -351,7 +351,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 15
+        "minute": 0
       }
     },
     "upgrade": {
@@ -366,8 +366,8 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 39,
-        "weekday": "Wed"
+        "minute": 0,
+        "weekday": "Tue"
       }
     }
   },
@@ -411,8 +411,8 @@
       },
       "recoveryMinutes": 5,
       "start": {
-        "hour": 3,
-        "minute": 30
+        "hour": 5,
+        "minute": 20
       }
     }
   },
@@ -427,8 +427,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 0
+        "hour": 6,
+        "minute": 45
       }
     },
     "nix-optimise": {
@@ -441,8 +441,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 2,
-        "minute": 49
+        "hour": 0,
+        "minute": 0
       }
     },
     "upgrade": {
@@ -457,7 +457,7 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 5,
-        "minute": 17
+        "minute": 15
       }
     }
   },
@@ -486,8 +486,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 15
+        "hour": 6,
+        "minute": 40
       }
     },
     "upgrade": {
@@ -501,8 +501,8 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 4,
-        "minute": 41,
-        "weekday": "Thu"
+        "minute": 0,
+        "weekday": "Wed"
       }
     }
   },
@@ -517,8 +517,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 0
+        "hour": 6,
+        "minute": 45
       }
     },
     "nix-optimise": {
@@ -532,7 +532,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 15
+        "minute": 0
       }
     },
     "upgrade": {
@@ -546,8 +546,8 @@
       },
       "recoveryMinutes": 5,
       "start": {
-        "hour": 5,
-        "minute": 50
+        "hour": 4,
+        "minute": 40
       }
     }
   },
@@ -655,8 +655,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 1,
-        "minute": 0
+        "hour": 2,
+        "minute": 18
       }
     },
     "nix-gc": {
@@ -683,8 +683,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 6,
-        "minute": 40
+        "hour": 4,
+        "minute": 7
       }
     },
     "upgrade": {
@@ -699,7 +699,7 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 5,
-        "minute": 52
+        "minute": 55
       }
     }
   },
@@ -715,7 +715,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 1,
-        "minute": 40
+        "minute": 16
       }
     },
     "kanidm-backup": {
@@ -729,7 +729,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 0
+        "minute": 15
       }
     },
     "nix-gc": {
@@ -743,7 +743,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 10
+        "minute": 0
       }
     },
     "nix-optimise": {
@@ -756,8 +756,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 6,
-        "minute": 40
+        "hour": 0,
+        "minute": 25
       }
     },
     "pki-rotate": {
@@ -771,7 +771,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 25
+        "minute": 45
       }
     },
     "upgrade": {
@@ -785,8 +785,8 @@
       },
       "recoveryMinutes": 5,
       "start": {
-        "hour": 5,
-        "minute": 15
+        "hour": 4,
+        "minute": 45
       }
     }
   },
@@ -801,8 +801,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 0
+        "hour": 6,
+        "minute": 45
       }
     },
     "nix-optimise": {
@@ -816,7 +816,7 @@
       "recoveryMinutes": 0,
       "start": {
         "hour": 0,
-        "minute": 15
+        "minute": 0
       }
     },
     "upgrade": {
@@ -831,8 +831,8 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 35,
-        "weekday": "Sun"
+        "minute": 2,
+        "weekday": "Fri"
       }
     }
   },
@@ -847,8 +847,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 0
+        "hour": 6,
+        "minute": 45
       }
     },
     "nix-optimise": {
@@ -861,8 +861,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 6,
-        "minute": 40
+        "hour": 0,
+        "minute": 0
       }
     },
     "upgrade": {
@@ -877,8 +877,8 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 40,
-        "weekday": "Fri"
+        "minute": 4,
+        "weekday": "Sun"
       }
     }
   },
@@ -907,8 +907,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 0,
-        "minute": 15
+        "hour": 6,
+        "minute": 40
       }
     },
     "upgrade": {
@@ -923,8 +923,8 @@
       "recoveryMinutes": 5,
       "start": {
         "hour": 4,
-        "minute": 35,
-        "weekday": "Thu"
+        "minute": 0,
+        "weekday": "Wed"
       }
     }
   },
@@ -953,8 +953,8 @@
       },
       "recoveryMinutes": 0,
       "start": {
-        "hour": 5,
-        "minute": 15
+        "hour": 4,
+        "minute": 45
       }
     },
     "nix-gc": {
@@ -996,8 +996,39 @@
       },
       "recoveryMinutes": 5,
       "start": {
-        "hour": 5,
-        "minute": 54
+        "hour": 4,
+        "minute": 55
+      }
+    }
+  },
+  "zoltar": {
+    "nix-gc": {
+      "actions": [
+        "nix-gc"
+      ],
+      "durationMinutes": 15,
+      "every": {
+        "weeks": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 6,
+        "minute": 45,
+        "weekday": "Mon"
+      }
+    },
+    "nix-optimise": {
+      "actions": [
+        "nix-optimise"
+      ],
+      "durationMinutes": 20,
+      "every": {
+        "days": 1
+      },
+      "recoveryMinutes": 0,
+      "start": {
+        "hour": 0,
+        "minute": 0
       }
     }
   }
