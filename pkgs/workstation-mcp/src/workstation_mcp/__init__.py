@@ -1,6 +1,8 @@
 from collections.abc import Callable
 from pathlib import Path
+from subprocess import SubprocessError
 from typing import Protocol
+from uuid import UUID
 
 import anyio
 from mcp.server import MCPServer
@@ -8,6 +10,7 @@ from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel, ValidationError
 from workstation_mcp.commands import LocalRunner, Runner
 from workstation_mcp.files import PAGE_SIZE, FileError, Files, LocalFiles
+from workstation_mcp.jobs import JobError, Pueue, Queue
 
 MAX_CONTEXT = 64 * 1024
 
@@ -76,7 +79,26 @@ async def file_operation(cwd: str, operation: Callable[[Path], BaseModel]) -> Ca
         return failure("io_error", "File operation failed")
 
 
-def server(source: ContextSource, runner: Runner, files: Files) -> MCPServer:
+async def queue_operation(queue: Queue, operation: Callable[[], BaseModel]) -> CallToolResult:
+    def run() -> BaseModel:
+        with queue.locked():
+            return operation()
+
+    try:
+        return success(await anyio.to_thread.run_sync(run))
+    except JobError as error:
+        return failure(error.code, str(error))
+    except (OSError, SubprocessError, ValueError):
+        return failure(
+            "queue_unavailable", "Cannot confirm queue state. Reuse the same request ID."
+        )
+
+
+def valid_command(argv: list[str]) -> bool:
+    return bool(argv and argv[0]) and not any("\0" in arg for arg in argv)
+
+
+def server(source: ContextSource, runner: Runner, files: Files, queue: Queue) -> MCPServer:
     app = MCPServer("workstation")
 
     @app.tool()
@@ -105,7 +127,7 @@ def server(source: ContextSource, runner: Runner, files: Files) -> MCPServer:
         directory = Path(cwd)
         if not await valid_directory(directory):
             return failure("invalid_cwd", "Expected an existing absolute directory")
-        if not argv or not argv[0] or any("\0" in arg for arg in argv):
+        if not valid_command(argv):
             return failure("invalid_command", "Expected an executable and valid arguments")
         if not 1 <= timeout_seconds <= 600:
             return failure("invalid_timeout", "Timeout must be between 1 and 600 seconds")
@@ -119,6 +141,39 @@ def server(source: ContextSource, runner: Runner, files: Files) -> MCPServer:
         except OSError:
             return failure("execution_failed", "Cannot start command")
 
+    register_jobs(app, queue)
+    register_files(app, files)
+    return app
+
+
+def register_jobs(app: MCPServer, queue: Queue) -> None:
+    @app.tool()
+    async def submit(argv: list[str], cwd: str, request_id: UUID) -> CallToolResult:
+        """Queue argv. Supply a fresh UUID per job and reuse it if a response is lost."""
+        directory = Path(cwd)
+        if not await valid_directory(directory):
+            return failure("invalid_cwd", "Expected an existing absolute directory")
+        if not valid_command(argv):
+            return failure("invalid_command", "Expected an executable and valid arguments")
+        return await queue_operation(queue, lambda: queue.submit(argv, directory, request_id))
+
+    @app.tool()
+    async def jobs(cursor: UUID | None = None, limit: int = 25) -> CallToolResult:
+        """List retained jobs with their working directories, states and exit codes."""
+        return await queue_operation(queue, lambda: queue.jobs(cursor, limit))
+
+    @app.tool()
+    async def output(id: UUID, offset: int = 0, limit: int = PAGE_SIZE) -> CallToolResult:
+        """Read a bounded page of combined job output by byte offset."""
+        return await queue_operation(queue, lambda: queue.output(id, offset, limit))
+
+    @app.tool()
+    async def cancel(id: UUID) -> CallToolResult:
+        """Request cancellation and return the latest job state."""
+        return await queue_operation(queue, lambda: queue.cancel(id))
+
+
+def register_files(app: MCPServer, files: Files) -> None:
     @app.tool()
     async def read_file(
         path: str, cwd: str, offset: int = 0, limit: int = PAGE_SIZE
@@ -136,9 +191,8 @@ def server(source: ContextSource, runner: Runner, files: Files) -> MCPServer:
         """Apply a Git unified diff to one existing text file relative to cwd."""
         return await file_operation(cwd, lambda root: files.patch(root, patch))
 
-    return app
-
 
 def main() -> None:
     source = Generation(Path("/etc/workstation-mcp/context.json"))
-    server(source, LocalRunner(), LocalFiles()).run()
+    queue = Pueue(Path("/etc/workstation-pueue.yml"), Path("/var/lib/workstation-jobs"))
+    server(source, LocalRunner(), LocalFiles(), queue).run()

@@ -11,7 +11,17 @@ pytestmark = pytest.mark.anyio
 async def test_discovery_and_generation_switch(tmp_path: Path, client: Client) -> None:
     path = anyio.Path(tmp_path, "context.json")
     names = [tool.name for tool in (await client.list_tools()).tools]
-    assert set(names) == {"context", "exec", "read_file", "write_file", "apply_patch"}
+    assert set(names) == {
+        "context",
+        "exec",
+        "read_file",
+        "write_file",
+        "apply_patch",
+        "submit",
+        "jobs",
+        "output",
+        "cancel",
+    }
     for revision in ("first", "second"):
         config = {
             "source": "/home/agent/src",

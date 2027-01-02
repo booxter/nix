@@ -40,14 +40,17 @@ class Output:
                 self.truncated = True
 
 
+def command_environment() -> dict[str, str]:
+    allowed = ("HOME", "USER", "LOGNAME", "LANG", "PATH", "TMPDIR", "NIX_PATH", "SSL_CERT_FILE")
+    return {key: os.environ[key] for key in allowed if key in os.environ}
+
+
 class LocalRunner:
     async def run(self, argv: list[str], cwd: Path, timeout_seconds: int) -> CommandResult:
         stdout = Output()
         stderr = Output()
-        allowed = ("HOME", "USER", "LOGNAME", "LANG", "PATH", "TMPDIR", "NIX_PATH", "SSL_CERT_FILE")
-        env = {key: os.environ[key] for key in allowed if key in os.environ}
         process = await anyio.open_process(
-            argv, cwd=cwd, env=env, stdin=DEVNULL, start_new_session=True
+            argv, cwd=cwd, env=command_environment(), stdin=DEVNULL, start_new_session=True
         )
         try:
             assert process.stdout is not None and process.stderr is not None

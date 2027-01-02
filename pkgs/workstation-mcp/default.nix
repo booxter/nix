@@ -2,6 +2,7 @@
   lib,
   coreutils,
   atomicFileWrites,
+  pueue,
   python3,
   pythonRuffCheckHook,
 }:
@@ -23,10 +24,17 @@ pkgs.buildPythonApplication {
   ];
   nativeCheckInputs = [
     coreutils
+    pueue
     pkgs.mypy
     pkgs.pytestCheckHook
     pkgs.pytest-cov
     pythonRuffCheckHook
+  ];
+  makeWrapperArgs = [
+    "--prefix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [ pueue ])
   ];
   preCheck = ''
     mypy src tests

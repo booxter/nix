@@ -1,8 +1,9 @@
 # Workstation MCP
 
-Discover available tools with `tools/list`. Currently available tools are
-`context`, `exec`, `read_file`, `write_file` and `apply_patch`. Job operations
-are planned.
+Discover available tools with `tools/list`. Job operations use a dedicated
+Pueue daemon. Short commands and file operations work without it.
+Serialize operator cleanup with the queue's `queue.lock` using flock.
+Keep the `requests` directory across restarts and cleanup to prevent replay.
 
 Read `structuredContent`. Tool failures set `isError` and return a stable
 `code` and a human-readable `message`. Invalid tool names and malformed
@@ -16,9 +17,11 @@ or client timeout means a write or command did not run.
   an earlier response deadline. Return exit status, timeout,
   stdout and stderr with independent truncation flags at 64 KiB per stream.
   A nonzero exit is a command result. Never automatically retry.
-- `submit(argv, cwd, request_id)` queues work and returns a stable job ID.
+- `submit(argv, cwd, request_id)` uses a caller-generated UUID as the job ID.
   Reuse the same request ID to recover a lost response. Reject reuse for
-  different work. Disconnection leaves jobs running.
+  different work. Disconnection leaves jobs running. An `unknown_submission`
+  means the original request was recorded but its task cannot be found.
+  Check the work before choosing a new ID.
 - `jobs(cursor, limit=25)` returns up to 100 jobs per page with ID, cwd,
   state and final exit status. Pass the opaque next cursor until absent.
 - `output(id, offset=0, limit=65536)` returns a log page and next byte
