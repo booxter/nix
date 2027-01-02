@@ -20,7 +20,7 @@ in
     lib.mkIf (config.host.hm.env.roles.developer && config.host.hm.dev.opencode.enable)
       {
         enable = true;
-        context = ../context.md;
+        context = shared.workstationContext;
         inherit (shared) skills;
 
         settings = {

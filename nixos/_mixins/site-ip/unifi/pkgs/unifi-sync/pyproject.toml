@@ -5,8 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "unifi-sync"
 version = "0.1.0"
-description = "Sync inventory-backed reservations, DHCP, DNS, and routes to UniFi"
+description = "Sync UniFi networks, firewall policies, reservations, DHCP, DNS and routes"
 requires-python = ">=3.13"
+dependencies = ["pydantic>=2"]
 
 [project.scripts]
 unifi-sync = "unifi_sync.cli:main"

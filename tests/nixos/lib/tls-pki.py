@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -63,12 +64,12 @@ def issue(role: str, name: str, serial: int) -> None:
     else:
         if role == "server":
             usage = x509.ExtendedKeyUsageOID.SERVER_AUTH
-            builder = builder.add_extension(
-                x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False
-            )
         else:
             usage = x509.ExtendedKeyUsageOID.CLIENT_AUTH
 
+        builder = builder.add_extension(
+            x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False
+        )
         builder = builder.add_extension(x509.ExtendedKeyUsage([usage]), critical=False)
         Path(f"{role}.key").write_bytes(
             key.private_bytes(
@@ -86,3 +87,5 @@ issue("ca", ca_name, 1)
 issue("server", server, 2)
 if client:
     issue("client", client, 3)
+for number, (role, name) in enumerate(json.loads(os.environ["CLIENTS"]).items(), start=4):
+    issue(role, name, number)

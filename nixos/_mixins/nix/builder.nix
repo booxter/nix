@@ -11,19 +11,7 @@ in
         reboot.cadence = "weekly";
       };
       host.autoUpgrade.availabilityGroups = [ "builders" ];
-      nix.settings = {
-        auto-allocate-uids = true;
-        use-cgroups = true;
-        extra-experimental-features = [
-          "auto-allocate-uids"
-          "cgroups"
-        ];
-        extra-system-features = [
-          "devnet"
-          "uid-range"
-        ];
-        extra-sandbox-paths = [ "/dev/net" ];
-      };
+      nix.settings = import ./test-builds.nix;
       swapDevices = [
         {
           device = "/var/lib/swapfile";

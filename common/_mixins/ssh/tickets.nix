@@ -1,6 +1,7 @@
 {
   config,
   fleetInventory,
+  hostTrust,
   lib,
   ...
 }:
@@ -32,6 +33,7 @@ let
   ticketTargetType = lib.types.submodule {
     options = {
       name = lib.mkOption { type = lib.types.nonEmptyStr; };
+      allowAgentForwarding = lib.mkOption { type = lib.types.bool; };
       allowX11Forwarding = lib.mkOption { type = lib.types.bool; };
       defaultTtl = lib.mkOption { type = lib.types.nonEmptyStr; };
       maxTtl = lib.mkOption { type = lib.types.nonEmptyStr; };
@@ -39,6 +41,7 @@ let
   };
   ticketTargetFor = name: host: {
     inherit name;
+    allowAgentForwarding = hostTrust.${name};
     inherit (host.ssh.ticketPolicy)
       allowX11Forwarding
       defaultTtl

@@ -5,6 +5,17 @@ import pytest
 from atomic_file_writes import atomic_path, write_bytes_atomic, write_text_atomic
 
 
+def test_create_only_preserves_concurrent_creation(tmp_path: Path) -> None:
+    path = tmp_path / "state.txt"
+    with pytest.raises(FileExistsError), atomic_path(path, create_only=True) as first:
+        first.write_text("late")
+        with atomic_path(path, create_only=True) as second:
+            second.write_text("winner")
+
+    assert path.read_text() == "winner"
+    assert list(tmp_path.iterdir()) == [path]
+
+
 def test_creates_parent_and_file_with_explicit_mode(tmp_path: Path) -> None:
     path = tmp_path / "nested" / "state.txt"
 

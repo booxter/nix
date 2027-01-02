@@ -135,6 +135,8 @@ with subtest("remote endpoint requires a trusted client certificate"):
     ]
     for path in ("/probe", "/probe-direct"):
         machine.fail(command([*unauthenticated, f"{REMOTE_EXPORTER}{path}"]))
+        writer = ["--cert", f"{TEST_PKI}/writer.crt", "--key", f"{TEST_PKI}/writer.key"]
+        machine.fail(command([*unauthenticated, *writer, f"{REMOTE_EXPORTER}{path}"]))
 
 with subtest("Prometheus consumes blackbox probe metrics"):
     wait_for_prometheus_value('probe_success{job="blackbox-test"}', 1)

@@ -21,17 +21,15 @@ let
   };
 in
 lib.mkIf config.host.hm.env.roles.developer {
-  home.packages = with pkgs; [
-    hydra-check
-    nb
-    nh
-    nix-init
-    nix-output-monitor
-    nix-search-cli
-    nix-tree
-    nixpkgs-reviewFull
-    nr
-    nurl
-    tack
-  ];
+  home.packages =
+    (import ../portable.nix { inherit pkgs; }).nix
+    ++ (with pkgs; [
+      hydra-check
+      nb
+      nh
+      nix-init
+      nixpkgs-reviewFull
+      nr
+      tack
+    ]);
 }

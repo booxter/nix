@@ -9,9 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from codex_launcher.cli import Catalog, CodexRuntime, Preference, launch
+from codex_launcher.cli import Catalog, CodexRuntime, launch
 
-PREFERENCE = Preference("preferred-sol", "high")
+PREFERRED_MODEL = "preferred-sol"
 
 
 @dataclass
@@ -40,23 +40,13 @@ class FakeRuntime:
         self.started = True
 
 
-def test_available_model_gets_preferred_effort() -> None:
-    runtime = FakeRuntime(Catalog.model_validate({"models": [{"slug": "preferred-sol"}]}))
-
-    launch(["explain this code"], PREFERENCE, runtime)
-
-    assert runtime.started
-    assert runtime.model == "preferred-sol"
-    assert runtime.effort == "high"
-
-
 @pytest.mark.parametrize(
     "catalog", [None, Catalog(models=[]), Catalog.model_validate({"models": [{"slug": "other"}]})]
 )
 def test_unavailable_model_preserves_defaults(catalog: Catalog | None) -> None:
     runtime = FakeRuntime(catalog)
 
-    launch(["--no-alt-screen", "hello"], PREFERENCE, runtime)
+    launch(["--no-alt-screen", "hello"], PREFERRED_MODEL, runtime)
 
     assert runtime.started
     assert runtime.model == "workspace-sol"
@@ -89,11 +79,10 @@ def test_explicit_settings_do_not_query_catalog(arguments: list[str]) -> None:
 
     runtime = ExplicitRuntime()
 
-    launch(arguments, PREFERENCE, runtime)
+    launch(arguments, PREFERRED_MODEL, runtime)
 
     assert runtime.started
     assert runtime.model != "preferred-sol"
-    assert runtime.effort != "high"
 
 
 @pytest.mark.parametrize(
@@ -116,11 +105,11 @@ def test_explicit_settings_do_not_query_catalog(arguments: list[str]) -> None:
 def test_commands_prefer_available_model(arguments: list[str]) -> None:
     runtime = FakeRuntime(Catalog.model_validate({"models": [{"slug": "preferred-sol"}]}))
 
-    launch(arguments, PREFERENCE, runtime)
+    launch(arguments, PREFERRED_MODEL, runtime)
 
     assert runtime.started
     assert runtime.model == "preferred-sol"
-    assert runtime.effort == "high"
+    assert runtime.effort == "medium"
 
 
 def test_catalog_reads_real_process_output() -> None:
@@ -159,7 +148,7 @@ def test_launcher_replaces_process_and_preserves_exit_status(tmp_path: Path) -> 
     executable.chmod(0o755)
     script = "from codex_launcher.cli import main\nmain()\n"
     result = subprocess.run(
-        [sys.executable, "-c", script, str(executable), "preferred-sol", "high", "--help"],
+        [sys.executable, "-c", script, str(executable), PREFERRED_MODEL, "--help"],
         env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
         capture_output=True,
         text=True,

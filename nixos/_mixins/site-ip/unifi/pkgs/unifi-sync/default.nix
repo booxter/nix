@@ -11,6 +11,7 @@ python3.pkgs.buildPythonApplication {
   src = ./.;
 
   build-system = [ python3.pkgs.setuptools ];
+  dependencies = [ python3.pkgs.pydantic ];
 
   nativeCheckInputs = with python3.pkgs; [
     mypy
@@ -26,7 +27,7 @@ python3.pkgs.buildPythonApplication {
   pythonImportsCheck = [ "unifi_sync" ];
 
   meta = {
-    description = "Sync declarative UniFi reservations, DHCP settings, DNS records, and static routes";
+    description = "Sync UniFi networks, firewall policies, reservations, DHCP, DNS and routes";
     license = lib.licenses.mit;
     mainProgram = "unifi-sync";
     platforms = lib.platforms.linux;

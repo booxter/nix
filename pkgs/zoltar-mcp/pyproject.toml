@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zoltar-mcp"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = ["anyio>=4", "atomic-file-writes", "mcp>=2", "prometheus-client", "pydantic>=2", "pygit2"]
+
+[project.scripts]
+zoltar-mcp = "zoltar_mcp.server:main"
+zoltar-probe = "zoltar_mcp.probe:main"
+
+[tool.pytest.ini_options]
+addopts = "-q --cov=zoltar_mcp --cov-report=term-missing --cov-fail-under=90"
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true

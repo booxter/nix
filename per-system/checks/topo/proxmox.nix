@@ -1,5 +1,6 @@
 {
   fleetInventory,
+  hostTrust,
   lib,
 }:
 let
@@ -49,8 +50,14 @@ let
   ) clusterNames;
   upsServerFor =
     name: if builtins.hasAttr name ups.servers then name else ups.clients.${name} or null;
+  # Proxmox stops untrusted guests during host shutdown. They get no NUT access.
+  untrustedGuests = builtins.filter (name: !hostTrust.${name}) guestNames;
   upsMismatches = builtins.filter (
-    clusterName: builtins.length (lib.unique (map upsServerFor (membersForCluster clusterName))) != 1
+    clusterName:
+    let
+      participants = lib.subtractLists untrustedGuests (membersForCluster clusterName);
+    in
+    builtins.length (lib.unique (map upsServerFor participants)) != 1
   ) clusterNames;
 in
 lib.optional (

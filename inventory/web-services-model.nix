@@ -52,11 +52,12 @@ let
         else
           let
             serverName = internalDeclaration.serverName or "${id}.home.arpa";
+            port = internalDeclaration.port or 443;
           in
           {
             inherit serverName;
             clientAuth = internalDeclaration.clientAuth or (if public == null then "none" else "mtls");
-            url = "https://${serverName}";
+            url = "https://${serverName}" + lib.optionalString (port != 443) ":${toString port}";
           };
       normalizeProbe =
         probe: extra:

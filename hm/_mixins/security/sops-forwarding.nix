@@ -1,6 +1,7 @@
 {
   config,
   fleetInventory,
+  hostTrust,
   lib,
   osConfig,
   pkgs,
@@ -63,7 +64,9 @@ let
     '';
     meta = removeAttrs openssh.meta [ "outputsToInstall" ];
   };
-  targets = lib.filterAttrs (_: host: host.realm == osConfig.host.realm) fleetInventory.hosts;
+  targets = lib.filterAttrs (
+    name: host: host.realm == osConfig.host.realm && hostTrust.${name}
+  ) fleetInventory.hosts;
   targetBlock =
     _: host:
     let

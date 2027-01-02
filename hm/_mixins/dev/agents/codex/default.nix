@@ -110,7 +110,6 @@ in
                 lib.escapeShellArgs [
                   (lib.getExe pkgs.codex)
                   models.default
-                  leadEffort
                 ]
               )
             }

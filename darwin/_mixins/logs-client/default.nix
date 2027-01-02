@@ -25,21 +25,12 @@ let
     job = "darwin-file-log";
     host = hostLabel;
   }) fileGlobs;
-  lokiTlsConfig = lib.optionalString (lokiClient != null) ''
-    tls_config {
-      ca_file = "${lokiClient.trustedCaCertificate}"
-      cert_file = "${config.host.pki.clients.loki.materializations.default.certificatePath}"
-      key_file = "${config.host.pki.clients.loki.materializations.default.keyPath}"
-      server_name = "${lokiClient.serverName}"
-    }
-  '';
+  writer = import ../../../common/_mixins/observability/loki-writer.nix {
+    client = lokiClient;
+    inherit (config.host.pki.clients.loki.materializations.default) certificatePath keyPath;
+  };
   alloyConfig = pkgs.writeText "darwin-file-logs.alloy" ''
-    loki.write "default" {
-      endpoint {
-        url = "${if lokiClient == null then "" else lokiClient.writeUrl}"
-    ${lokiTlsConfig}
-      }
-    }
+    ${writer}
 
     loki.process "darwin_service_labels" {
       forward_to = [loki.write.default.receiver]

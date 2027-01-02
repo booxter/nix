@@ -13,6 +13,7 @@ in
     };
     caches.github = {
       endpoint = "https://cache.ihar.dev";
+      readOnlyPort = 8443;
       public = true;
       trustedPublicKey = readPublicKey ../nixos/beast/attic-github-signing.pub;
     };

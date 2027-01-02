@@ -7,6 +7,18 @@ let
   cfg = config.host.observability;
   pkiRootCaPath = config.host.pki.authority.rootCaCertificate;
   endpoints = cfg.prometheusEndpoints;
+  inherit (import ../../../inventory/telemetry.nix) scraper additionalReaders;
+  readerMap =
+    name: endpoint:
+    let
+      readers = [ scraper ] ++ additionalReaders.${name} or [ ];
+    in
+    ''
+      map $ssl_client_s_dn $metrics_reader_${toString endpoint.port} {
+        default 0;
+        ${lib.concatMapStringsSep "\n" (reader: ''"CN=${reader}" 1;'') readers}
+      }
+    '';
   endpointSecretAttrName = endpointName: "prometheus-mtls-${endpointName}";
   endpointPortValues = map (endpoint: endpoint.port) (builtins.attrValues endpoints);
 in
@@ -40,6 +52,12 @@ in
                 upstream = lib.mkOption {
                   type = str;
                   description = "Upstream URL that nginx proxies to after mTLS auth.";
+                };
+
+                scraperAddress = lib.mkOption {
+                  type = nullOr (addCheck str (import ../../../common/_lib/ipv4.nix { inherit lib; }).validIpv4);
+                  default = null;
+                  description = "Restrict access to the fleet scraper identity and its source IPv4 address.";
                 };
 
                 openFirewall = lib.mkOption {
@@ -172,6 +190,7 @@ in
       enable = true;
       recommendedProxySettings = true;
       recommendedTlsSettings = true;
+      appendHttpConfig = lib.concatStringsSep "\n" (lib.mapAttrsToList readerMap endpoints);
       virtualHosts = lib.mapAttrs' (
         endpointName: endpoint:
         lib.nameValuePair "prometheus-mtls-${endpointName}" {
@@ -190,8 +209,24 @@ in
           extraConfig = ''
             ssl_client_certificate ${pkiRootCaPath};
             ssl_verify_client on;
+            if ($metrics_reader_${toString endpoint.port} = 0) { return 403; }
           '';
-          locations.${endpoint.path}.proxyPass = endpoint.upstream;
+          locations =
+            if endpoint.scraperAddress == null then
+              {
+                ${endpoint.path}.proxyPass = endpoint.upstream;
+              }
+            else
+              {
+                "/".return = "404";
+                "= ${endpoint.path}" = {
+                  proxyPass = endpoint.upstream;
+                  extraConfig = ''
+                    allow ${endpoint.scraperAddress};
+                    deny all;
+                  '';
+                };
+              };
         }
       ) endpoints;
     };

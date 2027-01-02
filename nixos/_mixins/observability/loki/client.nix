@@ -7,8 +7,11 @@ let
   cfg = config.host.observability;
   lokiClient = cfg.loki.client;
   lokiPkiClient = config.host.pki.clients.loki;
-  lokiClientCertCredentialPath = "/run/credentials/alloy.service/loki-client.crt";
-  lokiClientKeyCredentialPath = "/run/credentials/alloy.service/loki-client.key";
+  writer = import ../../../../common/_mixins/observability/loki-writer.nix {
+    client = lokiClient;
+    certificatePath = "/run/credentials/alloy.service/loki-client.crt";
+    keyPath = "/run/credentials/alloy.service/loki-client.key";
+  };
   hostLabel = config.services.avahi.settings.server.host-name;
 in
 {
@@ -20,17 +23,7 @@ in
     };
     services.alloy.enable = true;
     environment.etc."alloy/loki.alloy".text = ''
-      loki.write "default" {
-        endpoint {
-          url = "${lokiClient.writeUrl}"
-          tls_config {
-            ca_file = "${lokiClient.trustedCaCertificate}"
-            cert_file = "${lokiClientCertCredentialPath}"
-            key_file = "${lokiClientKeyCredentialPath}"
-            server_name = "${lokiClient.serverName}"
-          }
-        }
-      }
+      ${writer}
 
       loki.relabel "journal" {
         forward_to = []

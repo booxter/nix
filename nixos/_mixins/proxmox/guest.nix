@@ -9,13 +9,23 @@
 }:
 let
   guest = config.host.proxmox.guest;
-  bridgeName = "vmbr0";
+  inherit (config.host.site) networks;
+  network = lib.findFirst (name: networks.${name}.reservations ? ${config.networking.hostName}) null (
+    builtins.attrNames networks
+  );
+  bridgeName = if network == null then "vmbr0" else "vmbr${toString networks.${network}.vlan}";
   macAddress = config.host.network.macAddress;
 in
 {
   config = lib.mkMerge [
     (lib.mkIf (guest != null) (import ../disko/plain.nix { device = "/dev/sda"; }))
     (lib.mkIf (guest != null) {
+      assertions = [
+        {
+          assertion = network == null || network == proxmoxTopology.accessNetwork;
+          message = "The Proxmox cluster must provide the network reserved for ${config.networking.hostName}.";
+        }
+      ];
       host.power.shutdown.leadSeconds.proxmox-guest = 150;
 
       host.autoUpgrade.requiredHosts = proxmoxTopology.nodeNames;

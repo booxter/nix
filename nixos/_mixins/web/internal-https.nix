@@ -6,6 +6,7 @@
 }:
 let
   services = webModel.normalizedInternalServices;
+  ports = lib.unique (map (service: service.internal.port) (builtins.attrValues services));
   endpoints = webModel.internalEndpoints;
   endpointNames = webModel.internalEndpointNames;
   serverNames = builtins.concatMap (
@@ -50,10 +51,11 @@ let
   };
   proxyVhost =
     service: serverName: serverAliases:
-    (tlsVhost service 443)
+    (tlsVhost service service.internal.port)
     // {
       inherit serverName serverAliases;
-      forceSSL = true;
+      forceSSL = service.internal.port == 443;
+      onlySSL = service.internal.port != 443;
       locations.${service.internal.path} = {
         proxyPass = service.upstream;
         inherit (service.internal)
@@ -138,8 +140,7 @@ in
       _: service:
       lib.nameValuePair "internal_https_server/${service.internal.endpointName}" {
         commonName = service.internal.serverName;
-        port = 443;
-        inherit (service.internal) sans secretPrefix;
+        inherit (service.internal) port sans secretPrefix;
       }
     ) services;
 
@@ -166,10 +167,7 @@ in
       after = [ "sops-install-secrets.service" ];
     };
 
-    networking.firewall.allowedTCPPorts = [
-      80
-      443
-    ]
-    ++ lib.optional (probeServices != { }) 9443;
+    networking.firewall.allowedTCPPorts =
+      lib.optional (builtins.elem 443 ports) 80 ++ ports ++ lib.optional (probeServices != { }) 9443;
   };
 }

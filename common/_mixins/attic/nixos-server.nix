@@ -1,5 +1,6 @@
 {
   config,
+  fleetInventory,
   lib,
   pkgs,
   storageModel,
@@ -15,6 +16,7 @@ let
   localAliases = [ "attic" ];
   webService = config.host.web.services.atticd;
   publicWebService = config.host.web.services."attic-cache";
+  inherit (fleetInventory.atticServers.${config.networking.hostName}.caches.github) readOnlyPort;
 in
 {
   config = lib.mkIf isServer {
@@ -43,7 +45,18 @@ in
       };
     };
 
+    networking.firewall.allowedTCPPorts = [ readOnlyPort ];
     services = {
+      nginx.virtualHosts.attic-reader =
+        import ./reader.nix {
+          inherit (publicWebService.public) hostName;
+          inherit (publicWebService) upstream;
+          port = readOnlyPort;
+        }
+        // {
+          useACMEHost = publicWebService.public.hostName;
+        };
+
       atticd = {
         enable = true;
         package = pkgs.attic-server-gc;

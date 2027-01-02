@@ -1,0 +1,45 @@
+{ config, lib, ... }:
+{
+  imports = [
+    ./identities.nix
+    ./builds.nix
+    ./workspace.nix
+    ./services.nix
+    ./tunnel.nix
+    ./probe.nix
+  ];
+
+  system.stateVersion = "26.11";
+  host.realm = "home";
+  host.trusted = false;
+  host.network.interfaces.ens18 = { };
+  host.network.stableAddress.requiredBy = [ "Zoltar isolation" ];
+  networking.enableIPv6 = false;
+  services.avahi.enable = lib.mkForce false;
+
+  # Keep queue receipts on the root filesystem even if a job fills its log volume.
+  disko.devices.disk.main.content.partitions.joblogs = {
+    priority = 10;
+    size = "2G";
+    content = {
+      type = "filesystem";
+      format = "ext4";
+      mountpoint = "/var/lib/zoltar-jobs/task_logs";
+      mountOptions = [
+        "nodev"
+        "nosuid"
+        "noexec"
+      ];
+    };
+  };
+
+  host.zoltar.tunnelId = "tunnel_6b383626abf481918292326b8892ee8a";
+  host.zoltar.runtimeKeyFile = config.sops.secrets.zoltar-tunnel.path;
+  sops.secrets.zoltar-tunnel.restartUnits = [ "zoltar-tunnel.service" ];
+
+  host.proxmox.guest = {
+    cores = 8;
+    memoryGiB = 16;
+    diskGiB = 150;
+  };
+}

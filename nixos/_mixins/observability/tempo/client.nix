@@ -1,5 +1,6 @@
 { config, lib, ... }:
 let
+  inherit (import ../../../../inventory/telemetry.nix) tempo;
   client = config.host.pki.clients.tempo.materializations.default;
   paths = import ./paths.nix;
 in
@@ -13,7 +14,7 @@ in
       upstream = "http://127.0.0.1:12345/metrics";
     };
     environment.etc."alloy/traces.alloy".text = import ./pipeline.nix {
-      endpoint = "https://tempo.${config.host.network.lanDomain}";
+      endpoint = "https://tempo.${config.host.network.lanDomain}:${toString tempo.port}";
       caFile = config.host.pki.authority.rootCaCertificate;
       certFile = "/run/credentials/alloy.service/tempo-client.crt";
       keyFile = "/run/credentials/alloy.service/tempo-client.key";

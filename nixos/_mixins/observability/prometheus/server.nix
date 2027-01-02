@@ -92,7 +92,7 @@ in
     host.pki.clients."prometheus-scrape-node" = {
       category = "observability";
       secretPrefix = "prometheus/scrape_node";
-      commonName = "prometheus-node-scraper";
+      commonName = (import ../../../../inventory/telemetry.nix).scraper;
       materializations = {
         default = {
           owner = "prometheus";

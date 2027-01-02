@@ -21,14 +21,17 @@ def atomic_path(
     *,
     mode: int | None = None,
     create_mode: int = 0o600,
+    create_only: bool = False,
     uid: int | None = None,
     gid: int | None = None,
 ) -> Iterator[Path]:
-    """Yield a temporary sibling and durably replace path on success."""
+    """Publish a temporary sibling on success, optionally requiring a new path."""
     path.parent.mkdir(parents=True, exist_ok=True)
     effective_mode = mode
     if effective_mode is None:
-        effective_mode = path.stat().st_mode & 0o777 if path.exists() else create_mode
+        effective_mode = create_mode
+        if not create_only and path.exists():
+            effective_mode = path.stat().st_mode & 0o777
     descriptor, temporary_name = tempfile.mkstemp(
         dir=path.parent,
         prefix=f".{path.name}.",
@@ -49,7 +52,12 @@ def atomic_path(
             os.fsync(descriptor)
         finally:
             os.close(descriptor)
-        temporary.replace(path)
+        if create_only:
+            # Linking fails atomically if another writer published first.
+            path.hardlink_to(temporary)
+            temporary.unlink()
+        else:
+            temporary.replace(path)
         _sync_directory(path.parent)
     finally:
         temporary.unlink(missing_ok=True)

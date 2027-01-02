@@ -1,3 +1,6 @@
+let
+  telemetry = import ./telemetry.nix;
+in
 {
   beast = {
     atticd = {
@@ -122,10 +125,16 @@
       };
     };
     loki = {
-      declaration.internal.clientAuth = "mtls";
+      declaration.internal = {
+        clientAuth = "mtls";
+        inherit (telemetry.loki) port;
+      };
     };
     tempo = {
-      declaration.internal.clientAuth = "mtls";
+      declaration.internal = {
+        clientAuth = "mtls";
+        inherit (telemetry.tempo) port;
+      };
     };
   };
   frame = {

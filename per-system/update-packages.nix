@@ -20,6 +20,7 @@ lib.optionalAttrs (lib.hasSuffix "-darwin" system) {
     firefox-devtools-mcp
     oomd
     opentelemetry-dotnet-instrumentation
+    tunnel-client
     ;
   ebook-converter-cli = plainPkgs.callPackage ../nixos/_mixins/shelfmark/ebook-converter/cli {
     inherit (pkgs) nix-update-script;

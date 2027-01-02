@@ -4,8 +4,16 @@
   lib,
   osConfig,
 }:
+let
+  workstationContext = builtins.readFile ./context.md + ''
+
+    Use remote builders for other platforms. Use configured Nix builders as
+    usual, including their automatic build-cache uploads.
+  '';
+in
 {
-  context = models: builtins.readFile ./context.md + import ./orchestration.nix models;
+  inherit workstationContext;
+  context = models: workstationContext + import ./orchestration.nix models;
 
   environment = {
     inherit (config.home.sessionVariables) SSH_ASKPASS;

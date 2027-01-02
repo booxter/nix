@@ -1,5 +1,4 @@
 import json
-from typing import ClassVar
 
 from unifi_sync import cli
 
@@ -12,84 +11,65 @@ INVENTORY = [
 ]
 
 
-def comprehensive_args():
-    return [
-        "--base-url",
-        "https://unifi",
-        "--api-key",
-        "secret",
-        "--inventory-json",
-        json.dumps(INVENTORY),
-        "--dhcp-range-json",
-        json.dumps({"start": "192.168.1.100", "end": "192.168.1.200"}),
-        "--domain-name",
-        "home.arpa",
-        "--domain-search-json",
-        json.dumps(["home.arpa"]),
-        "--domain-search-option-json",
-        json.dumps(
-            {
+def inventory(reservations):
+    return {
+        "baseUrl": "https://unifi",
+        "site": "default",
+        "reservations": reservations,
+        "dhcp": {
+            "range": {"start": "192.168.1.100", "end": "192.168.1.200"},
+            "domainName": "home.arpa",
+            "domainSearch": ["home.arpa"],
+            "domainSearchOption": {
                 "code": 119,
                 "name": "DomainSearch",
                 "type": "text",
                 "signed": False,
                 "encoding": "text",
-            }
-        ),
-        "--classless-static-routes-json",
-        json.dumps([{"destination": "10.0.0.0/8", "nextHop": "192.168.1.1"}]),
-        "--classless-static-routes-option-json",
-        json.dumps(
-            {
+            },
+            "classlessStaticRoutes": [{"destination": "10.0.0.0/8", "nextHop": "192.168.1.1"}],
+            "classlessStaticRoutesOption": {
                 "code": 121,
                 "name": "ClasslessStaticRoutes",
                 "type": "text",
                 "signed": False,
                 "encoding": "text",
+            },
+            "tftpServer": "192.168.1.10",
+            "bootfile": "netboot.xyz.efi",
+        },
+        "dnsRecords": [
+            {
+                "type": "A_RECORD",
+                "domain": "router.home.arpa",
+                "ttlSeconds": 60,
+                "ipv4Address": "192.168.1.1",
+            },
+            {
+                "type": "CNAME_RECORD",
+                "domain": "gateway.home.arpa",
+                "ttlSeconds": 60,
+                "targetDomain": "router.home.arpa",
+            },
+        ],
+        "staticRoutes": [
+            {
+                "name": "private",
+                "destination": "10.0.0.0/8",
+                "nextHop": "192.168.1.1",
+                "distance": 1,
             }
-        ),
-        "--tftp-server",
-        "192.168.1.10",
-        "--bootfile",
-        "netboot.xyz.efi",
-        "--dns-records-json",
-        json.dumps(
-            [
-                {
-                    "type": "A_RECORD",
-                    "domain": "router.home.arpa",
-                    "ttlSeconds": 60,
-                    "ipv4Address": "192.168.1.1",
-                },
-                {
-                    "type": "CNAME_RECORD",
-                    "domain": "gateway.home.arpa",
-                    "ttlSeconds": 60,
-                    "targetDomain": "router.home.arpa",
-                },
-            ]
-        ),
-        "--static-routes-json",
-        json.dumps(
-            [
-                {
-                    "name": "private",
-                    "destination": "10.0.0.0/8",
-                    "nextHop": "192.168.1.1",
-                    "distance": 1,
-                }
-            ]
-        ),
-    ]
+        ],
+    }
+
+
+def args_for(config):
+    return ["--inventory-json", json.dumps(config)]
 
 
 class ComprehensiveFakeClient:
-    instances: ClassVar[list["ComprehensiveFakeClient"]] = []
-
-    def __init__(self, **kwargs):
-        self.connection = kwargs
+    def __init__(self):
         self.calls = []
-        self.instances.append(self)
 
     def list_networks(self):
         return [
@@ -195,11 +175,8 @@ class ComprehensiveFakeClient:
         return {"updated": client_id}
 
 
-def test_main_applies_comprehensive_inventory_plan(monkeypatch, capsys):
-    ComprehensiveFakeClient.instances.clear()
-    monkeypatch.setattr(cli, "UnifiLegacyClient", ComprehensiveFakeClient)
-
-    assert cli.main(comprehensive_args()) == 0
+def test_main_applies_comprehensive_inventory_plan(capsys):
+    assert cli.main(args_for(inventory(INVENTORY)), client=ComprehensiveFakeClient()) == 0
 
     summary = json.loads(capsys.readouterr().out)
     assert summary["mode"] == "inventory"
@@ -209,20 +186,49 @@ def test_main_applies_comprehensive_inventory_plan(monkeypatch, capsys):
     assert summary["dns_records_update"]["changed_count"] == 1
     assert summary["static_routes_update"]["changed_count"] == 1
 
-    client = ComprehensiveFakeClient.instances[0]
-    assert client.connection == {
-        "base_url": "https://unifi",
-        "api_key": "secret",
-        "site": "default",
-        "verify_tls": True,
-        "debug": False,
+
+class TaggedSite(ComprehensiveFakeClient):
+    def __init__(self):
+        super().__init__()
+        self.clients = [*super().list_known_clients(), {"_id": "agent", "mac": "bc:24:11:84:00:10"}]
+
+    def list_networks(self):
+        return [*super().list_networks(), {"_id": "agents", "ip_subnet": "10.84.0.1/24"}]
+
+    def list_known_clients(self):
+        return self.clients
+
+    def update_client(self, client_id, payload):
+        client = next(item for item in self.clients if item["_id"] == client_id)
+        client.update(payload)
+        return client
+
+
+def tagged_args():
+    agent = {"hostname": "zoltar", "mac": "bc:24:11:84:00:10", "ip": "10.84.0.10"}
+    return args_for(inventory([agent, *INVENTORY]))
+
+
+def test_reservations_choose_subnets_independently_of_lan_dhcp(capsys):
+    site = TaggedSite()
+    assert cli.main(tagged_args(), client=site) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["dhcp_range_update"]["network_id"] == "network-1"
+    assert {item["hostname"]: item["network_id"] for item in summary["results"]} == {
+        "printer": "network-1",
+        "zoltar": "agents",
     }
-    assert [call[0] for call in client.calls] == [
-        "update_network",
-        "create_dns_policy",
-        "update_static_route",
-        "update_client",
-    ]
+    assert cli.main(tagged_args(), client=site) == 0
+    assert json.loads(capsys.readouterr().out)["reservation_changed_count"] == 0
+
+
+def test_taken_address_blocks_entire_sync(capsys):
+    site = TaggedSite()
+    site.clients[0].update(use_fixedip=True, fixed_ip="10.84.0.10")
+    assert cli.main(tagged_args(), client=site) == 1
+    assert "already reserved" in capsys.readouterr().err
+    assert not site.calls
+    assert "fixed_ip" not in site.clients[1]
 
 
 class MissingClientFake(ComprehensiveFakeClient):
@@ -239,25 +245,11 @@ class MissingClientFake(ComprehensiveFakeClient):
     update_client = unexpected_mutation
 
 
-def test_main_dry_run_plans_missing_inventory_client(monkeypatch, capsys):
-    MissingClientFake.instances.clear()
-    monkeypatch.setattr(cli, "UnifiLegacyClient", MissingClientFake)
-    args = [
-        "--base-url",
-        "https://unifi",
-        "--api-key",
-        "secret",
-        "--inventory-json",
-        json.dumps(INVENTORY),
-        "--dry-run",
-        "--no-dhcp-range-update",
-        "--no-classless-static-routes-update",
-        "--no-netboot-update",
-        "--no-dns-records-update",
-        "--no-static-routes-update",
-    ]
+def test_main_dry_run_plans_missing_inventory_client(capsys):
+    config = {"baseUrl": "https://unifi", "site": "default", "reservations": INVENTORY}
+    args = [*args_for(config), "--dry-run"]
 
-    assert cli.main(args) == 0
+    assert cli.main(args, client=MissingClientFake()) == 0
 
     summary = json.loads(capsys.readouterr().out)
     assert summary["changed_count"] == 1
@@ -266,6 +258,5 @@ def test_main_dry_run_plans_missing_inventory_client(monkeypatch, capsys):
 
 
 def test_main_reports_validation_errors(capsys):
-    assert cli.main(["--base-url", "https://unifi", "--api-key", "secret"]) == 1
-
-    assert "missing inventory reservations" in capsys.readouterr().err
+    assert cli.main([]) == 1
+    assert "missing inventory" in capsys.readouterr().err

@@ -16,25 +16,19 @@ in
   };
 
   config = lib.mkIf serverEnabled {
-    host.web.services.loki = {
-      upstream = "http://127.0.0.1:${toString cfg.port}";
-      internal = {
-        locationExtraConfig = ''
-          client_max_body_size 0;
-          proxy_request_buffering off;
-        '';
-      };
-    };
+    host.web.services.loki.upstream = "http://127.0.0.1:${toString cfg.port}";
 
     services.loki = {
       enable = true;
       configuration = {
         auth_enabled = false;
         server = {
+          grpc_listen_address = "127.0.0.1";
           http_listen_address = "127.0.0.1";
           http_listen_port = cfg.port;
         };
         common = {
+          instance_addr = "127.0.0.1";
           path_prefix = "/var/lib/loki";
           replication_factor = 1;
           ring.kvstore.store = "inmemory";

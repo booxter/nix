@@ -1,0 +1,46 @@
+groups:
+  - name: zoltar
+    interval: 30s
+    rules:
+      - alert: ZoltarPollingStale
+        expr: |
+          max by (instance) (
+            up{job="zoltar-tunnel"} == 1
+            unless on (instance)
+            (time() - commands_poll_last_successful_timestamp_seconds{job="zoltar-tunnel"} < 120)
+          )
+        for: 2m
+        labels: &warning
+          severity: warning
+          category: availability
+        annotations:
+          summary: "Tunnel polling stalled on {{ $labels.instance }}"
+          description: Check zoltar-tunnel logs, DNS and outbound HTTPS connectivity.
+
+      - alert: ZoltarQueuePressure
+        expr: |
+          max by (instance) (
+            (commands_queue_length / commands_queue_capacity >= 0.9)
+            or (increase(commands_queue_drops_total{drop_reason="queue_full"}[10m]) > 0)
+          ) and on (instance) (up{job="zoltar-tunnel"} == 1)
+        for: 5m
+        labels: *warning
+        annotations:
+          summary: "Tunnel queue saturated or dropping commands on {{ $labels.instance }}"
+          description: Check the tunnel dispatcher for blocked commands before retrying requests.
+
+      - alert: ZoltarProbeFailed
+        expr: |
+          max by (instance) (
+            up{job="zoltar-tunnel"} == 1
+            and on (instance) (up{job="node-mtls"} == 1)
+            unless on (instance) (
+              (time() - zoltar_probe_timestamp_seconds < 180)
+              and on (instance) (count by (instance) (zoltar_probe_success == 1) == 8)
+            )
+          )
+        for: 3m
+        labels: *warning
+        annotations:
+          summary: "Zoltar checks failed or stopped reporting on {{ $labels.instance }}"
+          description: Check zoltar-probe.timer and the latest zoltar-probe.service logs.

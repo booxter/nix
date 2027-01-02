@@ -11,6 +11,7 @@ class Target(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True, strict=True)
 
     name: str = Field(min_length=1)
+    allow_agent_forwarding: bool = Field(default=True, alias="allowAgentForwarding")
     allow_x11_forwarding: bool = Field(default=False, alias="allowX11Forwarding")
     principal: str = ""
     default_ttl: str = Field(default="30m", alias="defaultTtl")

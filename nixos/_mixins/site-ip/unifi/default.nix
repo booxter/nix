@@ -1,5 +1,6 @@
 {
   config,
+  fleetInventory,
   fleetWebServices,
   lib,
   pkgs,
@@ -10,10 +11,9 @@ let
   serviceAccount = "unifi-sync";
   controller = config.host.site.lan.ipController;
   siteNetwork = import ../../../../common/_lib/site-network.nix { inherit config; };
-  webDnsRecords = import ../../../_lib/fleet-web-dns-records.nix {
-    fleetServices = fleetWebServices;
-    inherit (siteNetwork) addressFor;
-    lanDomain = config.host.network.lanDomain;
+  policy = import ../../../../inventory/firewall.nix {
+    inherit (config.host) site;
+    inherit (fleetInventory) atticServers;
   };
   wireguardStaticRoutes = lib.mapAttrsToList (name: network: {
     destination = network.cidr;
@@ -22,12 +22,30 @@ let
     name = "wg-${name}";
   }) config.host.wireguard.networks;
   environment = import ./environment.nix {
-    inherit webDnsRecords;
-    inherit (siteNetwork) addressFor;
+    firewall = policy // {
+      networks = lib.mapAttrsToList (
+        name: rules:
+        let
+          network = config.host.site.networks.${name};
+        in
+        rules
+        // {
+          inherit (network) cidr vlan;
+          gateway = network.gateway.address;
+          domain = config.host.network.lanDomain;
+          pool = network.dhcp.range;
+        }
+      ) policy.networks;
+    };
+    dnsRecords = import ../../../_lib/fleet-web-dns-records.nix {
+      fleetServices = fleetWebServices;
+      inherit (siteNetwork) addressFor;
+      lanDomain = config.host.network.lanDomain;
+    };
+    inherit (siteNetwork) addressFor reservations;
     baseUrl = controller.endpoint;
     lan = config.host.site.lan;
     lanDomain = config.host.network.lanDomain;
-    reservations = config.host.site.lan.reservations;
     inherit (controller) site;
     staticRoutes = wireguardStaticRoutes;
   };
@@ -71,7 +89,7 @@ in
     };
 
     systemd.services.unifi-sync = {
-      description = "Sync UniFi reservations, DHCP, DNS, and routes";
+      description = "Sync UniFi networks, firewall policies, reservations, DHCP, DNS and routes";
       wants = [
         "network-online.target"
         "sops-install-secrets.service"
@@ -104,7 +122,7 @@ in
     };
 
     systemd.timers.unifi-sync = {
-      description = "Periodically sync UniFi reservations, DHCP, DNS, and routes";
+      description = "Periodically sync UniFi site configuration";
       wantedBy = [ "timers.target" ];
       timerConfig = {
         OnBootSec = "10m";

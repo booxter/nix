@@ -13,8 +13,6 @@ in
 
   host.qos.cakeIdleDecay.enable = true;
 
-  host.observability.tracing.enable = true;
-
   host.proxmox.guest = {
     cores = 16;
     memoryGiB = 32;

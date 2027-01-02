@@ -1,6 +1,7 @@
 {
   appSet,
   fleetInventory,
+  hostTrust,
   inputs,
   maintenancePlanner,
   pkgs,
@@ -24,6 +25,7 @@ let
   topologyChecks = import ./topo {
     inherit
       fleetInventory
+      hostTrust
       lib
       pkgs
       ;
@@ -83,6 +85,7 @@ let
         ssh-device
         ssh-ticket
         ssh-ticket-yubikey
+        zoltar-mcp
         ;
       check-commit-message = pkgs.callPackage ../../hm/_mixins/dev/scm/pkgs/check-commit-message { };
       hardware-signing = import ./hardware-signing.nix { inherit pkgs; };
@@ -105,9 +108,10 @@ let
       sudo-agent = import ./sudo-agent { inherit pkgs; };
     }
     // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+      site-networks = import ./site-networks.nix { inherit lib pkgs; };
       grafana-mcp = import ./grafana-mcp.nix { inherit lib pkgs; };
       pinepods-config-package = pkgs.callPackage ../../nixos/_mixins/pinepods/package { };
-      inherit (pkgs) media-repair-planner oomd;
+      inherit (pkgs) media-repair-planner oomd tunnel-client;
       repairr-package = pkgs.repairr;
       nv-gpconnect = pkgs.callPackage ../../nixos/nv/pkgs/gpconnect {
         interface = "lo";

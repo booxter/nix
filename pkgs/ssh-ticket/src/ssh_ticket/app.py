@@ -196,7 +196,7 @@ def existing_ticket_valid(target: Target, paths: TicketPaths, runtime: Runtime) 
         return False
     if metadata.principal != target.principal:
         return False
-    if not metadata.allow_agent_forwarding:
+    if metadata.allow_agent_forwarding != target.allow_agent_forwarding:
         return False
     return metadata.valid_before - runtime.clock.now() > MIN_VALID_SECONDS
 
@@ -253,7 +253,7 @@ def issue_ticket(
             "-n",
             target.principal,
             "-O",
-            "permit-agent-forwarding",
+            "permit-agent-forwarding" if target.allow_agent_forwarding else "no-agent-forwarding",
         ]
     )
     if target.allow_x11_forwarding:
@@ -281,7 +281,7 @@ def issue_ticket(
         valid_before=now + ttl,
         issued_at=now,
         ttl=ttl,
-        allow_agent_forwarding=True,
+        allow_agent_forwarding=target.allow_agent_forwarding,
         allow_x11_forwarding=target.allow_x11_forwarding,
         certificate_file=str(paths.cert),
         identity_file=str(key_path),
@@ -431,7 +431,7 @@ def ssht_ssh_command(args: argparse.Namespace, target: Target, paths: TicketPath
         "-o",
         f"CertificateFile={paths.cert}",
         "-o",
-        "ForwardAgent=yes",
+        "ForwardAgent=yes" if target.allow_agent_forwarding else "ForwardAgent=no",
         "-o",
         "AddKeysToAgent=no",
         "-o",

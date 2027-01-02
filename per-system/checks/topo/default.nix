@@ -1,5 +1,6 @@
 {
   fleetInventory,
+  hostTrust,
   lib,
   pkgs,
 }:
@@ -8,7 +9,7 @@ let
     name: type: name != "default.nix" && type == "regular" && lib.hasSuffix ".nix" name
   ) (builtins.readDir ./.);
   availableArgs = {
-    inherit fleetInventory lib;
+    inherit fleetInventory hostTrust lib;
   };
 in
 lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (

@@ -45,7 +45,7 @@ let
         HostName = target.name;
         HostKeyAlias = target.name;
         User = username;
-        ForwardAgent = true;
+        ForwardAgent = target.allowAgentForwarding;
         AddKeysToAgent = "no";
         ControlMaster = "no";
         ControlPath = "none";

@@ -11,6 +11,7 @@ let
   bridgeName = "vmbr0";
   macAddress = config.host.network.macAddress;
   primaryInterface = config.host.network.primaryInterface;
+  inherit (proxmoxTopology) accessNetwork;
   expectedCertificateDnsNames = [
     config.networking.hostName
     "${config.networking.hostName}.${config.host.network.lanDomain}"
@@ -22,9 +23,15 @@ in
   # Use the patched UPS module until Proxmox's nixpkgs-stable includes
   # https://github.com/NixOS/nixpkgs/pull/598186.
   disabledModules = [ "services/monitoring/ups.nix" ];
-  imports = [ (inputs.nixpkgs + "/nixos/modules/services/monitoring/ups.nix") ];
+  imports = [
+    (inputs.nixpkgs + "/nixos/modules/services/monitoring/ups.nix")
+    ./access-bridge.nix
+  ];
 
   config = lib.mkIf (config.host.proxmox.node != null) {
+    host.proxmox.accessVlan = lib.mkIf (
+      accessNetwork != null
+    ) config.host.site.networks.${accessNetwork}.vlan;
     assertions = [
       {
         assertion = primaryInterface != null;

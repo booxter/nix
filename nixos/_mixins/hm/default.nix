@@ -1,6 +1,7 @@
 {
   config,
   fleetInventory,
+  hostTrust,
   inputs,
   sshKeys,
   lib,
@@ -14,7 +15,14 @@ in
   imports = [ inputs.home-manager.nixosModules.home-manager ];
 
   home-manager = {
-    extraSpecialArgs = { inherit inputs sshKeys fleetInventory; };
+    extraSpecialArgs = {
+      inherit
+        inputs
+        sshKeys
+        fleetInventory
+        hostTrust
+        ;
+    };
     useGlobalPkgs = true;
     useUserPackages = true;
     users.${username} = {

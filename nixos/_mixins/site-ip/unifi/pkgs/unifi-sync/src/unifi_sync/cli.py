@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
+from . import firewall
 from .arguments import build_parser
 from .client import UnifiLegacyClient
-from .dns import parse_records, sync_records
+from .controller import Controller
+from .dns import sync_records
 from .errors import UnifiError
+from .isolation import Change
 from .models import (
     Arguments,
     DhcpCustomOptionSpec,
@@ -17,13 +20,13 @@ from .models import (
     StaticRouteSpec,
 )
 from .parsing import (
+    Inventory,
     _id,
     build_clients_by_mac,
     choose_network_by_ip,
     choose_usergroup,
     format_json,
     load_reservations,
-    parse_static_routes,
     render_classless_static_routes_option,
 )
 from .planning import (
@@ -205,6 +208,52 @@ class _ReservationSynchronizer:
     clients_by_mac: dict[str, dict[str, Any]]
     selected_group: dict[str, Any] | None = None
 
+    def validate(self, reservations: list[ReservationSpec], policy: firewall.Policy | None) -> None:
+        # The agent subnet may not exist yet. Other reservations must already resolve.
+        if policy and self.args.network_id:
+            raise UnifiError("cannot force one network ID for a multi-network inventory")
+        desired: dict[str, str] = {}
+        for reservation in reservations:
+            if policy is None or not policy.contains(reservation.fixed_ip):
+                self._network(reservation)
+            address = str(reservation.fixed_ip)
+            if desired.setdefault(address, reservation.mac) != reservation.mac:
+                raise UnifiError(f"duplicate reservation for {address}")
+        for mac, client in self.clients_by_mac.items():
+            fixed = client.get("fixed_ip")
+            if (
+                isinstance(fixed, str)
+                and client.get("use_fixedip")
+                and desired.get(fixed, mac) != mac
+            ):
+                raise UnifiError(f"address {fixed} already reserved for another client")
+
+    def provision_networks(
+        self, site: str, policy: firewall.Policy, reservations: list[ReservationSpec]
+    ) -> list[Change]:
+        controller = Controller.connect(self.client, site)
+        changes = firewall.apply(controller, policy, dry_run=self.args.dry_run)
+
+        # Reservations need a legacy network ID. Only a preview can use a placeholder.
+        if self.args.dry_run:
+            planned = {change.body["name"] for change in changes if change.path == "networks"}
+            for network in policy.networks:
+                if network.name in planned:
+                    self.networks.append(
+                        {
+                            "_id": f"<new {network.name}>",
+                            "name": network.name,
+                            "ip_subnet": str(network.cidr),
+                        }
+                    )
+        elif any(change.phase == "network" for change in changes):
+            self.networks = self.client.list_networks()
+
+        for reservation in reservations:
+            if policy.contains(reservation.fixed_ip):
+                self._network(reservation)
+        return changes
+
     def _network(self, reservation: ReservationSpec) -> tuple[dict[str, Any], str]:
         selected = (
             next(
@@ -326,57 +375,60 @@ class _ReservationSynchronizer:
         }
 
 
-def _run(args: Arguments) -> int:
-    mode, reservations = load_reservations(args)
-    network_settings = build_network_settings(args)
-    dns_records = None if args.no_dns_records_update else parse_records(args.dns_records_json)
-    static_routes = (
-        None if args.no_static_routes_update else parse_static_routes(args.static_routes_json)
-    )
-    client = UnifiLegacyClient(
-        base_url=args.base_url,
+def _run(args: Arguments, client: UnifiLegacyClient | None) -> int:
+    if not args.inventory_json:
+        raise UnifiError("missing inventory; pass --inventory-json or set UNIFI_INVENTORY_JSON")
+    inventory = Inventory.model_validate_json(args.inventory_json)
+    mode, reservations = load_reservations(args, inventory.reservations)
+    client = client or UnifiLegacyClient(
+        base_url=inventory.baseUrl,
         api_key=args.api_key,
-        site=args.site,
+        site=inventory.site,
         verify_tls=not args.insecure_tls,
         debug=args.debug,
-    )
-    networks = client.list_networks()
-    clients = client.list_known_clients()
-    dhcp_result = (
-        _sync_network_settings(client, args, network_settings, reservations, networks)
-        if network_settings is not None
-        else None
-    )
-    dns_result = (
-        sync_records(
-            client,
-            requested_site=args.site,
-            records=dns_records,
-            dry_run=args.dry_run,
-        )
-        if dns_records is not None
-        else None
-    )
-    static_routes_result = (
-        _sync_static_routes(client, args, static_routes) if static_routes is not None else None
     )
     synchronizer = _ReservationSynchronizer(
         client=client,
         args=args,
         mode=mode,
-        networks=networks,
-        clients_by_mac=build_clients_by_mac(clients),
+        networks=client.list_networks(),
+        clients_by_mac=build_clients_by_mac(client.list_known_clients()),
     )
+    policy = inventory.firewall if mode != "single" else None
+    synchronizer.validate(reservations, policy)
+    changes = []
+    dhcp_result = None
+    static_routes_result = None
+    dns_result = None
+    if policy:
+        changes = synchronizer.provision_networks(inventory.site, policy, reservations)
+    if mode != "single" and inventory.dhcp:
+        settings = build_network_settings(args, inventory.dhcp)
+        dhcp_result = _sync_network_settings(
+            client, args, settings, reservations, synchronizer.networks
+        )
+    if mode != "single" and not args.no_static_routes_update and inventory.staticRoutes is not None:
+        static_routes_result = _sync_static_routes(client, args, inventory.staticRoutes)
+
     results = [synchronizer.sync(reservation) for reservation in reservations]
+    if mode != "single" and not args.no_dns_records_update and inventory.dnsRecords is not None:
+        dns_result = sync_records(
+            client,
+            requested_site=inventory.site,
+            records=inventory.dnsRecords,
+            dry_run=args.dry_run,
+        )
     reservation_changed_count = sum(1 for result in results if result["changed"])
     summary = {
-        "site": args.site,
+        "site": inventory.site,
+        "network_changes": [asdict(change) for change in changes],
         "mode": mode,
         "dry_run": args.dry_run,
         "count": len(results),
         "reservation_changed_count": reservation_changed_count,
         "changed_count": (
-            reservation_changed_count
+            len(changes)
+            + reservation_changed_count
             + (1 if dhcp_result is not None and dhcp_result["changed"] else 0)
             + (dns_result["changed_count"] if dns_result is not None else 0)
             + (static_routes_result["changed_count"] if static_routes_result is not None else 0)
@@ -390,10 +442,10 @@ def _run(args: Arguments) -> int:
     return 0
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, client: UnifiLegacyClient | None = None) -> int:
     args = build_parser().parse_args(argv, namespace=Arguments())
     try:
-        return _run(args)
-    except UnifiError as error:
+        return _run(args, client)
+    except (UnifiError, ValueError, KeyError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

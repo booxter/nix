@@ -37,6 +37,10 @@ in
 
   codex-mcp-login = pkgs.callPackage ./codex-mcp-login { };
 
+  zoltar-mcp = pkgs.callPackage ./zoltar-mcp { inherit atomicFileWrites; };
+
+  tunnel-client = pkgs.callPackage ./tunnel-client { };
+
   codex-launcher = pkgs.callPackage ./codex-launcher { };
 
   firefox-devtools-mcp = pkgs.callPackage ./firefox-devtools-mcp { };

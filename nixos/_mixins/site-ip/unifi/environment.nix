@@ -1,102 +1,71 @@
 {
   addressFor,
+  firewall,
   baseUrl,
   lan,
   lanDomain,
   reservations,
   site,
   staticRoutes,
-  webDnsRecords,
+  dnsRecords,
 }:
 let
-  inherit (lan) netboot;
+  routes = map (route: {
+    inherit (route) name destination distance;
+    nextHop = addressFor route.nextHopHost;
+  }) staticRoutes;
 
-  reservationInventoryJson = builtins.toJSON (
-    map (
-      hostname:
-      let
-        reservation = reservations.${hostname};
-      in
-      {
-        inherit hostname;
-        ip = reservation.address;
-        mac = reservation.macAddress;
-      }
-    ) (builtins.attrNames reservations)
-  );
-
-  mainDhcpRangeJson = builtins.toJSON lan.dhcp.range;
-  mainDomainName = lanDomain;
-  mainDomainSearchJson = builtins.toJSON [ lanDomain ];
-  domainSearchOption = {
-    code = 119;
-    name = "DomainSearch";
-    type = "text";
-    signed = false;
-    encoding = "text";
-  };
-  classlessStaticRoutesOption = {
-    code = 121;
-    name = "ClasslessStaticRoutes";
-    type = "text";
-    signed = false;
-    encoding = "text";
-  };
-
-  networkTftpServer = addressFor netboot.host;
-
-  networkBootfile = netboot.bootFile;
-  dnsRecordsByDomain = builtins.listToAttrs (
-    map
-      (record: {
-        name = record.domain;
-        value = record;
-      })
-      (
-        webDnsRecords
-        ++ [
-          {
-            type = "A_RECORD";
-            ttlSeconds = 300;
-            domain = "unifi.${lanDomain}";
-            ipv4Address = lan.gateway.address;
-          }
-        ]
-      )
-  );
-  dnsRecordsJson = builtins.toJSON (builtins.attrValues dnsRecordsByDomain);
-  renderedStaticRoutes = map (
-    route:
-    removeAttrs route [ "nextHopHost" ]
-    // {
-      nextHop = addressFor route.nextHopHost;
+  records = dnsRecords ++ [
+    {
+      type = "A_RECORD";
+      ttlSeconds = 300;
+      domain = "unifi.${lanDomain}";
+      ipv4Address = lan.gateway.address;
     }
-  ) staticRoutes;
-  staticRoutesJson = builtins.toJSON renderedStaticRoutes;
-  classlessStaticRoutesJson = builtins.toJSON (
-    renderedStaticRoutes
-    ++ [
-      {
-        name = "default";
-        destination = "0.0.0.0/0";
-        nextHop = lan.gateway.address;
-      }
-    ]
+  ];
+  recordsByDomain = builtins.listToAttrs (
+    map (record: {
+      name = record.domain;
+      value = record;
+    }) records
   );
-
 in
 {
-  UNIFI_BASE_URL = baseUrl;
-  UNIFI_SITE = site;
-  UNIFI_RESERVATION_INVENTORY_JSON = reservationInventoryJson;
-  UNIFI_NETWORK_DHCP_RANGE_JSON = mainDhcpRangeJson;
-  UNIFI_NETWORK_DOMAIN_NAME = mainDomainName;
-  UNIFI_NETWORK_DOMAIN_SEARCH_JSON = mainDomainSearchJson;
-  UNIFI_NETWORK_DOMAIN_SEARCH_OPTION_JSON = builtins.toJSON domainSearchOption;
-  UNIFI_CLASSLESS_STATIC_ROUTES_JSON = classlessStaticRoutesJson;
-  UNIFI_CLASSLESS_STATIC_ROUTES_OPTION_JSON = builtins.toJSON classlessStaticRoutesOption;
-  UNIFI_NETWORK_TFTP_SERVER = networkTftpServer;
-  UNIFI_NETWORK_BOOTFILE = networkBootfile;
-  UNIFI_DNS_RECORDS_JSON = dnsRecordsJson;
-  UNIFI_STATIC_ROUTES_JSON = staticRoutesJson;
+  UNIFI_INVENTORY_JSON = builtins.toJSON {
+    inherit baseUrl site firewall;
+    reservations = map (hostname: {
+      inherit hostname;
+      ip = reservations.${hostname}.address;
+      mac = reservations.${hostname}.macAddress;
+    }) (builtins.attrNames reservations);
+    dnsRecords = builtins.attrValues recordsByDomain;
+    staticRoutes = routes;
+    dhcp = {
+      range = lan.dhcp.range;
+      domainName = lanDomain;
+      domainSearch = [ lanDomain ];
+      domainSearchOption = {
+        code = 119;
+        name = "DomainSearch";
+        type = "text";
+        signed = false;
+        encoding = "text";
+      };
+      classlessStaticRoutes = routes ++ [
+        {
+          destination = "0.0.0.0/0";
+          nextHop = lan.gateway.address;
+        }
+      ];
+      classlessStaticRoutesOption = {
+        code = 121;
+        name = "ClasslessStaticRoutes";
+        type = "text";
+        signed = false;
+        encoding = "text";
+      };
+      tftpServer = addressFor lan.netboot.host;
+      bootfile = lan.netboot.bootFile;
+    };
+  };
 }

@@ -17,66 +17,26 @@ def test_insecure_tls_requires_explicit_option():
 
 def test_render_classless_static_routes_option():
     routes = parsing.parse_classless_static_routes(
-        """
         [
-          {"destination": "10.0.0.0/8", "nextHop": "192.0.2.1"},
-          {"destination": "0.0.0.0/0", "nextHop": "192.0.2.254"}
+            {"destination": "10.0.0.0/8", "nextHop": "192.0.2.1"},
+            {"destination": "10.1.0.0/16", "nextHop": "192.0.2.2", "enabled": False},
+            {"destination": "0.0.0.0/0", "nextHop": "192.0.2.254"},
         ]
-        """
     )
-
     value = parsing.render_classless_static_routes_option(routes)
-
     assert value == "10.0.0.0/8,192.0.2.1,0.0.0.0/0,192.0.2.254"
 
 
-def test_parse_classless_static_routes_skips_disabled_entries():
-    routes = parsing.parse_classless_static_routes(
-        """
-        [
-          {"destination": "10.0.0.0/8", "nextHop": "192.0.2.1", "enabled": false},
-          {"destination": "0.0.0.0/0", "router": "192.0.2.254"}
-        ]
-        """
-    )
-
-    assert [str(route.destination) for route in routes] == ["0.0.0.0/0"]
-    assert [str(route.next_hop) for route in routes] == ["192.0.2.254"]
-
-
-def test_classless_static_routes_option_rejects_hex_encoding():
-    with pytest.raises(
-        UnifiError,
-        match="classless-static-routes option encoding must be text",
-    ):
-        parsing.parse_classless_static_routes_option_json(
-            """
+def test_dhcp_option_rejects_hex_encoding():
+    with pytest.raises(UnifiError, match="encoding must be text"):
+        parsing.parse_dhcp_option(
             {
-              "code": 121,
-              "name": "ClasslessStaticRoutes",
-              "type": "text",
-              "signed": false,
-              "encoding": "hex"
+                "code": 121,
+                "name": "ClasslessStaticRoutes",
+                "type": "text",
+                "signed": False,
+                "encoding": "hex",
             }
-            """
-        )
-
-
-def test_domain_search_option_rejects_hex_encoding():
-    with pytest.raises(
-        UnifiError,
-        match="domain-search option encoding must be text",
-    ):
-        parsing.parse_domain_search_option_json(
-            """
-            {
-              "code": 119,
-              "name": "DomainSearch",
-              "type": "text",
-              "signed": false,
-              "encoding": "hex"
-            }
-            """
         )
 
 
@@ -93,12 +53,10 @@ def test_build_network_update_payload_writes_custom_option_fields():
             encoding="text",
         ),
         classless_static_routes=parsing.parse_classless_static_routes(
-            """
             [
-              {"destination": "10.0.0.0/8", "nextHop": "192.0.2.1"},
-              {"destination": "0.0.0.0/0", "nextHop": "192.0.2.254"}
+                {"destination": "10.0.0.0/8", "nextHop": "192.0.2.1"},
+                {"destination": "0.0.0.0/0", "nextHop": "192.0.2.254"},
             ]
-            """
         ),
         classless_static_routes_option=models.DhcpCustomOptionSpec(
             code=121,

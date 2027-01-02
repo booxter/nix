@@ -13,6 +13,20 @@ lib.mkIf (config.host.site.name == "home") {
       downloaders.maxDownloadMbit = lib.mkDefault 400;
     };
 
+    networks.agents = {
+      vlan = 84;
+      cidr = "10.84.0.0/24";
+      gateway.address = "10.84.0.1";
+      dhcp.range = {
+        start = "10.84.0.100";
+        end = "10.84.0.199";
+      };
+      reservations.zoltar = {
+        address = "10.84.0.10";
+        macAddress = "bc:24:11:84:00:10";
+      };
+    };
+
     lan = {
       cidr = lib.mkDefault "192.168.0.0/16";
       reservations = lib.mkDefault {

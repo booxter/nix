@@ -1,6 +1,7 @@
 {
   clusters = {
     lab = {
+      accessNetwork = "agents";
       controller = "prx1-lab";
       nodes = [
         "prx1-lab"
@@ -25,6 +26,7 @@
     org = "lab";
     pki = "lab";
     srvarr = "lab";
+    zoltar = "lab";
   };
 
   nodes = {

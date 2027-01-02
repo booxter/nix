@@ -35,6 +35,7 @@ in
       );
     }
     (lib.optionalAttrs isLinux {
+      services.openssh.settings.AllowAgentForwarding = lib.mkIf (!config.host.trusted) false;
       services.openssh.settings.TrustedUserCAKeys = lib.mkIf enabled caPublicKeyPath;
       users.users.${username}.openssh.authorizedPrincipals = lib.mkIf enabled [
         principal
@@ -48,10 +49,14 @@ in
         group = "wheel";
       };
 
-      services.openssh.extraConfig = lib.mkIf enabled ''
-        TrustedUserCAKeys ${caPublicKeyPath}
-        AuthorizedPrincipalsFile ${principalsPath}
-      '';
+      services.openssh.extraConfig =
+        lib.optionalString (!config.host.trusted) ''
+          AllowAgentForwarding no
+        ''
+        + lib.optionalString enabled ''
+          TrustedUserCAKeys ${caPublicKeyPath}
+          AuthorizedPrincipalsFile ${principalsPath}
+        '';
     })
   ];
 }

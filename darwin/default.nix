@@ -1,6 +1,7 @@
 {
   config,
   fleetInventory,
+  hostTrust,
   inputs,
   sshKeys,
   lib,
@@ -52,7 +53,14 @@ in
   ];
 
   home-manager = {
-    extraSpecialArgs = { inherit inputs sshKeys fleetInventory; };
+    extraSpecialArgs = {
+      inherit
+        inputs
+        sshKeys
+        fleetInventory
+        hostTrust
+        ;
+    };
     useGlobalPkgs = true;
     useUserPackages = true;
     sharedModules = [ { home.stateVersion = "25.11"; } ];

@@ -1,6 +1,5 @@
 """Select startup defaults before replacing this process with the real Codex CLI."""
 
-import json
 import os
 import subprocess
 import sys
@@ -17,12 +16,6 @@ class Model(BaseModel):
 
 class Catalog(BaseModel):
     models: list[Model]
-
-
-@dataclass(frozen=True)
-class Preference:
-    model: str
-    effort: str
 
 
 class Runtime(Protocol):
@@ -75,29 +68,19 @@ def has_explicit_settings(arguments: Sequence[str]) -> bool:
     return False
 
 
-def launch(arguments: Sequence[str], preference: Preference, runtime: Runtime) -> None:
+def launch(arguments: Sequence[str], preferred_model: str, runtime: Runtime) -> None:
     if has_explicit_settings(arguments):
         runtime.launch(arguments)
         return
 
     catalog = runtime.catalog()
-    if catalog is not None and any(model.slug == preference.model for model in catalog.models):
-        runtime.launch(
-            [
-                # Global config overrides work across subcommands; Codex owns their routing.
-                "-c",
-                f"model={json.dumps(preference.model)}",
-                "-c",
-                f"model_reasoning_effort={json.dumps(preference.effort)}",
-                *arguments,
-            ]
-        )
+    if catalog is not None and any(model.slug == preferred_model for model in catalog.models):
+        runtime.launch(["--model", preferred_model, *arguments])
     else:
         print("codex: preferred model unavailable; using configured defaults", file=sys.stderr)
         runtime.launch(arguments)
 
 
 def main() -> None:
-    # The Nix wrapper supplies these three fixed arguments before the user's arguments.
-    executable, model, effort, *arguments = sys.argv[1:]
-    launch(arguments, Preference(model, effort), CodexRuntime((executable,)))
+    executable, preferred_model, *arguments = sys.argv[1:]
+    launch(arguments, preferred_model, CodexRuntime((executable,)))

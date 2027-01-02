@@ -15,6 +15,7 @@ let
       cert_file = certificateSecret.path;
       key_file = keySecret.path;
       client_auth_type = "RequireAndVerifyClientCert";
+      client_allowed_sans = [ (import ../../../inventory/telemetry.nix).scraper ];
       client_ca_file = config.host.pki.authority.rootCaCertificate;
     };
   };

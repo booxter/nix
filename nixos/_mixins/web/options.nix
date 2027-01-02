@@ -37,6 +37,12 @@ in
                         description = "Canonical internal HTTPS server name.";
                       };
 
+                      port = lib.mkOption {
+                        type = lib.types.port;
+                        default = 443;
+                        description = "HTTPS listener port for the internal service.";
+                      };
+
                       endpointName = lib.mkOption {
                         type = lib.types.str;
                         default = serviceName;
@@ -102,7 +108,8 @@ in
 
                       url = lib.mkOption {
                         type = lib.types.str;
-                        default = "https://${config.serverName}";
+                        default =
+                          "https://${config.serverName}" + lib.optionalString (config.port != 443) ":${toString config.port}";
                         readOnly = true;
                         internal = true;
                         description = "Resolved canonical internal service URL.";

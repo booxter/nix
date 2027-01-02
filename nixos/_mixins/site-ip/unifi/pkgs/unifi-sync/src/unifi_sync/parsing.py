@@ -3,11 +3,13 @@ from __future__ import annotations
 import ipaddress
 import json
 import re
-from collections.abc import Callable
-from typing import Any
+from typing import Annotated, Any
 
-from .dns import normalize_dns_name
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field
+
+from .dns import DnsRecordSpec, normalize_dns_name, parse_records
 from .errors import UnifiError
+from .firewall import Policy
 from .models import (
     Arguments,
     ClasslessStaticRouteSpec,
@@ -116,18 +118,7 @@ def choose_usergroup(groups: list[dict[str, Any]], explicit_id: str) -> dict[str
     )
 
 
-def parse_inventory_reservations(raw_json: str) -> list[ReservationSpec]:
-    if not raw_json:
-        raise UnifiError(
-            "missing inventory reservations; pass --inventory-json or run through "
-            "the flake app wrapper"
-        )
-
-    try:
-        decoded = json.loads(raw_json)
-    except json.JSONDecodeError as error:
-        raise UnifiError(f"invalid inventory JSON: {error}") from error
-
+def parse_inventory_reservations(decoded: object) -> list[ReservationSpec]:
     if not isinstance(decoded, list):
         raise UnifiError("inventory JSON must be a list of reservation objects")
 
@@ -162,15 +153,7 @@ def parse_inventory_reservations(raw_json: str) -> list[ReservationSpec]:
     return reservations
 
 
-def parse_dhcp_range(raw_json: str) -> DhcpRangeSpec | None:
-    if not raw_json:
-        return None
-
-    try:
-        decoded = json.loads(raw_json)
-    except json.JSONDecodeError as error:
-        raise UnifiError(f"invalid DHCP range JSON: {error}") from error
-
+def parse_dhcp_range(decoded: object) -> DhcpRangeSpec:
     if not isinstance(decoded, dict):
         raise UnifiError("DHCP range JSON must be an object")
 
@@ -191,48 +174,8 @@ def parse_dhcp_range(raw_json: str) -> DhcpRangeSpec | None:
     return DhcpRangeSpec(start=start_ip, end=end_ip)
 
 
-def parse_domain_search(raw_json: str) -> tuple[str, ...] | None:
-    if not raw_json:
-        return None
-
-    try:
-        decoded = json.loads(raw_json)
-    except json.JSONDecodeError:
-        decoded = raw_json
-
-    if isinstance(decoded, str):
-        values = [decoded]
-    elif isinstance(decoded, list):
-        values = decoded
-    else:
-        raise UnifiError("domain-search must be a JSON string or array of strings")
-
-    parsed: list[str] = []
-    for index, item in enumerate(values):
-        if not isinstance(item, str):
-            raise UnifiError(f"domain-search item {index} is not a string")
-
-        domain = item.strip().rstrip(".")
-        if not domain:
-            raise UnifiError(f"domain-search item {index} is empty")
-
-        labels = domain.split(".")
-        for label in labels:
-            if not label:
-                raise UnifiError(f"domain-search item {index} has an empty label: {domain}")
-            if len(label.encode("idna")) > 63:
-                raise UnifiError(f"domain-search label is too long in {domain}")
-
-        encoded_length = sum(len(label.encode("idna")) + 1 for label in labels) + 1
-        if encoded_length > 255:
-            raise UnifiError(f"domain-search item {index} is too long: {domain}")
-
-        parsed.append(domain.lower())
-
-    if not parsed:
-        return None
-
-    return tuple(parsed)
+def parse_domain_search(values: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(normalize_dns_name(domain) for domain in values)
 
 
 def normalize_tftp_server(value: str) -> str:
@@ -261,110 +204,26 @@ def normalize_bootfile(value: str) -> str:
     return normalized
 
 
-def normalize_text_dhcp_option_encoding(value: str, *, label: str) -> str:
-    normalized = value.strip().lower()
-    if not normalized:
-        return "text"
-    if normalized in {"text", "string", "plain"}:
-        return "text"
-    raise UnifiError(f"{label} option encoding must be text")
-
-
-def normalize_domain_search_option_encoding(value: str) -> str:
-    return normalize_text_dhcp_option_encoding(value, label="domain-search")
-
-
-def normalize_classless_static_routes_option_encoding(value: str) -> str:
-    return normalize_text_dhcp_option_encoding(value, label="classless-static-routes")
-
-
-def normalize_dhcp_option_name(value: str) -> str:
-    normalized = value.strip()
-    if not normalized:
-        raise UnifiError("DHCP option name must not be empty")
-    if not re.fullmatch(r"[A-Za-z0-9]+", normalized):
-        raise UnifiError(f"DHCP option name must contain only letters and numbers: {value}")
-    return normalized
-
-
-def normalize_dhcp_option_type(value: str) -> str:
-    normalized = value.strip().lower()
-    if not normalized:
-        raise UnifiError("DHCP option type must not be empty")
-    if not re.fullmatch(r"[a-z]+", normalized):
-        raise UnifiError(f"invalid DHCP option type: {value}")
-    return normalized
-
-
-def normalize_dhcp_option_code(value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise UnifiError(f"DHCP option code must be an integer, got: {value!r}")
-    if value < 1 or value > 254:
-        raise UnifiError(f"DHCP option code must be between 1 and 254, got: {value}")
-    return value
-
-
-def parse_dhcp_custom_option_json(
-    raw_json: str,
-    *,
-    label: str,
-    normalize_encoding: Callable[[str], str],
-) -> DhcpCustomOptionSpec | None:
-    if not raw_json:
-        return None
-
-    try:
-        decoded = json.loads(raw_json)
-    except json.JSONDecodeError as error:
-        raise UnifiError(f"invalid {label} option JSON: {error}") from error
-
+def parse_dhcp_option(decoded: object) -> DhcpCustomOptionSpec:
     if not isinstance(decoded, dict):
-        raise UnifiError(f"{label} option JSON must be an object")
-
-    code = normalize_dhcp_option_code(decoded.get("code"))
-    name = normalize_dhcp_option_name(str(decoded.get("name", "")))
-    option_type = normalize_dhcp_option_type(str(decoded.get("type", "")))
+        raise UnifiError("DHCP option must be an object")
+    code = decoded.get("code")
+    if type(code) is not int or not 1 <= code <= 254:
+        raise UnifiError("DHCP option code must be between 1 and 254")
+    name = decoded.get("name")
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9]+", name):
+        raise UnifiError("DHCP option name must contain only letters and numbers")
+    if decoded.get("type") != "text" or decoded.get("encoding") != "text":
+        raise UnifiError("DHCP option type and encoding must be text")
     signed = decoded.get("signed")
     if not isinstance(signed, bool):
-        raise UnifiError(f"{label} option JSON must contain boolean signed")
-
-    encoding = normalize_encoding(str(decoded.get("encoding", "")))
+        raise UnifiError("DHCP option must contain boolean signed")
     return DhcpCustomOptionSpec(
-        code=code,
-        name=name,
-        option_type=option_type,
-        signed=signed,
-        encoding=encoding,
+        code=code, name=name, option_type="text", signed=signed, encoding="text"
     )
 
 
-def parse_domain_search_option_json(raw_json: str) -> DhcpCustomOptionSpec | None:
-    return parse_dhcp_custom_option_json(
-        raw_json,
-        label="domain-search",
-        normalize_encoding=normalize_domain_search_option_encoding,
-    )
-
-
-def parse_classless_static_routes_option_json(
-    raw_json: str,
-) -> DhcpCustomOptionSpec | None:
-    return parse_dhcp_custom_option_json(
-        raw_json,
-        label="classless-static-routes",
-        normalize_encoding=normalize_classless_static_routes_option_encoding,
-    )
-
-
-def parse_static_routes(raw_json: str) -> list[StaticRouteSpec] | None:
-    if not raw_json:
-        return None
-
-    try:
-        decoded = json.loads(raw_json)
-    except json.JSONDecodeError as error:
-        raise UnifiError(f"invalid static routes JSON: {error}") from error
-
+def parse_static_routes(decoded: object) -> list[StaticRouteSpec]:
     if not isinstance(decoded, list):
         raise UnifiError("static routes JSON must be a list")
 
@@ -412,17 +271,7 @@ def parse_static_routes(raw_json: str) -> list[StaticRouteSpec] | None:
     return routes
 
 
-def parse_classless_static_routes(
-    raw_json: str,
-) -> tuple[ClasslessStaticRouteSpec, ...] | None:
-    if not raw_json:
-        return None
-
-    try:
-        decoded = json.loads(raw_json)
-    except json.JSONDecodeError as error:
-        raise UnifiError(f"invalid classless static routes JSON: {error}") from error
-
+def parse_classless_static_routes(decoded: object) -> tuple[ClasslessStaticRouteSpec, ...] | None:
     if not isinstance(decoded, list):
         raise UnifiError("classless static routes JSON must be a list")
 
@@ -468,6 +317,33 @@ def parse_classless_static_routes(
     return tuple(routes)
 
 
+class DhcpSettings(BaseModel, extra="forbid"):
+    range: Annotated[DhcpRangeSpec, BeforeValidator(parse_dhcp_range)]
+    domainName: Annotated[str, AfterValidator(normalize_dns_name)]
+    domainSearch: Annotated[
+        tuple[str, ...], Field(min_length=1), AfterValidator(parse_domain_search)
+    ]
+    domainSearchOption: Annotated[DhcpCustomOptionSpec, BeforeValidator(parse_dhcp_option)]
+    classlessStaticRoutes: Annotated[
+        tuple[ClasslessStaticRouteSpec, ...] | None, BeforeValidator(parse_classless_static_routes)
+    ]
+    classlessStaticRoutesOption: Annotated[DhcpCustomOptionSpec, BeforeValidator(parse_dhcp_option)]
+    tftpServer: Annotated[str, AfterValidator(normalize_tftp_server)]
+    bootfile: Annotated[str, AfterValidator(normalize_bootfile)]
+
+
+class Inventory(BaseModel, extra="forbid"):
+    baseUrl: str
+    site: str = Field(min_length=1)
+    firewall: Policy | None = None
+    dhcp: DhcpSettings | None = None
+    reservations: Annotated[list[ReservationSpec], BeforeValidator(parse_inventory_reservations)]
+    staticRoutes: Annotated[list[StaticRouteSpec], BeforeValidator(parse_static_routes)] | None = (
+        None
+    )
+    dnsRecords: Annotated[list[DnsRecordSpec], BeforeValidator(parse_records)] | None = None
+
+
 def render_classless_static_routes_option(
     routes: tuple[ClasslessStaticRouteSpec, ...],
 ) -> str:
@@ -495,14 +371,14 @@ def build_single_reservation(args: Arguments) -> ReservationSpec:
     )
 
 
-def load_reservations(args: Arguments) -> tuple[str, list[ReservationSpec]]:
+def load_reservations(
+    args: Arguments, reservations: list[ReservationSpec]
+) -> tuple[str, list[ReservationSpec]]:
+    single = args.mac or args.ip or args.hostname
     if args.no_reservations_update:
-        if args.mac or args.ip or args.hostname:
-            raise UnifiError(
-                "use either --no-reservations-update or single-client reservation "
-                "arguments, not both"
-            )
+        if single:
+            raise UnifiError("cannot disable reservations in single-client mode")
         return "disabled", []
-    if args.mac or args.ip or args.hostname:
+    if single:
         return "single", [build_single_reservation(args)]
-    return "inventory", parse_inventory_reservations(args.inventory_json)
+    return "inventory", reservations

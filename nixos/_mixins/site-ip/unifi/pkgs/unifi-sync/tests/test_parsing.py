@@ -47,7 +47,7 @@ def test_choose_network_by_ip_rejects_ambiguous_subnets():
 
 def test_parse_inventory_reservations_normalizes_values():
     reservations = parsing.parse_inventory_reservations(
-        '[{"hostname":" printer ","mac":"AA-BB-CC-DD-EE-FF","ip":"192.168.1.20"}]'
+        [{"hostname": " printer ", "mac": "AA-BB-CC-DD-EE-FF", "ip": "192.168.1.20"}]
     )
 
     assert reservations == [
@@ -60,7 +60,7 @@ def test_parse_inventory_reservations_normalizes_values():
 
 
 def test_parse_dhcp_range_validates_order():
-    dhcp_range = parsing.parse_dhcp_range('{"start":"192.168.1.100","end":"192.168.1.200"}')
+    dhcp_range = parsing.parse_dhcp_range({"start": "192.168.1.100", "end": "192.168.1.200"})
 
     assert dhcp_range == models.DhcpRangeSpec(
         start=ipaddress.IPv4Address("192.168.1.100"),
@@ -68,44 +68,37 @@ def test_parse_dhcp_range_validates_order():
     )
 
     with pytest.raises(UnifiError, match="is after"):
-        parsing.parse_dhcp_range('{"start":"192.168.1.200","end":"192.168.1.100"}')
+        parsing.parse_dhcp_range({"start": "192.168.1.200", "end": "192.168.1.100"})
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ('"HOME.ARPA."', ("home.arpa",)),
-        ('["home.arpa", "svc.home.arpa."]', ("home.arpa", "svc.home.arpa")),
-        ("plain.example", ("plain.example",)),
-    ],
-)
-def test_parse_domain_search_normalizes_json_and_plain_text(raw, expected):
-    assert parsing.parse_domain_search(raw) == expected
+def test_parse_domain_search_normalizes_suffixes():
+    assert parsing.parse_domain_search(["HOME.ARPA.", "svc.home.arpa."]) == (
+        "home.arpa",
+        "svc.home.arpa",
+    )
 
 
 def test_parse_domain_search_rejects_empty_labels():
     with pytest.raises(UnifiError, match="empty label"):
-        parsing.parse_domain_search('"bad..example"')
+        parsing.parse_domain_search(["bad..example"])
 
 
 def test_parse_dns_records_supports_a_and_cname_records():
     records = dns.parse_records(
-        """
         [
-          {
-            "type": "a_record",
-            "domain": "Router.HOME.ARPA.",
-            "ttlSeconds": 60,
-            "ipv4Address": "192.168.1.1"
-          },
-          {
-            "type": "CNAME_RECORD",
-            "domain": "gateway.home.arpa",
-            "ttlSeconds": 120,
-            "targetDomain": "router.home.arpa."
-          }
+            {
+                "type": "a_record",
+                "domain": "Router.HOME.ARPA.",
+                "ttlSeconds": 60,
+                "ipv4Address": "192.168.1.1",
+            },
+            {
+                "type": "CNAME_RECORD",
+                "domain": "gateway.home.arpa",
+                "ttlSeconds": 120,
+                "targetDomain": "router.home.arpa.",
+            },
         ]
-        """
     )
 
     assert records == [
@@ -126,12 +119,12 @@ def test_parse_dns_records_supports_a_and_cname_records():
 
 def test_parse_dns_records_rejects_unsupported_types():
     with pytest.raises(dns.UnifiError, match="unsupported type"):
-        dns.parse_records('[{"type":"TXT_RECORD","domain":"home.arpa","ttlSeconds":60}]')
+        dns.parse_records([{"type": "TXT_RECORD", "domain": "home.arpa", "ttlSeconds": 60}])
 
 
 def test_parse_static_routes_normalizes_destination_and_defaults():
     routes = parsing.parse_static_routes(
-        '[{"name":" private ","destination":"10.1.2.3/8","nextHop":"192.168.1.1"}]'
+        [{"name": " private ", "destination": "10.1.2.3/8", "nextHop": "192.168.1.1"}]
     )
 
     assert routes == [
@@ -147,7 +140,14 @@ def test_parse_static_routes_normalizes_destination_and_defaults():
 def test_parse_static_routes_rejects_invalid_distance():
     with pytest.raises(UnifiError, match="between 1 and 255"):
         parsing.parse_static_routes(
-            '[{"name":"private","destination":"10.0.0.0/8","nextHop":"192.168.1.1","distance":0}]'
+            [
+                {
+                    "name": "private",
+                    "destination": "10.0.0.0/8",
+                    "nextHop": "192.168.1.1",
+                    "distance": 0,
+                }
+            ]
         )
 
 

@@ -1,6 +1,9 @@
 { config }:
 let
-  reservations = config.host.site.lan.reservations;
+  site = config.host.site;
+  reservations = builtins.foldl' (
+    result: network: result // network.reservations
+  ) site.lan.reservations (builtins.attrValues site.networks);
   addressFor =
     hostName:
     let
