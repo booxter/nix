@@ -6,7 +6,6 @@
     ./workspace.nix
     ./services.nix
     ./tunnel.nix
-    ./metrics.nix
     ./probe.nix
   ];
 

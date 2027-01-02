@@ -19,6 +19,7 @@ pkgs.testers.runNixOSTest {
     ];
     options.host.username = lib.mkOption { default = "operator"; };
     options.host.observability.enable = lib.mkOption { default = true; };
+    options.host.observability.prometheusEndpoints = lib.mkOption { type = lib.types.attrs; };
     config = {
       _module.args.inputs = inputs;
       users.users.operator.isNormalUser = true;

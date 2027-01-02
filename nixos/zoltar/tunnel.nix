@@ -6,6 +6,7 @@
 }:
 let
   cfg = config.host.zoltar;
+  inherit (import ../../inventory/telemetry.nix) tunnel;
 in
 {
   options.host.zoltar = {
@@ -19,6 +20,20 @@ in
     healthPort = lib.mkOption {
       type = lib.types.port;
       default = 8080;
+    };
+  };
+
+  config.host.observability.prometheusEndpoints.zoltar-tunnel = {
+    inherit (tunnel) port path;
+    scraperAddress = config.host.site.lan.reservations.fana.address;
+    upstream = "http://127.0.0.1:${toString cfg.healthPort}/metrics";
+    scrape = {
+      inherit (tunnel)
+        jobName
+        component
+        profile
+        metricRelabelConfigs
+        ;
     };
   };
 

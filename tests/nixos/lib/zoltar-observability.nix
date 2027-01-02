@@ -4,13 +4,6 @@
   monitor,
 }:
 { config, lib, ... }:
-let
-  endpoints = [
-    "node_exporter"
-    "cgroup"
-    "zoltar-tunnel"
-  ];
-in
 {
   imports = [
     inputs.sops-nix.nixosModules.sops
@@ -20,7 +13,6 @@ in
     ../../../nixos/_mixins/observability/cgroup.nix
     ../../../nixos/_mixins/observability/prometheus-endpoints.nix
     ../../../nixos/zoltar/identities.nix
-    ../../../nixos/zoltar/metrics.nix
     ./zoltar-tunnel.nix
   ];
   options.host = {
@@ -42,12 +34,15 @@ in
         realm = "home";
       };
     };
-    testSupport.sops.sources = lib.mergeAttrsList (
-      map (name: {
-        "prometheus-mtls-${name}-server-crt" = "${pki}/server.crt";
-        "prometheus-mtls-${name}-server-key" = "${pki}/server.key";
-      }) endpoints
-    );
+    host.observability.nodeExporter.mtls.enable = true;
+    testSupport.sops.sources = {
+      prometheusNodeExporterServerCrt = "${pki}/server.crt";
+      prometheusNodeExporterServerKey = "${pki}/server.key";
+      prometheus-mtls-cgroup-server-crt = "${pki}/server.crt";
+      prometheus-mtls-cgroup-server-key = "${pki}/server.key";
+      prometheus-mtls-zoltar-tunnel-server-crt = "${pki}/server.crt";
+      prometheus-mtls-zoltar-tunnel-server-key = "${pki}/server.key";
+    };
     users.users.operator.isNormalUser = true;
   };
 }
