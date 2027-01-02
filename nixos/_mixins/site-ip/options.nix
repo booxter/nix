@@ -5,7 +5,8 @@
 }:
 let
   cfg = config.host.network;
-  reservation = config.host.site.lan.reservations.${config.networking.hostName} or null;
+  site = import ../../../common/_lib/site-network.nix { inherit config; };
+  reservation = site.reservations.${config.networking.hostName} or null;
 in
 {
   options.host.network = {

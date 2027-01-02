@@ -78,6 +78,25 @@ in
       };
     };
 
+    networks = lib.mkOption {
+      description = "Tagged IPv4 networks in addition to the native LAN.";
+      default = { };
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            vlan = lib.mkOption { type = lib.types.ints.between 2 4094; };
+            cidr = lib.mkOption { type = ipv4Cidr; };
+            gateway.address = lib.mkOption { type = ipv4Address; };
+            dhcp.range = lib.mkOption { type = dhcpRangeType; };
+            reservations = lib.mkOption {
+              type = lib.types.attrsOf reservationType;
+              default = { };
+            };
+          };
+        }
+      );
+    };
+
     lan = {
       cidr = lib.mkOption {
         type = ipv4Cidr;
