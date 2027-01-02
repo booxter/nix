@@ -43,7 +43,9 @@ in
       };
     };
 
+    systemd.tmpfiles.rules = [ "d /var/lib/workstation-jobs/task_logs 0700 zoltar zoltar -" ];
     systemd.services.workstation-jobs = lib.recursiveUpdate service {
+      unitConfig.RequiresMountsFor = "/var/lib/workstation-jobs/task_logs";
       serviceConfig = {
         ExecStart = "${pkgs.pueue}/bin/pueued -c /etc/workstation-pueue.yml";
         StateDirectory = "workstation-jobs";

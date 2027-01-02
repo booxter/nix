@@ -35,9 +35,6 @@ in
       ];
     };
   };
-  systemd.tmpfiles.rules = [ "d /var/lib/workstation-jobs/task_logs 0700 zoltar zoltar -" ];
-  systemd.services.workstation-jobs.unitConfig.RequiresMountsFor =
-    "/var/lib/workstation-jobs/task_logs";
 
   systemd.services.workstation-mcp.wantedBy = lib.mkIf (!enrolled) (lib.mkForce [ ]);
   host.workstation.runtimeKeyFile = config.sops.secrets.workstation-tunnel.path;

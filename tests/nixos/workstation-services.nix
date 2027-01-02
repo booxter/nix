@@ -106,6 +106,13 @@ pkgs.testers.runNixOSTest {
       };
       system.stateVersion = "25.11";
       virtualisation.memorySize = 2048;
+      virtualisation.emptyDiskImages = [ 128 ];
+      virtualisation.fileSystems."/var/lib/workstation-jobs/task_logs" = {
+        device = "/dev/vdb";
+        fsType = "ext4";
+        autoFormat = true;
+      };
+      systemd.timers.workstation-probe.timerConfig.OnBootSec = lib.mkForce "1h";
     };
   };
   testScript = ''
@@ -133,8 +140,23 @@ pkgs.testers.runNixOSTest {
     machine.succeed("systemctl start workstation-jobs")
     machine.wait_until_succeeds(client + "resume " + job_id, timeout=30)
     machine.fail("journalctl -u workstation-mcp -u workstation-jobs | grep private-canary")
-    machine.succeed("sudo -iu zoltar bash -lc 'cd src && git init && touch dirty'")
+    def workspace(command):
+        machine.succeed(f"sudo -iu zoltar bash -ec 'cd src && {command}'")
+
+    workspace("git init && echo base > sample && git add sample && git commit -m base")
+    workspace("git clone --no-local . ../canonical && echo changed > sample && echo private > .env")
+    logs = "/var/lib/workstation-jobs/task_logs"
+    machine.succeed(f"mountpoint {logs}")
+    machine.fail(f"sudo -u zoltar dd if=/dev/zero of={logs}/pressure bs=1M count=160")
+    machine.succeed(f"test $(stat -c %s {logs}/pressure) -gt 0")
+    machine.succeed(client + "resume " + job_id)
     machine.succeed("systemctl restart home-manager-zoltar")
-    machine.succeed("test -e /home/zoltar/src/dirty")
+    workspace("grep -x changed sample && grep -x private .env")
+    workspace("git diff HEAD -- sample > ../edit.patch")
+    workspace("git clone ../canonical ../restored && git -C ../restored apply ../edit.patch")
+    workspace("grep -x changed ../restored/sample && test ! -e ../restored/.env")
+    machine.succeed(f"sudo -u zoltar rm {logs}/pressure")
+    machine.succeed("systemctl start workstation-probe")
+    machine.succeed(f"grep '^workstation_job_log_free_bytes [1-9]' {metrics}")
   '';
 }

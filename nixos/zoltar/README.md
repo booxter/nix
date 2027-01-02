@@ -44,3 +44,16 @@ Review the diff before rolling back, especially network policy and keys.
 For suspected compromise rebuild from trusted inputs, then restore only
 reviewed work. Start services only after verifying isolation
 and the new credential. Repeat the [private plugin test](../../pkgs/workstation-mcp/README.md#private-plugin-smoke-test).
+
+## Preserve a checkout
+
+Keep the canonical repository outside the guest. Before rebuilding,
+record its base revision and review `git status --short`. From a trusted
+operator session, collect `git diff --binary BASE -- path/to/file` for
+reviewed source paths only. Use the last revision available outside
+the guest as `BASE` so local commits are included. Review untracked files
+individually. Exclude credentials, environment files and command logs.
+
+Keep the reviewed patch outside the guest. Clone the canonical repository
+at the recorded base, run `git apply --check` and then `git apply` in that
+fresh checkout. Compare the recovered diff before discarding the original.
