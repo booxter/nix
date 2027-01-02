@@ -15,25 +15,14 @@ let
     nextHop = addressFor route.nextHopHost;
   }) staticRoutes;
 
-  # The reservation publishes the short name. LAN clients also need the
-  # qualified name to resolve independently of the guest's DHCP lease.
-  vlanRecords = map (hostname: {
-    type = "A_RECORD";
-    ttlSeconds = 300;
-    domain = "${hostname}.${lanDomain}";
-    ipv4Address = addressFor hostname;
-  }) (builtins.attrNames (builtins.removeAttrs reservations (builtins.attrNames lan.reservations)));
-  records =
-    dnsRecords
-    ++ vlanRecords
-    ++ [
-      {
-        type = "A_RECORD";
-        ttlSeconds = 300;
-        domain = "unifi.${lanDomain}";
-        ipv4Address = lan.gateway.address;
-      }
-    ];
+  records = dnsRecords ++ [
+    {
+      type = "A_RECORD";
+      ttlSeconds = 300;
+      domain = "unifi.${lanDomain}";
+      ipv4Address = lan.gateway.address;
+    }
+  ];
   recordsByDomain = builtins.listToAttrs (
     map (record: {
       name = record.domain;
