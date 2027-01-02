@@ -39,6 +39,8 @@ in
 
   workstation-mcp = pkgs.callPackage ./workstation-mcp { };
 
+  tunnel-client = pkgs.callPackage ./tunnel-client { };
+
   codex-launcher = pkgs.callPackage ./codex-launcher { };
 
   firefox-devtools-mcp = pkgs.callPackage ./firefox-devtools-mcp { };

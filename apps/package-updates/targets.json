@@ -187,6 +187,16 @@
       "system": "x86_64-linux"
     },
     {
+      "attr": "tunnel-client",
+      "files": [
+        "pkgs/tunnel-client/default.nix"
+      ],
+      "nixUpdateArgs": [
+        "--use-github-releases"
+      ],
+      "system": "x86_64-linux"
+    },
+    {
       "attr": "watchstate",
       "files": [
         "nixos/_mixins/watchstate/packages/server/default.nix"
