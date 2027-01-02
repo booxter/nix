@@ -1,5 +1,6 @@
 {
   lib,
+  coreutils,
   python3,
   pythonRuffCheckHook,
 }:
@@ -13,10 +14,12 @@ pkgs.buildPythonApplication {
   src = ./.;
   build-system = [ pkgs.setuptools ];
   dependencies = [
+    pkgs.anyio
     pkgs.mcp
     pkgs.pydantic
   ];
   nativeCheckInputs = [
+    coreutils
     pkgs.mypy
     pkgs.pytestCheckHook
     pkgs.pytest-cov
@@ -24,6 +27,8 @@ pkgs.buildPythonApplication {
   ];
   preCheck = ''
     mypy src tests
+    export SSH_AUTH_SOCK=/unavailable
+    export CONTROL_PLANE_API_KEY=test-only
   '';
 
   meta = {

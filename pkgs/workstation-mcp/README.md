@@ -1,7 +1,7 @@
 # Workstation MCP
 
-Discover available tools with `tools/list`. Only `context` is currently
-available. The remaining entries specify the contract for subsequent work.
+Discover available tools with `tools/list`. Currently available tools are
+`context` and `exec`. The remaining entries describe planned operations.
 
 Read `structuredContent`. Tool failures set `isError` and return a stable
 `code` and a human-readable `message`. Invalid tool names and malformed
@@ -11,7 +11,8 @@ or client timeout means a write or command did not run.
 - `context()` reads up to 64 KiB of generated configuration and returns
   revision, instructions, source and scratch directories, and tool names.
 - `exec(argv, cwd, timeout_seconds=30)` runs an argument vector with no
-  implicit shell. The maximum is 120 seconds. Return exit status, timeout,
+  implicit shell. The local maximum is 600 seconds. The tunnel can impose
+  an earlier response deadline. Return exit status, timeout,
   stdout and stderr with independent truncation flags at 64 KiB per stream.
   A nonzero exit is a command result. Never automatically retry.
 - `submit(argv, cwd, request_id)` queues work and returns a stable job ID.
