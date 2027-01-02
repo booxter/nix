@@ -1,5 +1,6 @@
 {
   config,
+  fleetInventory,
   lib,
   pkgs,
   system,
@@ -35,6 +36,9 @@ in
       );
     }
     (lib.optionalAttrs isLinux {
+      services.openssh.settings.AllowAgentForwarding = lib.mkIf (
+        !fleetInventory.hosts.${config.networking.hostName}.ssh.allowAgentForwarding
+      ) false;
       services.openssh.settings.TrustedUserCAKeys = lib.mkIf enabled caPublicKeyPath;
       users.users.${username}.openssh.authorizedPrincipals = lib.mkIf enabled [
         principal

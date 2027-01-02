@@ -70,6 +70,7 @@ let
       userEnvironmentTierOverrides.${name} or (if platform == "darwin" then "workstation" else "base");
     remoteControl.vnc = vncInventory.${name} or null;
     ssh = {
+      allowAgentForwarding = name != "zoltar";
       knownHostNames = knownHostNamesFor platform name;
       operatorAuthorizedKeys = ssh.operators.${name} or [ ];
       publicHostKey = readPublicKey (path + "/ssh_host_ed25519_key.pub");

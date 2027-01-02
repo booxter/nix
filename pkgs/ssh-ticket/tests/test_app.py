@@ -164,8 +164,9 @@ def test_resolve_target_reports_targets_for_unknown_name():
 
 
 @pytest.mark.parametrize("allow_agent_forwarding", [False, True])
-def test_existing_ticket_valid_requires_agent_forwarding(tmp_path, allow_agent_forwarding):
-    ticket_target = target()
+@pytest.mark.parametrize("policy", [False, True])
+def test_existing_ticket_matches_forwarding_policy(tmp_path, allow_agent_forwarding, policy):
+    ticket_target = target(allow_agent_forwarding=policy)
     paths = ssh_ticket.target_paths(ticket_target.name, tmp_path)
     paths.cert.write_text("not a real cert\n", encoding="utf-8")
     ssh_ticket.write_metadata(
@@ -178,9 +179,8 @@ def test_existing_ticket_valid_requires_agent_forwarding(tmp_path, allow_agent_f
         ),
     )
     assert paths.metadata.stat().st_mode & 0o777 == 0o600
-    assert not list(tmp_path.glob(".srvarr.json.*"))
-    assert (
-        ssh_ticket.existing_ticket_valid(ticket_target, paths, runtime()) == allow_agent_forwarding
+    assert ssh_ticket.existing_ticket_valid(ticket_target, paths, runtime()) == (
+        allow_agent_forwarding == policy
     )
 
 
@@ -310,8 +310,9 @@ class CoordinatedSigningCommands:
 
 
 @pytest.mark.parametrize("allow_x11_forwarding", [False, True])
-def test_issued_certificate_permits_agent_and_selected_x11_forwarding(
-    tmp_path, allow_x11_forwarding
+@pytest.mark.parametrize("allow_agent", [False, True])
+def test_issued_certificate_permits_selected_forwarding(
+    tmp_path, allow_x11_forwarding, allow_agent
 ):
     key_path = tmp_path / "id_ed25519"
     ca_key = tmp_path / "ca"
@@ -329,6 +330,7 @@ def test_issued_certificate_permits_agent_and_selected_x11_forwarding(
             default_ttl="30m",
             max_ttl="2h",
             allow_x11_forwarding=allow_x11_forwarding,
+            allow_agent_forwarding=allow_agent,
         ),
         tmp_path / "state",
         key_path,
@@ -336,9 +338,11 @@ def test_issued_certificate_permits_agent_and_selected_x11_forwarding(
     )
 
     certificate = commands.run(["ssh-keygen", "-L", "-f", str(paths.cert)])
-    assert "permit-agent-forwarding" in certificate
+    assert ("permit-agent-forwarding" in certificate) == allow_agent
+    assert "permit-port-forwarding" in certificate
     assert ("permit-X11-forwarding" in certificate) == allow_x11_forwarding
-    assert ssh_ticket.existing_ticket_valid(target("frame"), paths, runtime())
+    ticket_target = target("frame", allow_agent_forwarding=allow_agent)
+    assert ssh_ticket.existing_ticket_valid(ticket_target, paths, runtime())
 
 
 def test_write_ticket_alias_copies_cert_material(tmp_path):
@@ -451,10 +455,11 @@ def test_parser_has_ensure_command():
     assert args.target == "org"
 
 
-def test_ssht_forwards_agent_without_adding_ticket_key(tmp_path):
+@pytest.mark.parametrize("allow_agent", [False, True])
+def test_ssht_respects_agent_forwarding_policy(tmp_path, allow_agent):
     cmd = ssh_ticket.ssht_ssh_command(
         types.SimpleNamespace(key=str(tmp_path / "id_ed25519"), ssh_args=["--", "true"]),
-        target(),
+        target(allow_agent_forwarding=allow_agent),
         ssh_ticket.TicketPaths(
             public=tmp_path / "id_ed25519.pub",
             cert=tmp_path / "id_ed25519-cert.pub",
@@ -463,5 +468,5 @@ def test_ssht_forwards_agent_without_adding_ticket_key(tmp_path):
     )
 
     configuration = SystemCommands().run([cmd[0], "-G", "-F", "none", *cmd[1:]])
-    assert "forwardagent yes\n" in configuration
+    assert ("forwardagent yes\n" in configuration) == allow_agent
     assert "addkeystoagent false\n" in configuration
