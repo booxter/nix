@@ -15,6 +15,9 @@
         inherit lib;
       };
       sshKeys = fleetInventory.ssh;
+      hostTrust = builtins.mapAttrs (_: machine: machine.config.host.trusted) (
+        outputs.nixosConfigurations // outputs.darwinConfigurations
+      );
       specialArgsForHost =
         {
           hostName,
@@ -27,6 +30,7 @@
             inputs
             outputs
             hostName
+            hostTrust
             fleetInventory
             sshKeys
             system

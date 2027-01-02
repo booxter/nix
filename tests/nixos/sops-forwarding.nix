@@ -20,7 +20,12 @@ let
             sops encrypt --age "$recipient" --input-type json --output-type json /dev/stdin > "$out/$name.json"
         done
       '';
-  inventory.hosts = lib.genAttrs [ "alice" "bob" ] (name: {
+  hostTrust = {
+    alice = true;
+    bob = true;
+    guest = false;
+  };
+  inventory.hosts = lib.genAttrs (builtins.attrNames hostTrust) (name: {
     platform = "nixos";
     realm = "home";
     ssh.knownHostNames = [ name ];
@@ -49,7 +54,10 @@ let
       home-manager = {
         useGlobalPkgs = true;
         useUserPackages = true;
-        extraSpecialArgs.fleetInventory = inventory;
+        extraSpecialArgs = {
+          fleetInventory = inventory;
+          inherit hostTrust;
+        };
         users.operator = {
           imports = [ ../../hm/_mixins/security/sops-forwarding.nix ];
           options.host.hm.env.roles.developer = lib.mkOption {
@@ -121,6 +129,10 @@ pkgs.testers.runNixOSTest {
 
     with subtest("an explicit SSH config overrides automatic forwarding"):
         operator(alice, "ssh -F /home/operator/.ssh/config -n bob 'test -z \"$SOPS_KEYSERVICE\"'")
+
+    with subtest("An untrusted destination gets SSH without the key service"):
+        result = operator(alice, "ssh -n -o HostName=bob guest 'test -z \"$SOPS_KEYSERVICE\" && echo connected'")
+        assert result.strip() == "connected"
 
     with subtest("each direction uses the originating operator identity"):
         for source, target in ((alice, "bob"), (bob, "alice")):

@@ -10,7 +10,6 @@ let
     "nv"
     "nvws"
   ];
-  untrustedHosts = [ "zoltar" ];
   prometheusEndpointInventory.beast.jellyfin = {
     port = 9594;
     path = "/metrics";
@@ -64,7 +63,6 @@ let
     );
   hostFor = platform: system: name: path: {
     inherit platform system;
-    trusted = !builtins.elem name untrustedHosts;
     observability.prometheusEndpoints = prometheusEndpointInventory.${name} or { };
     realm = if builtins.elem name workHosts then "work" else "home";
     site = "home";

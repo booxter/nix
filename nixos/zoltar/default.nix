@@ -15,6 +15,7 @@ in
 
   system.stateVersion = "26.11";
   host.realm = "home";
+  host.trusted = false;
   host.network.interfaces.ens18 = { };
   host.network.stableAddress.requiredBy = [ "Zoltar isolation" ];
   networking.enableIPv6 = false;

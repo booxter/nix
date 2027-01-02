@@ -57,10 +57,16 @@ pkgs.testers.runNixOSTest {
       ../../nixos/zoltar/builds.nix
     ];
     options.host = {
+      trusted = lib.mkOption { type = lib.types.bool; };
       username = lib.mkOption { default = "operator"; };
       realm = lib.mkOption { default = "home"; };
     };
     config = {
+      host.trusted = false;
+      _module.args.hostTrust = {
+        zoltar = config.host.trusted;
+        issuer = true;
+      };
       virtualisation.memorySize = 4096;
       virtualisation.additionalPaths = [ build ];
       system.switch.enable = true;

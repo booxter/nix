@@ -1,6 +1,7 @@
 {
   config,
   fleetInventory,
+  hostTrust,
   lib,
   ...
 }:
@@ -40,7 +41,7 @@ let
   };
   ticketTargetFor = name: host: {
     inherit name;
-    allowAgentForwarding = host.trusted;
+    allowAgentForwarding = hostTrust.${name};
     inherit (host.ssh.ticketPolicy)
       allowX11Forwarding
       defaultTtl
