@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
@@ -6,6 +7,7 @@ from mcp.server import MCPServer
 from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel, ValidationError
 from workstation_mcp.commands import LocalRunner, Runner
+from workstation_mcp.files import PAGE_SIZE, FileError, Files, LocalFiles
 
 MAX_CONTEXT = 64 * 1024
 
@@ -50,7 +52,31 @@ def success(result: BaseModel) -> CallToolResult:
     )
 
 
-def server(source: ContextSource, runner: Runner) -> MCPServer:
+async def valid_directory(directory: Path) -> bool:
+    return directory.is_absolute() and await anyio.Path(directory).is_dir()
+
+
+async def file_operation(cwd: str, operation: Callable[[Path], BaseModel]) -> CallToolResult:
+    directory = Path(cwd)
+    if not await valid_directory(directory):
+        return failure("invalid_cwd", "Expected an existing absolute directory")
+    try:
+        return success(await anyio.to_thread.run_sync(operation, directory))
+    except FileError as error:
+        return failure(error.code, str(error))
+    except FileExistsError:
+        return failure("stale", "File already exists")
+    except FileNotFoundError:
+        return failure("not_found", "Path does not exist")
+    except PermissionError:
+        return failure("permission_denied", "Access denied")
+    except (ValueError, IsADirectoryError, NotADirectoryError):
+        return failure("invalid_path", "Expected a valid file path")
+    except OSError:
+        return failure("io_error", "File operation failed")
+
+
+def server(source: ContextSource, runner: Runner, files: Files) -> MCPServer:
     app = MCPServer("workstation")
 
     @app.tool()
@@ -77,7 +103,7 @@ def server(source: ContextSource, runner: Runner) -> MCPServer:
     async def execute(argv: list[str], cwd: str, timeout_seconds: int = 30) -> CallToolResult:
         """Run argv in an absolute directory for up to ten minutes. Never retry automatically."""
         directory = Path(cwd)
-        if not directory.is_absolute() or not await anyio.Path(directory).is_dir():
+        if not await valid_directory(directory):
             return failure("invalid_cwd", "Expected an existing absolute directory")
         if not argv or not argv[0] or any("\0" in arg for arg in argv):
             return failure("invalid_command", "Expected an executable and valid arguments")
@@ -93,8 +119,26 @@ def server(source: ContextSource, runner: Runner) -> MCPServer:
         except OSError:
             return failure("execution_failed", "Cannot start command")
 
+    @app.tool()
+    async def read_file(
+        path: str, cwd: str, offset: int = 0, limit: int = PAGE_SIZE
+    ) -> CallToolResult:
+        """Read a page of UTF-8 text starting at a byte offset and return the file revision."""
+        return await file_operation(cwd, lambda root: files.read(root / path, offset, limit))
+
+    @app.tool()
+    async def write_file(path: str, cwd: str, text: str, revision: str | None) -> CallToolResult:
+        """Replace UTF-8 text at the given revision. Pass null only to create a new file."""
+        return await file_operation(cwd, lambda root: files.write(root / path, text, revision))
+
+    @app.tool()
+    async def apply_patch(cwd: str, patch: str) -> CallToolResult:
+        """Apply a Git unified diff to one existing text file relative to cwd."""
+        return await file_operation(cwd, lambda root: files.patch(root, patch))
+
     return app
 
 
 def main() -> None:
-    server(Generation(Path("/etc/workstation-mcp/context.json")), LocalRunner()).run()
+    source = Generation(Path("/etc/workstation-mcp/context.json"))
+    server(source, LocalRunner(), LocalFiles()).run()

@@ -1,6 +1,7 @@
 {
   lib,
   coreutils,
+  atomicFileWrites,
   python3,
   pythonRuffCheckHook,
 }:
@@ -14,9 +15,11 @@ pkgs.buildPythonApplication {
   src = ./.;
   build-system = [ pkgs.setuptools ];
   dependencies = [
+    atomicFileWrites
     pkgs.anyio
     pkgs.mcp
     pkgs.pydantic
+    pkgs.pygit2
   ];
   nativeCheckInputs = [
     coreutils

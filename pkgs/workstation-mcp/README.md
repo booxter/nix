@@ -1,7 +1,8 @@
 # Workstation MCP
 
 Discover available tools with `tools/list`. Currently available tools are
-`context` and `exec`. The remaining entries describe planned operations.
+`context`, `exec`, `read_file`, `write_file` and `apply_patch`. Job operations
+are planned.
 
 Read `structuredContent`. Tool failures set `isError` and return a stable
 `code` and a human-readable `message`. Invalid tool names and malformed
@@ -29,10 +30,13 @@ or client timeout means a write or command did not run.
   reads stop at a character boundary within the 64 KiB limit.
 - `write_file(path, cwd, text, revision)` atomically replaces a matching
   file. A null revision requires creation. Return the new revision.
-- `apply_patch(cwd, patch)` checks a unified diff before applying it.
+- `apply_patch(cwd, patch)` checks a Git unified diff for one existing file.
   Reject stale context without partial changes. After an ambiguous write
   or patch result, read the affected files before deciding to retry.
 
 Use an absolute existing directory for `cwd`. Resolve relative paths there.
 The workstation account's Unix permissions apply. Report missing paths,
 denied access, binary data, excessive size and stale revisions distinctly.
+Text files and patches are limited to 8 MiB. Replacements preserve Unix
+permission bits and reject symlinks. MCP writers coordinate with an advisory
+lock. External editors can still race the final revision check and rename.
