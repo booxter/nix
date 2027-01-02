@@ -1,6 +1,7 @@
 from itertools import pairwise
 
-from maintenance_planner.models import Fleet
+from maintenance_planner.cli import plan
+from maintenance_planner.models import Fleet, Job
 from maintenance_planner.solver import solve
 
 
@@ -36,6 +37,33 @@ def test_hundred_jobs_share_a_backup_destination() -> None:
     assert len(starts) == 20
     assert all(b - a >= 15 for a, b in pairwise(starts))
     assert solve(fleet) == schedule
+
+
+def test_adding_workstation_then_upgrade_preserves_fleet_slots() -> None:
+    fleet = example_fleet()
+    original = plan(fleet, {})
+
+    store = {"window": "night", "resources": {"groups": {"nix-store-zoltar": "exclusive"}}}
+    fleet.hosts["zoltar"] = {
+        "nix-gc": Job.model_validate(store | {"durationMinutes": 15, "every": {"weeks": 1}}),
+        "nix-optimise": Job.model_validate(store | {"durationMinutes": 20}),
+    }
+    workstation = plan(fleet, original)
+    assert set(workstation["zoltar"]) == {"nix-gc", "nix-optimise"}
+    assert {host: workstation[host] for host in original} == original
+
+    fleet.hosts["zoltar"]["upgrade"] = Job.model_validate(
+        {
+            "window": "night",
+            "durationMinutes": 30,
+            "recoveryMinutes": 5,
+            "resources": {"hosts": {"zoltar": "exclusive"}},
+        }
+    )
+    updated = plan(fleet, workstation)
+    assert plan(fleet, updated) == updated
+    del updated["zoltar"]["upgrade"]
+    assert updated == workstation
 
 
 def test_parallel_uploads_between_storage_recovery_and_sunday_pruning() -> None:
