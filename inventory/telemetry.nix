@@ -9,6 +9,14 @@
     producers = [ "srvarr" ];
   };
   scraper = "prometheus-node-scraper";
+  additionalReaders = {
+    jellyfin = [
+      "jellyfin-upload-policy.srvarr"
+      "sketchybar-jellyfin.mair"
+      "sketchybar-jellyfin.mmini"
+    ];
+    wg-home = [ "wg-home-dns-sync.pki" ];
+  };
   tunnel = {
     port = 18443;
     path = "/metrics";

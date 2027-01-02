@@ -2,7 +2,8 @@
 let
   fixtures = ./blackbox;
   testPki = import ./lib/tls-pki.nix {
-    clientName = "prometheus-test";
+    clientName = "prometheus-node-scraper";
+    clients.writer = "loki.blackbox";
     inherit pkgs;
     serverName = "blackbox";
   };
