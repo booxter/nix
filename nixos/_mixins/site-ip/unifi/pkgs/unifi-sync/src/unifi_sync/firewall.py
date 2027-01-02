@@ -32,8 +32,6 @@ class Dhcp(BaseModel):
 
 
 class Policy(Segment):
-    hostname: str
-    mac: str
     site: str
     baseUrl: str
     allowNew: list[Flow]

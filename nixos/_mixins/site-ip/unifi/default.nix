@@ -61,46 +61,10 @@ in
           workstation
           ;
         inherit (controller) site;
-        hostname = "zoltar";
-        mac = agents.reservations.zoltar.macAddress;
         baseUrl = controller.endpoint;
         domain = config.host.network.lanDomain;
         pool = agents.dhcp.range;
       };
-
-    security.sudo.extraRules = [
-      {
-        users = [ config.host.username ];
-        runAs = serviceAccount;
-        commands = [
-          {
-            command = "/run/current-system/sw/bin/unifi-isolation verify";
-            options = [
-              "NOPASSWD"
-              "NOSETENV"
-            ];
-          }
-        ];
-      }
-    ];
-
-    host.observability.nodeExporter.textfile.periodicProducers.workstation-isolation =
-      lib.mkIf (siteNetwork.reservations ? zoltar)
-        {
-          description = "Verify workstation network isolation";
-          interval = "5min";
-          addressFamilies = [
-            "AF_INET"
-            "AF_INET6"
-            "AF_UNIX"
-          ];
-          command = [
-            "${unifiPkgs.unifi-sync}/bin/unifi-isolation"
-            "verify"
-            "--metrics"
-            config.host.observability.nodeExporter.textfile.periodicProducers.workstation-isolation.directory
-          ];
-        };
 
     users.users.${serviceAccount} = {
       isSystemUser = true;
