@@ -111,7 +111,6 @@ let
       site-networks = import ./site-networks.nix { inherit lib pkgs; };
       grafana-mcp = import ./grafana-mcp.nix { inherit lib pkgs; };
       pinepods-config-package = pkgs.callPackage ../../nixos/_mixins/pinepods/package { };
-      aurral-config-package = pkgs.callPackage ../../nixos/_mixins/aurral/package { };
       inherit (pkgs) media-repair-planner oomd tunnel-client;
       repairr-package = pkgs.repairr;
       nv-gpconnect = pkgs.callPackage ../../nixos/nv/pkgs/gpconnect {

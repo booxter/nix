@@ -1,10 +1,4 @@
 {
-  "aurral": {
-    "description": "Refresh Aurral settings from the pinned server and Lidarr plugin.",
-    "files": [
-      "nixos/_mixins/aurral/schema.json"
-    ]
-  },
   "bazarr": {
     "description": "Refresh Bazarr settings from the packaged validators.",
     "files": [
