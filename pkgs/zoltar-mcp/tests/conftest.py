@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 from mcp import Client
-from workstation_mcp import Generation, server
-from workstation_mcp.commands import LocalRunner
-from workstation_mcp.files import LocalFiles
-from workstation_mcp.jobs import Pueue
+from zoltar_mcp import Generation, server
+from zoltar_mcp.commands import LocalRunner
+from zoltar_mcp.files import LocalFiles
+from zoltar_mcp.jobs import Pueue
 
 
 @pytest.fixture

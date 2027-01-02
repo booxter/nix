@@ -20,9 +20,9 @@
   tunnel = {
     port = 18443;
     path = "/metrics";
-    jobName = "workstation-tunnel";
+    jobName = "zoltar-tunnel";
     profile = "application";
-    component = "workstation-tunnel";
+    component = "zoltar-tunnel";
     metricRelabelConfigs = [
       {
         action = "keep";

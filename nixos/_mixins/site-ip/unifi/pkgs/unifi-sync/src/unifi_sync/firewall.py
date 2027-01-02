@@ -37,7 +37,7 @@ class Policy(Segment):
     allowNew: list[Flow]
     dhcp: Dhcp
     nonPublic: list[IPv4Network]
-    workstation: IPv4Address
+    zoltar: IPv4Address
 
 
 def endpoint(zone: str, addresses: list[str], ports: list[int], *, invert: bool = False) -> Payload:
@@ -129,7 +129,7 @@ def rules(policy: Policy, inventory: dict[str, Zone], agent: str) -> dict[Pair, 
     result[agent, external].append(
         rule(
             "internet",
-            endpoint(agent, [str(policy.workstation)], []),
+            endpoint(agent, [str(policy.zoltar)], []),
             endpoint(external, [str(network) for network in policy.nonPublic], [], invert=True),
             state="NEW",
         )

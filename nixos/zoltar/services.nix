@@ -6,8 +6,8 @@
 }:
 let
   home = config.users.users.zoltar.home;
-  port = config.host.workstation.mcpPort;
-  tunnelUid = config.users.users.workstation-tunnel.uid;
+  port = config.host.zoltar.mcpPort;
+  tunnelUid = config.users.users.zoltar-tunnel.uid;
   service = {
     wantedBy = [ "multi-user.target" ];
     after = [ "home-manager-zoltar.service" ];
@@ -28,45 +28,45 @@ let
   };
 in
 {
-  options.host.workstation.mcpPort = lib.mkOption {
+  options.host.zoltar.mcpPort = lib.mkOption {
     type = lib.types.port;
     default = 8000;
   };
 
   config = {
     environment.systemPackages = [ pkgs.pueue ];
-    environment.etc."workstation-pueue.yml".source = (pkgs.formats.yaml { }).generate "pueue.yml" {
+    environment.etc."zoltar-pueue.yml".source = (pkgs.formats.yaml { }).generate "pueue.yml" {
       shared = {
-        pueue_directory = "/var/lib/workstation-jobs";
-        runtime_directory = "/run/workstation-jobs";
-        unix_socket_path = "/run/workstation-jobs/control.sock";
+        pueue_directory = "/var/lib/zoltar-jobs";
+        runtime_directory = "/run/zoltar-jobs";
+        unix_socket_path = "/run/zoltar-jobs/control.sock";
       };
     };
 
-    systemd.tmpfiles.rules = [ "d /var/lib/workstation-jobs/task_logs 0700 zoltar zoltar -" ];
-    systemd.services.workstation-jobs = lib.recursiveUpdate service {
-      unitConfig.RequiresMountsFor = "/var/lib/workstation-jobs/task_logs";
+    systemd.tmpfiles.rules = [ "d /var/lib/zoltar-jobs/task_logs 0700 zoltar zoltar -" ];
+    systemd.services.zoltar-jobs = lib.recursiveUpdate service {
+      unitConfig.RequiresMountsFor = "/var/lib/zoltar-jobs/task_logs";
       serviceConfig = {
-        ExecStart = "${pkgs.pueue}/bin/pueued -c /etc/workstation-pueue.yml";
-        StateDirectory = "workstation-jobs";
+        ExecStart = "${pkgs.pueue}/bin/pueued -c /etc/zoltar-pueue.yml";
+        StateDirectory = "zoltar-jobs";
         StateDirectoryMode = "0700";
-        RuntimeDirectory = "workstation-jobs";
+        RuntimeDirectory = "zoltar-jobs";
         RuntimeDirectoryMode = "0700";
       };
     };
-    systemd.services.workstation-mcp = lib.recursiveUpdate service {
-      wants = [ "workstation-jobs.service" ];
+    systemd.services.zoltar-mcp = lib.recursiveUpdate service {
+      wants = [ "zoltar-jobs.service" ];
       after = service.after ++ [
-        "workstation-jobs.service"
+        "zoltar-jobs.service"
         "nftables.service"
       ];
       requires = [ "nftables.service" ];
-      serviceConfig.ExecStart = "${lib.getExe pkgs.workstation-mcp} --http-port ${toString port}";
+      serviceConfig.ExecStart = "${lib.getExe pkgs.zoltar-mcp} --http-port ${toString port}";
     };
 
     networking.nftables = {
       enable = true;
-      tables.workstation = {
+      tables.zoltar = {
         family = "ip";
         content = ''
           chain output {

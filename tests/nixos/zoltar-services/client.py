@@ -47,7 +47,7 @@ async def check_shell(client):
     assert result["stdout"] == "zoltar\n"
     denied = await call(client, "exec", cwd=SCRATCH, argv=["sudo", "-n", "id", "-u"])
     assert denied["exit_code"] != 0
-    for path in ["/run/key", "/run/credentials/workstation-tunnel.service/runtime-key"]:
+    for path in ["/run/key", "/run/credentials/zoltar-tunnel.service/runtime-key"]:
         result = await client.call_tool("read_file", {"cwd": SCRATCH, "path": path})
         assert result.is_error and result.structured_content["code"] == "permission_denied"
 

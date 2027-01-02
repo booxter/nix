@@ -8,7 +8,7 @@ let
   endpoints = [
     "node_exporter"
     "cgroup"
-    "workstation-tunnel"
+    "zoltar-tunnel"
   ];
 in
 {
@@ -19,9 +19,9 @@ in
     ../../../nixos/_mixins/observability/node-exporter.nix
     ../../../nixos/_mixins/observability/cgroup.nix
     ../../../nixos/_mixins/observability/prometheus-endpoints.nix
-    ../../../nixos/_mixins/workstation/identities.nix
-    ../../../nixos/_mixins/workstation/metrics.nix
-    ./workstation-tunnel.nix
+    ../../../nixos/zoltar/identities.nix
+    ../../../nixos/zoltar/metrics.nix
+    ./zoltar-tunnel.nix
   ];
   options.host = {
     hardware.isLaptop = lib.mkOption { default = false; };

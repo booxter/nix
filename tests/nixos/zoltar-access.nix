@@ -23,7 +23,7 @@ let
       guest.succeed("test -c /dev/null")
     '';
   };
-  # Instantiate inside the VM so the workstation daemon runs the container.
+  # Instantiate inside the VM so the guest's Nix daemon runs the container.
   build = pkgs.writeText "local-test.nix" ''
     let
       bash = builtins.storePath "${pkgs.bash}";
@@ -40,7 +40,7 @@ let
   '';
 in
 pkgs.testers.runNixOSTest {
-  name = "workstation-access";
+  name = "zoltar-access";
   node.specialArgs = {
     inherit system;
     fleetInventory = { inherit hosts; };
@@ -53,8 +53,8 @@ pkgs.testers.runNixOSTest {
       ../../nixos/_mixins/security/sudo.nix
       ../../common/_mixins/ssh/tickets.nix
       ../../common/_mixins/ssh/ticket-server.nix
-      ../../nixos/_mixins/workstation/identities.nix
-      ../../nixos/_mixins/workstation/builds.nix
+      ../../nixos/zoltar/identities.nix
+      ../../nixos/zoltar/builds.nix
     ];
     options.host = {
       username = lib.mkOption { default = "operator"; };
@@ -111,7 +111,7 @@ pkgs.testers.runNixOSTest {
     zoltar.fail(agent + "sudo -n true")
     denial = zoltar.fail(agent + "nix-store --verify --repair 2>&1")
     assert "privileged" in denial or "trusted" in denial, denial
-    zoltar.succeed("install -m600 -o workstation-tunnel /dev/null /run/tunnel-key")
+    zoltar.succeed("install -m600 -o zoltar-tunnel /dev/null /run/tunnel-key")
     for path in ["/home/operator", "/root/ca", "/run/tunnel-key", "/etc/ssh/ssh_host_ed25519_key"]:
         zoltar.fail(agent + "test -r " + path)
 

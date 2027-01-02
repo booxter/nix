@@ -6,7 +6,7 @@ in
   imports = [ ./context.nix ];
 
   home-manager.users.zoltar = {
-    imports = [ ../../../hm/_mixins/dev/agent-workspace.nix ];
+    imports = [ ../../hm/_mixins/dev/agent-workspace.nix ];
     home.stateVersion = config.system.stateVersion;
     home.packages = with pkgs; [
       fd

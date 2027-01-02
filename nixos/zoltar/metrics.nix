@@ -1,6 +1,6 @@
 { config, lib, ... }:
 let
-  inherit (import ../../../inventory/telemetry.nix) tunnel;
+  inherit (import ../../inventory/telemetry.nix) tunnel;
   scraperAddress = config.host.site.lan.reservations.fana.address;
   node = config.services.prometheus.exporters.node;
 in
@@ -22,10 +22,10 @@ in
   host.observability.prometheusEndpoints.cgroup = lib.mkIf config.host.observability.enable {
     inherit scraperAddress;
   };
-  host.observability.prometheusEndpoints.workstation-tunnel = {
+  host.observability.prometheusEndpoints.zoltar-tunnel = {
     inherit scraperAddress;
     inherit (tunnel) port path;
-    upstream = "http://127.0.0.1:${toString config.host.workstation.healthPort}/metrics";
+    upstream = "http://127.0.0.1:${toString config.host.zoltar.healthPort}/metrics";
     scrape = {
       inherit (tunnel)
         jobName

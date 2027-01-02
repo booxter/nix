@@ -21,7 +21,7 @@ let
       ];
     }).config.host.site;
   policy = import ../../common/_lib/agent-policy.nix { inherit site; };
-  inherit (policy) monitor workstation gateway;
+  inherit (policy) monitor zoltar gateway;
   pki = import ./lib/tls-pki.nix {
     inherit pkgs;
     serverName = "ingest.test";
@@ -70,7 +70,7 @@ let
   };
 in
 pkgs.testers.runNixOSTest {
-  name = "workstation-network";
+  name = "zoltar-network";
   node.specialArgs = { inherit inputs; };
   defaults = {
     networking.useDHCP = false;
@@ -118,7 +118,7 @@ pkgs.testers.runNixOSTest {
               ct state established accept
               ${rules false}
               iifname "eth2" ip daddr { ${lib.concatStringsSep ", " policy.nonPublic} } drop
-              iifname "eth2" oifname "eth3" ip saddr ${workstation} accept
+              iifname "eth2" oifname "eth3" ip saddr ${zoltar} accept
             }
           '';
         };
@@ -142,11 +142,11 @@ pkgs.testers.runNixOSTest {
     };
     agent = {
       imports = [
-        (host 2 workstation 24 gateway)
-        (import ./lib/workstation-observability.nix { inherit inputs pki monitor; })
+        (host 2 zoltar 24 gateway)
+        (import ./lib/zoltar-observability.nix { inherit inputs pki monitor; })
         ../../nixos/_mixins/observability/loki/client.nix
-        ../../nixos/_mixins/workstation/services.nix
-        ../../nixos/_mixins/workstation/context.nix
+        ../../nixos/zoltar/services.nix
+        ../../nixos/zoltar/context.nix
       ];
       options.host = {
         pki.clients = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
@@ -189,25 +189,25 @@ pkgs.testers.runNixOSTest {
         return f"nc -zw2 {address} {port}"
 
     def verify():
-        operator.succeed("ssh-keyscan -T 4 -t ed25519 ${workstation} | grep ssh-ed25519")
+        operator.succeed("ssh-keyscan -T 4 -t ed25519 ${zoltar} | grep ssh-ed25519")
         agent.succeed(connect("${gateway}", 53), connect("${public}", 443))
         agent.fail(request("${monitor}", 10443, "writer", "/loki/api/v1/labels"))
         agent.fail(connect("${monitor}", 3100))
         agent.fail(connect("${monitor}", 11443))
         for port in ${builtins.toJSON policy.scrapePorts}:
-            scrape = request("${workstation}", port, "scraper", "/metrics")
+            scrape = request("${zoltar}", port, "scraper", "/metrics")
             fana.succeed(scrape + " | grep '^# HELP' > /dev/null")
-            fana.fail(request("${workstation}", port, "writer", "/metrics"))
-            operator.fail(connect("${workstation}", port))
+            fana.fail(request("${zoltar}", port, "writer", "/metrics"))
+            operator.fail(connect("${zoltar}", port))
 
         # The tunnel's other HTTP endpoints must stay on loopback.
         for path in ["/", "/healthz", "/mcp", "/metrics/other"]:
-            fana.fail(request("${workstation}", 18443, "scraper", path))
-        fana.fail("curl -fsS --cacert ${pki}/ca.crt --resolve ingest.test:18443:${workstation} https://ingest.test:18443/metrics")
+            fana.fail(request("${zoltar}", 18443, "scraper", path))
+        fana.fail("curl -fsS --cacert ${pki}/ca.crt --resolve ingest.test:18443:${zoltar} https://ingest.test:18443/metrics")
 
         for target in ["${monitor}", "${admin}", "${gateway}", "11.0.0.3"]:
             agent.fail(connect(target, 443))
-        internet.fail(connect("${workstation}", 22))
+        internet.fail(connect("${zoltar}", 22))
         agent.fail(connect("fd00:1::2", 443))
 
     router.succeed("ip -6 addr add fd00:1::1/64 dev eth1 nodad", "ip -6 addr add fd00:2::1/64 dev eth2 nodad")

@@ -1,22 +1,22 @@
 { config, lib, ... }:
 let
-  enrolled = config.host.workstation.tunnelId != null;
+  enrolled = config.host.zoltar.tunnelId != null;
 in
 {
   imports = [
-    ../_mixins/workstation/identities.nix
-    ../_mixins/workstation/builds.nix
-    ../_mixins/workstation/workspace.nix
-    ../_mixins/workstation/services.nix
-    ../_mixins/workstation/tunnel.nix
-    ../_mixins/workstation/metrics.nix
-    ../_mixins/workstation/probe.nix
+    ./identities.nix
+    ./builds.nix
+    ./workspace.nix
+    ./services.nix
+    ./tunnel.nix
+    ./metrics.nix
+    ./probe.nix
   ];
 
   system.stateVersion = "26.11";
   host.realm = "home";
   host.network.interfaces.ens18 = { };
-  host.network.stableAddress.requiredBy = [ "workstation isolation" ];
+  host.network.stableAddress.requiredBy = [ "Zoltar isolation" ];
   networking.enableIPv6 = false;
   services.avahi.enable = lib.mkForce false;
 
@@ -27,7 +27,7 @@ in
     content = {
       type = "filesystem";
       format = "ext4";
-      mountpoint = "/var/lib/workstation-jobs/task_logs";
+      mountpoint = "/var/lib/zoltar-jobs/task_logs";
       mountOptions = [
         "nodev"
         "nosuid"
@@ -36,10 +36,10 @@ in
     };
   };
 
-  systemd.services.workstation-mcp.wantedBy = lib.mkIf (!enrolled) (lib.mkForce [ ]);
-  host.workstation.runtimeKeyFile = config.sops.secrets.workstation-tunnel.path;
-  sops.secrets.workstation-tunnel = lib.mkIf enrolled {
-    restartUnits = [ "workstation-tunnel.service" ];
+  systemd.services.zoltar-mcp.wantedBy = lib.mkIf (!enrolled) (lib.mkForce [ ]);
+  host.zoltar.runtimeKeyFile = config.sops.secrets.zoltar-tunnel.path;
+  sops.secrets.zoltar-tunnel = lib.mkIf enrolled {
+    restartUnits = [ "zoltar-tunnel.service" ];
   };
 
   host.proxmox.guest = {
@@ -50,7 +50,7 @@ in
   };
 
   # A trusted operator transfers closures over inbound SSH.
-  host.autoUpgrade.claims.workstation = {
+  host.autoUpgrade.claims.zoltar = {
     switch.cadence = "never";
     reboot.cadence = "never";
   };

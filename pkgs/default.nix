@@ -37,7 +37,7 @@ in
 
   codex-mcp-login = pkgs.callPackage ./codex-mcp-login { };
 
-  workstation-mcp = pkgs.callPackage ./workstation-mcp { inherit atomicFileWrites; };
+  zoltar-mcp = pkgs.callPackage ./zoltar-mcp { inherit atomicFileWrites; };
 
   tunnel-client = pkgs.callPackage ./tunnel-client { };
 

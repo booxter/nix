@@ -26,15 +26,15 @@ let
   '';
 in
 {
-  imports = [ ../../../nixos/_mixins/workstation/tunnel.nix ];
+  imports = [ ../../../nixos/zoltar/tunnel.nix ];
 
-  host.workstation = {
+  host.zoltar = {
     tunnelId = "tunnel_0123456789abcdef0123456789abcdef";
     runtimeKeyFile = "/run/key";
   };
   systemd.tmpfiles.rules = [ "f /run/key 0400 root root - first-key" ];
   systemd.services = {
-    workstation-tunnel.environment.CONTROL_PLANE_BASE_URL = "http://127.0.0.1:9000";
+    zoltar-tunnel.environment.CONTROL_PLANE_BASE_URL = "http://127.0.0.1:9000";
     control-plane = {
       wantedBy = [ "multi-user.target" ];
       serviceConfig.ExecStart = "${pkgs.python3}/bin/python ${fixture}";

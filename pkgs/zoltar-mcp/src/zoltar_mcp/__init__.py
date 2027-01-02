@@ -9,9 +9,9 @@ import anyio
 from mcp.server import MCPServer
 from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel, ValidationError
-from workstation_mcp.commands import LocalRunner, Runner
-from workstation_mcp.files import PAGE_SIZE, FileError, Files, LocalFiles
-from workstation_mcp.jobs import JobError, Pueue, Queue
+from zoltar_mcp.commands import LocalRunner, Runner
+from zoltar_mcp.files import PAGE_SIZE, FileError, Files, LocalFiles
+from zoltar_mcp.jobs import JobError, Pueue, Queue
 
 MAX_CONTEXT = 64 * 1024
 
@@ -100,7 +100,7 @@ def valid_command(argv: list[str]) -> bool:
 
 
 def server(source: ContextSource, runner: Runner, files: Files, queue: Queue) -> MCPServer:
-    app = MCPServer("workstation")
+    app = MCPServer("zoltar")
 
     @app.tool()
     async def context() -> CallToolResult:
@@ -108,14 +108,14 @@ def server(source: ContextSource, runner: Runner, files: Files, queue: Queue) ->
         try:
             data = source.read()
         except OSError:
-            return failure("unavailable", "Cannot read workstation configuration")
+            return failure("unavailable", "Cannot read Zoltar configuration")
 
         if len(data) > MAX_CONTEXT:
-            return failure("too_large", "Workstation configuration exceeds 64 KiB")
+            return failure("too_large", "Zoltar configuration exceeds 64 KiB")
         try:
             workspace = Workspace.model_validate_json(data)
         except ValidationError:
-            return failure("invalid_context", "Invalid workstation configuration")
+            return failure("invalid_context", "Invalid Zoltar configuration")
 
         result = Context(
             **workspace.model_dump(), tools=[tool.name for tool in await app.list_tools()]
@@ -197,8 +197,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--http-port", type=int, help="Serve MCP on IPv4 loopback")
     args = parser.parse_args()
-    source = Generation(Path("/etc/workstation-mcp/context.json"))
-    queue = Pueue(Path("/etc/workstation-pueue.yml"), Path("/var/lib/workstation-jobs"))
+    source = Generation(Path("/etc/zoltar-mcp/context.json"))
+    queue = Pueue(Path("/etc/zoltar-pueue.yml"), Path("/var/lib/zoltar-jobs"))
     app = server(source, LocalRunner(), LocalFiles(), queue)
     if args.http_port is None:
         app.run()

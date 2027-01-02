@@ -5,25 +5,25 @@ import (
 	"github.com/grafana/grafana-foundation-sdk/go/units"
 )
 
-func AgentWorkstations(config Config) (dashboard.Dashboard, error) {
+func Zoltar(config Config) (dashboard.Dashboard, error) {
 	builder := newDashboard(DashboardOptions{
-		Title: "Agent Workstations", UID: "agent-workstations", Tags: []string{"workstation"},
+		Title: "Zoltar", UID: "zoltar", Tags: []string{"zoltar"},
 		From: "now-6h", Refresh: "30s",
 	})
 	layout := newPanelLayout()
 	panels := []struct {
 		title, unit, expression, legend string
 	}{
-		{"Tunnel scrape", units.Short, `up{job="workstation-tunnel"}`, "{{instance}}"},
+		{"Tunnel scrape", units.Short, `up{job="zoltar-tunnel"}`, "{{instance}}"},
 		{"Last successful poll", units.Seconds, "time() - commands_poll_last_successful_timestamp_seconds", "{{instance}}"},
 		{"Dispatcher utilization", units.PercentUnit, "commands_queue_length / commands_queue_capacity", "{{instance}}"},
 		{"Dropped commands", units.Short, "increase(commands_queue_drops_total[10m])", "{{instance}} {{drop_reason}}"},
-		{"Local checks", units.Short, "workstation_probe_success", "{{instance}} {{check}}"},
-		{"Last local probe", units.Seconds, "time() - workstation_probe_timestamp_seconds", "{{instance}}"},
-		{"Running jobs", units.Short, "workstation_jobs_running", "{{instance}}"},
-		{"Waiting jobs", units.Short, "workstation_jobs_queued", "{{instance}}"},
-		{"Oldest queued job", units.Seconds, "workstation_jobs_oldest_wait_seconds", "{{instance}}"},
-		{"Free job log space", units.BytesIEC, "workstation_job_log_free_bytes", "{{instance}}"},
+		{"Local checks", units.Short, "zoltar_probe_success", "{{instance}} {{check}}"},
+		{"Last local probe", units.Seconds, "time() - zoltar_probe_timestamp_seconds", "{{instance}}"},
+		{"Running jobs", units.Short, "zoltar_jobs_running", "{{instance}}"},
+		{"Waiting jobs", units.Short, "zoltar_jobs_queued", "{{instance}}"},
+		{"Oldest queued job", units.Seconds, "zoltar_jobs_oldest_wait_seconds", "{{instance}}"},
+		{"Free job log space", units.BytesIEC, "zoltar_job_log_free_bytes", "{{instance}}"},
 	}
 	for offset := 0; offset < len(panels); offset += 2 {
 		for index, placement := range layout.row(7, 12, 12) {

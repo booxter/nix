@@ -6,7 +6,7 @@ in
   services.openssh.settings.AllowUsers = [ operator ];
   users.groups = {
     zoltar = { };
-    workstation-tunnel = { };
+    zoltar-tunnel = { };
   };
   users.users = {
     ${operator}.homeMode = "0700";
@@ -16,11 +16,11 @@ in
       homeMode = "0700";
       hashedPassword = "!";
     };
-    workstation-tunnel = {
+    zoltar-tunnel = {
       isSystemUser = true;
       # nftables validates the loopback ACL before the guest passwd file exists.
       uid = 316;
-      group = "workstation-tunnel";
+      group = "zoltar-tunnel";
       shell = "${pkgs.shadow}/bin/nologin";
     };
   };

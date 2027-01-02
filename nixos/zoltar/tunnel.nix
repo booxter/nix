@@ -5,10 +5,10 @@
   ...
 }:
 let
-  cfg = config.host.workstation;
+  cfg = config.host.zoltar;
 in
 {
-  options.host.workstation = {
+  options.host.zoltar = {
     tunnelId = lib.mkOption {
       type = lib.types.nullOr (lib.types.strMatching "tunnel_([a-z0-9]{4}_)?[a-z0-9]{32}");
       default = null;
@@ -23,18 +23,18 @@ in
     };
   };
 
-  config.systemd.services.workstation-tunnel = lib.mkIf (cfg.tunnelId != null) {
+  config.systemd.services.zoltar-tunnel = lib.mkIf (cfg.tunnelId != null) {
     wantedBy = [ "multi-user.target" ];
     wants = [
       "network-online.target"
-      "workstation-mcp.service"
+      "zoltar-mcp.service"
     ];
     after = [
       "network-online.target"
-      "workstation-mcp.service"
+      "zoltar-mcp.service"
     ];
     serviceConfig = {
-      User = "workstation-tunnel";
+      User = "zoltar-tunnel";
       LoadCredential = "runtime-key:${cfg.runtimeKeyFile}";
       ExecStart = lib.concatStringsSep " " [
         "${lib.getExe pkgs.tunnel-client} run"

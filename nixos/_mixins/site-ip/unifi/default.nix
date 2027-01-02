@@ -58,7 +58,7 @@ in
           gateway
           nonPublic
           vlan
-          workstation
+          zoltar
           ;
         inherit (controller) site;
         baseUrl = controller.endpoint;

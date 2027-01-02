@@ -1,4 +1,4 @@
-# Workstation MCP
+# Zoltar MCP
 
 Discover available tools with `tools/list`. Job operations use a dedicated
 Pueue daemon. Short commands and file operations work without it.
@@ -41,7 +41,7 @@ or client timeout means a write or command did not run.
   or patch result, read the affected files before deciding to retry.
 
 Use an absolute existing directory for `cwd`. Resolve relative paths there.
-The workstation account's Unix permissions apply. Report missing paths,
+The Zoltar account's Unix permissions apply. Report missing paths,
 denied access, binary data, excessive size and stale revisions distinctly.
 Text files and patches are limited to 8 MiB. Replacements preserve Unix
 permission bits and reject symlinks. MCP writers coordinate with an advisory
@@ -49,7 +49,7 @@ lock. External editors can still race the final revision check and rename.
 
 ## Private plugin smoke test
 
-Run `nix build --no-link .#checks.x86_64-linux.workstation-services` for
+Run `nix build --no-link .#checks.x86_64-linux.zoltar-services` for
 an account-free rehearsal. The VM uses a local polling endpoint. The SDK
 exercises MCP directly, so this cannot prove delivery through the plugin.
 

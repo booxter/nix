@@ -6,13 +6,13 @@
   ...
 }:
 let
-  portable = import ../../../hm/_mixins/dev/portable.nix { inherit pkgs; };
+  portable = import ../../hm/_mixins/dev/portable.nix { inherit pkgs; };
   home = config.users.users.zoltar.home;
 in
 {
   system.configurationRevision = lib.mkDefault (inputs.self.rev or inputs.self.dirtyRev);
-  environment.etc."workstation-mcp/context.json".source =
-    (pkgs.formats.json { }).generate "workstation-context.json"
+  environment.etc."zoltar-mcp/context.json".source =
+    (pkgs.formats.json { }).generate "zoltar-context.json"
       {
         revision = config.system.configurationRevision;
         source = "${home}/src";

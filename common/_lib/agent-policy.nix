@@ -3,11 +3,11 @@ let
   inherit (site.networks) agents;
   telemetry = import ../../inventory/telemetry.nix;
   monitor = site.lan.reservations.fana.address;
-  workstation = agents.reservations.zoltar.address;
+  zoltar = agents.reservations.zoltar.address;
   gateway = agents.gateway.address;
   agent = {
     zone = "Agents";
-    address = workstation;
+    address = zoltar;
   };
   fana = {
     zone = "Internal";
@@ -22,7 +22,7 @@ let
     13232
     telemetry.tunnel.port
   ];
-  # The workstation has no trace producer.
+  # Zoltar has no trace producer.
   ingestionPorts = [ telemetry.loki.port ];
   allow = name: source: destination: protocol: ports: {
     inherit
@@ -37,7 +37,7 @@ in
 {
   inherit
     monitor
-    workstation
+    zoltar
     gateway
     scrapePorts
     ingestionPorts

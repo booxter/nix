@@ -1,13 +1,13 @@
 groups:
-  - name: workstation
+  - name: zoltar
     interval: 30s
     rules:
-      - alert: WorkstationPollingStale
+      - alert: ZoltarPollingStale
         expr: |
           max by (instance) (
-            up{job="workstation-tunnel"} == 1
+            up{job="zoltar-tunnel"} == 1
             unless on (instance)
-            (time() - commands_poll_last_successful_timestamp_seconds{job="workstation-tunnel"} < 120)
+            (time() - commands_poll_last_successful_timestamp_seconds{job="zoltar-tunnel"} < 120)
           )
         for: 2m
         labels: &warning
@@ -17,30 +17,30 @@ groups:
           summary: "Tunnel polling stalled on {{ $labels.instance }}"
           runbook_url: &runbook https://github.com/booxter/nix/blob/master/nixos/zoltar/README.md
 
-      - alert: WorkstationQueuePressure
+      - alert: ZoltarQueuePressure
         expr: |
           max by (instance) (
             (commands_queue_length / commands_queue_capacity >= 0.9)
             or (increase(commands_queue_drops_total{drop_reason="queue_full"}[10m]) > 0)
-          ) and on (instance) (up{job="workstation-tunnel"} == 1)
+          ) and on (instance) (up{job="zoltar-tunnel"} == 1)
         for: 5m
         labels: *warning
         annotations:
           summary: "Tunnel queue saturated or dropping commands on {{ $labels.instance }}"
           runbook_url: *runbook
 
-      - alert: WorkstationProbeFailed
+      - alert: ZoltarProbeFailed
         expr: |
           max by (instance) (
-            up{job="workstation-tunnel"} == 1
+            up{job="zoltar-tunnel"} == 1
             and on (instance) (up{job="node-mtls"} == 1)
             unless on (instance) (
-              (time() - workstation_probe_timestamp_seconds < 180)
-              and on (instance) (count by (instance) (workstation_probe_success == 1) == 8)
+              (time() - zoltar_probe_timestamp_seconds < 180)
+              and on (instance) (count by (instance) (zoltar_probe_success == 1) == 8)
             )
           )
         for: 3m
         labels: *warning
         annotations:
-          summary: "Workstation checks failed or stopped reporting on {{ $labels.instance }}"
+          summary: "Zoltar checks failed or stopped reporting on {{ $labels.instance }}"
           runbook_url: *runbook

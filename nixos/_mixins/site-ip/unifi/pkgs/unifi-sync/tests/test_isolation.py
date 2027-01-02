@@ -128,7 +128,7 @@ POLICY = firewall.Policy.model_validate(
         **SEGMENT.model_dump(),
         "site": "default",
         "baseUrl": "https://controller.invalid",
-        "workstation": "10.84.0.10",
+        "zoltar": "10.84.0.10",
         "nonPublic": ["10.0.0.0/8", "192.168.0.0/16"],
         "dhcp": {"server": 67, "client": 68},
         "allowNew": [

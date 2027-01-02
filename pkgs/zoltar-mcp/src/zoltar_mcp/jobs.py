@@ -14,8 +14,8 @@ from uuid import UUID
 
 from atomic_file_writes import atomic_path
 from pydantic import BaseModel, Field
-from workstation_mcp.commands import command_environment
-from workstation_mcp.files import PAGE_SIZE
+from zoltar_mcp.commands import command_environment
+from zoltar_mcp.files import PAGE_SIZE
 
 
 class JobError(Exception):

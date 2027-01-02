@@ -3,7 +3,7 @@ let
   GiB = 1024 * 1024 * 1024;
 in
 {
-  nix.settings = import ../nix/test-builds.nix // {
+  nix.settings = import ../_mixins/nix/test-builds.nix // {
     min-free = 30 * GiB;
     max-free = 60 * GiB;
   };
@@ -16,7 +16,7 @@ in
         && !(config.nix.settings ? post-build-hook)
         && !(config.nix.settings ? netrc-file)
         && config.nix.settings.secret-key-files or [ ] == [ ];
-      message = "Workstation builds must stay local and use public substitutes without signing or publishing.";
+      message = "Zoltar builds must stay local and use public substitutes without signing or publishing.";
     }
   ];
 }

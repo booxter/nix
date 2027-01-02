@@ -10,7 +10,7 @@ let
   inherit (python3) pkgs;
 in
 pkgs.buildPythonApplication {
-  pname = "workstation-mcp";
+  pname = "zoltar-mcp";
   version = "0.1.0";
   pyproject = true;
   src = ./.;
@@ -44,8 +44,8 @@ pkgs.buildPythonApplication {
   '';
 
   meta = {
-    description = "MCP tools for a development workstation";
-    mainProgram = "workstation-mcp";
+    description = "MCP tools for Zoltar";
+    mainProgram = "zoltar-mcp";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
 }

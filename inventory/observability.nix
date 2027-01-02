@@ -112,7 +112,7 @@ in
           };
         }
         // lib.optionalAttrs (linux ? zoltar) {
-          zoltar.workstation-tunnel = (import ./telemetry.nix).tunnel;
+          zoltar.zoltar-tunnel = (import ./telemetry.nix).tunnel;
         }
       );
 }

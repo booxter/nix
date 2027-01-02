@@ -10,9 +10,9 @@ import anyio
 from atomic_file_writes import write_bytes_atomic
 from mcp import Client
 from prometheus_client import CollectorRegistry, Gauge, generate_latest
-from workstation_mcp import Context
-from workstation_mcp.commands import CommandResult
-from workstation_mcp.jobs import Jobs
+from zoltar_mcp import Context
+from zoltar_mcp.commands import CommandResult
+from zoltar_mcp.jobs import Jobs
 
 COMPONENTS = ("initialize", "discovery", "context", "exec", "workspace", "nix", "queue")
 
@@ -38,9 +38,9 @@ async def queue_metrics(client: Client, registry: CollectorRegistry) -> bool:
     if result.is_error:
         return False
     queue = Jobs.model_validate(result.structured_content)
-    Gauge("workstation_jobs_running", "Running jobs", registry=registry).set(queue.running)
-    Gauge("workstation_jobs_queued", "Waiting jobs", registry=registry).set(queue.queued)
-    Gauge("workstation_jobs_oldest_wait_seconds", "Longest current wait", registry=registry).set(
+    Gauge("zoltar_jobs_running", "Running jobs", registry=registry).set(queue.running)
+    Gauge("zoltar_jobs_queued", "Waiting jobs", registry=registry).set(queue.queued)
+    Gauge("zoltar_jobs_oldest_wait_seconds", "Longest current wait", registry=registry).set(
         queue.oldest_wait_seconds
     )
     return True
@@ -58,9 +58,7 @@ def tunnel_ready(port: int) -> bool:
 async def probe(client: Client, logs: Path, ready: bool) -> bytes:
     started = time.monotonic()
     registry = CollectorRegistry()
-    status = Gauge(
-        "workstation_probe_success", "Local workstation checks", ["check"], registry=registry
-    )
+    status = Gauge("zoltar_probe_success", "Local Zoltar checks", ["check"], registry=registry)
     status.labels("tunnel").set(ready)
     for component in COMPONENTS:
         status.labels(component).set(0)
@@ -95,17 +93,15 @@ async def probe(client: Client, logs: Path, ready: bool) -> bytes:
                     )
 
     usage = shutil.disk_usage(logs)
-    Gauge("workstation_job_log_used_bytes", "Log filesystem usage", registry=registry).set(
-        usage.used
-    )
-    Gauge("workstation_job_log_free_bytes", "Log filesystem available", registry=registry).set(
+    Gauge("zoltar_job_log_used_bytes", "Log filesystem usage", registry=registry).set(usage.used)
+    Gauge("zoltar_job_log_free_bytes", "Log filesystem available", registry=registry).set(
         usage.free
     )
-    Gauge("workstation_probe_duration_seconds", "Probe runtime", registry=registry).set(
+    Gauge("zoltar_probe_duration_seconds", "Probe runtime", registry=registry).set(
         time.monotonic() - started
     )
     Gauge(
-        "workstation_probe_timestamp_seconds", "Last completed probe", registry=registry
+        "zoltar_probe_timestamp_seconds", "Last completed probe", registry=registry
     ).set_to_current_time()
     return generate_latest(registry)
 
@@ -117,6 +113,6 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     client = Client(f"http://127.0.0.1:{args.port}/mcp", mode="legacy")
-    logs = Path("/var/lib/workstation-jobs/task_logs")
+    logs = Path("/var/lib/zoltar-jobs/task_logs")
     metrics = anyio.run(probe, client, logs, tunnel_ready(args.health_port))
     write_bytes_atomic(args.output, metrics, mode=0o644)

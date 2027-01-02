@@ -1,23 +1,23 @@
 rule_files:
-  - ../rules/workstation.rules.yml
+  - ../rules/zoltar.rules.yml
 evaluation_interval: 30s
 tests:
   - interval: 30s
     input_series:
-      - series: 'up{job="workstation-tunnel",instance="test"}'
+      - series: 'up{job="zoltar-tunnel",instance="test"}'
         values: "1x16 0x12"
       - series: 'up{job="node-mtls",instance="test"}'
         values: "1x16 0x12"
-      - series: 'commands_poll_last_successful_timestamp_seconds{job="workstation-tunnel",instance="test"}'
+      - series: 'commands_poll_last_successful_timestamp_seconds{job="zoltar-tunnel",instance="test"}'
         values: "0+30x2 60x9 360+30x4"
       - series: 'commands_queue_length{instance="test"}'
         values: "10x12 0x4"
       - series: 'commands_queue_capacity{instance="test"}'
         values: "10x16"
     alert_rule_test:
-      - { eval_time: 1m, alertname: WorkstationPollingStale }
+      - { eval_time: 1m, alertname: ZoltarPollingStale }
       - eval_time: 5m
-        alertname: WorkstationPollingStale
+        alertname: ZoltarPollingStale
         exp_alerts:
           - exp_labels:
               &labels {
@@ -29,56 +29,56 @@ tests:
               summary: Tunnel polling stalled on test
               runbook_url: &runbook https://github.com/booxter/nix/blob/master/nixos/zoltar/README.md
       - eval_time: 5m
-        alertname: WorkstationQueuePressure
+        alertname: ZoltarQueuePressure
         exp_alerts:
           - exp_labels: *labels
             exp_annotations:
               summary: Tunnel queue saturated or dropping commands on test
               runbook_url: *runbook
       - eval_time: 5m
-        alertname: WorkstationProbeFailed
+        alertname: ZoltarProbeFailed
         exp_alerts:
           - exp_labels: *labels
             exp_annotations:
-              summary: Workstation checks failed or stopped reporting on test
+              summary: Zoltar checks failed or stopped reporting on test
               runbook_url: *runbook
-      - { eval_time: 7m, alertname: WorkstationPollingStale }
-      - { eval_time: 7m, alertname: WorkstationQueuePressure }
-      - { eval_time: 13m, alertname: WorkstationProbeFailed }
-      - { eval_time: 13m, alertname: WorkstationPollingStale }
+      - { eval_time: 7m, alertname: ZoltarPollingStale }
+      - { eval_time: 7m, alertname: ZoltarQueuePressure }
+      - { eval_time: 13m, alertname: ZoltarProbeFailed }
+      - { eval_time: 13m, alertname: ZoltarPollingStale }
 
   - interval: 1m
     input_series:
-      - series: 'up{job="workstation-tunnel",instance="test"}'
+      - series: 'up{job="zoltar-tunnel",instance="test"}'
         values: "1x12"
       - series: 'up{job="node-mtls",instance="test"}'
         values: "1x12"
-      - series: 'workstation_probe_timestamp_seconds{instance="test"}'
+      - series: 'zoltar_probe_timestamp_seconds{instance="test"}'
         values: "0+60x12"
-      - series: 'workstation_probe_success{instance="test",check="initialize"}'
+      - series: 'zoltar_probe_success{instance="test",check="initialize"}'
         values: "1x12"
-      - series: 'workstation_probe_success{instance="test",check="discovery"}'
+      - series: 'zoltar_probe_success{instance="test",check="discovery"}'
         values: "1x12"
-      - series: 'workstation_probe_success{instance="test",check="context"}'
+      - series: 'zoltar_probe_success{instance="test",check="context"}'
         values: "1x12"
-      - series: 'workstation_probe_success{instance="test",check="exec"}'
+      - series: 'zoltar_probe_success{instance="test",check="exec"}'
         values: "1x12"
-      - series: 'workstation_probe_success{instance="test",check="nix"}'
+      - series: 'zoltar_probe_success{instance="test",check="nix"}'
         values: "1x12"
-      - series: 'workstation_probe_success{instance="test",check="workspace"}'
+      - series: 'zoltar_probe_success{instance="test",check="workspace"}'
         values: "1x12"
-      - series: 'workstation_probe_success{instance="test",check="queue"}'
+      - series: 'zoltar_probe_success{instance="test",check="queue"}'
         values: "1x12"
-      - series: 'workstation_probe_success{instance="test",check="tunnel"}'
+      - series: 'zoltar_probe_success{instance="test",check="tunnel"}'
         values: "1 0 1x2 0x4 1x3"
     alert_rule_test:
-      - { eval_time: 3m, alertname: WorkstationProbeFailed }
+      - { eval_time: 3m, alertname: ZoltarProbeFailed }
       - eval_time: 8m
-        alertname: WorkstationProbeFailed
+        alertname: ZoltarProbeFailed
         exp_alerts:
           - exp_labels:
               { instance: test, severity: warning, category: availability }
             exp_annotations:
-              summary: Workstation checks failed or stopped reporting on test
+              summary: Zoltar checks failed or stopped reporting on test
               runbook_url: https://github.com/booxter/nix/blob/master/nixos/zoltar/README.md
-      - { eval_time: 11m, alertname: WorkstationProbeFailed }
+      - { eval_time: 11m, alertname: ZoltarProbeFailed }
