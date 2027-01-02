@@ -22,6 +22,9 @@ from .isolation import (
 )
 
 POLICIES = "firewall/policies"
+# After the SYN-ACK even the initiator's ACK is ESTABLISHED.
+INITIATOR = ("NEW", "ESTABLISHED")
+REPLY = ("ESTABLISHED",)
 type Pair = tuple[str, str]
 
 
@@ -84,9 +87,9 @@ def rule(
     destination: Payload,
     *,
     protocol: str | None = None,
-    state: str | None = None,
+    states: tuple[str, ...] = (),
 ) -> Payload:
-    scope: Payload = {"ipVersion": "IPV4" if state else "IPV4_AND_IPV6"}
+    scope: Payload = {"ipVersion": "IPV4" if states else "IPV4_AND_IPV6"}
     if protocol:
         scope["protocolFilter"] = {
             "type": "NAMED_PROTOCOL",
@@ -102,9 +105,9 @@ def rule(
         "destination": destination,
         "ipProtocolScope": scope,
     }
-    if state:
+    if states:
         result["action"] = {"type": "ALLOW", "allowReturnTraffic": False}
-        result["connectionStateFilter"] = [state]
+        result["connectionStateFilter"] = list(states)
     return result
 
 
@@ -121,7 +124,7 @@ def rules(policy: Policy, ids: dict[str, str]) -> dict[Pair, list[Payload]]:
                 endpoint(src, [str(flow.source.address)], []),
                 endpoint(dst, [str(flow.destination.address)], flow.ports),
                 protocol=flow.protocol,
-                state="NEW",
+                states=INITIATOR,
             )
         )
 
@@ -136,7 +139,7 @@ def rules(policy: Policy, ids: dict[str, str]) -> dict[Pair, list[Payload]]:
                 endpoint(zone, [], [policy.dhcp.client]),
                 endpoint(gateway, [], [policy.dhcp.server]),
                 protocol="udp",
-                state="NEW",
+                states=INITIATOR,
             )
         )
         if network.internet:
@@ -145,7 +148,7 @@ def rules(policy: Policy, ids: dict[str, str]) -> dict[Pair, list[Payload]]:
                     "internet",
                     endpoint(zone, list(map(str, network.internet)), []),
                     endpoint(external, list(map(str, policy.nonPublic)), [], invert=True),
-                    state="NEW",
+                    states=INITIATOR,
                 )
             )
     for src, dst in list(result):
@@ -154,7 +157,7 @@ def rules(policy: Policy, ids: dict[str, str]) -> dict[Pair, list[Payload]]:
                 f"reply/{dst}/{src}",
                 {"zoneId": dst},
                 {"zoneId": src},
-                state="ESTABLISHED",
+                states=REPLY,
             )
         )
     # A pair of managed zones shares one rule order and one final deny.
@@ -189,6 +192,10 @@ class Existing(BaseModel):
 
 def comparable_rule(rule: Payload) -> Payload:
     result = deepcopy(rule)
+    states = result.get("connectionStateFilter")
+    if isinstance(states, list):
+        states.sort(key=str)
+
     # UniFi reorders members of address and port filters. Policy order still matters.
     for side in ("source", "destination"):
         peer = result.get(side)

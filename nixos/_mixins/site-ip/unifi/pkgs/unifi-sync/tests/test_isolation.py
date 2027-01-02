@@ -306,12 +306,29 @@ def test_firewall_before_network_and_retry():
         assert site.policies[keys[-1]]["action"]["type"] == "BLOCK"
     keys = site.orders["Internal", "zone"]["beforeSystemDefined"]
     ssh = site.policies[keys[0]]
-    assert ssh["connectionStateFilter"] == ["NEW"]
+    assert set(ssh["connectionStateFilter"]) == {"NEW", "ESTABLISHED"}
     ssh["connectionStateFilter"] = ["INVALID"]
     keys.reverse()
     assert firewall.plan(site, POLICY)
     firewall.apply(site, POLICY)
     assert not firewall.plan(site, POLICY)
+
+
+def test_internet_connections_can_continue_but_only_start_from_the_guest():
+    site = Controller()
+    firewall.apply(site, POLICY)
+
+    def allowed_states(source, destination):
+        keys = site.orders[source, destination]["beforeSystemDefined"]
+        return {
+            state
+            for key in keys
+            if site.policies[key]["action"]["type"] == "ALLOW"
+            for state in site.policies[key]["connectionStateFilter"]
+        }
+
+    assert allowed_states("zone", "External") == {"NEW", "ESTABLISHED"}
+    assert allowed_states("External", "zone") == {"ESTABLISHED"}
 
 
 def test_filter_order_is_irrelevant_but_missing_members_are_repaired():
