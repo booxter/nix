@@ -15,10 +15,15 @@ from zoltar_mcp.jobs import Jobs
 from zoltar_mcp.server import Context
 
 COMPONENTS = ("initialize", "discovery", "context", "exec", "workspace", "nix", "queue")
+COMMAND_TIMEOUT = 5
+# Three commands plus time for MCP setup and non-command calls within a minute.
+SESSION_TIMEOUT = 3 * COMMAND_TIMEOUT + 10
 
 
 async def command(client: Client, cwd: str, *argv: str) -> bool:
-    result = await client.call_tool("exec", {"argv": argv, "cwd": cwd, "timeout_seconds": 5})
+    result = await client.call_tool(
+        "exec", {"argv": argv, "cwd": cwd, "timeout_seconds": COMMAND_TIMEOUT}
+    )
     if result.is_error:
         return False
     run = CommandResult.model_validate(result.structured_content)
@@ -55,6 +60,34 @@ def tunnel_ready(port: int) -> bool:
             return False
 
 
+async def check_tools(client: Client, registry: CollectorRegistry, status: Gauge) -> None:
+    async with client:
+        status.labels("initialize").set(1)
+        tools = {tool.name for tool in (await client.list_tools()).tools}
+        status.labels("discovery").set({"context", "exec", "jobs", "write_file"} <= tools)
+        status.labels("queue").set(await queue_metrics(client, registry))
+
+        context = await client.call_tool("context")
+        if context.is_error:
+            return
+        cwd = Context.model_validate(context.structured_content).scratch
+        status.labels("context").set(1)
+        status.labels("exec").set(await command(client, cwd, "true"))
+        status.labels("workspace").set(await writable(client, cwd))
+        nix_ready = await command(
+            client,
+            cwd,
+            "nix",
+            "--extra-experimental-features",
+            "nix-command",
+            "store",
+            "ping",
+            "--store",
+            "daemon",
+        )
+        status.labels("nix").set(nix_ready)
+
+
 async def probe(client: Client, logs: Path, ready: bool) -> bytes:
     started = time.monotonic()
     registry = CollectorRegistry()
@@ -65,32 +98,11 @@ async def probe(client: Client, logs: Path, ready: bool) -> bytes:
 
     # A broken session can raise an exception group containing response bodies.
     # Publish only the completed checks, never the exception or tool payload.
-    with suppress(ExceptionGroup, TimeoutError, OSError, ValueError):
-        with anyio.fail_after(25):
-            async with client:
-                status.labels("initialize").set(1)
-                tools = {tool.name for tool in (await client.list_tools()).tools}
-                status.labels("discovery").set({"context", "exec", "jobs", "write_file"} <= tools)
-                status.labels("queue").set(await queue_metrics(client, registry))
-                context = await client.call_tool("context")
-                if not context.is_error:
-                    cwd = Context.model_validate(context.structured_content).scratch
-                    status.labels("context").set(1)
-                    status.labels("exec").set(await command(client, cwd, "true"))
-                    status.labels("workspace").set(await writable(client, cwd))
-                    status.labels("nix").set(
-                        await command(
-                            client,
-                            cwd,
-                            "nix",
-                            "--extra-experimental-features",
-                            "nix-command",
-                            "store",
-                            "ping",
-                            "--store",
-                            "daemon",
-                        )
-                    )
+    with (
+        suppress(ExceptionGroup, TimeoutError, OSError, ValueError),
+        anyio.move_on_after(SESSION_TIMEOUT),
+    ):
+        await check_tools(client, registry, status)
 
     usage = shutil.disk_usage(logs)
     Gauge("zoltar_job_log_used_bytes", "Log filesystem usage", registry=registry).set(usage.used)
